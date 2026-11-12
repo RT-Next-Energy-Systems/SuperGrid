@@ -28,7 +28,7 @@
 
 ## 目前這台電腦的設定（2026/11/13）
 
-- Google OAuth：Google Cloud 專案 GridPart 中的用戶端「SuperGrid」；App 為「測試中」，只有測試使用者能登入，目前測試使用者為維護者本人。新增成員時要先在 Google Cloud 的「目標對象」加入對方的 Email。同意畫面顯示的是專案的品牌名稱 GridPart。
+- Google OAuth：Google Cloud 專案 SuperGrid（ID `supergrid-514523`）中的用戶端「SuperGrid」，同意畫面顯示「SuperGrid」。App 為「測試中」，只有測試使用者能登入，目前測試使用者為維護者本人；新增成員時要先在該專案的「目標對象」加入對方的 Email。已啟用 Google Calendar API。
 - GitHub App：SuperGrid RTnexen，見 [github-app.md](./github-app.md)。
 
 ## 日常操作
