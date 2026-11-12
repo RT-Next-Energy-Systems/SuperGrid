@@ -5,6 +5,7 @@ import type { Db } from "../db/client.js";
 import { attachments, kbPageLinks, kbPages, kbPageVersions, kbSpaces } from "../db/schema-kb.js";
 import { projects, systemSettings, users } from "../db/schema.js";
 import { emit } from "../events/emit.js";
+import { newlyMentioned } from "../events/mentions.js";
 import { visibleProjectIds } from "../overview/routes.js";
 import type { Access } from "../permissions/rules.js";
 import { loadProjectContext } from "../projects/access.js";
@@ -238,10 +239,30 @@ export function extractFromDoc(doc: Y.Doc) {
   return { text, links: [...links] };
 }
 
-export async function storeDocument(db: Db, pageId: string, doc: Y.Doc) {
+export async function storeDocument(db: Db, pageId: string, doc: Y.Doc, actorId: string | null = null, appUrl = "") {
   const state = Buffer.from(Y.encodeStateAsUpdate(doc));
   const { text, links } = extractFromDoc(doc);
   await db.transaction(async (tx) => {
+    // NTF-4：知識庫中新增的成員提及。
+    const [before] = await tx
+      .select({ text: kbPages.textContent, title: kbPages.title, projectId: kbSpaces.projectId })
+      .from(kbPages)
+      .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
+      .where(eq(kbPages.id, pageId));
+    if (before) {
+      const mentioned = await newlyMentioned(tx, before.text, text, actorId ? [actorId] : []);
+      await emit(
+        tx,
+        mentioned.map((userId) => ({
+          type: "member.mentioned" as const,
+          projectId: before.projectId,
+          actorId,
+          subjectType: "kb_page",
+          subjectId: pageId,
+          payload: { userId, title: before.title, url: appUrl ? `${appUrl}/kb/${pageId}` : undefined },
+        })),
+      );
+    }
     await tx.update(kbPages).set({ ydoc: state, textContent: text.slice(0, 500_000) }).where(eq(kbPages.id, pageId));
     // 反向連結以協作狀態重建（data-model 第 5 節）。
     await tx.delete(kbPageLinks).where(eq(kbPageLinks.sourcePageId, pageId));

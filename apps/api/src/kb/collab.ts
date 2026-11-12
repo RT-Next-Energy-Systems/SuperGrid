@@ -36,7 +36,7 @@ function pageIdOf(documentName: string) {
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
 
-export function createCollab(db: Db, auth: AuthService) {
+export function createCollab(db: Db, auth: AuthService, appUrl = "") {
   const versionTimers = new Map<string, NodeJS.Timeout>();
   const lastEditor = new Map<string, string>();
 
@@ -102,7 +102,7 @@ export function createCollab(db: Db, auth: AuthService) {
 
     async onStoreDocument(data) {
       const pageId = pageIdOf(data.documentName);
-      if (pageId) await storeDocument(db, pageId, data.document);
+      if (pageId) await storeDocument(db, pageId, data.document, data.lastContext?.userId ?? null, appUrl);
     },
   });
 

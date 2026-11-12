@@ -17,6 +17,7 @@ import {
   workItems,
 } from "../db/schema.js";
 import { emit, type NewEvent } from "../events/emit.js";
+import { newlyMentioned } from "../events/mentions.js";
 import { fail, isoDate, ok, type Result } from "../http.js";
 import type { ProjectContext } from "../projects/access.js";
 
@@ -226,6 +227,10 @@ export async function createWorkItem(
       ...assigneeIds.map(
         (userId): NewEvent => ({ ...base, type: "task.assigned", payload: { userId, title: input.title } }),
       ),
+      ...(await newlyMentioned(tx, "", `${input.title}
+${input.body}`, [actor.id])).map(
+        (userId): NewEvent => ({ ...base, type: "member.mentioned", payload: { userId, title: input.title } }),
+      ),
     ]);
     return itemId;
   });
@@ -319,6 +324,11 @@ export async function updateWorkItem(
       }
     }
 
+    if (input.body !== undefined && input.body !== item.body) {
+      for (const userId of await newlyMentioned(tx, item.body, input.body, [actor.id])) {
+        events.push({ ...base, type: "member.mentioned", payload: { userId, title: input.title ?? item.title } });
+      }
+    }
     if (isNative && input.status !== undefined && input.status !== item.status) {
       events.push({ ...base, type: "task.status_changed", payload: { from: item.status, to: input.status, title: input.title ?? item.title } });
     }

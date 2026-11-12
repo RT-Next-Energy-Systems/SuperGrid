@@ -26,7 +26,7 @@ if (config.MIGRATE_ON_START) {
 const auth = toAuthService(createAuth(db, config));
 const cipher = createCipher(config.BETTER_AUTH_SECRET);
 const github = createGitHubService(db, config);
-const collab = createCollab(db, auth);
+const collab = createCollab(db, auth, config.BETTER_AUTH_URL);
 
 await seedPermissions(db, config.INITIAL_ADMIN_EMAILS);
 await ensureTeamSpace(db);

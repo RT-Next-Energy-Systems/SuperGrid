@@ -415,3 +415,26 @@ describe("knowledge base (KB)", () => {
 describe("unused import guards", () => {
   it("has checkResults table", () => expect(checkResults).toBeDefined());
 });
+
+describe("member mentions (NTF-4)", () => {
+  it("emits member.mentioned once for new @mentions in tasks and KB pages", async () => {
+    const [bob] = await db.insert(users).values({ name: "Bob", email: "bob.lin@example.com", githubLogin: "bobgh" }).returning();
+    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "x", body: "請 @bob.lin 確認" });
+    await call(admin, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { body: "請 @bob.lin 確認，也請 @admin" });
+    let rows = await db.select().from(events).where(eq(events.type, "member.mentioned"));
+    // 自己提及自己不通知；同一人不重複通知。
+    expect(rows.map((r) => (r.payload as any).userId)).toEqual([bob!.id]);
+
+    const team = (await call(admin, "GET", "/kb/spaces")).json.spaces[0];
+    const pageId = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "筆記" })).json.id;
+    const doc = new Y.Doc();
+    const p = new Y.XmlElement("paragraph");
+    p.insert(0, [new Y.XmlText("交給 @bobgh")]);
+    doc.getXmlFragment("default").insert(0, [p]);
+    await storeDocument(db, pageId, doc, admin, "https://grid.example.com");
+    await storeDocument(db, pageId, doc, admin, "https://grid.example.com");
+    rows = await db.select().from(events).where(eq(events.type, "member.mentioned"));
+    expect(rows).toHaveLength(2);
+    expect(rows[1]!.payload).toMatchObject({ userId: bob!.id, url: `https://grid.example.com/kb/${pageId}` });
+  });
+});
