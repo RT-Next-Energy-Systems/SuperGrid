@@ -29,8 +29,9 @@
 | 啟動資料庫（開發） | `docker compose -f compose.dev.yml up -d` |
 | 產生與套用資料庫遷移 | `npm run db:generate -w @supergrid/api`、`npm run db:migrate -w @supergrid/api` |
 
-- 啟動 API 前，把 `.env.example` 複製為 `.env`。
-- 開發機尚未安裝 Docker，資料庫指令與遷移指令還沒實際執行過。
+- 啟動 API 或執行遷移前，把 `.env.example` 複製為 `.env`。
+- 資料庫需要 Docker Desktop 在執行中。資料庫指令與遷移指令已實際執行過（2026/11/12，PostgreSQL 17，尚無資料表）。
+- 遷移指令會自動讀取專案根目錄的 `.env`。
 
 ## 工作規則
 
