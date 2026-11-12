@@ -15,7 +15,9 @@
 | [0007](./0007-ui-direction.md) | UI 方向與前端技術選擇 | 已採納 |
 | [0008](./0008-backend-enforced-permissions.md) | 權限在後端強制 | 已採納 |
 | [0009](./0009-new-backend-not-based-on-kaneo.md) | 後端全新建立，不以 Kaneo 為底座 | 已採納 |
-| [0010](./0010-backend-stack.md) | 後端與專案結構的技術選擇 | 提議中 |
+| [0010](./0010-backend-stack.md) | 後端與專案結構的技術選擇 | 已採納 |
+| [0011](./0011-role-and-permission-model.md) | 角色與權限模型：權限鍵決定操作，權重只用於管理，分頁編輯由分組決定 | 已採納 |
+| [0012](./0012-drc-erc-from-ci.md) | DRC 與 ERC 結果由 repo 的 CI 產生，SuperGrid 只讀取與顯示 | 已採納 |
 
 ## 新增 ADR
 

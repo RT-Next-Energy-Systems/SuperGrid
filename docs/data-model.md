@@ -14,7 +14,7 @@
 - 主鍵 `id` 為 UUID，除非另外標明。
 - 時間欄位為 `timestamptz`，日期欄位為 `date`。每張表都有 `created_at`，可修改的表另有 `updated_at`，下方不再列出。
 - 列舉值以 `text` 加檢查條件儲存，下方以「值：」列出。
-- 標示「待定」的部分對應需求文件第 8 節，決定前不實作。標示「待確認」的是本文件的假設。
+- 需求文件第 8 節的待決事項與本文件原本的假設已全部確認，結果見文末「已確認事項」。
 
 ## 總覽
 
@@ -78,11 +78,11 @@ erDiagram
 | `github_login` | text，可空 | |
 | `is_active` | boolean | 停用後不能登入 |
 
-GitHub 帳號如何綁定（成員自行連結或管理員填寫）：待確認。
+GitHub 帳號由成員自行以 GitHub 授權連結，管理員不代填。
 
 ### roles、role_permissions、user_roles
 
-對應 AUTH-2。**角色清單與權重模型為待定（待決事項 1）**，以下只是能承載 Grid 現有做法的最小結構，定案後以新的 ADR 為準。Grid 的做法見 docs/references/grid-permissions.md。
+對應 AUTH-2。模型依 ADR 0011：權限鍵決定操作，`level` 只用於管理角色與成員，分頁編輯由專案內分組決定。Grid 的做法見 docs/references/grid-permissions.md。
 
 | 資料表 | 欄位 | 說明 |
 |---|---|---|
@@ -107,7 +107,7 @@ GitHub 帳號如何綁定（成員自行連結或管理員填寫）：待確認�
 | `due_date` | date，可空 | 截止日期 |
 | `visibility` | text | 值：`internal`（全員可檢視）、`private` |
 | `calendar_push_enabled` | boolean | 開始與截止日期是否推送 |
-| `status` | text | PRJ-5 的篩選依據；可用的值待確認 |
+| `status` | text | PRJ-5 的篩選依據。值：`planning`（規劃中）、`active`（進行中）、`paused`（暫停）、`done`（完成） |
 | `archived_at` | timestamptz，可空 | |
 
 ### project_tabs
@@ -161,7 +161,7 @@ AUTH-5 的「專案成員」。不屬於任何分組的人（例如行政）也�
 | `sort_order` | integer | |
 | `last_synced_at` | timestamptz，可空 | |
 
-假設一個 repo 只屬於一個專案：待確認。repo 切換器是否出現由同專案同類別的筆數決定，不需要欄位。
+一個 repo 只屬於一個專案。repo 切換器是否出現由同專案同類別的筆數決定，不需要欄位。
 
 ### external_artifacts
 
@@ -192,7 +192,7 @@ AUTH-5 的「專案成員」。不屬於任何分組的人（例如行政）也�
 | `body` | text | 依 `source` | |
 | `status` | text | 依 `source` | `native`：`todo`、`in_progress`、`done`；`github`：`open`、`closed` |
 | `is_completed` | boolean | 衍生 | `done` 或 `closed` 時為真，用於 PRJ-6 |
-| `priority` | text，可空 | SuperGrid | 可用的值待確認 |
+| `priority` | text，可空 | SuperGrid | 值：`low`（低）、`medium`（中）、`high`（高）、`urgent`（緊急） |
 | `due_date` | date，可空 | SuperGrid | |
 | `created_by` | FK → users，可空 | SuperGrid | 在 SuperGrid 建立者 |
 | `github_updated_at` | timestamptz，可空 | GitHub | 用來丟棄較舊的 webhook |
@@ -211,7 +211,7 @@ AUTH-5 的「專案成員」。不屬於任何分組的人（例如行政）也�
 | `user_id` | FK → users，可空 | |
 | `github_login` | text，可空 | GitHub 負責人尚未對應到成員時使用 |
 
-通用任務的負責人是否只能一位：待確認。
+通用任務可以有多位負責人。
 
 ### work_item_labels
 
@@ -327,7 +327,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `snapshot` | bytea | 該版本的 Yjs 狀態 |
 | `created_by` | FK → users，可空 | |
 
-建立版本的時機與保留數量：待確認。
+頁面停止編輯 10 分鐘後建立一個版本，每頁保留最近 50 個版本。
 
 ### attachments
 
@@ -352,14 +352,14 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `id` | bigint，遞增 | |
-| `type` | text | 事件清單為待定（NTF-4） |
+| `type` | text | 事件清單見 NTF-4 |
 | `project_id` | FK → projects，可空 | |
 | `actor_id` | FK → users，可空 | |
 | `subject_type` | text | 例如 `work_item`、`kb_page` |
 | `subject_id` | uuid | |
 | `payload` | jsonb | |
 
-清理策略（保留多久）：待確認。
+事件保留 90 天，之後清除。
 
 ### event_deliveries
 
@@ -452,14 +452,16 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 登入工作階段的資料表由登入套件決定，初始化後補上。
 
-## 待確認事項
+## 已確認事項
 
-| # | 事項 | 位置 |
-|---|---|---|
-| 1 | GitHub 帳號與成員的綁定方式 | users |
-| 2 | 專案狀態有哪些值 | projects |
-| 3 | 一個 repo 是否只屬於一個專案 | repos |
-| 4 | 優先級有哪些值 | work_items |
-| 5 | 通用任務的負責人是否只能一位 | work_item_assignees |
-| 6 | 版本歷史的建立時機與保留數量 | kb_page_versions |
-| 7 | 事件表的保留期限 | events |
+原本的待確認事項已於 2026/11/12 由維護者全部確認。
+
+| # | 事項 | 位置 | 決定 |
+|---|---|---|---|
+| 1 | GitHub 帳號與成員的綁定方式 | users | 成員自行以 GitHub 授權連結 |
+| 2 | 專案狀態有哪些值 | projects | 規劃中、進行中、暫停、完成 |
+| 3 | 一個 repo 是否只屬於一個專案 | repos | 是 |
+| 4 | 優先級有哪些值 | work_items | 低、中、高、緊急 |
+| 5 | 通用任務的負責人是否只能一位 | work_item_assignees | 可多位 |
+| 6 | 版本歷史的建立時機與保留數量 | kb_page_versions | 停止編輯 10 分鐘後建立，每頁保留 50 個 |
+| 7 | 事件表的保留期限 | events | 90 天 |

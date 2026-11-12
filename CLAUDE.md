@@ -14,7 +14,7 @@
 
 ## 現況
 
-專案已初始化，只有骨架：API 有健康檢查端點，前端為佔位畫面，尚無資料表與功能。技術選擇見 ADR 0010（提議中）。
+專案已初始化，只有骨架：API 有健康檢查端點，前端為佔位畫面，尚無資料表與功能。技術選擇見 ADR 0010，角色與權限模型見 ADR 0011。需求文件第 8 節的待決事項已全部決定。
 
 結構：npm workspaces，`apps/api`（Hono、Drizzle ORM）與 `apps/web`（Vite、React、Tailwind CSS）。需要 Node.js 24 以上。
 
