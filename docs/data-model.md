@@ -2,7 +2,7 @@
 
 | 項目 | 內容 |
 |---|---|
-| 版本 | v0.1 草案 |
+| 版本 | v0.2（已實作，遷移 0000 至 0003） |
 | 最後更新 | 2026/11/12 |
 | 依據 | docs/requirements.md v0.2、ADR 0001 至 0008 |
 
@@ -482,6 +482,21 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 - 停用（`users.is_active = false`）後不能建立新的工作階段，既有工作階段在下一次請求就失效。
 - 不限制 Email 網域（AUTH-6）。環境變數 `AUTH_ALLOWED_EMAIL_DOMAINS` 保留作為日後限制的開關，預設留空。
+
+## 實作時的補充（2026/11/12）
+
+實作第一階段時，對上述定義做了以下補充。資料表定義的唯一來源是 `apps/api/src/db/schema*.ts`。
+
+| 資料表 | 補充 | 原因 |
+|---|---|---|
+| `repos` | `github_repo_id`、`installation_id` 可空 | 在 SuperGrid 先以 owner/name 綁定，GitHub App 安裝後由同步程序填入（ADR 0013） |
+| `repos` | 唯一（lower(owner)、lower(name)） | 一個 repo 只屬於一個專案（已確認事項 3） |
+| `work_item_assignees` | 新增 `id` 主鍵；唯一（工作項、user_id）與（工作項、github_login） | `user_id` 與 `github_login` 擇一，不能當主鍵 |
+| `events` | 新增 `dispatched_at` | 事件分發器的 fan-out 狀態（ADR 0013） |
+| `event_deliveries` | 新增 `id`、`next_attempt_at` | 指數退避重試 |
+| `check_results`（新增） | `repo_id`、`sha`、`kind`（drc、erc）、`passed`、`errors`、`warnings`、`url`；主鍵（repo、sha、kind） | CKT-4：由提交狀態 `supergrid/drc`、`supergrid/erc` 解析（ADR 0012、0013） |
+| `kb_spaces` | 團隊空間唯一 | 團隊空間只有一筆 |
+| `system_settings` | `kb.max_editors`、`permissions.seeded_keys` | KB-3 的同時編輯上限；權限鍵預設授予的紀錄（ADR 0011） |
 
 ## 已確認事項
 

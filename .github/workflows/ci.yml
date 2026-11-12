@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: supergrid
+          POSTGRES_PASSWORD: supergrid
+          POSTGRES_DB: supergrid
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U supergrid -d supergrid"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://supergrid:supergrid@localhost:5432/supergrid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:integration -w @supergrid/api
+      - run: npm run build

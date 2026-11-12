@@ -1,5 +1,10 @@
+import { existsSync } from "node:fs";
 import type { Server } from "node:http";
+import { resolve } from "node:path";
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Hono } from "hono";
 import { createApp } from "./app.js";
 import { createAuth, toAuthService } from "./auth/auth.js";
 import { loadConfig } from "./config.js";
@@ -12,6 +17,12 @@ import { seedPermissions } from "./permissions/seed.js";
 
 const config = loadConfig();
 const { db, pool } = createDb(config.DATABASE_URL);
+
+if (config.MIGRATE_ON_START) {
+  await migrate(db, { migrationsFolder: resolve(import.meta.dirname, "../drizzle") });
+  console.log("Database migrations applied.");
+}
+
 const auth = toAuthService(createAuth(db, config));
 const cipher = createCipher(config.BETTER_AUTH_SECRET);
 const github = createGitHubService(db, config);
@@ -20,9 +31,22 @@ const collab = createCollab(db, auth);
 await seedPermissions(db, config.INITIAL_ADMIN_EMAILS);
 await ensureTeamSpace(db);
 
-const app = createApp({ auth, db, config, cipher, github, kb: collab.service });
+const api = createApp({ auth, db, config, cipher, github, kb: collab.service });
 
-const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
+// 正式環境由 API 提供前端靜態檔（ADR 0001：前端打包為靜態檔，由 Pi 直接提供）。
+let fetchHandler = api.fetch;
+if (config.WEB_DIST && existsSync(config.WEB_DIST)) {
+  const root = config.WEB_DIST;
+  const site = new Hono();
+  site.route("/", api);
+  site.use("/assets/*", serveStatic({ root, onFound: (_p, c) => c.header("cache-control", "public, max-age=31536000, immutable") }));
+  site.use("*", serveStatic({ root }));
+  // 前端路由：其餘路徑都回 index.html。
+  site.get("*", serveStatic({ root, path: "index.html", onFound: (_p, c) => c.header("cache-control", "no-cache") }));
+  fetchHandler = site.fetch;
+}
+
+const server = serve({ fetch: fetchHandler, port: config.PORT }, (info) => {
   console.log(`API listening on http://localhost:${info.port}`);
   if (!github.enabled) console.log("GitHub App not configured: GitHub features are disabled.");
 }) as Server;

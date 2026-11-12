@@ -38,6 +38,12 @@ const schema = z.object({
   GITHUB_APP_CLIENT_ID: z.string().optional(),
   GITHUB_APP_CLIENT_SECRET: z.string().optional(),
   GITHUB_APP_SLUG: z.string().optional(),
+  // 正式環境：啟動時自動套用資料庫遷移，並由 API 提供前端靜態檔（ADR 0001）。
+  MIGRATE_ON_START: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  WEB_DIST: z.string().optional(),
   // KiCad 檔案快取上限（MB）。
   KICAD_CACHE_MAX_MB: z.coerce.number().int().positive().default(500),
 });

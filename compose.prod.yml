@@ -1,0 +1,90 @@
+# 正式環境（Raspberry Pi 5，ADR 0001）。使用方式見 docs/operations/deploy.md。
+# - 映像由 GitHub Actions 建置並推送到 GHCR，Pi 只拉映像。
+# - 對外經 Cloudflare Tunnel，Pi 不開放對外連接埠。
+# - 資料庫與附件放在 SSD（DATA_ROOT），不放 SD 卡。
+
+x-app: &app
+  image: ${SUPERGRID_IMAGE:-ghcr.io/OWNER/supergrid:latest}
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://supergrid:${POSTGRES_PASSWORD}@postgres:5432/supergrid
+    DATA_DIR: /data
+  volumes:
+    - ${DATA_ROOT:-/mnt/ssd/supergrid}/files:/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: supergrid
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: supergrid
+    volumes:
+      - ${DATA_ROOT:-/mnt/ssd/supergrid}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supergrid -d supergrid"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Pi 5 4GB：限制共用記憶體與連線數，避免吃光記憶體（NFR-1，需實測）。
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=40"]
+    mem_limit: 768m
+
+  api:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://supergrid:${POSTGRES_PASSWORD}@postgres:5432/supergrid
+      DATA_DIR: /data
+      MIGRATE_ON_START: "true"
+    mem_limit: 768m
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgres://supergrid:${POSTGRES_PASSWORD}@postgres:5432/supergrid
+      DATA_DIR: /data
+      MIGRATE_ON_START: "false"
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 384m
+
+  cloudflared:
+    # 上線前把 latest 換成實際測試過的版本號。
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 128m
+
+  # OPS-1：每天備份資料庫與附件，見 docs/operations/backup.md。
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: supergrid
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: supergrid
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+    volumes:
+      - ./scripts:/scripts:ro
+      - ${DATA_ROOT:-/mnt/ssd/supergrid}/files:/data:ro
+      - ${DATA_ROOT:-/mnt/ssd/supergrid}/backups:/backups
+      - ${RCLONE_CONFIG_DIR:-./rclone}:/config/rclone:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m

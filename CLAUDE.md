@@ -14,7 +14,17 @@
 
 ## 現況
 
-已完成 AUTH-1（Google 登入）與 AUTH-2（角色與權限）：資料表 users、sessions、accounts、verifications、roles、role_permissions、user_roles、system_settings；系統設定頁 `/settings/members` 可管理角色與成員。權限鍵與規則見 docs/data-model.md 第 1 節。下一步為 PRJ（專案）以及 AUTH-3 至 AUTH-5（分組權限與私有專案）。技術選擇見 ADR 0010，角色與權限模型見 ADR 0011。需求文件第 8 節的待決事項已全部決定。
+第一階段的功能已全部實作（第 5、6 節的需求），尚未在 Pi 上部署，也尚未用真實的 Google、GitHub、Discord、Slack 帳號端到端驗證。上線前必須實測的項目見 docs/operations/deploy.md。整合的實作決策見 ADR 0013（提議中，待維護者確認）。
+
+| 模組 | 後端 | 介面 |
+|---|---|---|
+| 帳號與權限（AUTH） | `apps/api/src/auth`、`permissions`、`projects/access.ts` | 登入頁、`/settings/members`、`/settings/account` |
+| 專案與任務（PRJ、TSK） | `projects`、`work-items` | `/projects`、`/projects/:id/:tab` |
+| GitHub、樹狀圖、KiCad（GIT、COD、CKT） | `github`、`git` | 專案的電路、程式分頁 |
+| 知識庫（KB） | `kb`（協作在 `/collab`） | `/kb`、專案的知識庫分頁 |
+| 通知、日曆（NTF、CAL） | `events`、`notifications`、`calendar`、`integrations`；`worker.ts` | `/settings/integrations`、專案設定 |
+| 總覽（OVR） | `overview` | `/` |
+| 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 
 結構：npm workspaces，`apps/api`（Hono、Drizzle ORM）與 `apps/web`（Vite、React、Tailwind CSS）。需要 Node.js 24 以上。
 
@@ -22,17 +32,20 @@
 |---|---|
 | 安裝相依 | `npm install` |
 | 測試 | `npm test` |
-| 整合測試（需要資料庫） | `npm run test:integration -w @supergrid/api` |（使用獨立的 `supergrid_test` 資料庫，自動建立）
+| 整合測試（需要資料庫；使用獨立的 `supergrid_test` 資料庫，自動建立） | `npm run test:integration -w @supergrid/api` |
 | 型別檢查 | `npm run typecheck` |
 | 建置 | `npm run build` |
 | 啟動 API（開發） | `npm run dev:api`，位址 http://localhost:3000/api/health |
+| 啟動 worker（開發；通知、日曆、GitHub 回寫） | `npm run dev:worker -w @supergrid/api` |
 | 啟動前端（開發） | `npm run dev:web`，位址 http://localhost:5173 |
 | 啟動資料庫（開發） | `docker compose -f compose.dev.yml up -d` |
 | 產生與套用資料庫遷移 | `npm run db:generate -w @supergrid/api`、`npm run db:migrate -w @supergrid/api` |
 
 - 啟動 API 或執行遷移前，把 `.env.example` 複製為 `.env`。Google 登入需要在 `.env` 填入 OAuth 測試憑證，重新導向 URI 為 `http://localhost:5173/api/auth/callback/google`。
-- 資料庫需要 Docker Desktop 在執行中。資料庫指令與遷移指令已實際執行過（2026/11/12，PostgreSQL 17，尚無資料表）。
+- 資料庫需要 Docker Desktop 在執行中。資料庫指令與遷移指令已實際執行過（PostgreSQL 17）。
 - 遷移指令會自動讀取專案根目錄的 `.env`。
+- GitHub App 未設定時，GitHub 相關功能停用，其餘功能照常；設定方式見 docs/operations/github-app.md。
+- 正式部署與備份：docs/operations/deploy.md、docs/operations/backup.md。
 
 ## 工作規則
 
