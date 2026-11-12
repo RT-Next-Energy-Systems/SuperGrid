@@ -142,7 +142,15 @@ export function createCollab(db: Db, auth: AuthService) {
         if (typeof value === "string") headers.set(key, value);
         else if (Array.isArray(value)) headers.set(key, value.join(", "));
       }
-      hocuspocus.handleConnection(ws, new Request(`http://localhost${request.url}`, { headers }));
+      // Hocuspocus 4 不自行監聽 socket：由這裡轉交訊息、關閉與 pong（與 @hocuspocus/server 內建的 Server 相同）。
+      const connection = hocuspocus.handleConnection(ws, new Request(`http://localhost${request.url}`, { headers }));
+      ws.on("message", (data: Buffer | ArrayBuffer | Buffer[]) => {
+        const buf = Array.isArray(data) ? Buffer.concat(data) : Buffer.isBuffer(data) ? data : Buffer.from(data);
+        connection.handleMessage(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+      });
+      ws.on("close", (code, reason) => connection.handleClose({ code, reason: reason.toString() }));
+      ws.on("pong", () => connection.touch());
+      ws.on("error", (err) => console.error("[collab] websocket error", err.message));
     });
     return true;
   }

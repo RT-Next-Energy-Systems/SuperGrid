@@ -1,0 +1,213 @@
+// Git 樹狀圖（GIT-1、GIT-2、design.md 8.3）。排版由後端計算，這裡只繪製。
+// 虛擬捲動：只畫可見的列；捲到底部附近自動載入下一批約 100 筆（design.md 第 12 節）。
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { select } from "../../components/app/styles";
+import { ErrorText, Skeleton } from "../../components/app/ui";
+import { t } from "../../i18n";
+import { type ApiError, api } from "../../lib/api";
+import { formatRelative } from "../../lib/format";
+
+export interface GraphRow {
+  sha: string;
+  shortSha: string;
+  lane: number;
+  lanesIn: (string | null)[];
+  lanesOut: (string | null)[];
+  message: string;
+  author: string;
+  committedAt: string;
+  parents: string[];
+  refs: { kind: "branch" | "tag"; name: string }[];
+}
+
+interface GraphPage {
+  total: number;
+  defaultBranch: string;
+  branches: string[];
+  rows: GraphRow[];
+}
+
+const ROW = 36;
+const LANE = 14;
+const BATCH = 100;
+
+function laneColor(i: number) {
+  return `var(--lane-${(i % 6) + 1})`;
+}
+
+function RowGraph({ row, width }: { row: GraphRow; width: number }) {
+  const x = (lane: number) => 8 + lane * LANE;
+  const mid = ROW / 2;
+  const parents = new Set(row.parents);
+  const paths: { d: string; color: string }[] = [];
+  row.lanesIn.forEach((s, k) => {
+    if (!s) return;
+    if (s === row.sha) paths.push({ d: `M${x(k)} 0 C${x(k)} ${mid / 2} ${x(row.lane)} ${mid / 2} ${x(row.lane)} ${mid}`, color: laneColor(k === row.lane ? k : k) });
+    else paths.push({ d: `M${x(k)} 0 L${x(k)} ${mid}`, color: laneColor(k) });
+  });
+  row.lanesOut.forEach((s, j) => {
+    if (!s) return;
+    if (parents.has(s)) {
+      paths.push({ d: `M${x(row.lane)} ${mid} C${x(row.lane)} ${mid + mid / 2} ${x(j)} ${mid + mid / 2} ${x(j)} ${ROW}`, color: laneColor(j) });
+    } else {
+      const k = row.lanesIn.indexOf(s);
+      const from = k >= 0 ? k : j;
+      paths.push({ d: `M${x(from)} ${mid} C${x(from)} ${mid + mid / 2} ${x(j)} ${mid + mid / 2} ${x(j)} ${ROW}`, color: laneColor(j) });
+    }
+  });
+  return (
+    <svg width={width} height={ROW} aria-hidden className="shrink-0">
+      {paths.map((p, i) => (
+        <path key={i} d={p.d} stroke={p.color} strokeWidth={1.5} fill="none" />
+      ))}
+      <circle cx={x(row.lane)} cy={mid} r={4} fill={laneColor(row.lane)} stroke="var(--bg-surface)" strokeWidth={1.5} />
+    </svg>
+  );
+}
+
+export function GitGraph({
+  projectId,
+  repoId,
+  selectedSha,
+  onSelect,
+  height = 480,
+}: {
+  projectId: string;
+  repoId: string;
+  selectedSha?: string | null;
+  onSelect?: (row: GraphRow) => void;
+  height?: number;
+}) {
+  const [branch, setBranch] = useState("");
+  const [rows, setRows] = useState<GraphRow[]>([]);
+  const [meta, setMeta] = useState<Omit<GraphPage, "rows"> | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [active, setActive] = useState(0);
+  const loading = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(
+    async (offset: number) => {
+      if (loading.current) return;
+      loading.current = true;
+      const q = new URLSearchParams({ offset: String(offset), limit: String(BATCH) });
+      if (branch) q.set("branch", branch);
+      const res = await api<GraphPage>("GET", `/projects/${projectId}/repos/${repoId}/graph?${q}`);
+      loading.current = false;
+      if (!res.ok) return setError(res.error);
+      const { rows: page, ...rest } = res.data;
+      setMeta(rest);
+      setRows((prev) => (offset === 0 ? page : [...prev, ...page]));
+    },
+    [projectId, repoId, branch],
+  );
+
+  useEffect(() => {
+    setRows([]);
+    setMeta(null);
+    setActive(0);
+    scroller.current?.scrollTo(0, 0);
+    void load(0);
+  }, [load]);
+
+  const maxLanes = useMemo(() => rows.reduce((m, r) => Math.max(m, r.lanesIn.length, r.lanesOut.length, r.lane + 1), 1), [rows]);
+  const graphWidth = Math.min(16 + maxLanes * LANE, 200);
+
+  const first = Math.max(0, Math.floor(scrollTop / ROW) - 10);
+  const last = Math.min(rows.length, Math.ceil((scrollTop + height) / ROW) + 10);
+
+  useEffect(() => {
+    if (meta && rows.length < meta.total && last >= rows.length - 20) void load(rows.length);
+  }, [last, rows.length, meta, load]);
+
+  function choose(i: number) {
+    const row = rows[i];
+    if (!row) return;
+    setActive(i);
+    onSelect?.(row);
+  }
+
+  if (error) return <ErrorText error={error} />;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <select aria-label={t("graph.allBranches")} className={select} value={branch} onChange={(e) => setBranch(e.target.value)}>
+          <option value="">{t("graph.allBranches")}</option>
+          {meta?.branches.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+        {meta && <span className="text-small text-secondary tabular-nums">{meta.total}</span>}
+      </div>
+      {!meta ? (
+        <Skeleton rows={8} />
+      ) : (
+        <div
+          ref={scroller}
+          role="listbox"
+          aria-label={t("repo.graph")}
+          tabIndex={0}
+          aria-activedescendant={rows[active] ? `commit-${rows[active]!.sha}` : undefined}
+          onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const next = Math.max(0, Math.min(rows.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
+              setActive(next);
+              const top = next * ROW;
+              const el = scroller.current!;
+              if (top < el.scrollTop) el.scrollTop = top;
+              if (top + ROW > el.scrollTop + height) el.scrollTop = top + ROW - height;
+            } else if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              choose(active);
+            }
+          }}
+          style={{ height }}
+          className="relative overflow-y-auto rounded-card border border-border bg-surface focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          <div style={{ height: rows.length * ROW }} className="relative">
+            {rows.slice(first, last).map((row, i) => {
+              const index = first + i;
+              const selected = selectedSha === row.sha;
+              return (
+                <div
+                  key={row.sha}
+                  id={`commit-${row.sha}`}
+                  role="option"
+                  aria-selected={selected}
+                  aria-label={`${row.message}，${row.author}，${row.refs.map((r) => r.name).join("、")}`}
+                  onClick={() => choose(index)}
+                  style={{ top: index * ROW, height: ROW }}
+                  className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 border-b border-border pr-3 text-base ${
+                    selected ? "bg-accent-soft" : index === active ? "bg-subtle" : "hover:bg-subtle"
+                  }`}
+                >
+                  <RowGraph row={row} width={graphWidth} />
+                  {row.refs.map((ref) => (
+                    <span
+                      key={`${ref.kind}${ref.name}`}
+                      className={`shrink-0 rounded-control border px-1.5 font-mono text-caption ${
+                        ref.kind === "tag" ? "border-border bg-subtle text-secondary" : "border-border-strong text-primary"
+                      }`}
+                    >
+                      {ref.name}
+                    </span>
+                  ))}
+                  <span className="min-w-0 flex-1 truncate">{row.message}</span>
+                  <span className="hidden shrink-0 text-small text-secondary sm:inline">{row.author}</span>
+                  <span className="hidden w-20 shrink-0 text-right text-small text-muted sm:inline">{formatRelative(row.committedAt)}</span>
+                  <span className="w-16 shrink-0 text-right font-mono text-small text-secondary">{row.shortSha}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

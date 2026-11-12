@@ -6,6 +6,7 @@ import { button, errorText, input } from "../../components/app/styles";
 import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
+import { SettingsNav } from "./SettingsNav";
 
 type Effect = "allow" | "deny";
 
@@ -59,7 +60,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
 
   if (!canManageRoles && !canManageMembers) {
     return (
-      <Page>
+      <Page me={me}>
         <p className="text-base text-secondary">
           {t("error.forbidden", { permission: permissionLabel("system.roles.manage") })}
         </p>
@@ -68,7 +69,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
   }
   if (loadError) {
     return (
-      <Page>
+      <Page me={me}>
         <p role="alert" className={errorText}>
           {errorMessage(loadError)}
         </p>
@@ -77,7 +78,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
   }
   if (!members || (canManageRoles && !roles)) {
     return (
-      <Page>
+      <Page me={me}>
         <div aria-hidden className="flex flex-col gap-2">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="h-9 rounded-control bg-subtle" />
@@ -88,7 +89,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
   }
 
   return (
-    <Page>
+    <Page me={me}>
       {roles && <RolesSection data={roles} myLevel={me.level} onChanged={reload} />}
       <MembersSection
         me={me}
@@ -102,10 +103,10 @@ export function MembersRolesPage({ me }: { me: Me }) {
   );
 }
 
-function Page({ children }: { children: React.ReactNode }) {
+function Page({ children, me }: { children: React.ReactNode; me: Me }) {
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-4 py-6">
-      <h1 className="text-h1 font-medium">{t("settings.membersRoles")}</h1>
+    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-6">
+      <SettingsNav me={me} />
       {children}
     </main>
   );

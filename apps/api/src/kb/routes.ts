@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { attachments, kbSpaces } from "../db/schema-kb.js";
+import { systemSettings } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadProjectContext } from "../projects/access.js";
 import {
@@ -87,6 +88,20 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
   });
 
   app.get("/kb/settings", async (c) => c.json({ maxEditors: await maxEditors(db) }));
+
+  // KB-3：同時編輯上限可由設定調整，不需改程式。
+  app.put("/kb/settings", async (c) => {
+    if (!c.get("access").permissions.has("system.integrations.manage")) {
+      return c.json({ error: "forbidden", permissions: ["system.integrations.manage"] }, 403);
+    }
+    const input = await parseBody(c, z.object({ maxEditors: z.number().int().min(1).max(100) }));
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    await db
+      .insert(systemSettings)
+      .values({ key: "kb.max_editors", value: input.maxEditors })
+      .onConflictDoUpdate({ target: systemSettings.key, set: { value: input.maxEditors } });
+    return c.json({ ok: true });
+  });
 
   async function page(c: any) {
     const id = uuidParam.safeParse(c.req.param("pageId"));

@@ -1,0 +1,102 @@
+// 專案詳情（PRJ-1）：專案標題 + 分頁列 + 分頁內容。被隱藏的分頁不顯示，設定分頁固定顯示（design.md 第 7 節）。
+import { Lock } from "lucide-react";
+import { lazy, Suspense } from "react";
+import { Badge, Link, LoadError, Skeleton } from "../../components/app/ui";
+import { t } from "../../i18n";
+import type { Me } from "../../lib/auth-client";
+import { formatFullDate } from "../../lib/format";
+import { useApi } from "../../lib/use-api";
+import { ActivityList } from "../OverviewPage";
+import { RepoTab } from "./RepoTab";
+import { SettingsTab } from "./SettingsTab";
+import type { ProjectDetail, Tab } from "./types";
+import { WorkItemsPanel } from "./WorkItems";
+
+type DetailTab = Tab | "settings";
+
+const ProjectKb = lazy(() => import("./ProjectKb").then((m) => ({ default: m.ProjectKb })));
+
+function GeneralTab({ project }: { project: ProjectDetail }) {
+  const { state } = useApi<{ activity: Parameters<typeof ActivityList>[0]["items"] }>(`/projects/${project.id}/activity`);
+  return (
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <WorkItemsPanel project={project} tab="general" repos={[]} />
+      <aside className="flex flex-col gap-2">
+        <h2 className="text-h2 font-medium">{t("overview.activity")}</h2>
+        {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
+        {state.status === "ready" && state.data.activity.length > 0 && (
+          <div className="rounded-card border border-border bg-surface">
+            <ActivityList items={state.data.activity.slice(0, 15)} />
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string; tab: string | undefined }) {
+  const { state, reload } = useApi<ProjectDetail>(`/projects/${projectId}`);
+
+  if (state.status === "loading") {
+    return (
+      <main className="mx-auto w-full max-w-[1200px] px-4 py-6">
+        <Skeleton rows={8} />
+      </main>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <main className="mx-auto w-full max-w-[1200px] px-4 py-6">
+        <LoadError error={state.error} httpStatus={state.httpStatus} />
+      </main>
+    );
+  }
+
+  const project = state.data;
+  const tabs: DetailTab[] = [...project.tabs, "settings"];
+  const current: DetailTab = tabs.includes(tab as DetailTab) ? (tab as DetailTab) : (tabs[0] ?? "settings");
+
+  return (
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-6">
+      <header className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-h1 font-medium">{project.name}</h1>
+          {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="text-secondary" />}
+          <Badge>{t(`project.status.${project.status}`)}</Badge>
+          {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
+        </div>
+        {(project.startDate || project.dueDate || project.description) && (
+          <p className="text-small text-secondary">
+            {project.startDate && `${formatFullDate(project.startDate)} – `}
+            {project.dueDate && formatFullDate(project.dueDate)}
+            {project.description && <span className="ml-2">{project.description.split("\n")[0]}</span>}
+          </p>
+        )}
+      </header>
+      <nav aria-label={project.name} className="flex gap-1 no-scrollbar overflow-x-auto border-b border-border">
+        {tabs.map((tb) => (
+          <Link
+            key={tb}
+            href={`/projects/${project.id}/${tb}`}
+            aria-current={current === tb ? "page" : undefined}
+            className={`-mb-px inline-flex h-10 shrink-0 items-center border-b-2 px-3 text-base focus-visible:shadow-focus focus-visible:outline-none ${
+              current === tb ? "border-primary font-medium text-primary" : "border-transparent text-secondary hover:text-primary"
+            }`}
+          >
+            {t(`tab.${tb}`)}
+          </Link>
+        ))}
+      </nav>
+      {current === "general" && <GeneralTab project={project} />}
+      {current === "circuit" && <RepoTab project={project} category="circuit" onChanged={() => void reload()} />}
+      {current === "code" && <RepoTab project={project} category="code" onChanged={() => void reload()} />}
+      {current === "mechanical" && <p className="text-base text-secondary">{t("mechanical.placeholder")}</p>}
+      {current === "kb" && (
+        <Suspense fallback={<Skeleton rows={6} />}>
+          <ProjectKb project={project} me={me} />
+        </Suspense>
+      )}
+      {current === "settings" && <SettingsTab project={project} canDelete={me.permissions.includes("project.manage")} onSaved={reload} />}
+    </main>
+  );
+}

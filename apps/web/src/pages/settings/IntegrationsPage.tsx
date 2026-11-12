@@ -1,0 +1,181 @@
+// 系統設定：通知連線（Discord、Slack）、Google 整合、知識庫設定（SYS-1、NTF-3、CAL-2、KB-3）。
+import { useState } from "react";
+import { ConfirmDialog } from "../../components/app/ConfirmDialog";
+import { button, input, select } from "../../components/app/styles";
+import { Badge, ErrorText, Field, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
+import { permissionLabel, t } from "../../i18n";
+import { type ApiError, api } from "../../lib/api";
+import type { Me } from "../../lib/auth-client";
+import { useSearch } from "../../lib/router";
+import { useApi } from "../../lib/use-api";
+import { SettingsNav } from "./SettingsNav";
+
+interface Connection {
+  id: string;
+  provider: "discord" | "slack" | "google";
+  name: string;
+  status: "connected" | "error";
+  lastError: string | null;
+  calendar: { kind: string } | null;
+}
+
+export function IntegrationsPage({ me }: { me: Me }) {
+  const allowed = me.permissions.includes("system.integrations.manage");
+  const { state, reload } = useApi<{ connections: Connection[] }>(allowed ? "/integrations" : null);
+  const kb = useApi<{ maxEditors: number }>("/kb/settings");
+  const search = useSearch();
+  const [form, setForm] = useState({ provider: "discord", name: "", webhookUrl: "" });
+  const [error, setError] = useState<ApiError | null>(null);
+  const [tested, setTested] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Connection | null>(null);
+  const [maxEditors, setMaxEditors] = useState<string>("");
+
+  if (!allowed) {
+    return (
+      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6">
+        <SettingsNav me={me} />
+        <p className="text-base text-secondary">{t("error.forbidden", { permission: permissionLabel("system.integrations.manage") })}</p>
+      </main>
+    );
+  }
+
+  const google = state.status === "ready" ? state.data.connections.find((c) => c.provider === "google") : undefined;
+  const hooks = state.status === "ready" ? state.data.connections.filter((c) => c.provider !== "google") : [];
+
+  return (
+    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6">
+      <SettingsNav me={me} />
+      {state.status === "loading" && <Skeleton rows={6} />}
+      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "ready" && (
+        <>
+          <SectionCard title={t("integrations.webhooks")}>
+            <p className="text-small text-secondary">{t("integrations.webhooksHint")}</p>
+            {hooks.length > 0 && (
+              <ul className="flex flex-col">
+                {hooks.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
+                    <span className="w-16 text-small text-secondary">{c.provider === "discord" ? "Discord" : "Slack"}</span>
+                    <span className="text-base">{c.name}</span>
+                    <Badge tone={c.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${c.status}`)}</Badge>
+                    {c.lastError && <span className="text-small text-danger">{c.lastError}</span>}
+                    {tested === c.id && <span className="text-small text-secondary">{t("integrations.testOk")}</span>}
+                    <span className="flex-1" />
+                    <button
+                      type="button"
+                      className={button.ghost}
+                      onClick={async () => {
+                        setTested(null);
+                        const res = await api("POST", `/integrations/${c.id}/test`);
+                        if (res.ok) setTested(c.id);
+                        await reload();
+                      }}
+                    >
+                      {t("integrations.test")}
+                    </button>
+                    <button type="button" className={button.danger} onClick={() => setRemoving(c)}>
+                      {t("integrations.remove")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError(null);
+                const res = await api("POST", "/integrations/webhooks", form);
+                if (!res.ok) return setError(res.error);
+                setForm({ ...form, name: "", webhookUrl: "" });
+                await reload();
+              }}
+            >
+              <Field label={t("integrations.provider")} htmlFor="ig-provider">
+                <select id="ig-provider" className={select} value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })}>
+                  <option value="discord">Discord</option>
+                  <option value="slack">Slack</option>
+                </select>
+              </Field>
+              <Field label={t("integrations.channelName")} htmlFor="ig-name">
+                <input id="ig-name" className={`${input} w-40`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={100} />
+              </Field>
+              <div className="min-w-64 flex-1">
+                <Field label={t("integrations.webhookUrl")} htmlFor="ig-url">
+                  <input id="ig-url" type="url" className={`${input} font-mono`} value={form.webhookUrl} onChange={(e) => setForm({ ...form, webhookUrl: e.target.value })} required />
+                </Field>
+              </div>
+              <button type="submit" className={button.secondary}>
+                {t("integrations.add")}
+              </button>
+            </form>
+            <ErrorText error={error} />
+          </SectionCard>
+
+          <SectionCard title={t("integrations.google")}>
+            <p className="text-small text-secondary">{t("integrations.googleHint")}</p>
+            {search.get("google") === "error" && (
+              <p role="alert" className="text-small text-danger">
+                {t("integrations.googleError")}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {google && (
+                <>
+                  <span className="text-base">{google.name}</span>
+                  <Badge tone={google.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${google.status}`)}</Badge>
+                  {google.lastError && <span className="text-small text-danger">{google.lastError}</span>}
+                </>
+              )}
+              <a href="/api/integrations/google/connect" className={google ? button.secondary : button.primary}>
+                {google ? t("integrations.googleReconnect") : t("integrations.googleConnect")}
+              </a>
+            </div>
+          </SectionCard>
+
+          <SectionCard title={t("integrations.kb")}>
+            <form
+              className="flex items-end gap-2"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await api("PUT", "/kb/settings", { maxEditors: Number(maxEditors) });
+                if (!res.ok) return setError(res.error);
+                await kb.reload();
+                setMaxEditors("");
+              }}
+            >
+              <Field label={t("integrations.maxEditors")} htmlFor="kb-max">
+                <input
+                  id="kb-max"
+                  type="number"
+                  min={1}
+                  max={100}
+                  className={`${input} w-28 tabular-nums`}
+                  value={maxEditors || (kb.state.status === "ready" ? String(kb.state.data.maxEditors) : "")}
+                  onChange={(e) => setMaxEditors(e.target.value)}
+                />
+              </Field>
+              {maxEditors && (
+                <button type="submit" className={button.secondary}>
+                  {t("task.save")}
+                </button>
+              )}
+            </form>
+          </SectionCard>
+        </>
+      )}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        message={t("integrations.removeConfirm", { name: removing?.name ?? "" })}
+        confirmLabel={t("integrations.remove")}
+        onCancel={() => setRemoving(null)}
+        onConfirm={async () => {
+          const target = removing!;
+          setRemoving(null);
+          await api("DELETE", `/integrations/${target.id}`);
+          await reload();
+        }}
+      />
+    </main>
+  );
+}

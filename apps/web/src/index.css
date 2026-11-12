@@ -175,3 +175,115 @@ body {
     animation-duration: 0ms !important;
   }
 }
+
+/* 知識庫編輯區（design.md 4、8.5）：editor 字級 15/26，單行寬度上限 760px。 */
+.prose-kb {
+  font-size: 15px;
+  line-height: 26px;
+  color: var(--text-primary);
+}
+.prose-kb > * + * {
+  margin-top: 8px;
+}
+.prose-kb h1,
+.prose-kb h2,
+.prose-kb h3 {
+  font-weight: 500;
+  margin-top: 20px;
+}
+.prose-kb h1 {
+  font-size: 22px;
+  line-height: 30px;
+}
+.prose-kb h2 {
+  font-size: 18px;
+  line-height: 26px;
+}
+.prose-kb h3 {
+  font-size: 16px;
+  line-height: 24px;
+}
+.prose-kb ul {
+  list-style: disc;
+  padding-left: 24px;
+}
+.prose-kb ol {
+  list-style: decimal;
+  padding-left: 24px;
+}
+.prose-kb blockquote {
+  border-left: 2px solid var(--border-strong);
+  padding-left: 12px;
+  color: var(--text-secondary);
+}
+.prose-kb code {
+  font-family: var(--font-mono);
+  background: var(--bg-subtle);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+.prose-kb pre {
+  font-family: var(--font-mono);
+  background: var(--bg-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-x: auto;
+}
+.prose-kb pre code {
+  background: none;
+  padding: 0;
+}
+.prose-kb a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+.prose-kb img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.prose-kb img.ProseMirror-selectednode {
+  box-shadow: var(--focus-ring);
+}
+.prose-kb p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+/* 協作游標（KB-11）：顯示名稱，不只靠顏色。 */
+.collaboration-carets__caret {
+  position: relative;
+  margin-left: -1px;
+  margin-right: -1px;
+  border-left: 1px solid;
+  border-right: 1px solid;
+  word-break: normal;
+  pointer-events: none;
+}
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.4em;
+  left: -1px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: #fff;
+  padding: 0 4px;
+  border-radius: 4px 4px 4px 0;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* 水平捲動的分頁列不顯示捲軸（仍可用觸控板、滑鼠滾輪與鍵盤捲動）。 */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

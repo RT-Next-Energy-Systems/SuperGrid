@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
-import { Avatar } from "./components/app/Avatar";
-import { button } from "./components/app/styles";
-import { t } from "./i18n";
-import { authClient, fetchMe, type Me, type MeResult } from "./lib/auth-client";
-import { navigate, usePath } from "./lib/router";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Shell } from "./components/app/Shell";
+import { Skeleton } from "./components/app/ui";
+import { fetchMe, type MeResult } from "./lib/auth-client";
+import { match, navigate, usePath } from "./lib/router";
 import { LoginPage } from "./pages/LoginPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
+import { AccountPage } from "./pages/settings/AccountPage";
+import { IntegrationsPage } from "./pages/settings/IntegrationsPage";
 import { MembersRolesPage } from "./pages/settings/MembersRolesPage";
 
-// 應用外框（側邊欄）在後續頁面實作時依 design.md 第 6 節加入。
+// 重元件延遲載入（design.md 第 12 節）：專案詳情含 Git 樹狀圖、KiCanvas、編輯器；知識庫含 Tiptap。
+const ProjectPage = lazy(() => import("./pages/project/ProjectPage").then((m) => ({ default: m.ProjectPage })));
+const KbPage = lazy(() => import("./pages/kb/KbPage").then((m) => ({ default: m.KbPage })));
+
 export function App() {
   const [result, setResult] = useState<MeResult | null>(null);
   const path = usePath();
@@ -31,57 +37,30 @@ export function App() {
   }
 
   const { me } = result;
-  return (
-    <div className="min-h-dvh bg-page text-primary">
-      <TopBar me={me} path={path} onSignedOut={() => setResult({ status: "signed-out" })} />
-      {path === "/settings/members" ? <MembersRolesPage me={me} /> : null}
-    </div>
-  );
-}
+  let page: React.ReactNode = null;
+  let params: Record<string, string> | null;
 
-function canOpenSettings(me: Me) {
-  return me.permissions.includes("system.roles.manage") || me.permissions.includes("system.members.manage");
-}
+  if (path === "/") page = <OverviewPage />;
+  else if (path === "/projects") page = <ProjectsPage me={me} />;
+  else if ((params = match("/projects/:id/:tab?", path))) page = <ProjectPage key={params.id} me={me} projectId={params.id!} tab={params.tab} />;
+  else if (path === "/kb") page = <KbPage me={me} pageId={null} />;
+  else if ((params = match("/kb/:pageId", path))) page = <KbPage me={me} pageId={params.pageId!} />;
+  else if (path === "/settings/members") page = <MembersRolesPage me={me} />;
+  else if (path === "/settings/integrations") page = <IntegrationsPage me={me} />;
+  else if (path === "/settings/account") page = <AccountPage me={me} />;
+  else page = <OverviewPage />;
 
-function TopBar({ me, path, onSignedOut }: { me: Me; path: string; onSignedOut: () => void }) {
-  const links = [
-    { href: "/", label: t("nav.home") },
-    ...(canOpenSettings(me) ? [{ href: "/settings/members", label: t("nav.settings") }] : []),
-  ];
   return (
-    <header className="flex h-12 items-center gap-4 border-b border-border bg-surface px-4">
-      <span className="text-lead font-medium">{t("app.name")}</span>
-      <nav className="flex flex-1 items-center gap-1">
-        {links.map((link) => (
-          <a
-            key={link.href}
-            href={link.href}
-            aria-current={path === link.href ? "page" : undefined}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              navigate(link.href);
-            }}
-            className={`${button.ghost} aria-[current=page]:font-medium aria-[current=page]:text-primary`}
-          >
-            {link.label}
-          </a>
-        ))}
-      </nav>
-      <div className="flex items-center gap-2">
-        <Avatar name={me.name} src={me.avatarUrl} />
-        <span className="hidden text-base text-secondary sm:inline">{me.name}</span>
-        <button
-          type="button"
-          onClick={async () => {
-            await authClient.signOut();
-            onSignedOut();
-          }}
-          className={button.ghost}
-        >
-          {t("account.signOut")}
-        </button>
-      </div>
-    </header>
+    <Shell me={me} path={path} onSignedOut={() => setResult({ status: "signed-out" })}>
+      <Suspense
+        fallback={
+          <div className="mx-auto w-full max-w-[1200px] px-4 py-6">
+            <Skeleton rows={8} />
+          </div>
+        }
+      >
+        {page}
+      </Suspense>
+    </Shell>
   );
 }

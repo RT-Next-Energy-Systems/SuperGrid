@@ -252,6 +252,11 @@ export function githubAccountRoutes(db: Db, config: Config | undefined) {
     return c.redirect("/settings/account?github=linked");
   });
 
+  app.get("/me/github", async (c) => {
+    const [row] = await db.select({ login: users.githubLogin }).from(users).where(eq(users.id, c.get("user").id));
+    return c.json({ githubLogin: row?.login ?? null, githubAvailable: configured() });
+  });
+
   app.delete("/me/github", async (c) => {
     await db.update(users).set({ githubUserId: null, githubLogin: null }).where(eq(users.id, c.get("user").id));
     return c.json({ ok: true });

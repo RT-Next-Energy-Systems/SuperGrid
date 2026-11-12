@@ -1,0 +1,122 @@
+// 指令面板（Ctrl/Cmd+K，design.md 第 7 節）：跳轉專案、知識庫頁面與我的任務。
+import { BookOpen, FileText, FolderKanban, ListTodo } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { t } from "../../i18n";
+import { api } from "../../lib/api";
+import { navigate } from "../../lib/router";
+
+interface Item {
+  id: string;
+  label: string;
+  hint?: string;
+  href: string;
+  icon: typeof FileText;
+}
+
+export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState("");
+  const [projects, setProjects] = useState<Item[]>([]);
+  const [tasks, setTasks] = useState<Item[]>([]);
+  const [pages, setPages] = useState<Item[]>([]);
+  const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      d.showModal();
+      setQuery("");
+      setActive(0);
+      void api<{ projects: { id: string; name: string }[] }>("GET", "/projects").then((r) => {
+        if (r.ok) setProjects(r.data.projects.map((p) => ({ id: `p${p.id}`, label: p.name, href: `/projects/${p.id}`, icon: FolderKanban })));
+      });
+      void api<{ myTasks: { id: string; title: string; projectId: string; projectName: string; tab: string }[] }>("GET", "/overview").then((r) => {
+        if (r.ok)
+          setTasks(
+            r.data.myTasks.map((w) => ({ id: `t${w.id}`, label: w.title, hint: w.projectName, href: `/projects/${w.projectId}/${w.tab}?item=${w.id}`, icon: ListTodo })),
+          );
+      });
+    }
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = setTimeout(() => {
+      void api<{ pages: { id: string; title: string; spaceName: string | null }[] }>("GET", `/kb/search?q=${encodeURIComponent(query)}`).then((r) => {
+        if (r.ok)
+          setPages(
+            r.data.pages.slice(0, 8).map((p) => ({ id: `k${p.id}`, label: p.title || t("kb.untitled"), hint: p.spaceName ?? t("kb.team"), href: `/kb/${p.id}`, icon: BookOpen })),
+          );
+      });
+    }, 150);
+    return () => clearTimeout(id);
+  }, [query, open]);
+
+  const items = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filter = (list: Item[]) => (q ? list.filter((i) => i.label.toLowerCase().includes(q)) : list);
+    return [...filter(projects).slice(0, 6), ...filter(tasks).slice(0, 6), ...pages];
+  }, [projects, tasks, pages, query]);
+
+  function go(item: Item | undefined) {
+    if (!item) return;
+    onClose();
+    navigate(item.href);
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      aria-label={t("nav.search")}
+      className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-popover border border-border bg-surface p-0 text-primary shadow-[0_8px_24px_rgba(20,33,61,.12)] backdrop:bg-black/30"
+    >
+      <input
+        autoFocus
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActive(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((a) => Math.min(a + 1, items.length - 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((a) => Math.max(a - 1, 0));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            go(items[active]);
+          }
+        }}
+        placeholder={t("nav.searchPlaceholder")}
+        aria-label={t("nav.search")}
+        role="combobox"
+        aria-expanded
+        aria-controls="palette-list"
+        aria-activedescendant={items[active] ? `palette-${items[active]!.id}` : undefined}
+        className="h-12 w-full border-b border-border bg-transparent px-4 text-base outline-none"
+      />
+      <ul id="palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto py-1">
+        {items.map((item, i) => (
+          <li
+            key={item.id}
+            id={`palette-${item.id}`}
+            role="option"
+            aria-selected={i === active}
+            onMouseEnter={() => setActive(i)}
+            onClick={() => go(item)}
+            className={`flex h-9 cursor-pointer items-center gap-3 px-4 text-base ${i === active ? "bg-subtle" : ""}`}
+          >
+            <item.icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-secondary" />
+            <span className="truncate">{item.label}</span>
+            {item.hint && <span className="ml-auto shrink-0 text-small text-secondary">{item.hint}</span>}
+          </li>
+        ))}
+      </ul>
+    </dialog>
+  );
+}

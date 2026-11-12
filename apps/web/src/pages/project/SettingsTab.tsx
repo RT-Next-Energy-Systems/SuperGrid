@@ -1,0 +1,418 @@
+// 專案設定（PRJ-2 至 PRJ-4、PRJ-7、PRJ-8、AUTH-3 至 AUTH-5、NTF-2、CAL-3）。
+// 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
+import { useEffect, useMemo, useState } from "react";
+import { Avatar } from "../../components/app/Avatar";
+import { ConfirmDialog } from "../../components/app/ConfirmDialog";
+import { button, input, select, textarea } from "../../components/app/styles";
+import { ErrorText, Field, SectionCard } from "../../components/app/ui";
+import { t, tx } from "../../i18n";
+import { type ApiError, api } from "../../lib/api";
+import { navigate } from "../../lib/router";
+import { useApi } from "../../lib/use-api";
+import type { GroupKind, Member, ProjectDetail, Tab } from "./types";
+
+const TABS: Tab[] = ["general", "circuit", "code", "mechanical", "kb"];
+const GROUPS: GroupKind[] = ["circuit", "code", "mechanical"];
+
+function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: () => Promise<void> }) {
+  const initial = useMemo(
+    () => ({
+      name: project.name,
+      description: project.description,
+      ownerId: project.ownerId,
+      startDate: project.startDate ?? "",
+      dueDate: project.dueDate ?? "",
+      status: project.status,
+      visibility: project.visibility,
+      calendarPushEnabled: project.calendarPushEnabled,
+      tabs: project.tabSettings,
+    }),
+    [project],
+  );
+  const [form, setForm] = useState(initial);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setForm(initial), [initial]);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    const res = await api("PATCH", `/projects/${project.id}`, {
+      ...form,
+      startDate: form.startDate || null,
+      dueDate: form.dueDate || null,
+    });
+    setSaving(false);
+    if (!res.ok) return setError(res.error);
+    await onSaved();
+  }
+
+  return (
+    <>
+      <SectionCard title={t("settings.basic")}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t("project.name")} htmlFor="ps-name">
+            <input id="ps-name" className={input} value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={100} />
+          </Field>
+          <Field label={t("project.owner")} htmlFor="ps-owner">
+            <select id="ps-owner" className={`${select} w-full`} value={form.ownerId} onChange={(e) => set("ownerId", e.target.value)}>
+              {project.members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label={t("project.description")} htmlFor="ps-desc">
+              <textarea id="ps-desc" className={textarea} value={form.description} onChange={(e) => set("description", e.target.value)} />
+            </Field>
+          </div>
+          <Field label={t("project.startDate")} htmlFor="ps-start">
+            <input id="ps-start" type="date" className={input} value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
+          </Field>
+          <Field label={t("project.dueDate")} htmlFor="ps-due">
+            <input id="ps-due" type="date" className={input} value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
+          </Field>
+          <Field label={t("project.status")} htmlFor="ps-status">
+            <select id="ps-status" className={`${select} w-full`} value={form.status} onChange={(e) => set("status", e.target.value as typeof form.status)}>
+              {(["planning", "active", "paused", "done"] as const).map((s) => (
+                <option key={s} value={s}>
+                  {t(`project.status.${s}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("project.visibility")} htmlFor="ps-vis">
+            <select id="ps-vis" className={`${select} w-full`} value={form.visibility} onChange={(e) => set("visibility", e.target.value as typeof form.visibility)}>
+              <option value="internal">{t("project.visibility.internal")}</option>
+              <option value="private">{t("project.visibility.private")}</option>
+            </select>
+          </Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard title={t("settings.tabs")}>
+        <p className="text-small text-secondary">{t("settings.tabsHint")}</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
+          {TABS.map((tab) => (
+            <label key={tab} className="flex h-8 items-center gap-2 text-base">
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--accent)]"
+                checked={form.tabs[tab]}
+                onChange={(e) => set("tabs", { ...form.tabs, [tab]: e.target.checked })}
+              />
+              {t(`tab.${tab}`)}
+            </label>
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard title={t("settings.calendar")}>
+        <label className="flex h-8 items-center gap-2 text-base">
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--accent)]"
+            checked={form.calendarPushEnabled}
+            onChange={(e) => set("calendarPushEnabled", e.target.checked)}
+          />
+          {t("settings.calendarPush")}
+        </label>
+      </SectionCard>
+
+      {dirty && (
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-border bg-surface px-4 py-3">
+          <ErrorText error={error} />
+          <span className="flex-1" />
+          <button type="button" className={button.ghost} onClick={() => setForm(initial)}>
+            {t("role.cancel")}
+          </button>
+          <button type="button" className={button.primary} disabled={saving} onClick={() => void save()}>
+            {t("task.save")}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved: () => Promise<void> }) {
+  const { state } = useApi<{ users: Member[] }>("/users");
+  const [error, setError] = useState<ApiError | null>(null);
+  const [filter, setFilter] = useState("");
+  const memberIds = new Set(project.members.map((m) => m.id));
+  const users = state.status === "ready" ? state.data.users : [];
+  const groupOf = (kind: GroupKind) => new Set(project.groups.find((g) => g.kind === kind)?.memberIds ?? []);
+
+  async function toggleMember(userId: string, on: boolean) {
+    setError(null);
+    const next = on ? [...memberIds, userId] : [...memberIds].filter((id) => id !== userId);
+    const res = await api("PUT", `/projects/${project.id}/members`, { userIds: next });
+    if (!res.ok) return setError(res.error);
+    await onSaved();
+  }
+
+  async function toggleGroup(kind: GroupKind, userId: string, on: boolean) {
+    setError(null);
+    const current = groupOf(kind);
+    const next = on ? [...current, userId] : [...current].filter((id) => id !== userId);
+    const res = await api("PUT", `/projects/${project.id}/groups/${kind}`, { userIds: next });
+    if (!res.ok) return setError(res.error);
+    await onSaved();
+  }
+
+  const shown = users.filter((u) => !filter || `${u.name} ${u.email}`.toLowerCase().includes(filter.toLowerCase()));
+  const canEdit = project.access.canManageMembers;
+
+  return (
+    <SectionCard title={t("settings.membersGroups")}>
+      <input aria-label={t("nav.search")} placeholder={t("nav.search")} className={`${input} max-w-xs`} value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <ErrorText error={error} />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-base">
+          <thead>
+            <tr className="border-b border-border text-left text-small text-secondary">
+              <th className="py-2 font-normal">{t("settings.projectMembers")}</th>
+              {GROUPS.map((g) => (
+                <th key={g} className="w-24 py-2 text-center font-normal">
+                  {t(`group.${g}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((u) => {
+              const isMember = memberIds.has(u.id);
+              const isOwner = u.id === project.ownerId;
+              return (
+                <tr key={u.id} className="border-b border-border last:border-b-0">
+                  <td className="py-1.5">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[var(--accent)]"
+                        checked={isMember}
+                        disabled={!canEdit || isOwner}
+                        onChange={(e) => void toggleMember(u.id, e.target.checked)}
+                      />
+                      <Avatar name={u.name} src={u.avatarUrl} />
+                      <span className="truncate">{u.name}</span>
+                      {isOwner && <span className="text-small text-secondary">{t("project.owner")}</span>}
+                    </label>
+                  </td>
+                  {GROUPS.map((g) => (
+                    <td key={g} className="text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`${u.name} ${t(`group.${g}`)}`}
+                        className="size-4 accent-[var(--accent)]"
+                        checked={groupOf(g).has(u.id)}
+                        disabled={!canEdit || !isMember}
+                        onChange={(e) => void toggleGroup(g, u.id, e.target.checked)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </SectionCard>
+  );
+}
+
+function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: () => Promise<void> }) {
+  const [form, setForm] = useState({ category: "circuit", owner: "", name: "", displayName: "" });
+  const [error, setError] = useState<ApiError | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+
+  return (
+    <SectionCard title={t("settings.repos")}>
+      <ul id="repos" className="flex flex-col">
+        {project.repos.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
+            <span className="w-12 text-small text-secondary">{t(`tab.${r.category}`)}</span>
+            <span className="font-mono text-base">
+              {r.owner}/{r.name}
+            </span>
+            <input
+              aria-label={t("settings.repoDisplayName")}
+              placeholder={t("settings.repoDisplayNameHint")}
+              className={`${input} max-w-48`}
+              value={names[r.id] ?? r.customDisplayName ?? ""}
+              onChange={(e) => setNames((n) => ({ ...n, [r.id]: e.target.value }))}
+              onBlur={async () => {
+                const value = names[r.id];
+                if (value === undefined || value === (r.customDisplayName ?? "")) return;
+                const res = await api("PATCH", `/projects/${project.id}/repos/${r.id}`, { displayName: value || null });
+                if (!res.ok) return setError(res.error);
+                await onSaved();
+              }}
+            />
+            <button type="button" className={`${button.danger} ml-auto`} onClick={() => setRemoving({ id: r.id, name: `${r.owner}/${r.name}` })}>
+              {t("settings.removeRepo")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError(null);
+          const res = await api("POST", `/projects/${project.id}/repos`, { ...form, displayName: form.displayName || null });
+          if (!res.ok) return setError(res.error);
+          setForm({ ...form, owner: "", name: "", displayName: "" });
+          await onSaved();
+        }}
+      >
+        <Field label={t("settings.repoCategory")} htmlFor="r-cat">
+          <select id="r-cat" className={select} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+            <option value="circuit">{t("tab.circuit")}</option>
+            <option value="code">{t("tab.code")}</option>
+          </select>
+        </Field>
+        <Field label={t("settings.repoOwner")} htmlFor="r-owner">
+          <input id="r-owner" className={`${input} w-40 font-mono`} value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} required />
+        </Field>
+        <Field label={t("settings.repoName")} htmlFor="r-name">
+          <input id="r-name" className={`${input} w-48 font-mono`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        </Field>
+        <button type="submit" className={button.secondary}>
+          {t("settings.addRepo")}
+        </button>
+      </form>
+      <ErrorText error={error} />
+      <ConfirmDialog
+        open={Boolean(removing)}
+        message={t("settings.removeRepoConfirm", { name: removing?.name ?? "" })}
+        confirmLabel={t("settings.removeRepo")}
+        onCancel={() => setRemoving(null)}
+        onConfirm={async () => {
+          const target = removing!;
+          setRemoving(null);
+          const res = await api("DELETE", `/projects/${project.id}/repos/${target.id}`);
+          if (!res.ok) return setError(res.error);
+          await onSaved();
+        }}
+      />
+    </SectionCard>
+  );
+}
+
+function NotificationSettings({ project }: { project: ProjectDetail }) {
+  const channels = useApi<{ channels: { id: string; name: string; provider: string; status: string }[]; events: string[] }>("/notification-channels");
+  const rules = useApi<{ rules: { eventType: string; channelId: string }[] }>(`/projects/${project.id}/notification-rules`);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  if (channels.state.status !== "ready" || rules.state.status !== "ready") return null;
+  const { channels: list, events } = channels.state.data;
+  const current = rules.state.data.rules;
+  const has = (e: string, c: string) => current.some((r) => r.eventType === e && r.channelId === c);
+
+  async function toggle(eventType: string, channelId: string, on: boolean) {
+    setError(null);
+    const next = on ? [...current, { eventType, channelId }] : current.filter((r) => !(r.eventType === eventType && r.channelId === channelId));
+    const res = await api("PUT", `/projects/${project.id}/notification-rules`, { rules: next });
+    if (!res.ok) return setError(res.error);
+    await rules.reload();
+  }
+
+  return (
+    <SectionCard title={t("settings.notifications")}>
+      <p className="text-small text-secondary">{t("settings.notificationsHint")}</p>
+      {list.length === 0 ? null : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] text-base">
+            <thead>
+              <tr className="border-b border-border text-left text-small text-secondary">
+                <th className="py-2 font-normal" />
+                {list.map((c) => (
+                  <th key={c.id} className="px-2 py-2 text-center font-normal">
+                    {c.name}
+                    <span className="block text-caption text-muted">{c.provider === "discord" ? "Discord" : "Slack"}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((e) => (
+                <tr key={e} className="border-b border-border last:border-b-0">
+                  <td className="py-1.5">{tx(`event.${e}`, e)}</td>
+                  {list.map((c) => (
+                    <td key={c.id} className="text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`${tx(`event.${e}`, e)} → ${c.name}`}
+                        className="size-4 accent-[var(--accent)]"
+                        checked={has(e, c.id)}
+                        onChange={(ev) => void toggle(e, c.id, ev.target.checked)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ErrorText error={error} />
+    </SectionCard>
+  );
+}
+
+export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectDetail; canDelete: boolean; onSaved: () => Promise<void> }) {
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  if (!project.access.canManage && !project.access.canManageMembers) {
+    return <p className="text-base text-secondary">{t("settings.noPermission")}</p>;
+  }
+
+  return (
+    <div className="flex max-w-[960px] flex-col gap-4">
+      {project.access.canManage && <BasicSettings project={project} onSaved={onSaved} />}
+      <MembersSettings project={project} onSaved={onSaved} />
+      {project.access.canManage && <RepoSettings project={project} onSaved={onSaved} />}
+      {project.access.canManage && <NotificationSettings project={project} />}
+      {project.access.canManage && (
+        <section className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={button.secondary}
+            onClick={async () => {
+              const res = await api("PATCH", `/projects/${project.id}`, { archived: !project.archivedAt });
+              if (!res.ok) return setError(res.error);
+              await onSaved();
+            }}
+          >
+            {project.archivedAt ? t("settings.unarchive") : t("settings.archive")}
+          </button>
+          {canDelete && (
+            <button type="button" className={button.danger} onClick={() => setConfirm(true)}>
+              {t("settings.deleteProject")}
+            </button>
+          )}
+          <ErrorText error={error} />
+        </section>
+      )}
+      <ConfirmDialog
+        open={confirm}
+        message={t("settings.deleteProjectConfirm", { name: project.name })}
+        confirmLabel={t("settings.deleteProject")}
+        onCancel={() => setConfirm(false)}
+        onConfirm={async () => {
+          setConfirm(false);
+          const res = await api("DELETE", `/projects/${project.id}`);
+          if (!res.ok) return setError(res.error);
+          navigate("/projects");
+        }}
+      />
+    </div>
+  );
+}

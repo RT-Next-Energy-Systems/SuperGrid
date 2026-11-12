@@ -9,6 +9,12 @@ export const button = {
   danger: `${base} border border-border bg-surface text-danger hover:bg-danger-soft`,
 };
 
+export const select =
+  "h-8 rounded-control border border-border bg-surface px-2 text-base text-primary focus-visible:shadow-focus focus-visible:outline-none";
+
+export const textarea =
+  "min-h-24 w-full rounded-control border border-border bg-surface px-2 py-1.5 text-base text-primary focus-visible:shadow-focus focus-visible:outline-none";
+
 export const input =
   "h-8 w-full rounded-control border border-border bg-surface px-2 text-base text-primary focus-visible:shadow-focus focus-visible:outline-none";
 
