@@ -24,7 +24,7 @@ ADR 0009 決定後端全新建立，但沒有指定技術。ADR 0001 要求 API 
 | 測試 | Vitest | MIT | 已使用 |
 | 前端建置 | Vite、React、Tailwind CSS | MIT | 已使用 |
 | 登入 | better-auth 1.7（Google）、`@better-auth/drizzle-adapter` | MIT、MIT | 已使用（AUTH-1，2026/11/12） |
-| 佇列 | pg-boss | MIT | 未安裝，實作事件表時確認 |
+| 佇列 | 自建事件分發器（ADR 0013），不使用 pg-boss | — | 已使用 |
 
 授權取自 npm 套件資料（2026/11/12），依 ADR 0005 記錄。
 

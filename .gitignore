@@ -8,3 +8,5 @@ coverage/
 .DS_Store
 # 本機資料（附件、KiCad 快取、資料庫）
 data/
+apps/api/data-test/
+apps/api/data/

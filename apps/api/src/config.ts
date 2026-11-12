@@ -22,6 +22,24 @@ const schema = z.object({
   AUTH_ALLOWED_EMAIL_DOMAINS: csv,
   // 沒有任何管理員時，這些 Email 的成員自動成為管理員（第一位管理員、復原用）。
   INITIAL_ADMIN_EMAILS: csv,
+  // 日期計算（到期提醒、日曆）使用的時區。
+  APP_TIMEZONE: z.string().default("Asia/Taipei"),
+  // 附件、KiCad 快取等本機資料的根目錄。
+  DATA_DIR: z.string().default("./data"),
+  // GitHub App（ADR 0002）。未設定時 GitHub 功能停用，其餘功能照常。
+  GITHUB_APP_ID: z.string().optional(),
+  // PEM；.env 中可用字面的 \n 表示換行。
+  GITHUB_APP_PRIVATE_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v?.replace(/\\n/g, "\n")),
+  GITHUB_WEBHOOK_SECRET: z.string().optional(),
+  // 成員自行連結 GitHub 帳號（OAuth）用。
+  GITHUB_APP_CLIENT_ID: z.string().optional(),
+  GITHUB_APP_CLIENT_SECRET: z.string().optional(),
+  GITHUB_APP_SLUG: z.string().optional(),
+  // KiCad 檔案快取上限（MB）。
+  KICAD_CACHE_MAX_MB: z.coerce.number().int().positive().default(500),
 });
 
 export type Config = z.infer<typeof schema>;

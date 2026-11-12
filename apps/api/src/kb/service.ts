@@ -1,0 +1,332 @@
+// 知識庫（KB-1 至 KB-13、ADR 0003）：空間、頁面樹、權限、搜尋、反向連結、版本、附件。
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import * as Y from "yjs";
+import type { Db } from "../db/client.js";
+import { attachments, kbPageLinks, kbPages, kbPageVersions, kbSpaces } from "../db/schema-kb.js";
+import { projects, systemSettings, users } from "../db/schema.js";
+import { emit } from "../events/emit.js";
+import { visibleProjectIds } from "../overview/routes.js";
+import type { Access } from "../permissions/rules.js";
+import { loadProjectContext } from "../projects/access.js";
+
+export interface KbActor {
+  id: string;
+  access: Access;
+}
+
+export interface SpaceAccess {
+  canView: boolean;
+  canEdit: boolean;
+}
+
+export type SpaceRow = typeof kbSpaces.$inferSelect;
+export type PageRow = typeof kbPages.$inferSelect;
+
+export const VERSION_IDLE_MS = 10 * 60_000;
+export const VERSIONS_KEPT = 50;
+export const DEFAULT_MAX_EDITORS = 10;
+
+export async function ensureTeamSpace(db: Db) {
+  await db.insert(kbSpaces).values({ kind: "team" }).onConflictDoNothing();
+  const [space] = await db.select().from(kbSpaces).where(eq(kbSpaces.kind, "team"));
+  return space!;
+}
+
+export async function ensureProjectSpace(db: Db, projectId: string) {
+  await db.insert(kbSpaces).values({ kind: "project", projectId }).onConflictDoNothing();
+  const [space] = await db.select().from(kbSpaces).where(eq(kbSpaces.projectId, projectId));
+  return space!;
+}
+
+/** 團隊空間全員可編輯；專案空間繼承專案權限（KB-5）。 */
+export async function spaceAccess(db: Db, space: SpaceRow, actor: KbActor): Promise<SpaceAccess> {
+  if (space.kind === "team") return { canView: true, canEdit: true };
+  const ctx = await loadProjectContext(db, space.projectId!, actor.id, actor.access);
+  if (!ctx || !ctx.canView) return { canView: false, canEdit: false };
+  return { canView: true, canEdit: ctx.editableTabs.has("kb") };
+}
+
+export async function pageWithAccess(db: Db, pageId: string, actor: KbActor) {
+  const [row] = await db
+    .select({ page: kbPages, space: kbSpaces })
+    .from(kbPages)
+    .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
+    .where(and(eq(kbPages.id, pageId), isNull(kbPages.deletedAt)));
+  if (!row) return null;
+  return { ...row, access: await spaceAccess(db, row.space, actor) };
+}
+
+export async function listSpaces(db: Db, actor: KbActor) {
+  const team = await ensureTeamSpace(db);
+  const visible = await visibleProjectIds(db, actor.id, actor.access);
+  const spaces = visible.length
+    ? await db.select().from(kbSpaces).where(inArray(kbSpaces.projectId, visible.map((p) => p.id)))
+    : [];
+  const names = new Map(visible.map((p) => [p.id, p.name]));
+  return [
+    { id: team.id, kind: "team" as const, projectId: null, name: null },
+    ...spaces.map((s) => ({ id: s.id, kind: "project" as const, projectId: s.projectId, name: names.get(s.projectId!) ?? null })),
+  ];
+}
+
+export async function listPages(db: Db, spaceId: string) {
+  return db
+    .select({ id: kbPages.id, title: kbPages.title, parentId: kbPages.parentId, position: kbPages.position, updatedAt: kbPages.updatedAt })
+    .from(kbPages)
+    .where(and(eq(kbPages.spaceId, spaceId), isNull(kbPages.deletedAt)))
+    .orderBy(asc(kbPages.position), asc(kbPages.createdAt));
+}
+
+export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null }) {
+  if (input.parentId) {
+    const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), isNull(kbPages.deletedAt)));
+    if (!parent) return null;
+  }
+  const [{ next }] = (await db
+    .select({ next: sql<number>`coalesce(max(${kbPages.position}), -1) + 1` })
+    .from(kbPages)
+    .where(and(eq(kbPages.spaceId, space.id), input.parentId ? eq(kbPages.parentId, input.parentId) : isNull(kbPages.parentId)))) as [
+    { next: number },
+  ];
+  const [page] = await db
+    .insert(kbPages)
+    .values({ spaceId: space.id, parentId: input.parentId, title: input.title, position: Number(next), createdBy: actor.id })
+    .returning();
+  await emit(db, {
+    type: "kb.page_created",
+    projectId: space.projectId,
+    actorId: actor.id,
+    subjectType: "kb_page",
+    subjectId: page!.id,
+    payload: { title: input.title },
+  });
+  return page!;
+}
+
+/** 移動或改名（KB-7：連結以 id 記錄，不受影響）。不允許移到自己的子頁面底下。 */
+export async function updatePage(db: Db, page: PageRow, input: { title?: string; parentId?: string | null; position?: number }) {
+  if (input.parentId !== undefined && input.parentId !== null) {
+    if (input.parentId === page.id) return false;
+    let cursor: string | null = input.parentId;
+    while (cursor) {
+      const [p]: { id: string; parentId: string | null; spaceId: string }[] = await db
+        .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId })
+        .from(kbPages)
+        .where(eq(kbPages.id, cursor));
+      if (!p || p.spaceId !== page.spaceId) return false;
+      if (p.id === page.id) return false;
+      cursor = p.parentId;
+    }
+  }
+  const set: Partial<typeof kbPages.$inferInsert> = {};
+  if (input.title !== undefined) set.title = input.title;
+  if (input.parentId !== undefined) set.parentId = input.parentId;
+  if (input.position !== undefined) set.position = input.position;
+  if (Object.keys(set).length > 0) await db.update(kbPages).set(set).where(eq(kbPages.id, page.id));
+  return true;
+}
+
+/** 刪除頁面與所有子頁面（軟刪除）。 */
+export async function deletePage(db: Db, pageId: string) {
+  await db.execute(sql`
+    with recursive tree as (
+      select id from kb_pages where id = ${pageId}
+      union all
+      select p.id from kb_pages p join tree t on p.parent_id = t.id
+    )
+    update kb_pages set deleted_at = now() where id in (select id from tree)
+  `);
+}
+
+export async function backlinks(db: Db, pageId: string, actor: KbActor) {
+  const rows = await db
+    .select({ id: kbPages.id, title: kbPages.title, space: kbSpaces })
+    .from(kbPageLinks)
+    .innerJoin(kbPages, eq(kbPages.id, kbPageLinks.sourcePageId))
+    .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
+    .where(and(eq(kbPageLinks.targetPageId, pageId), isNull(kbPages.deletedAt)));
+  const out = [];
+  for (const row of rows) {
+    // KB-9：無權限的頁面不洩漏標題。
+    const access = await spaceAccess(db, row.space, actor);
+    out.push(access.canView ? { id: row.id, title: row.title, forbidden: false } : { id: row.id, title: null, forbidden: true });
+  }
+  return out;
+}
+
+/** 解析頁面引用（KB-6、KB-9）：有權限回傳標題，否則只回傳「無權限」。 */
+export async function resolvePages(db: Db, ids: string[], actor: KbActor) {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select({ page: kbPages, space: kbSpaces })
+    .from(kbPages)
+    .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
+    .where(inArray(kbPages.id, ids));
+  const cache = new Map<string, SpaceAccess>();
+  const result = [];
+  for (const id of ids) {
+    const row = rows.find((r) => r.page.id === id);
+    if (!row || row.page.deletedAt) {
+      result.push({ id, status: "missing" as const });
+      continue;
+    }
+    let access = cache.get(row.space.id);
+    if (!access) {
+      access = await spaceAccess(db, row.space, actor);
+      cache.set(row.space.id, access);
+    }
+    result.push(access.canView ? { id, status: "ok" as const, title: row.page.title, spaceId: row.space.id } : { id, status: "forbidden" as const });
+  }
+  return result;
+}
+
+/** 全文檢索與 @ / [[ 選單（KB-6），只搜尋看得到的空間。 */
+export async function searchPages(db: Db, actor: KbActor, query: string, limit = 20) {
+  const spaces = await listSpaces(db, actor);
+  const spaceIds = spaces.map((s) => s.id);
+  const q = query.trim();
+  const rows = await db
+    .select({ id: kbPages.id, title: kbPages.title, spaceId: kbPages.spaceId, snippet: sql<string>`left(${kbPages.textContent}, 160)` })
+    .from(kbPages)
+    .where(
+      and(
+        inArray(kbPages.spaceId, spaceIds),
+        isNull(kbPages.deletedAt),
+        q
+          ? sql`(${kbPages.title} ilike ${`%${q}%`} or ${kbPages.searchVector} @@ plainto_tsquery('simple', ${q}) or ${kbPages.textContent} ilike ${`%${q}%`})`
+          : sql`true`,
+      ),
+    )
+    .orderBy(desc(kbPages.updatedAt))
+    .limit(limit);
+  const names = new Map(spaces.map((s) => [s.id, s.kind === "team" ? null : s.name]));
+  return rows.map((r) => ({ ...r, spaceName: names.get(r.spaceId) ?? null }));
+}
+
+// ---------- 協作狀態：純文字副本、連結、版本 ----------
+
+/** 從 Tiptap 的 Yjs 文件取出純文字（KB 全文檢索）與頁面引用（KB-8）。 */
+const BLOCKS = new Set(["paragraph", "heading", "listItem", "blockquote", "codeBlock", "tableCell"]);
+const UUID = /^[0-9a-f-]{36}$/i;
+
+export function extractFromDoc(doc: Y.Doc) {
+  const links = new Set<string>();
+  const parts: string[] = [];
+
+  // 走訪 Yjs 樹，不解析 XML 字串（文字中的 < > 不會被誤判為標籤）。
+  const walk = (node: Y.XmlElement | Y.XmlText | Y.XmlFragment | Y.XmlHook) => {
+    if (node instanceof Y.XmlText) {
+      for (const op of node.toDelta() as { insert: unknown }[]) if (typeof op.insert === "string") parts.push(op.insert);
+      return;
+    }
+    if (node instanceof Y.XmlElement) {
+      const pageId = node.getAttribute("pageId");
+      if (typeof pageId === "string" && UUID.test(pageId)) links.add(pageId.toLowerCase());
+    }
+    if (node instanceof Y.XmlElement || node instanceof Y.XmlFragment) {
+      for (const child of node.toArray()) walk(child);
+      if (node instanceof Y.XmlElement && BLOCKS.has(node.nodeName)) parts.push("\n");
+    }
+  };
+  walk(doc.getXmlFragment("default"));
+
+  const text = parts
+    .join("")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n[\s]*/g, "\n")
+    .trim();
+  return { text, links: [...links] };
+}
+
+export async function storeDocument(db: Db, pageId: string, doc: Y.Doc) {
+  const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+  const { text, links } = extractFromDoc(doc);
+  await db.transaction(async (tx) => {
+    await tx.update(kbPages).set({ ydoc: state, textContent: text.slice(0, 500_000) }).where(eq(kbPages.id, pageId));
+    // 反向連結以協作狀態重建（data-model 第 5 節）。
+    await tx.delete(kbPageLinks).where(eq(kbPageLinks.sourcePageId, pageId));
+    const valid = links.length
+      ? (await tx.select({ id: kbPages.id }).from(kbPages).where(inArray(kbPages.id, links))).map((p) => p.id).filter((id) => id !== pageId)
+      : [];
+    if (valid.length > 0) {
+      await tx.insert(kbPageLinks).values(valid.map((targetPageId) => ({ sourcePageId: pageId, targetPageId }))).onConflictDoNothing();
+    }
+  });
+}
+
+export async function loadDocumentState(db: Db, pageId: string) {
+  const [row] = await db.select({ ydoc: kbPages.ydoc }).from(kbPages).where(eq(kbPages.id, pageId));
+  return row?.ydoc ?? null;
+}
+
+/** KB-10：建立版本，每頁保留最近 50 個。 */
+export async function createVersion(db: Db, pageId: string, doc: Y.Doc, userId: string | null) {
+  const [page] = await db.select({ title: kbPages.title }).from(kbPages).where(eq(kbPages.id, pageId));
+  if (!page) return;
+  await db.insert(kbPageVersions).values({ pageId, title: page.title, snapshot: Buffer.from(Y.encodeStateAsUpdate(doc)), createdBy: userId });
+  await db.execute(sql`
+    delete from kb_page_versions where page_id = ${pageId} and id not in (
+      select id from kb_page_versions where page_id = ${pageId} order by created_at desc limit ${VERSIONS_KEPT}
+    )
+  `);
+}
+
+export async function listVersions(db: Db, pageId: string) {
+  return db
+    .select({ id: kbPageVersions.id, title: kbPageVersions.title, createdAt: kbPageVersions.createdAt, createdBy: users.name })
+    .from(kbPageVersions)
+    .leftJoin(users, eq(users.id, kbPageVersions.createdBy))
+    .where(eq(kbPageVersions.pageId, pageId))
+    .orderBy(desc(kbPageVersions.createdAt));
+}
+
+export async function versionSnapshot(db: Db, pageId: string, versionId: string) {
+  const [row] = await db
+    .select()
+    .from(kbPageVersions)
+    .where(and(eq(kbPageVersions.id, versionId), eq(kbPageVersions.pageId, pageId)));
+  return row ?? null;
+}
+
+/**
+ * 以 CRDT 的方式還原：把目前文件的內容換成版本的內容（產生新的修改，而不是覆寫狀態），
+ * 線上的協作者會即時看到，離線編輯也不會遺失其他人的修改以外的內容。
+ */
+export function replaceContent(target: Y.Doc, snapshot: Uint8Array) {
+  const source = new Y.Doc();
+  Y.applyUpdate(source, snapshot);
+  const from = source.getXmlFragment("default");
+  const to = target.getXmlFragment("default");
+  target.transact(() => {
+    to.delete(0, to.length);
+    to.insert(
+      0,
+      from.toArray().map((node) => (node as Y.XmlElement | Y.XmlText).clone()),
+    );
+  });
+}
+
+export async function maxEditors(db: Db) {
+  const [row] = await db.select().from(systemSettings).where(eq(systemSettings.key, "kb.max_editors"));
+  const n = Number(row?.value);
+  return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX_EDITORS;
+}
+
+export async function attachmentWithAccess(db: Db, attachmentId: string, actor: KbActor) {
+  const [row] = await db.select().from(attachments).where(eq(attachments.id, attachmentId));
+  if (!row) return null;
+  if (!row.pageId) return row.uploadedBy === actor.id ? row : null;
+  const page = await pageWithAccess(db, row.pageId, actor);
+  return page?.access.canView ? row : null;
+}
+
+export async function projectNames(db: Db, ids: string[]) {
+  if (ids.length === 0) return new Map<string, string>();
+  const rows = await db.select({ id: projects.id, name: projects.name }).from(projects).where(inArray(projects.id, ids));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** 由協作伺服器實作；API 透過它把還原套用到線上文件。 */
+export interface KbService {
+  restore(pageId: string, snapshot: Uint8Array): Promise<void>;
+}

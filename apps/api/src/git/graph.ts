@@ -1,0 +1,108 @@
+// Git 樹狀圖的分欄排版（GIT-1、ADR 0006）。後端計算，前端只負責繪製。
+//
+// 輸入：提交（新到舊）。輸出：每列的節點欄位，以及該列頂端與底端各欄位「正在等待」的 SHA。
+// 前端繪製方式：對底端每個欄位 j（等待 s），若 s 是本列節點的父提交，從節點畫到 (下一列, j)；
+// 否則從頂端等待 s 的欄位 k 直線延伸到 (下一列, j)。
+// 預設分支的第一父提交鏈固定在第 0 欄（對應 design.md 的 lane-1）。
+
+export interface GraphCommit {
+  sha: string;
+  parents: string[];
+}
+
+export interface GraphRow {
+  sha: string;
+  lane: number;
+  /** 本列頂端，各欄位等待的 SHA（null 表示空欄）。 */
+  lanesIn: (string | null)[];
+  /** 本列底端，各欄位等待的 SHA。 */
+  lanesOut: (string | null)[];
+}
+
+function trimTrailing(lanes: (string | null)[]) {
+  let end = lanes.length;
+  while (end > 0 && lanes[end - 1] === null) end--;
+  return lanes.slice(0, end);
+}
+
+/** 依預設分支的第一父提交鏈，回傳必須放在第 0 欄的 SHA 集合。 */
+export function mainline(commits: GraphCommit[], tipSha: string | null): Set<string> {
+  const bySha = new Map(commits.map((c) => [c.sha, c]));
+  const out = new Set<string>();
+  let cur = tipSha ? bySha.get(tipSha) : undefined;
+  while (cur && !out.has(cur.sha)) {
+    out.add(cur.sha);
+    cur = cur.parents[0] ? bySha.get(cur.parents[0]) : undefined;
+  }
+  return out;
+}
+
+export function layoutGraph(commits: GraphCommit[], mainTip: string | null = null): GraphRow[] {
+  const main = mainline(commits, mainTip);
+  const known = new Set(commits.map((c) => c.sha));
+  // 第 0 欄保留給主線：主線最新提交出現之前，第 0 欄就在等它。
+  const lanes: (string | null)[] = mainTip && known.has(mainTip) ? [mainTip] : [null];
+  const rows: GraphRow[] = [];
+
+  const freeLane = (preferZero: boolean) => {
+    if (preferZero && lanes[0] === null) return 0;
+    for (let i = 1; i < lanes.length; i++) if (lanes[i] === null) return i;
+    if (!preferZero && lanes[0] === null && !mainTip) return 0;
+    lanes.push(null);
+    return lanes.length - 1;
+  };
+
+  for (const commit of commits) {
+    const lanesIn = trimTrailing([...lanes]);
+    const isMain = main.has(commit.sha);
+
+    // 找出所有等待此提交的欄位；第一個（主線則為第 0 欄）成為節點欄位，其餘在此合流後關閉。
+    const waiting: number[] = [];
+    lanes.forEach((s, i) => s === commit.sha && waiting.push(i));
+    let lane: number;
+    if (waiting.length > 0) {
+      lane = isMain && waiting.includes(0) ? 0 : waiting[0]!;
+      for (const i of waiting) if (i !== lane) lanes[i] = null;
+    } else {
+      lane = freeLane(isMain);
+    }
+
+    // 第一父提交延續節點欄位；其他父提交若已有欄位在等就合流，否則開新欄位。
+    const parents = commit.parents.filter((p) => known.has(p));
+    lanes[lane] = parents[0] ?? null;
+    // 主線的第一父提交一定在第 0 欄；若節點不在第 0 欄（理論上不會發生），維持原欄。
+    for (const parent of parents.slice(1)) {
+      if (lanes.includes(parent)) continue;
+      const slot = freeLane(false);
+      lanes[slot] = parent;
+    }
+    // 若第一父提交已經有其他欄位在等，避免兩條線同時等同一個父提交：保留較小的欄位。
+    if (parents[0]) {
+      const dupes: number[] = [];
+      lanes.forEach((s, i) => s === parents[0] && dupes.push(i));
+      if (dupes.length > 1) {
+        const keep = main.has(parents[0]) && dupes.includes(0) ? 0 : Math.min(...dupes);
+        for (const i of dupes) if (i !== keep) lanes[i] = null;
+      }
+    }
+
+    rows.push({ sha: commit.sha, lane, lanesIn, lanesOut: trimTrailing([...lanes]) });
+  }
+  return rows;
+}
+
+/** 依分支篩選（GIT-2）：只保留從 tip 可達的提交，維持原順序。 */
+export function reachableFrom(commits: GraphCommit[], tipSha: string): GraphCommit[] {
+  const bySha = new Map(commits.map((c) => [c.sha, c]));
+  const seen = new Set<string>();
+  const stack = [tipSha];
+  while (stack.length > 0) {
+    const sha = stack.pop()!;
+    if (seen.has(sha)) continue;
+    const c = bySha.get(sha);
+    if (!c) continue;
+    seen.add(sha);
+    stack.push(...c.parents);
+  }
+  return commits.filter((c) => seen.has(c.sha));
+}

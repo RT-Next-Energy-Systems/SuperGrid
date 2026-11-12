@@ -18,6 +18,7 @@
 | [0010](./0010-backend-stack.md) | 後端與專案結構的技術選擇 | 已採納 |
 | [0011](./0011-role-and-permission-model.md) | 角色與權限模型：權限鍵決定操作，權重只用於管理，分頁編輯由分組決定 | 已採納 |
 | [0012](./0012-drc-erc-from-ci.md) | DRC 與 ERC 結果由 repo 的 CI 產生，SuperGrid 只讀取與顯示 | 已採納 |
+| [0013](./0013-integration-implementation.md) | 整合的實作方式：自建事件分發器、webhook 推播、最小權限的日曆、協作服務與 API 同行程 | 提議中 |
 
 ## 新增 ADR
 

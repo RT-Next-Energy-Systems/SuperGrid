@@ -32,6 +32,8 @@ export type ProjectEnv = AuthEnv & { Variables: AuthEnv["Variables"] & { project
  */
 export function withProject(db: Db, param = "projectId") {
   return createMiddleware<ProjectEnv>(async (c, next) => {
+    // 同一個請求可能經過多個掛在同一路徑的子路由；已載入就不再查詢。
+    if (c.get("project")) return next();
     const id = uuidParam.safeParse(c.req.param(param));
     if (!id.success) return c.json({ error: "not_found" }, 404);
     const ctx = await loadProjectContext(db, id.data, c.get("user").id, c.get("access"));

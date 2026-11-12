@@ -1,7 +1,15 @@
 import { Hono } from "hono";
 import type { AuthService } from "./auth/auth.js";
 import { type AccessLoader, type AuthEnv, requireUser } from "./auth/middleware.js";
+import type { Config } from "./config.js";
+import type { Cipher } from "./crypto.js";
 import type { Db } from "./db/client.js";
+import { githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/routes.js";
+import type { GitHubService } from "./github/service.js";
+import { integrationRoutes, projectIntegrationRoutes } from "./integrations/routes.js";
+import { kbRoutes } from "./kb/routes.js";
+import type { KbService } from "./kb/service.js";
+import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
 import { loadAccess } from "./permissions/access.js";
 import { permissionRoutes } from "./permissions/routes.js";
 import { projectRoutes } from "./projects/routes.js";
@@ -12,14 +20,21 @@ export interface AppDeps {
   db: Db;
   /** 測試時可替換；預設從資料庫計算。 */
   loadAccess?: AccessLoader;
+  config?: Config;
+  cipher?: Cipher;
+  github?: GitHubService;
+  kb?: KbService;
 }
 
-export function createApp({ auth, db, loadAccess: load = (userId) => loadAccess(db, userId) }: AppDeps) {
+export function createApp(deps: AppDeps) {
+  const { auth, db, config, cipher, github } = deps;
+  const load = deps.loadAccess ?? ((userId: string) => loadAccess(db, userId));
   const app = new Hono().basePath("/api");
 
-  // 公開的 route：健康檢查與登入流程。
+  // 公開的 route：健康檢查、登入流程、GitHub webhook（以簽章驗證）。
   app.get("/health", (c) => c.json({ status: "ok" }));
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+  app.route("/", webhookRoutes(db, config, github));
 
   // 其餘 route 都需要登入（AUTH-1、ADR 0008）。
   const protectedRoutes = new Hono<AuthEnv>();
@@ -34,6 +49,13 @@ export function createApp({ auth, db, loadAccess: load = (userId) => loadAccess(
   protectedRoutes.route("/", permissionRoutes(db));
   protectedRoutes.route("/", projectRoutes(db));
   protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db));
+  protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
+  protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
+  protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
+  protectedRoutes.route("/", integrationRoutes({ db, config, cipher }));
+  protectedRoutes.route("/", githubAccountRoutes(db, config));
+  protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
+  protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR));
 
   // 未定義的 route 也要先通過登入檢查，避免洩漏 route 是否存在。
   app.route("/", protectedRoutes);

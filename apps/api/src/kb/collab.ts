@@ -1,0 +1,169 @@
+// 知識庫即時協作（KB-3、KB-4、KB-11 至 KB-13、ADR 0003），使用 Hocuspocus（MIT）。
+// 第一階段與 API 同一個行程（Pi 資源有限），掛在 /collab 的 WebSocket 上。
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+import { Hocuspocus } from "@hocuspocus/server";
+import { WebSocketServer } from "ws";
+import * as Y from "yjs";
+import type { AuthService } from "../auth/auth.js";
+import type { Db } from "../db/client.js";
+import { loadAccess } from "../permissions/access.js";
+import {
+  createVersion,
+  type KbService,
+  loadDocumentState,
+  maxEditors,
+  pageWithAccess,
+  replaceContent,
+  storeDocument,
+  VERSION_IDLE_MS,
+} from "./service.js";
+
+export interface CollabContext {
+  userId: string;
+  name: string;
+  pageId: string;
+  readOnly: boolean;
+  reason: "editor" | "no_permission" | "editor_limit";
+}
+
+const PREFIX = "kb:";
+export const RECHECK_MS = 5_000;
+
+function pageIdOf(documentName: string) {
+  if (!documentName.startsWith(PREFIX)) return null;
+  const id = documentName.slice(PREFIX.length);
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+export function createCollab(db: Db, auth: AuthService) {
+  const versionTimers = new Map<string, NodeJS.Timeout>();
+  const lastEditor = new Map<string, string>();
+
+  function scheduleVersion(pageId: string, doc: Y.Doc) {
+    // KB-10：停止編輯 10 分鐘後建立一個版本。
+    clearTimeout(versionTimers.get(pageId));
+    versionTimers.set(
+      pageId,
+      setTimeout(() => {
+        versionTimers.delete(pageId);
+        createVersion(db, pageId, doc, lastEditor.get(pageId) ?? null).catch((err) => console.error("[collab] version failed", err));
+      }, VERSION_IDLE_MS),
+    );
+  }
+
+  const hocuspocus = new Hocuspocus<CollabContext>({
+    debounce: 2_000,
+    maxDebounce: 10_000,
+    // 閒置文件自動從記憶體卸載（ADR 0003）。
+    unloadImmediately: true,
+
+    async onAuthenticate(data) {
+      const pageId = pageIdOf(data.documentName);
+      if (!pageId) throw new Error("unknown document");
+      // 瀏覽器的 cookie 會隨 WebSocket 升級請求送出；以登入工作階段驗證身分。
+      const user = await auth.getUser(data.requestHeaders);
+      if (!user?.isActive) throw new Error("unauthenticated");
+      const access = await loadAccess(db, user.id);
+      const page = await pageWithAccess(db, pageId, { id: user.id, access });
+      if (!page?.access.canView) throw new Error("forbidden");
+
+      let reason: CollabContext["reason"] = "editor";
+      if (!page.access.canEdit) reason = "no_permission";
+      else {
+        // KB-3、KB-4：超過同時編輯上限的人以唯讀方式進入。
+        const doc = data.instance.documents.get(data.documentName);
+        const editors = doc ? doc.getConnections().filter((c) => !c.readOnly).length : 0;
+        if (editors >= (await maxEditors(db))) reason = "editor_limit";
+      }
+      const readOnly = reason !== "editor";
+      data.connectionConfig.readOnly = readOnly;
+      return { userId: user.id, name: user.name, pageId, readOnly, reason };
+    },
+
+    async connected(data) {
+      // 讓前端顯示唯讀原因（KB-4）。
+      data.connection.sendStateless(JSON.stringify({ type: "access", readOnly: data.context.readOnly, reason: data.context.reason }));
+    },
+
+    async onLoadDocument(data) {
+      const pageId = pageIdOf(data.documentName);
+      if (!pageId) return;
+      const state = await loadDocumentState(db, pageId);
+      if (state) Y.applyUpdate(data.document, new Uint8Array(state));
+    },
+
+    async onChange(data) {
+      const pageId = pageIdOf(data.documentName);
+      if (!pageId) return;
+      if (data.context?.userId) lastEditor.set(pageId, data.context.userId);
+      scheduleVersion(pageId, data.document);
+    },
+
+    async onStoreDocument(data) {
+      const pageId = pageIdOf(data.documentName);
+      if (pageId) await storeDocument(db, pageId, data.document);
+    },
+  });
+
+  /** KB-12：定期重新檢查權限，被移除權限的連線在數秒內中斷。 */
+  async function recheck() {
+    for (const [name, document] of hocuspocus.documents) {
+      const pageId = pageIdOf(name);
+      if (!pageId) continue;
+      for (const connection of document.getConnections()) {
+        const ctx = connection.context as CollabContext | undefined;
+        if (!ctx) continue;
+        try {
+          const user = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, ctx.userId) });
+          const access = user?.isActive ? await loadAccess(db, ctx.userId) : null;
+          const page = access ? await pageWithAccess(db, pageId, { id: ctx.userId, access }) : null;
+          const lostView = !page?.access.canView;
+          const lostEdit = !connection.readOnly && !page?.access.canEdit;
+          // 失去編輯權限也中斷：重新連線後會以唯讀方式進入。
+          if (lostView || lostEdit) connection.close({ code: 4403, reason: lostView ? "forbidden" : "read-only" });
+        } catch (err) {
+          console.error("[collab] recheck failed", err);
+        }
+      }
+    }
+  }
+  const timer = setInterval(() => void recheck(), RECHECK_MS);
+  timer.unref();
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
+
+  function handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    if (url.pathname !== "/collab") return false;
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(request.headers)) {
+        if (typeof value === "string") headers.set(key, value);
+        else if (Array.isArray(value)) headers.set(key, value.join(", "));
+      }
+      hocuspocus.handleConnection(ws, new Request(`http://localhost${request.url}`, { headers }));
+    });
+    return true;
+  }
+
+  const service: KbService = {
+    async restore(pageId, snapshot) {
+      const connection = await hocuspocus.openDirectConnection(`${PREFIX}${pageId}`);
+      try {
+        await connection.transact((doc) => replaceContent(doc, new Uint8Array(snapshot)));
+      } finally {
+        await connection.disconnect();
+      }
+    },
+  };
+
+  async function close() {
+    clearInterval(timer);
+    hocuspocus.flushPendingStores();
+    for (const t of versionTimers.values()) clearTimeout(t);
+    wss.close();
+  }
+
+  return { hocuspocus, handleUpgrade, service, close, recheck };
+}

@@ -1,0 +1,54 @@
+// 背景工作（ADR 0004、ADR 0013）：事件分發、到期提醒、GitHub 定期同步、資料清理。
+// 與 API 分開執行：npm run worker -w @supergrid/api。
+import { createAdapters } from "./adapters.js";
+import { loadConfig } from "./config.js";
+import { createCipher } from "./crypto.js";
+import { createDb } from "./db/client.js";
+import { type AdapterContext, deliverDue, fanOut, purgeOldEvents } from "./events/dispatcher.js";
+import { emitDueDateEvents } from "./events/scheduler.js";
+import { createGitHubService } from "./github/service.js";
+
+const config = loadConfig();
+const { db, pool } = createDb(config.DATABASE_URL);
+const cipher = createCipher(config.BETTER_AUTH_SECRET);
+const github = createGitHubService(db, config);
+const adapters = createAdapters(config, github);
+const ctx: AdapterContext = { db, cipher, config, fetch, now: () => new Date() };
+
+let stopping = false;
+
+async function every(name: string, ms: number, task: () => Promise<unknown>) {
+  while (!stopping) {
+    try {
+      await task();
+    } catch (err) {
+      console.error(`[worker] ${name} failed`, err);
+    }
+    await new Promise((r) => setTimeout(r, ms));
+  }
+}
+
+async function dispatchLoop() {
+  // 有工作就繼續處理，沒有才回到外層等待。
+  for (let i = 0; i < 50; i++) {
+    const fanned = await fanOut(ctx, adapters);
+    const delivered = await deliverDue(ctx, adapters);
+    if (fanned === 0 && delivered === 0) return;
+  }
+}
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, async () => {
+    stopping = true;
+    await pool.end();
+    process.exit(0);
+  });
+}
+
+console.log("[worker] started");
+await Promise.all([
+  every("dispatch", 2_000, dispatchLoop),
+  every("due-dates", 15 * 60_000, () => emitDueDateEvents(db, new Date(), config.APP_TIMEZONE)),
+  every("github-sync", 10 * 60_000, () => github.syncAll()),
+  every("purge", 6 * 60 * 60_000, () => purgeOldEvents(db, new Date())),
+]);

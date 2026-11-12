@@ -22,6 +22,10 @@ export const EVENT_TYPES = [
   "work_item.deleted",
   "kb.page_created",
   "kb.page_updated",
+  // CAL-4 的「重試」
+  "calendar.resync",
+  // 新綁定的 repo：GitHub adapter 做第一次同步
+  "repo.added",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

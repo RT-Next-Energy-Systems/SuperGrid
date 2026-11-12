@@ -1,0 +1,200 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { AuthEnv } from "../auth/middleware.js";
+import type { Db } from "../db/client.js";
+import { attachments, kbSpaces } from "../db/schema-kb.js";
+import { parseBody, uuidParam } from "../http.js";
+import { loadProjectContext } from "../projects/access.js";
+import {
+  attachmentWithAccess,
+  backlinks,
+  createPage,
+  deletePage,
+  ensureProjectSpace,
+  type KbService,
+  listPages,
+  listSpaces,
+  listVersions,
+  maxEditors,
+  pageWithAccess,
+  resolvePages,
+  searchPages,
+  spaceAccess,
+  updatePage,
+  versionSnapshot,
+} from "./service.js";
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+
+const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null) });
+const updatePageInput = z
+  .object({ title: z.string().trim().max(200), parentId: z.uuid().nullable(), position: z.number().int().min(0).max(100_000) })
+  .partial();
+
+export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") {
+  const app = new Hono<AuthEnv>();
+  const actor = (c: { get: (k: "user" | "access") => any }) => ({ id: c.get("user").id as string, access: c.get("access") });
+  const attachmentDir = resolve(dataDir, "attachments");
+
+  app.get("/kb/spaces", async (c) => c.json({ spaces: await listSpaces(db, actor(c)) }));
+
+  // 專案空間在第一次開啟時建立（KB-5）。
+  app.get("/projects/:projectId/kb-space", async (c) => {
+    const id = uuidParam.safeParse(c.req.param("projectId"));
+    if (!id.success) return c.json({ error: "not_found" }, 404);
+    const ctx = await loadProjectContext(db, id.data, c.get("user").id, c.get("access"));
+    if (!ctx?.canView) return c.json({ error: "not_found" }, 404);
+    const space = await ensureProjectSpace(db, id.data);
+    return c.json({ id: space.id, canEdit: ctx.editableTabs.has("kb") });
+  });
+
+  async function space(c: any, spaceId: string) {
+    const id = uuidParam.safeParse(spaceId);
+    if (!id.success) return null;
+    const [row] = await db.select().from(kbSpaces).where(eq(kbSpaces.id, id.data));
+    if (!row) return null;
+    const access = await spaceAccess(db, row, actor(c));
+    return access.canView ? { row, access } : null;
+  }
+
+  app.get("/kb/spaces/:spaceId/pages", async (c) => {
+    const s = await space(c, c.req.param("spaceId"));
+    if (!s) return c.json({ error: "not_found" }, 404);
+    return c.json({ canEdit: s.access.canEdit, pages: await listPages(db, s.row.id) });
+  });
+
+  app.post("/kb/spaces/:spaceId/pages", async (c) => {
+    const s = await space(c, c.req.param("spaceId"));
+    if (!s) return c.json({ error: "not_found" }, 404);
+    if (!s.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    const input = await parseBody(c, createPageInput);
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    const page = await createPage(db, actor(c), s.row, input);
+    if (!page) return c.json({ error: "invalid_input", field: "parentId" }, 400);
+    return c.json({ id: page.id }, 201);
+  });
+
+  app.get("/kb/search", async (c) => c.json({ pages: await searchPages(db, actor(c), c.req.query("q") ?? "") }));
+
+  app.get("/kb/resolve", async (c) => {
+    const ids = (c.req.query("ids") ?? "").split(",").filter((id) => uuidParam.safeParse(id).success).slice(0, 100);
+    return c.json({ pages: await resolvePages(db, ids, actor(c)) });
+  });
+
+  app.get("/kb/settings", async (c) => c.json({ maxEditors: await maxEditors(db) }));
+
+  async function page(c: any) {
+    const id = uuidParam.safeParse(c.req.param("pageId"));
+    if (!id.success) return null;
+    const p = await pageWithAccess(db, id.data, actor(c));
+    return p?.access.canView ? p : null;
+  }
+
+  app.get("/kb/pages/:pageId", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    return c.json({
+      id: p.page.id,
+      title: p.page.title,
+      spaceId: p.space.id,
+      projectId: p.space.projectId,
+      parentId: p.page.parentId,
+      canEdit: p.access.canEdit,
+      updatedAt: p.page.updatedAt,
+      backlinks: await backlinks(db, p.page.id, actor(c)),
+    });
+  });
+
+  app.patch("/kb/pages/:pageId", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    const input = await parseBody(c, updatePageInput);
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    if (!(await updatePage(db, p.page, input))) return c.json({ error: "invalid_input", field: "parentId" }, 400);
+    return c.json({ ok: true });
+  });
+
+  app.delete("/kb/pages/:pageId", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    await deletePage(db, p.page.id);
+    return c.json({ ok: true });
+  });
+
+  app.get("/kb/pages/:pageId/versions", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    return c.json({ versions: await listVersions(db, p.page.id) });
+  });
+
+  app.post("/kb/pages/:pageId/versions/:versionId/restore", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    const versionId = uuidParam.safeParse(c.req.param("versionId"));
+    const version = versionId.success ? await versionSnapshot(db, p.page.id, versionId.data) : null;
+    if (!version) return c.json({ error: "not_found" }, 404);
+    if (!kb) return c.json({ error: "github_unavailable" }, 503);
+    await kb.restore(p.page.id, version.snapshot);
+    return c.json({ ok: true });
+  });
+
+  // KB-1：圖片透過 API 上傳，存在本機磁碟，不經過即時連線（ADR 0003）。
+  app.post("/kb/pages/:pageId/attachments", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    const form = await c.req.parseBody().catch(() => null);
+    const file = form?.file;
+    const thumb = form?.thumbnail;
+    if (!(file instanceof File) || !IMAGE_TYPES[file.type] || file.size > MAX_UPLOAD_BYTES) {
+      return c.json({ error: "invalid_input", field: "file" }, 400);
+    }
+    const id = randomUUID();
+    await mkdir(attachmentDir, { recursive: true });
+    const storagePath = join(attachmentDir, `${id}.${IMAGE_TYPES[file.type]}`);
+    await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
+    let thumbnailPath: string | null = null;
+    if (thumb instanceof File && IMAGE_TYPES[thumb.type] && thumb.size <= MAX_UPLOAD_BYTES) {
+      thumbnailPath = join(attachmentDir, `${id}.thumb.${IMAGE_TYPES[thumb.type]}`);
+      await writeFile(thumbnailPath, Buffer.from(await thumb.arrayBuffer()));
+    }
+    const width = Number(form?.width) || null;
+    const height = Number(form?.height) || null;
+    await db.insert(attachments).values({
+      id,
+      pageId: p.page.id,
+      uploadedBy: c.get("user").id,
+      storagePath,
+      thumbnailPath,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      width,
+      height,
+    });
+    return c.json({ id, url: `/api/kb/attachments/${id}`, thumbnailUrl: thumbnailPath ? `/api/kb/attachments/${id}?thumb=1` : null }, 201);
+  });
+
+  app.get("/kb/attachments/:id", async (c) => {
+    const id = uuidParam.safeParse(c.req.param("id"));
+    const row = id.success ? await attachmentWithAccess(db, id.data, actor(c)) : null;
+    if (!row) return c.json({ error: "not_found" }, 404);
+    const path = c.req.query("thumb") && row.thumbnailPath ? row.thumbnailPath : row.storagePath;
+    const content = await readFile(path).catch(() => null);
+    if (!content) return c.json({ error: "not_found" }, 404);
+    return c.body(content, 200, {
+      "content-type": row.mimeType,
+      "cache-control": "private, max-age=86400, immutable",
+      "x-content-type-options": "nosniff",
+    });
+  });
+
+  return app;
+}

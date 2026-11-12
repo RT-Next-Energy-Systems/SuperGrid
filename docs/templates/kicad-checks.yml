@@ -1,0 +1,76 @@
+# SuperGrid：KiCad DRC / ERC 檢查範本（CKT-4、ADR 0012、ADR 0013）
+#
+# 放到電路 repo 的 .github/workflows/kicad-checks.yml。
+# 每次 push 時以 kicad-cli 執行 ERC 與 DRC，並以「提交狀態」回報結果：
+#   context:     supergrid/erc、supergrid/drc
+#   state:       success（沒有錯誤）或 failure
+#   description: errors=N warnings=M
+# SuperGrid 只讀取這兩個提交狀態，不執行 KiCad。
+#
+# 使用前確認：
+# - KiCad 映像的版本與 repo 使用的 KiCad 版本相同（kicad-cli 的 JSON 報告格式以官方文件為準）。
+# - 只有一個 .kicad_sch 根檔案與一個 .kicad_pcb；若有多個，調整 SCH 與 PCB 的取法。
+
+name: KiCad checks
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  kicad:
+    runs-on: ubuntu-latest
+    container: kicad/kicad:9.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run ERC and DRC
+        id: run
+        shell: bash
+        run: |
+          set -euo pipefail
+          SCH=$(find . -name '*.kicad_sch' -not -path './.git/*' | head -n 1)
+          PCB=$(find . -name '*.kicad_pcb' -not -path './.git/*' | head -n 1)
+          count() { # $1 = report, $2 = severity
+            python3 -c "import json,sys; r=json.load(open(sys.argv[1])); \
+          items=[v for s in r.get('sheets',[{'violations':r.get('violations',[])}]) for v in s.get('violations',[])] + r.get('unconnected_items',[]) + r.get('schematic_parity',[]); \
+          print(sum(1 for v in items if v.get('severity')==sys.argv[2]))" "$1" "$2"
+          }
+          if [ -n "$SCH" ]; then
+            kicad-cli sch erc --format json --severity-all --output erc.json "$SCH" || true
+            echo "erc_errors=$(count erc.json error)" >> "$GITHUB_OUTPUT"
+            echo "erc_warnings=$(count erc.json warning)" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$PCB" ]; then
+            kicad-cli pcb drc --format json --severity-all --schematic-parity --output drc.json "$PCB" || true
+            echo "drc_errors=$(count drc.json error)" >> "$GITHUB_OUTPUT"
+            echo "drc_warnings=$(count drc.json warning)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: kicad-reports
+          path: "*.json"
+          if-no-files-found: ignore
+
+      - name: Report statuses to SuperGrid
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          report() { # $1 = kind, $2 = errors, $3 = warnings
+            [ -z "$2" ] && return 0
+            STATE=success; [ "$2" != "0" ] && STATE=failure
+            curl -sS -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "${{ github.api_url }}/repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+              -d "{\"state\":\"$STATE\",\"context\":\"supergrid/$1\",\"description\":\"errors=$2 warnings=$3\",\"target_url\":\"$RUN_URL\"}"
+          }
+          report erc "${{ steps.run.outputs.erc_errors }}" "${{ steps.run.outputs.erc_warnings }}"
+          report drc "${{ steps.run.outputs.drc_errors }}" "${{ steps.run.outputs.drc_warnings }}"

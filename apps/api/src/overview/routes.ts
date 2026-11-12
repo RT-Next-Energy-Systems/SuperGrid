@@ -1,0 +1,120 @@
+// 總覽（OVR-1、OVR-2）與專案近期活動。
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { Hono } from "hono";
+import type { AuthEnv } from "../auth/middleware.js";
+import type { Db } from "../db/client.js";
+import { events, projectGroupMembers, projectGroups, projectMembers, projects, users } from "../db/schema.js";
+import { localDate } from "../events/scheduler.js";
+import { evaluateProjectAccess } from "../projects/access.js";
+import { type ProjectEnv, withProject } from "../projects/routes.js";
+import { myOpenWorkItems, upcomingWorkItems } from "../work-items/service.js";
+
+/** 目前使用者看得到的專案 id（AUTH-5）。 */
+export async function visibleProjectIds(db: Db, userId: string, access: AuthEnv["Variables"]["access"]) {
+  const rows = await db.select().from(projects).where(isNull(projects.archivedAt));
+  const memberships = new Set(
+    (await db.select({ projectId: projectMembers.projectId }).from(projectMembers).where(eq(projectMembers.userId, userId))).map((m) => m.projectId),
+  );
+  const groups = await db
+    .select({ projectId: projectGroups.projectId, kind: projectGroups.kind })
+    .from(projectGroupMembers)
+    .innerJoin(projectGroups, eq(projectGroups.id, projectGroupMembers.groupId))
+    .where(eq(projectGroupMembers.userId, userId));
+  return rows
+    .filter(
+      (p) =>
+        evaluateProjectAccess({
+          userId,
+          access,
+          project: p,
+          isMember: memberships.has(p.id),
+          groupKinds: new Set(groups.filter((g) => g.projectId === p.id).map((g) => g.kind)),
+        }).canView,
+    )
+    .map((p) => ({ id: p.id, name: p.name }));
+}
+
+const ACTIVITY_TYPES = [
+  "project.created",
+  "project.member_added",
+  "work_item.created",
+  "task.assigned",
+  "task.status_changed",
+  "pr.review_requested",
+  "kb.page_created",
+] as const;
+
+async function activity(db: Db, projectIds: string[], limit: number) {
+  if (projectIds.length === 0) return [];
+  const rows = await db
+    .select({
+      id: events.id,
+      type: events.type,
+      projectId: events.projectId,
+      projectName: projects.name,
+      actorName: users.name,
+      actorAvatar: users.image,
+      subjectType: events.subjectType,
+      subjectId: events.subjectId,
+      payload: events.payload,
+      createdAt: events.createdAt,
+    })
+    .from(events)
+    .leftJoin(users, eq(users.id, events.actorId))
+    .leftJoin(projects, eq(projects.id, events.projectId))
+    .where(and(inArray(events.projectId, projectIds), inArray(events.type, [...ACTIVITY_TYPES])))
+    .orderBy(desc(events.id))
+    .limit(limit);
+  // 被加入或被指派者的名稱
+  const subjectUserIds = rows
+    .map((r) => (r.type === "project.member_added" ? r.subjectId : (r.payload as { userId?: string }).userId))
+    .filter((v): v is string => typeof v === "string");
+  const names = subjectUserIds.length
+    ? new Map((await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, subjectUserIds))).map((u) => [u.id, u.name]))
+    : new Map<string, string>();
+  return rows.map((r) => {
+    const payload = r.payload as Record<string, unknown>;
+    const subjectUserId = r.type === "project.member_added" ? r.subjectId : (payload.userId as string | undefined);
+    return {
+      id: r.id,
+      type: r.type,
+      projectId: r.projectId,
+      projectName: r.projectName,
+      actor: r.actorName ? { name: r.actorName, avatarUrl: r.actorAvatar } : null,
+      title: typeof payload.title === "string" ? payload.title : null,
+      subjectUser: subjectUserId ? (names.get(subjectUserId) ?? null) : null,
+      to: typeof payload.to === "string" ? payload.to : null,
+      login: typeof payload.login === "string" ? payload.login : null,
+      createdAt: r.createdAt,
+    };
+  });
+}
+
+export function overviewRoutes(db: Db, timeZone: string) {
+  const app = new Hono<AuthEnv>();
+
+  app.get("/overview", async (c) => {
+    const user = c.get("user");
+    const [me] = await db.select({ githubLogin: users.githubLogin }).from(users).where(eq(users.id, user.id));
+    const visible = await visibleProjectIds(db, user.id, c.get("access"));
+    const ids = visible.map((p) => p.id);
+    const names = new Map(visible.map((p) => [p.id, p.name]));
+    const today = localDate(new Date(), timeZone);
+    const withProjectName = <T extends { projectId: string }>(items: T[]) => items.map((i) => ({ ...i, projectName: names.get(i.projectId) ?? "" }));
+    const [mine, upcoming, recent] = await Promise.all([
+      myOpenWorkItems(db, user.id, me?.githubLogin ?? null, ids),
+      upcomingWorkItems(db, ids, today),
+      activity(db, ids, 30),
+    ]);
+    return c.json({ today, myTasks: withProjectName(mine), upcoming: withProjectName(upcoming), activity: recent });
+  });
+
+  return app;
+}
+
+export function projectActivityRoutes(db: Db) {
+  const app = new Hono<ProjectEnv>();
+  app.use("*", withProject(db));
+  app.get("/activity", async (c) => c.json({ activity: await activity(db, [c.get("project").project.id], 50) }));
+  return app;
+}

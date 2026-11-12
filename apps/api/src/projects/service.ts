@@ -444,6 +444,7 @@ export async function addRepo(
       sortOrder: Number(n),
     })
     .returning();
+  await emit(db, { type: "repo.added", projectId: ctx.project.id, subjectType: "repo", subjectId: row!.id });
   return ok(repoView(row!));
 }
 
