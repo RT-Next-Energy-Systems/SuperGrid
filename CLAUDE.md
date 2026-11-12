@@ -14,7 +14,7 @@
 
 ## 現況
 
-已完成 AUTH-1（Google 登入）：資料表 users、sessions、accounts、verifications；未登入者導向 `/login`。其餘模組尚未實作，下一步為 AUTH-2（角色與權限）。技術選擇見 ADR 0010，角色與權限模型見 ADR 0011。需求文件第 8 節的待決事項已全部決定。
+已完成 AUTH-1（Google 登入）與 AUTH-2（角色與權限）：資料表 users、sessions、accounts、verifications、roles、role_permissions、user_roles、system_settings；系統設定頁 `/settings/members` 可管理角色與成員。權限鍵與規則見 docs/data-model.md 第 1 節。下一步為 PRJ（專案）以及 AUTH-3 至 AUTH-5（分組權限與私有專案）。技術選擇見 ADR 0010，角色與權限模型見 ADR 0011。需求文件第 8 節的待決事項已全部決定。
 
 結構：npm workspaces，`apps/api`（Hono、Drizzle ORM）與 `apps/web`（Vite、React、Tailwind CSS）。需要 Node.js 24 以上。
 
@@ -22,7 +22,7 @@
 |---|---|
 | 安裝相依 | `npm install` |
 | 測試 | `npm test` |
-| 整合測試（需要資料庫） | `npm run test:integration -w @supergrid/api` |
+| 整合測試（需要資料庫） | `npm run test:integration -w @supergrid/api` |（使用獨立的 `supergrid_test` 資料庫，自動建立）
 | 型別檢查 | `npm run typecheck` |
 | 建置 | `npm run build` |
 | 啟動 API（開發） | `npm run dev:api`，位址 http://localhost:3000/api/health |

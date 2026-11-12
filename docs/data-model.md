@@ -88,11 +88,29 @@ Google 帳號識別碼（`sub`）存在 `accounts`，不在本表重複儲存。
 
 | 資料表 | 欄位 | 說明 |
 |---|---|---|
-| `roles` | `name`、`level` integer、`is_system` boolean | `level` 為權重 |
+| `roles` | `name` 唯一、`level` integer（0 到 100）、`system_key` text 可空唯一、`is_system` boolean | `level` 為權重。`system_key` 為系統角色的穩定識別碼：`admin`、`director`、`deputy`、`member`；自訂角色為空 |
 | `role_permissions` | `role_id`、`permission_key` text、`effect` | 主鍵（`role_id`、`permission_key`）。值：`allow`、`deny` |
 | `user_roles` | `user_id`、`role_id` | 主鍵為兩欄 |
 
 權限鍵不存成 JSON 陣列，每個鍵一列，避免 Grid 的問題（參考文件第 5 節第 4、11 項）。
+
+權限鍵定義在 `apps/api/src/permissions/keys.ts`，是唯一的定義來源（ADR 0011）：
+
+| 權限鍵 | 允許的操作 | 預設授予 | 需求 |
+|---|---|---|---|
+| `system.roles.manage` | 管理角色、指派成員的角色 | 管理員 | AUTH-2 |
+| `system.members.manage` | 停用與啟用成員帳號 | 管理員 | AUTH-6 |
+| `system.integrations.manage` | 管理通知連線與 Google 整合 | 管理員 | SYS-1 |
+| `project.create` | 建立專案 | 管理員、部長、副部長 | PRJ-3 |
+| `project.manage` | 修改任何專案的設定 | 管理員、部長、副部長 | PRJ-3 |
+| `project.members.manage` | 管理任何專案的成員與分組 | 管理員、部長、副部長 | PRJ-3 |
+| `project.view_private` | 檢視所有私有專案 | 管理員、部長、副部長 | AUTH-5 |
+| `tab.edit_any` | 編輯任何分頁（跨組） | 管理員、部長、副部長 | AUTH-3 |
+
+- 管理員系統角色固定權重 100、永遠擁有全部權限，只能改名，避免把所有人鎖在外面。其他系統角色可改名、權重與權限，但不能刪除。
+- 預設授予只對第一次出現的權限鍵套用一次，已套用的鍵記在 `system_settings` 的 `permissions.seeded_keys`；管理員之後的調整不會被覆蓋。
+- 系統至少保留一位啟用中的管理員：不能移除最後一位管理員的角色，也不能停用他；成員不能停用自己。
+- 第一位管理員：環境變數 `INITIAL_ADMIN_EMAILS` 中的成員，在系統沒有任何管理員時自動成為管理員（首次登入時，以及 API 啟動時）。
 
 ## 2. 專案
 

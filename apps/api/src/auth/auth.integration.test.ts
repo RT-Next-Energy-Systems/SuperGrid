@@ -1,29 +1,27 @@
-// 需要資料庫：docker compose -f compose.dev.yml up -d，並已套用遷移。
+// 需要資料庫：docker compose -f compose.dev.yml up -d。測試資料庫 supergrid_test 會自動建立並套用遷移。
 // 驗證 better-auth 與 Drizzle schema 相容，以及停用與網域限制在資料庫層真的生效（AUTH-1）。
 import { createHmac, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { loadConfig } from "../config.js";
-import { createDb } from "../db/client.js";
+import { createTestDb, testDatabaseUrl } from "../test/db.js";
 import { users } from "../db/schema.js";
 import { createAuth, toAuthService } from "./auth.js";
-
-if (existsSync("../../.env")) process.loadEnvFile("../../.env");
 
 const TEST_DOMAIN = "integration.test";
 const config = loadConfig({
   ...process.env,
+  DATABASE_URL: testDatabaseUrl(),
   BETTER_AUTH_URL: "http://localhost:5173",
   BETTER_AUTH_SECRET: "integration-test-secret-integration-test",
   GOOGLE_CLIENT_ID: "test-client-id",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
   AUTH_ALLOWED_EMAIL_DOMAINS: TEST_DOMAIN,
 });
-const { db, pool } = createDb(config.DATABASE_URL);
+const { db, pool } = createTestDb();
 const auth = createAuth(db, config);
-const app = createApp({ auth: toAuthService(auth) });
+const app = createApp({ auth: toAuthService(auth), db });
 
 function sessionCookie(token: string) {
   const signature = createHmac("sha256", config.BETTER_AUTH_SECRET).update(token).digest("base64");

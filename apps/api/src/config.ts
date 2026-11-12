@@ -20,6 +20,8 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   // 允許登入的 Email 網域，以逗號分隔；留空表示不限制。
   AUTH_ALLOWED_EMAIL_DOMAINS: csv,
+  // 沒有任何管理員時，這些 Email 的成員自動成為管理員（第一位管理員、復原用）。
+  INITIAL_ADMIN_EMAILS: csv,
 });
 
 export type Config = z.infer<typeof schema>;

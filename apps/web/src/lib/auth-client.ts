@@ -8,6 +8,8 @@ export interface Me {
   name: string;
   email: string;
   avatarUrl: string | null;
+  level: number;
+  permissions: string[];
 }
 
 export type MeResult = { status: "signed-in"; me: Me } | { status: "signed-out" } | { status: "error" };

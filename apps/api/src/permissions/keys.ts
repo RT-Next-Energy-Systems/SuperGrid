@@ -1,0 +1,35 @@
+// 權限鍵的唯一定義來源（ADR 0011）。新增權限鍵時必須同時指定預設授予哪些系統角色；
+// 啟動時只對「第一次出現」的鍵套用預設，之後管理員在介面上的調整不會被覆蓋。
+
+export const SYSTEM_ROLES = ["admin", "director", "deputy", "member"] as const;
+export type SystemRoleKey = (typeof SYSTEM_ROLES)[number];
+
+/** 系統角色的初始名稱與權重。名稱可改，權重與刪除受限（見 roles 模組）。 */
+export const SYSTEM_ROLE_DEFAULTS: Record<SystemRoleKey, { name: string; level: number }> = {
+  admin: { name: "管理員", level: 100 },
+  director: { name: "部長", level: 50 },
+  deputy: { name: "副部長", level: 40 },
+  member: { name: "成員", level: 10 },
+};
+
+const MANAGERS: SystemRoleKey[] = ["director", "deputy"];
+
+export const PERMISSIONS = {
+  "system.roles.manage": { defaultFor: [], requirement: "AUTH-2" },
+  "system.members.manage": { defaultFor: [], requirement: "AUTH-6" },
+  "system.integrations.manage": { defaultFor: [], requirement: "SYS-1" },
+  "project.create": { defaultFor: MANAGERS, requirement: "PRJ-3" },
+  "project.manage": { defaultFor: MANAGERS, requirement: "PRJ-3" },
+  "project.members.manage": { defaultFor: MANAGERS, requirement: "PRJ-3" },
+  "project.view_private": { defaultFor: MANAGERS, requirement: "AUTH-5" },
+  "tab.edit_any": { defaultFor: MANAGERS, requirement: "AUTH-3" },
+} as const satisfies Record<string, { defaultFor: readonly SystemRoleKey[]; requirement: string }>;
+
+export type PermissionKey = keyof typeof PERMISSIONS;
+export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as PermissionKey[];
+
+export function isPermissionKey(value: string): value is PermissionKey {
+  return Object.hasOwn(PERMISSIONS, value);
+}
+
+export const MAX_LEVEL = 100;

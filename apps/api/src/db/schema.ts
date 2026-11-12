@@ -2,7 +2,21 @@
 //
 // users、sessions、accounts、verifications 由 better-auth 讀寫（AUTH-1）。
 // 屬性名稱沿用 better-auth 的欄位名稱（camelCase），資料庫欄位為 snake_case。
-import { bigint, boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -76,3 +90,57 @@ export const verifications = pgTable(
   },
   (t) => [index("verifications_identifier_idx").on(t.identifier)],
 );
+
+// 角色與權限（AUTH-2，ADR 0011）。權限鍵定義在 src/permissions/keys.ts。
+export const roles = pgTable(
+  "roles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    level: integer("level").notNull(),
+    // 系統角色的穩定識別碼：admin、director、deputy、member。自訂角色為空。
+    systemKey: text("system_key").unique(),
+    isSystem: boolean("is_system").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    check("roles_level_range", sql`${t.level} between 0 and 100`),
+    check("roles_system_key_matches", sql`(${t.systemKey} is null) = (not ${t.isSystem})`),
+  ],
+);
+
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    permissionKey: text("permission_key").notNull(),
+    effect: text("effect", { enum: ["allow", "deny"] }).notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ columns: [t.roleId, t.permissionKey] }),
+    check("role_permissions_effect", sql`${t.effect} in ('allow', 'deny')`),
+  ],
+);
+
+export const userRoles = pgTable(
+  "user_roles",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.roleId] }), index("user_roles_role_id_idx").on(t.roleId)],
+);
+
+export const systemSettings = pgTable("system_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  ...timestamps,
+});

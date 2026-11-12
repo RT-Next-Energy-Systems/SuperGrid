@@ -6,6 +6,8 @@ import { eq } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { accounts, sessions, users, verifications } from "../db/schema.js";
+import { countActiveAdmins } from "../permissions/access.js";
+import { grantAdminByEmail } from "../permissions/seed.js";
 import { checkLogin } from "./access.js";
 
 /** 已登入使用者。route 只依賴這個形狀，不直接依賴 better-auth。 */
@@ -65,6 +67,13 @@ export function createAuth(db: Db, config: Config) {
             if (!result.allowed) {
               throw new APIError("FORBIDDEN", { message: LOGIN_DENIED_MESSAGE[result.reason] });
             }
+          },
+          // 第一位管理員：INITIAL_ADMIN_EMAILS 中的人首次登入，且目前沒有任何管理員時。
+          after: async (user) => {
+            const emails = config.INITIAL_ADMIN_EMAILS;
+            if (!emails.includes(user.email.toLowerCase())) return;
+            if ((await countActiveAdmins(db)) > 0) return;
+            await grantAdminByEmail(db, [user.email]);
           },
         },
       },
