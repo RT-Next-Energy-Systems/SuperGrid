@@ -45,6 +45,7 @@
 - 資料庫需要 Docker Desktop 在執行中。資料庫指令與遷移指令已實際執行過（PostgreSQL 17）。
 - 遷移指令會自動讀取專案根目錄的 `.env`。
 - GitHub App 未設定時，GitHub 相關功能停用，其餘功能照常；設定方式見 docs/operations/github-app.md。
+- 在這台電腦上以正式映像執行：`docker compose -f compose.local.yml up -d --build`，網址 http://localhost:8080，見 docs/operations/local.md。
 - 正式部署與備份：docs/operations/deploy.md、docs/operations/backup.md。
 
 ## 工作規則

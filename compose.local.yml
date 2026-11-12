@@ -1,0 +1,65 @@
+# 在這台電腦上以正式映像執行 SuperGrid（試用、驗收用）。與 compose.prod.yml 的差異：
+# - 映像在本機建置（不從 GHCR 拉）。
+# - 不經 Cloudflare Tunnel，直接開在 http://localhost:8080。
+# - 不啟用排程備份（需要時手動執行 scripts/backup.sh）。
+# 使用方式見 docs/operations/local.md。資料存在 Docker volume，與開發用資料庫（compose.dev.yml）分開。
+
+name: supergrid-local
+
+x-app: &app
+  build: .
+  image: supergrid:local
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: supergrid
+      POSTGRES_PASSWORD: supergrid
+      POSTGRES_DB: supergrid
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supergrid -d supergrid"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    <<: *app
+    ports:
+      - "8080:3000"
+    environment:
+      DATABASE_URL: postgres://supergrid:supergrid@postgres:5432/supergrid
+      BETTER_AUTH_URL: http://localhost:8080
+      DATA_DIR: /data
+      MIGRATE_ON_START: "true"
+    volumes:
+      - files:/data
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    # worker 沒有 HTTP 服務，不使用映像內建的健康檢查。
+    healthcheck:
+      disable: true
+    environment:
+      DATABASE_URL: postgres://supergrid:supergrid@postgres:5432/supergrid
+      BETTER_AUTH_URL: http://localhost:8080
+      DATA_DIR: /data
+      MIGRATE_ON_START: "false"
+    volumes:
+      - files:/data
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  files:

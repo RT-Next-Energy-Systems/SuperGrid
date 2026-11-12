@@ -46,6 +46,9 @@ services:
   worker:
     <<: *app
     command: ["node", "dist/worker.js"]
+    # worker 沒有 HTTP 服務，不使用映像內建的健康檢查。
+    healthcheck:
+      disable: true
     environment:
       DATABASE_URL: postgres://supergrid:${POSTGRES_PASSWORD}@postgres:5432/supergrid
       DATA_DIR: /data
