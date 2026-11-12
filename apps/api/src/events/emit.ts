@@ -1,0 +1,61 @@
+// 業務邏輯只把事件寫入事件表，不呼叫外部服務（ADR 0004）。分發器見 events/dispatcher.ts。
+import type { Db } from "../db/client.js";
+import { events } from "../db/schema.js";
+
+/** 交易內也可使用：傳入 tx 即可。 */
+type Writer = Pick<Db, "insert">;
+
+export const EVENT_TYPES = [
+  // NTF-4 可推播的事件
+  "task.assigned",
+  "task.due_soon",
+  "task.overdue",
+  "task.status_changed",
+  "member.mentioned",
+  "project.member_added",
+  "pr.review_requested",
+  // 其他事件（日曆同步、GitHub 回寫、近期活動）
+  "project.created",
+  "project.updated",
+  "work_item.created",
+  "work_item.updated",
+  "work_item.deleted",
+  "kb.page_created",
+  "kb.page_updated",
+] as const;
+export type EventType = (typeof EVENT_TYPES)[number];
+
+/** 可在專案通知規則中選擇的事件（NTF-4）。 */
+export const NOTIFIABLE_EVENTS: EventType[] = [
+  "task.assigned",
+  "task.due_soon",
+  "task.overdue",
+  "task.status_changed",
+  "member.mentioned",
+  "project.member_added",
+  "pr.review_requested",
+];
+
+export interface NewEvent {
+  type: EventType;
+  projectId?: string | null;
+  actorId?: string | null;
+  subjectType: string;
+  subjectId: string;
+  payload?: Record<string, unknown>;
+}
+
+export async function emit(db: Writer, event: NewEvent | NewEvent[]) {
+  const list = Array.isArray(event) ? event : [event];
+  if (list.length === 0) return;
+  await db.insert(events).values(
+    list.map((e) => ({
+      type: e.type,
+      projectId: e.projectId ?? null,
+      actorId: e.actorId ?? null,
+      subjectType: e.subjectType,
+      subjectId: e.subjectId,
+      payload: e.payload ?? {},
+    })),
+  );
+}

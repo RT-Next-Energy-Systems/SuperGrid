@@ -37,8 +37,9 @@ export function createTestDb() {
 
 /** 清空所有資料表（保留結構）。 */
 export async function resetDatabase(db: ReturnType<typeof createDb>["db"]) {
-  await db.execute(sql`
-    truncate table user_roles, role_permissions, roles, system_settings,
-      sessions, accounts, verifications, users restart identity cascade
-  `);
+  const { rows } = await db.execute<{ tablename: string }>(
+    sql`select tablename from pg_tables where schemaname = 'public'`,
+  );
+  const names = rows.map((r) => `"${r.tablename}"`).join(", ");
+  if (names) await db.execute(sql.raw(`truncate table ${names} restart identity cascade`));
 }

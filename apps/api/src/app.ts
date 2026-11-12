@@ -4,6 +4,8 @@ import { type AccessLoader, type AuthEnv, requireUser } from "./auth/middleware.
 import type { Db } from "./db/client.js";
 import { loadAccess } from "./permissions/access.js";
 import { permissionRoutes } from "./permissions/routes.js";
+import { projectRoutes } from "./projects/routes.js";
+import { workItemRoutes } from "./work-items/routes.js";
 
 export interface AppDeps {
   auth: AuthService;
@@ -30,6 +32,8 @@ export function createApp({ auth, db, loadAccess: load = (userId) => loadAccess(
   });
 
   protectedRoutes.route("/", permissionRoutes(db));
+  protectedRoutes.route("/", projectRoutes(db));
+  protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db));
 
   // 未定義的 route 也要先通過登入檢查，避免洩漏 route 是否存在。
   app.route("/", protectedRoutes);

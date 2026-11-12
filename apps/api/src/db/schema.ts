@@ -5,6 +5,8 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  bigserial,
+  date,
   boolean,
   check,
   index,
@@ -144,3 +146,244 @@ export const systemSettings = pgTable("system_settings", {
   value: jsonb("value").notNull(),
   ...timestamps,
 });
+
+// ---------- 專案（PRJ、AUTH-3 至 AUTH-5） ----------
+
+export const TABS = ["general", "circuit", "code", "mechanical", "kb"] as const;
+export type Tab = (typeof TABS)[number];
+export const GROUP_KINDS = ["circuit", "code", "mechanical"] as const;
+export type GroupKind = (typeof GROUP_KINDS)[number];
+export const PROJECT_STATUSES = ["planning", "active", "paused", "done"] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id),
+    startDate: date("start_date"),
+    dueDate: date("due_date"),
+    visibility: text("visibility", { enum: ["internal", "private"] }).notNull().default("internal"),
+    calendarPushEnabled: boolean("calendar_push_enabled").notNull().default(true),
+    status: text("status", { enum: PROJECT_STATUSES }).notNull().default("planning"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    check("projects_visibility", sql`${t.visibility} in ('internal', 'private')`),
+    check("projects_status", sql`${t.status} in ('planning', 'active', 'paused', 'done')`),
+  ],
+);
+
+export const projectTabs = pgTable(
+  "project_tabs",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    tab: text("tab", { enum: TABS }).notNull(),
+    isVisible: boolean("is_visible").notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.tab] })],
+);
+
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.userId] }), index("project_members_user_idx").on(t.userId)],
+);
+
+export const projectGroups = pgTable(
+  "project_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: GROUP_KINDS }).notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [uniqueIndex("project_groups_project_kind").on(t.projectId, t.kind)],
+);
+
+export const projectGroupMembers = pgTable(
+  "project_group_members",
+  {
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => projectGroups.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("project_group_members_user_idx").on(t.userId)],
+);
+
+export const repos = pgTable(
+  "repos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    category: text("category", { enum: ["circuit", "code"] }).notNull(),
+    // 由 GitHub 同步填入；在 SuperGrid 綁定時先以 owner/name 建立。
+    githubRepoId: bigint("github_repo_id", { mode: "number" }).unique(),
+    owner: text("owner").notNull(),
+    name: text("name").notNull(),
+    displayName: text("display_name"),
+    installationId: bigint("installation_id", { mode: "number" }),
+    defaultBranch: text("default_branch").notNull().default("main"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("repos_owner_name").on(sql`lower(${t.owner})`, sql`lower(${t.name})`),
+    index("repos_project_idx").on(t.projectId),
+  ],
+);
+
+export const externalArtifacts = pgTable("external_artifacts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id")
+    .notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  provider: text("provider", { enum: ["onshape"] }).notNull(),
+  externalId: text("external_id").notNull(),
+  url: text("url").notNull(),
+  title: text("title").notNull(),
+  metadata: jsonb("metadata").notNull().default({}),
+  ...timestamps,
+});
+
+// ---------- 工作項（TSK、ADR 0002） ----------
+
+export const PRIORITIES = ["low", "medium", "high", "urgent"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+export const NATIVE_STATUSES = ["todo", "in_progress", "done"] as const;
+
+export const workItems = pgTable(
+  "work_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    source: text("source", { enum: ["native", "github"] }).notNull(),
+    repoId: uuid("repo_id").references(() => repos.id, { onDelete: "cascade" }),
+    githubIssueNumber: integer("github_issue_number"),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    status: text("status", { enum: ["todo", "in_progress", "done", "open", "closed"] }).notNull(),
+    isCompleted: boolean("is_completed").notNull().default(false),
+    priority: text("priority", { enum: PRIORITIES }),
+    dueDate: date("due_date"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    githubUpdatedAt: timestamp("github_updated_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("work_items_repo_issue").on(t.repoId, t.githubIssueNumber),
+    index("work_items_project_idx").on(t.projectId),
+    index("work_items_due_idx").on(t.dueDate),
+    check(
+      "work_items_source_repo",
+      sql`(${t.source} = 'native' and ${t.repoId} is null) or (${t.source} = 'github' and ${t.repoId} is not null)`,
+    ),
+    check(
+      "work_items_status",
+      sql`(${t.source} = 'native' and ${t.status} in ('todo','in_progress','done')) or (${t.source} = 'github' and ${t.status} in ('open','closed'))`,
+    ),
+    check("work_items_priority", sql`${t.priority} is null or ${t.priority} in ('low','medium','high','urgent')`),
+  ],
+);
+
+export const workItemAssignees = pgTable(
+  "work_item_assignees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workItemId: uuid("work_item_id")
+      .notNull()
+      .references(() => workItems.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    githubLogin: text("github_login"),
+  },
+  (t) => [
+    uniqueIndex("work_item_assignees_user").on(t.workItemId, t.userId),
+    uniqueIndex("work_item_assignees_login").on(t.workItemId, t.githubLogin),
+    index("work_item_assignees_user_idx").on(t.userId),
+    check("work_item_assignees_target", sql`${t.userId} is not null or ${t.githubLogin} is not null`),
+  ],
+);
+
+export const workItemLabels = pgTable(
+  "work_item_labels",
+  {
+    workItemId: uuid("work_item_id")
+      .notNull()
+      .references(() => workItems.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    color: text("color"),
+  },
+  (t) => [primaryKey({ columns: [t.workItemId, t.name] })],
+);
+
+// ---------- 事件（ADR 0004、ADR 0013） ----------
+
+export const events = pgTable(
+  "events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    type: text("type").notNull(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id").notNull(),
+    payload: jsonb("payload").notNull().default({}),
+    // 分發器處理過後填入；尚未處理的事件為空。
+    dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("events_project_created_idx").on(t.projectId, t.createdAt),
+    index("events_undispatched_idx").on(t.id).where(sql`${t.dispatchedAt} is null`),
+    index("events_created_idx").on(t.createdAt),
+  ],
+);
+
+export const eventDeliveries = pgTable(
+  "event_deliveries",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    eventId: bigint("event_id", { mode: "number" })
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    adapter: text("adapter").notNull(),
+    targetKey: text("target_key").notNull(),
+    status: text("status", { enum: ["pending", "delivered", "failed"] }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("event_deliveries_unique").on(t.eventId, t.adapter, t.targetKey),
+    index("event_deliveries_pending_idx").on(t.nextAttemptAt).where(sql`${t.status} = 'pending'`),
+  ],
+);
