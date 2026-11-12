@@ -463,7 +463,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `verifications` | `identifier`、`value`、`expires_at` | OAuth 流程的暫存狀態 |
 
 - 停用（`users.is_active = false`）後不能建立新的工作階段，既有工作階段在下一次請求就失效。
-- 允許登入的 Email 網域由環境變數 `AUTH_ALLOWED_EMAIL_DOMAINS` 設定，留空表示不限制。
+- 不限制 Email 網域（AUTH-6）。環境變數 `AUTH_ALLOWED_EMAIL_DOMAINS` 保留作為日後限制的開關，預設留空。
 
 ## 已確認事項
 
