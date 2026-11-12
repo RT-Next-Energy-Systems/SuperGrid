@@ -1,8 +1,25 @@
 import { z } from "zod";
 
+const csv = z
+  .string()
+  .optional()
+  .transform((v) =>
+    (v ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1),
+  // 瀏覽器看到的網址。開發時為 Vite（5173），經 proxy 轉到 API。
+  BETTER_AUTH_URL: z.url(),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  GOOGLE_CLIENT_ID: z.string().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().min(1),
+  // 允許登入的 Email 網域，以逗號分隔；留空表示不限制。
+  AUTH_ALLOWED_EMAIL_DOMAINS: csv,
 });
 
 export type Config = z.infer<typeof schema>;

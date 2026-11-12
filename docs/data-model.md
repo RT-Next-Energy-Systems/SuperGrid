@@ -70,15 +70,17 @@ erDiagram
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|
-| `google_sub` | text，唯一 | Google 帳號識別碼 |
 | `email` | text，唯一 | |
 | `name` | text | |
-| `avatar_url` | text，可空 | |
+| `email_verified` | boolean | 由 Google 提供 |
+| `avatar_url` | text，可空 | 登入套件中的欄位名稱為 `image` |
 | `github_user_id` | bigint，可空，唯一 | 對應 GitHub 帳號，用於 OVR-2 |
 | `github_login` | text，可空 | |
 | `is_active` | boolean | 停用後不能登入 |
 
 GitHub 帳號由成員自行以 GitHub 授權連結，管理員不代填。
+
+Google 帳號識別碼（`sub`）存在 `accounts`，不在本表重複儲存。
 
 ### roles、role_permissions、user_roles
 
@@ -450,7 +452,18 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 用於可調整的設定值，例如單頁同時編輯上限（KB-3，預設 10）、KiCad 快取容量上限。
 
-登入工作階段的資料表由登入套件決定，初始化後補上。
+### sessions、accounts、verifications
+
+對應 AUTH-1。由 better-auth 讀寫（ADR 0010），欄位依該套件的核心結構，資料庫欄位為 snake_case。
+
+| 資料表 | 主要欄位 | 說明 |
+|---|---|---|
+| `sessions` | `user_id`、`token` 唯一、`expires_at`、`ip_address`、`user_agent` | 登入工作階段。使用者刪除時一併刪除 |
+| `accounts` | `user_id`、`provider_id`、`account_id`、`access_token`、`refresh_token`、`id_token`、到期時間、`scope` | 唯一（`provider_id`、`account_id`）。Google 的 `sub` 存在 `account_id`；OAuth token 加密儲存（NFR-4） |
+| `verifications` | `identifier`、`value`、`expires_at` | OAuth 流程的暫存狀態 |
+
+- 停用（`users.is_active = false`）後不能建立新的工作階段，既有工作階段在下一次請求就失效。
+- 允許登入的 Email 網域由環境變數 `AUTH_ALLOWED_EMAIL_DOMAINS` 設定，留空表示不限制。
 
 ## 已確認事項
 

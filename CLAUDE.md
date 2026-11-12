@@ -14,7 +14,7 @@
 
 ## 現況
 
-專案已初始化，只有骨架：API 有健康檢查端點，前端為佔位畫面，尚無資料表與功能。技術選擇見 ADR 0010，角色與權限模型見 ADR 0011。需求文件第 8 節的待決事項已全部決定。
+已完成 AUTH-1（Google 登入）：資料表 users、sessions、accounts、verifications；未登入者導向 `/login`。其餘模組尚未實作，下一步為 AUTH-2（角色與權限）。技術選擇見 ADR 0010，角色與權限模型見 ADR 0011。需求文件第 8 節的待決事項已全部決定。
 
 結構：npm workspaces，`apps/api`（Hono、Drizzle ORM）與 `apps/web`（Vite、React、Tailwind CSS）。需要 Node.js 24 以上。
 
@@ -22,6 +22,7 @@
 |---|---|
 | 安裝相依 | `npm install` |
 | 測試 | `npm test` |
+| 整合測試（需要資料庫） | `npm run test:integration -w @supergrid/api` |
 | 型別檢查 | `npm run typecheck` |
 | 建置 | `npm run build` |
 | 啟動 API（開發） | `npm run dev:api`，位址 http://localhost:3000/api/health |
@@ -29,7 +30,7 @@
 | 啟動資料庫（開發） | `docker compose -f compose.dev.yml up -d` |
 | 產生與套用資料庫遷移 | `npm run db:generate -w @supergrid/api`、`npm run db:migrate -w @supergrid/api` |
 
-- 啟動 API 或執行遷移前，把 `.env.example` 複製為 `.env`。
+- 啟動 API 或執行遷移前，把 `.env.example` 複製為 `.env`。Google 登入需要在 `.env` 填入 OAuth 測試憑證，重新導向 URI 為 `http://localhost:5173/api/auth/callback/google`。
 - 資料庫需要 Docker Desktop 在執行中。資料庫指令與遷移指令已實際執行過（2026/11/12，PostgreSQL 17，尚無資料表）。
 - 遷移指令會自動讀取專案根目錄的 `.env`。
 

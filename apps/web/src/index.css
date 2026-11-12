@@ -1,1 +1,177 @@
 @import "tailwindcss";
+
+/* 設計 token：docs/design.md 第 3 節。元件只用下方 @theme 映射出的語意名稱，不寫色碼。 */
+:root {
+  --bg-page: #FAF5EA;
+  --bg-surface: #FFFDF8;
+  --bg-subtle: #F0E9DA;
+  --border: #E4DCC9;
+  --border-strong: #CFC5AD;
+
+  --text-primary: #14213D;
+  --text-secondary: #4A5670;
+  --text-muted: #5E687D;
+
+  --accent: #EE6A55;
+  --accent-hover: #E0553F;
+  --accent-ink: #A8341F;
+  --accent-soft: #FDE7E1;
+  --on-accent: #14213D;
+
+  --nav-bg: #14213D;
+  --nav-text: #C9D0DF;
+  --nav-text-active: #FAF5EA;
+  --nav-muted: #A9B2C6;
+  --nav-active-bg: #22325A;
+  --nav-border: #2B3C63;
+
+  --progress: #14213D;
+  --ok: #1E7A57;       --ok-soft: #E3F1E8;
+  --warn: #9A5A06;     --warn-soft: #FBEBCB;
+  --danger: #B3261E;   --danger-soft: #F9DDD8;
+  --idle: #5E687D;     --idle-soft: #F0E9DA;
+
+  --lane-1: #14213D;
+  --lane-2: #E0553F;
+  --lane-3: #1E7F8C;
+  --lane-4: #B7791F;
+  --lane-5: #7A3F6E;
+  --lane-6: #5E687D;
+
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--text-primary);
+  color-scheme: light;
+}
+
+/* 預設跟隨系統；明確設定 data-theme 時以設定為準。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-page: #0B1424;
+    --bg-surface: #111D33;
+    --bg-subtle: #1A2944;
+    --border: #26365A;
+    --border-strong: #34476E;
+    --text-primary: #F3EDDF;
+    --text-secondary: #B8BFCE;
+    --text-muted: #9AA4B8;
+    --accent: #FF7A66;
+    --accent-hover: #FF9482;
+    --accent-ink: #FF9482;
+    --accent-soft: #3A2028;
+    --on-accent: #0B1424;
+    --nav-bg: #0A1120;
+    --nav-text: #B8BFCE;
+    --nav-text-active: #F3EDDF;
+    --nav-muted: #9AA4B8;
+    --nav-active-bg: #1A2944;
+    --nav-border: #26365A;
+    --progress: #F3EDDF;
+    --ok: #5FD39B;       --ok-soft: #12301F;
+    --warn: #F2B24C;     --warn-soft: #3A2A0E;
+    --danger: #FF7B93;   --danger-soft: #3B1822;
+    --idle: #9AA4B8;     --idle-soft: #1A2944;
+    --lane-1: #F3EDDF;
+    --lane-2: #FF7A66;
+    --lane-3: #4FC3D0;
+    --lane-4: #F2B24C;
+    --lane-5: #C78BC0;
+    --lane-6: #9AA4B8;
+    color-scheme: dark;
+  }
+}
+
+[data-theme="dark"] {
+  --bg-page: #0B1424;
+  --bg-surface: #111D33;
+  --bg-subtle: #1A2944;
+  --border: #26365A;
+  --border-strong: #34476E;
+  --text-primary: #F3EDDF;
+  --text-secondary: #B8BFCE;
+  --text-muted: #9AA4B8;
+  --accent: #FF7A66;
+  --accent-hover: #FF9482;
+  --accent-ink: #FF9482;
+  --accent-soft: #3A2028;
+  --on-accent: #0B1424;
+  --nav-bg: #0A1120;
+  --nav-text: #B8BFCE;
+  --nav-text-active: #F3EDDF;
+  --nav-muted: #9AA4B8;
+  --nav-active-bg: #1A2944;
+  --nav-border: #26365A;
+  --progress: #F3EDDF;
+  --ok: #5FD39B;       --ok-soft: #12301F;
+  --warn: #F2B24C;     --warn-soft: #3A2A0E;
+  --danger: #FF7B93;   --danger-soft: #3B1822;
+  --idle: #9AA4B8;     --idle-soft: #1A2944;
+  --lane-1: #F3EDDF;
+  --lane-2: #FF7A66;
+  --lane-3: #4FC3D0;
+  --lane-4: #F2B24C;
+  --lane-5: #C78BC0;
+  --lane-6: #9AA4B8;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-idle: var(--idle);
+  --color-idle-soft: var(--idle-soft);
+
+  --shadow-focus: var(--focus-ring);
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-popover: 12px;
+
+  /* 字級：design.md 第 4 節 */
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-small: 13px;
+  --text-small--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 22px;
+  --text-lead: 16px;
+  --text-lead--line-height: 24px;
+  --text-h2: 18px;
+  --text-h2--line-height: 26px;
+  --text-h1: 22px;
+  --text-h1--line-height: 30px;
+
+  --font-sans: "IBM Plex Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+body {
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

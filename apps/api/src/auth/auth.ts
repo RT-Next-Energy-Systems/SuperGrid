@@ -1,0 +1,100 @@
+// Google 登入（AUTH-1），使用 better-auth（MIT，ADR 0010）。
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
+import type { Config } from "../config.js";
+import type { Db } from "../db/client.js";
+import { accounts, sessions, users, verifications } from "../db/schema.js";
+import { checkLogin } from "./access.js";
+
+/** 已登入使用者。route 只依賴這個形狀，不直接依賴 better-auth。 */
+export interface CurrentUser {
+  id: string;
+  name: string;
+  email: string;
+  image?: string | null;
+  isActive: boolean;
+}
+
+export interface AuthService {
+  /** 處理 /api/auth/* 的請求（登入、callback、登出、取得工作階段）。 */
+  handler(request: Request): Promise<Response>;
+  /** 依請求的 cookie 取得使用者；未登入時為 null。每次都查資料庫，停用立即生效。 */
+  getUser(headers: Headers): Promise<CurrentUser | null>;
+}
+
+const LOGIN_DENIED_MESSAGE = {
+  domain: "這個 Google 帳號不在允許登入的網域內。",
+  inactive: "這個帳號已停用，需要管理員重新啟用。",
+} as const;
+
+export function createAuth(db: Db, config: Config) {
+  const allowedDomains = config.AUTH_ALLOWED_EMAIL_DOMAINS;
+
+  return betterAuth({
+    baseURL: config.BETTER_AUTH_URL,
+    secret: config.BETTER_AUTH_SECRET,
+    trustedOrigins: [config.BETTER_AUTH_URL],
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      schema: { user: users, session: sessions, account: accounts, verification: verifications },
+    }),
+    advanced: { database: { generateId: "uuid" } },
+    user: {
+      additionalFields: {
+        isActive: { type: "boolean", required: false, defaultValue: true, input: false },
+      },
+    },
+    account: {
+      // NFR-4：OAuth token 加密儲存。
+      encryptOAuthTokens: true,
+    },
+    socialProviders: {
+      google: {
+        clientId: config.GOOGLE_CLIENT_ID,
+        clientSecret: config.GOOGLE_CLIENT_SECRET,
+        prompt: "select_account",
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            const result = checkLogin({ email: user.email }, allowedDomains);
+            if (!result.allowed) {
+              throw new APIError("FORBIDDEN", { message: LOGIN_DENIED_MESSAGE[result.reason] });
+            }
+          },
+        },
+      },
+      session: {
+        create: {
+          before: async (session) => {
+            const [user] = await db
+              .select({ email: users.email, isActive: users.isActive })
+              .from(users)
+              .where(eq(users.id, session.userId));
+            if (!user) throw new APIError("UNAUTHORIZED");
+            const result = checkLogin(user, allowedDomains);
+            if (!result.allowed) {
+              throw new APIError("FORBIDDEN", { message: LOGIN_DENIED_MESSAGE[result.reason] });
+            }
+          },
+        },
+      },
+    },
+  });
+}
+
+export function toAuthService(auth: ReturnType<typeof createAuth>): AuthService {
+  return {
+    handler: (request) => auth.handler(request),
+    async getUser(headers) {
+      const result = await auth.api.getSession({ headers });
+      if (!result) return null;
+      const { id, name, email, image, isActive } = result.user;
+      return { id, name, email, image, isActive: isActive !== false };
+    },
+  };
+}
