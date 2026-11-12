@@ -1,0 +1,465 @@
+# SuperGrid 資料模型
+
+| 項目 | 內容 |
+|---|---|
+| 版本 | v0.1 草案 |
+| 最後更新 | 2026/11/12 |
+| 依據 | docs/requirements.md v0.2、ADR 0001 至 0008 |
+
+本文件定義資料表、欄位與關聯。為什麼這樣設計見對應的 ADR，要做到什麼見需求文件。
+
+## 約定
+
+- 資料庫為 PostgreSQL。
+- 主鍵 `id` 為 UUID，除非另外標明。
+- 時間欄位為 `timestamptz`，日期欄位為 `date`。每張表都有 `created_at`，可修改的表另有 `updated_at`，下方不再列出。
+- 列舉值以 `text` 加檢查條件儲存，下方以「值：」列出。
+- 標示「待定」的部分對應需求文件第 8 節，決定前不實作。標示「待確認」的是本文件的假設。
+
+## 總覽
+
+```mermaid
+erDiagram
+  users ||--o{ user_roles : has
+  roles ||--o{ user_roles : assigned
+  roles ||--o{ role_permissions : grants
+
+  projects ||--o{ project_tabs : shows
+  projects ||--o{ project_members : has
+  projects ||--o{ project_groups : has
+  project_groups ||--o{ project_group_members : has
+  users ||--o{ project_members : joins
+  users ||--o{ project_group_members : joins
+
+  projects ||--o{ repos : binds
+  projects ||--o{ work_items : contains
+  repos ||--o{ work_items : "github issues"
+  work_items ||--o{ work_item_assignees : has
+  work_items ||--o{ work_item_labels : has
+
+  repos ||--o{ commits : has
+  repos ||--o{ git_refs : has
+  repos ||--o{ pull_requests : has
+  repos ||--o{ ci_runs : has
+  repos ||--o{ releases : has
+  repos ||--o{ kicad_file_cache : caches
+
+  projects ||--o| kb_spaces : owns
+  kb_spaces ||--o{ kb_pages : contains
+  kb_pages ||--o{ kb_pages : parent
+  kb_pages ||--o{ kb_page_links : source
+  kb_pages ||--o{ kb_page_links : target
+  kb_pages ||--o{ kb_page_versions : has
+  kb_pages ||--o{ attachments : has
+
+  events ||--o{ event_deliveries : dispatched
+  integration_connections ||--o{ notification_channels : exposes
+  projects ||--o{ notification_rules : defines
+  notification_channels ||--o{ notification_rules : targets
+  integration_connections ||--o{ calendar_targets : provides
+  calendar_targets ||--o{ calendar_sync : tracks
+
+  projects ||--o{ external_artifacts : links
+```
+
+## 1. 使用者與權限
+
+### users
+
+對應 AUTH-1。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `google_sub` | text，唯一 | Google 帳號識別碼 |
+| `email` | text，唯一 | |
+| `name` | text | |
+| `avatar_url` | text，可空 | |
+| `github_user_id` | bigint，可空，唯一 | 對應 GitHub 帳號，用於 OVR-2 |
+| `github_login` | text，可空 | |
+| `is_active` | boolean | 停用後不能登入 |
+
+GitHub 帳號如何綁定（成員自行連結或管理員填寫）：待確認。
+
+### roles、role_permissions、user_roles
+
+對應 AUTH-2。**角色清單與權重模型為待定（待決事項 1）**，以下只是能承載 Grid 現有做法的最小結構，定案後以新的 ADR 為準。Grid 的做法見 docs/references/grid-permissions.md。
+
+| 資料表 | 欄位 | 說明 |
+|---|---|---|
+| `roles` | `name`、`level` integer、`is_system` boolean | `level` 為權重 |
+| `role_permissions` | `role_id`、`permission_key` text、`effect` | 主鍵（`role_id`、`permission_key`）。值：`allow`、`deny` |
+| `user_roles` | `user_id`、`role_id` | 主鍵為兩欄 |
+
+權限鍵不存成 JSON 陣列，每個鍵一列，避免 Grid 的問題（參考文件第 5 節第 4、11 項）。
+
+## 2. 專案
+
+### projects
+
+對應 PRJ-1、PRJ-3、PRJ-4、AUTH-5、CAL-3。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `name` | text | |
+| `description` | text | |
+| `owner_id` | FK → users | 負責人 |
+| `start_date` | date，可空 | |
+| `due_date` | date，可空 | 截止日期 |
+| `visibility` | text | 值：`internal`（全員可檢視）、`private` |
+| `calendar_push_enabled` | boolean | 開始與截止日期是否推送 |
+| `status` | text | PRJ-5 的篩選依據；可用的值待確認 |
+| `archived_at` | timestamptz，可空 | |
+
+### project_tabs
+
+對應 PRJ-2。設定分頁固定顯示，不在此表。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `project_id` | FK → projects | |
+| `tab` | text | 值：`general`、`circuit`、`code`、`mechanical`、`kb` |
+| `is_visible` | boolean | 隱藏後不計入進度 |
+
+主鍵（`project_id`、`tab`）。
+
+### project_members
+
+AUTH-5 的「專案成員」。不屬於任何分組的人（例如行政）也可以是專案成員。
+
+| 欄位 | 型別 |
+|---|---|
+| `project_id` | FK → projects |
+| `user_id` | FK → users |
+
+主鍵為兩欄。
+
+### project_groups、project_group_members
+
+對應 PRJ-3、AUTH-3、AUTH-4。
+
+| 資料表 | 欄位 | 說明 |
+|---|---|---|
+| `project_groups` | `project_id`、`kind` | 值：`circuit`、`code`、`mechanical`。唯一（`project_id`、`kind`） |
+| `project_group_members` | `group_id`、`user_id` | 主鍵為兩欄。同一人可在多個分組 |
+
+可編輯的分頁 = 所屬分組的 `kind` 聯集，加上通用分頁。加入分組的人必須是專案成員。
+
+### repos
+
+對應 PRJ-7、PRJ-8、PRJ-9。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `project_id` | FK → projects | |
+| `category` | text | 值：`circuit`、`code` |
+| `github_repo_id` | bigint，唯一 | GitHub 的 repo 識別碼，改名後不變 |
+| `owner` | text | |
+| `name` | text | |
+| `display_name` | text，可空 | 留空時顯示 `name` |
+| `installation_id` | bigint | GitHub App 安裝識別碼 |
+| `default_branch` | text | |
+| `sort_order` | integer | |
+| `last_synced_at` | timestamptz，可空 | |
+
+假設一個 repo 只屬於一個專案：待確認。repo 切換器是否出現由同專案同類別的筆數決定，不需要欄位。
+
+### external_artifacts
+
+對應 PRJ-10，為 Onshape 預留。第一階段不寫入。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `project_id` | FK → projects | |
+| `provider` | text | 值：`onshape` |
+| `external_id` | text | |
+| `url` | text | |
+| `title` | text | |
+| `metadata` | jsonb | |
+
+## 3. 工作項
+
+### work_items
+
+對應 TSK-1 至 TSK-4、OVR-2、ADR 0002。通用任務與 GitHub Issue 共用此表。
+
+| 欄位 | 型別 | 資料來源 | 說明 |
+|---|---|---|---|
+| `project_id` | FK → projects | SuperGrid | |
+| `source` | text | SuperGrid | 值：`native`、`github` |
+| `repo_id` | FK → repos，可空 | SuperGrid | `github` 必填，`native` 為空 |
+| `github_issue_number` | integer，可空 | GitHub | |
+| `title` | text | 依 `source` | |
+| `body` | text | 依 `source` | |
+| `status` | text | 依 `source` | `native`：`todo`、`in_progress`、`done`；`github`：`open`、`closed` |
+| `is_completed` | boolean | 衍生 | `done` 或 `closed` 時為真，用於 PRJ-6 |
+| `priority` | text，可空 | SuperGrid | 可用的值待確認 |
+| `due_date` | date，可空 | SuperGrid | |
+| `created_by` | FK → users，可空 | SuperGrid | 在 SuperGrid 建立者 |
+| `github_updated_at` | timestamptz，可空 | GitHub | 用來丟棄較舊的 webhook |
+| `closed_at` | timestamptz，可空 | 依 `source` | |
+
+- 唯一（`repo_id`、`github_issue_number`）。
+- `source` 為 `github` 時，標題、內文、狀態只由同步程序寫入，使用者的修改先送到 GitHub。
+- 工作項所屬分頁：`native` 為通用；`github` 取 `repos.category`。
+- 實作前須確認 GitHub 是否已有原生到期日欄位（ADR 0002）。
+
+### work_item_assignees
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `work_item_id` | FK → work_items | |
+| `user_id` | FK → users，可空 | |
+| `github_login` | text，可空 | GitHub 負責人尚未對應到成員時使用 |
+
+通用任務的負責人是否只能一位：待確認。
+
+### work_item_labels
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `work_item_id` | FK → work_items | |
+| `name` | text | 通用任務為相關部門標籤；Issue 為 GitHub 標籤 |
+| `color` | text，可空 | |
+
+主鍵（`work_item_id`、`name`）。
+
+## 4. GitHub 快取
+
+這些表只由同步程序寫入，內容可以從 GitHub 重建。
+
+### commits、git_refs
+
+對應 GIT-1、GIT-2、ADR 0006。
+
+| 資料表 | 欄位 | 說明 |
+|---|---|---|
+| `commits` | `repo_id`、`sha`、`parent_shas` text[]、`message`、`author_name`、`author_login` 可空、`authored_at`、`committed_at` | 主鍵（`repo_id`、`sha`） |
+| `git_refs` | `repo_id`、`kind`、`name`、`sha` | 主鍵（`repo_id`、`kind`、`name`）。`kind` 值：`branch`、`tag` |
+
+分欄排版由後端依這兩張表計算。是否另存排版結果，實測數千筆提交後決定。
+
+### pull_requests、ci_runs、releases
+
+對應 COD-1 至 COD-3。
+
+| 資料表 | 主要欄位 | 主鍵 |
+|---|---|---|
+| `pull_requests` | `number`、`title`、`state`、`is_draft`、`author_login`、`reviewers` jsonb、`head_sha`、`url`、`github_updated_at` | （`repo_id`、`number`） |
+| `ci_runs` | `run_id`、`workflow_name`、`head_sha`、`branch`、`status`、`conclusion`、`failed_jobs` jsonb、`url`、`started_at` | （`repo_id`、`run_id`） |
+| `releases` | `tag`、`name`、`published_at`、`url` | （`repo_id`、`tag`） |
+
+Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
+
+### kicad_file_cache
+
+對應 CKT-1、CKT-2、ADR 0006。檔案內容存本機磁碟，此表只存索引。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `repo_id` | FK → repos | |
+| `sha` | text | 提交 SHA |
+| `path` | text | repo 內路徑 |
+| `storage_path` | text | 本機檔案位置 |
+| `size_bytes` | bigint | |
+| `last_accessed_at` | timestamptz | 超過容量上限時，淘汰最久未使用者 |
+
+主鍵（`repo_id`、`sha`、`path`）。
+
+### github_webhook_deliveries
+
+處理 webhook 重送（ADR 0002）。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `delivery_id` | text，主鍵 | GitHub 的投遞識別碼 |
+| `event` | text | |
+| `received_at` | timestamptz | |
+| `processed_at` | timestamptz，可空 | |
+
+## 5. 知識庫
+
+### kb_spaces
+
+對應 KB-5。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `kind` | text | 值：`team`、`project` |
+| `project_id` | FK → projects，可空，唯一 | `project` 必填 |
+
+團隊空間只有一筆。專案空間的權限來自專案，不另存。頁面沒有個別的權限設定；KB-9 的「無權限」來自私有專案的空間。
+
+### kb_pages
+
+對應 KB-1、KB-6、KB-7、ADR 0003。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `space_id` | FK → kb_spaces | |
+| `parent_id` | FK → kb_pages，可空 | 頁面樹 |
+| `title` | text | |
+| `position` | integer | 同層排序 |
+| `ydoc` | bytea | Yjs 協作狀態 |
+| `text_content` | text | 純文字副本 |
+| `search_vector` | tsvector | 全文檢索 |
+| `created_by` | FK → users | |
+| `deleted_at` | timestamptz，可空 | |
+
+### kb_page_links
+
+對應 KB-6、KB-7、KB-8。
+
+| 欄位 | 型別 |
+|---|---|
+| `source_page_id` | FK → kb_pages |
+| `target_page_id` | FK → kb_pages |
+
+主鍵為兩欄。連結以頁面 `id` 記錄，改名或移動不影響。反向連結為依 `target_page_id` 查詢。此表在協作狀態儲存時由後端重建。
+
+### kb_page_versions
+
+對應 KB-10。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `page_id` | FK → kb_pages | |
+| `title` | text | |
+| `snapshot` | bytea | 該版本的 Yjs 狀態 |
+| `created_by` | FK → users，可空 | |
+
+建立版本的時機與保留數量：待確認。
+
+### attachments
+
+對應 KB-1、ADR 0003。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `page_id` | FK → kb_pages，可空 | |
+| `uploaded_by` | FK → users | |
+| `storage_path` | text | 本機磁碟位置 |
+| `thumbnail_path` | text，可空 | |
+| `mime_type` | text | |
+| `size_bytes` | bigint | |
+| `width`、`height` | integer，可空 | |
+
+## 6. 事件與整合
+
+### events
+
+對應 ADR 0004、OVR-1。業務邏輯只寫入此表。總覽的近期活動也讀此表。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `id` | bigint，遞增 | |
+| `type` | text | 事件清單為待定（NTF-4） |
+| `project_id` | FK → projects，可空 | |
+| `actor_id` | FK → users，可空 | |
+| `subject_type` | text | 例如 `work_item`、`kb_page` |
+| `subject_id` | uuid | |
+| `payload` | jsonb | |
+
+清理策略（保留多久）：待確認。
+
+### event_deliveries
+
+每個事件對每個目標的投遞紀錄，讓 adapter 可以冪等地重試。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `event_id` | FK → events | |
+| `adapter` | text | 值：`discord`、`slack`、`google_calendar`、`github` |
+| `target_key` | text | 例如頻道或日曆的識別碼 |
+| `status` | text | 值：`pending`、`delivered`、`failed` |
+| `attempts` | integer | |
+| `last_error` | text，可空 | |
+| `delivered_at` | timestamptz，可空 | |
+
+唯一（`event_id`、`adapter`、`target_key`）。佇列套件自己的資料表不在本文件範圍。
+
+### integration_connections
+
+對應 NTF-3、SYS-1、NFR-4。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `provider` | text | 值：`discord`、`slack`、`google` |
+| `name` | text | |
+| `credentials_encrypted` | bytea | 加密後的 token |
+| `status` | text | 值：`connected`、`error` |
+| `last_error` | text，可空 | |
+| `connected_by` | FK → users | |
+
+### notification_channels
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `connection_id` | FK → integration_connections | |
+| `external_id` | text | Discord 或 Slack 的頻道識別碼 |
+| `name` | text | |
+
+唯一（`connection_id`、`external_id`）。
+
+### notification_rules
+
+對應 NTF-2、NTF-3、PRJ-4。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `project_id` | FK → projects | |
+| `event_type` | text | |
+| `channel_id` | FK → notification_channels | |
+
+唯一（`project_id`、`event_type`、`channel_id`）。
+
+### calendar_targets
+
+對應 CAL-2。第一階段只有一筆 `shared`；日後個人日曆新增 `personal` 的資料列即可，不需改結構。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `kind` | text | 值：`shared`、`personal` |
+| `user_id` | FK → users，可空 | `personal` 必填 |
+| `connection_id` | FK → integration_connections | |
+| `google_calendar_id` | text | |
+
+### calendar_sync
+
+對應 CAL-2 至 CAL-4。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `calendar_target_id` | FK → calendar_targets | |
+| `subject_type` | text | 值：`work_item`、`project_start`、`project_due` |
+| `subject_id` | uuid | |
+| `google_event_id` | text，可空 | |
+| `status` | text | 值：`synced`、`pending`、`failed` |
+| `last_error` | text，可空 | 失敗原因 |
+| `synced_at` | timestamptz，可空 | |
+
+唯一（`calendar_target_id`、`subject_type`、`subject_id`）。
+
+## 7. 系統
+
+### system_settings
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `key` | text，主鍵 | |
+| `value` | jsonb | |
+
+用於可調整的設定值，例如單頁同時編輯上限（KB-3，預設 10）、KiCad 快取容量上限。
+
+登入工作階段的資料表由登入套件決定，初始化後補上。
+
+## 待確認事項
+
+| # | 事項 | 位置 |
+|---|---|---|
+| 1 | GitHub 帳號與成員的綁定方式 | users |
+| 2 | 專案狀態有哪些值 | projects |
+| 3 | 一個 repo 是否只屬於一個專案 | repos |
+| 4 | 優先級有哪些值 | work_items |
+| 5 | 通用任務的負責人是否只能一位 | work_item_assignees |
+| 6 | 版本歷史的建立時機與保留數量 | kb_page_versions |
+| 7 | 事件表的保留期限 | events |

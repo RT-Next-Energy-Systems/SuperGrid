@@ -1,0 +1,50 @@
+# 架構決策紀錄（ADR）
+
+每份 ADR 記錄一個重大技術決策：當時的背景、做了什麼決定，以及決定帶來的後果。已採納的 ADR 不修改內容；要改變決策時，新增一份 ADR，並把舊的狀態改為「已取代」。
+
+## 索引
+
+| 編號 | 標題 | 狀態 |
+|---|---|---|
+| [0001](./0001-docker-on-raspberry-pi.md) | 以 Docker 部署在 Raspberry Pi 5，對外經 Cloudflare Tunnel | 已採納 |
+| [0002](./0002-github-issues-as-task-source.md) | 電路與程式任務以 GitHub Issues 為來源 | 已採納 |
+| [0003](./0003-realtime-knowledge-base.md) | 知識庫採 Tiptap、Yjs 與 Hocuspocus 即時協作 | 已採納 |
+| [0004](./0004-event-driven-integrations.md) | 以事件表驅動所有整合 | 已採納 |
+| [0005](./0005-licensing.md) | 授權：可使用 AGPL，自用不營利 | 已採納 |
+| [0006](./0006-git-graph-and-kicanvas.md) | Git 樹狀圖與 KiCanvas 版本切換的實作方式 | 已採納 |
+| [0007](./0007-ui-direction.md) | UI 方向與前端技術選擇 | 已採納 |
+| [0008](./0008-backend-enforced-permissions.md) | 權限在後端強制 | 已採納 |
+| [0009](./0009-new-backend-not-based-on-kaneo.md) | 後端全新建立，不以 Kaneo 為底座 | 已採納 |
+| [0010](./0010-backend-stack.md) | 後端與專案結構的技術選擇 | 提議中 |
+
+## 新增 ADR
+
+1. 複製下方範本，檔名為 `編號-簡短英文標題.md`，編號接續上一份。
+2. 狀態只有四種：提議中、已採納、已取代、已廢止。
+3. 在本檔的索引加一列。
+
+### 範本
+
+```markdown
+# 編號. 標題（說明決定了什麼）
+
+| 項目 | 內容 |
+|---|---|
+| 狀態 | 提議中 |
+| 日期 | YYYY/MM/DD |
+| 決策者 | 姓名 |
+| 相關需求 | 需求編號 |
+
+## 背景
+發生了什麼問題、有哪些限制。
+
+## 決策
+我們決定做什麼。
+
+## 後果
+### 正面
+### 負面與風險
+
+## 考慮過的替代方案
+每個方案一行，說明為什麼沒採用。
+```

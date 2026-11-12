@@ -1,0 +1,21 @@
+# 開發用：只啟動 PostgreSQL。API 與 Web 直接在筆電上以 npm 執行。
+# 正式部署的 compose 檔在部署階段另外建立（ADR 0001）。
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: supergrid
+      POSTGRES_PASSWORD: supergrid
+      POSTGRES_DB: supergrid
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supergrid -d supergrid"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
