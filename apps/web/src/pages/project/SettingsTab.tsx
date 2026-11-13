@@ -194,7 +194,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
               const isOwner = u.id === project.ownerId;
               return (
                 <tr key={u.id} className="border-b border-border last:border-b-0">
-                  <td className="py-1.5">
+                  <td className="py-2">
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -350,7 +350,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
             <tbody>
               {events.map((e) => (
                 <tr key={e} className="border-b border-border last:border-b-0">
-                  <td className="py-1.5">{tx(`event.${e}`, e)}</td>
+                  <td className="py-2">{tx(`event.${e}`, e)}</td>
                   {list.map((c) => (
                     <td key={c.id} className="text-center">
                       <input

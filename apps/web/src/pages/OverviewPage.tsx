@@ -44,7 +44,7 @@ function ItemRow({ item }: { item: WorkItem & { projectName: string } }) {
     <li className="border-b border-border last:border-b-0">
       <Link
         href={itemHref(item)}
-        className="flex min-h-11 items-center gap-3 px-4 py-1.5 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex min-h-11 items-center gap-3 px-4 py-2 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm">{item.title}</span>

@@ -22,7 +22,7 @@ export function Badge({ tone = "idle", children }: { tone?: "idle" | "ok" | "war
     warn: "bg-warn-soft text-warn",
     danger: "bg-danger-soft text-danger",
   };
-  return <span className={`inline-flex h-5 items-center rounded-md px-1.5 text-xs whitespace-nowrap ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex h-5 items-center rounded-md px-2 text-xs whitespace-nowrap ${tones[tone]}`}>{children}</span>;
 }
 
 /** 狀態燈（design.md 8.1）：8px 圓點加文字，間距 6px；顏色之外一定有文字。 */

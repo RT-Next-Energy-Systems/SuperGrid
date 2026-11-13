@@ -197,7 +197,7 @@ export function GitGraph({
                   {row.refs.map((ref) => (
                     <span
                       key={`${ref.kind}${ref.name}`}
-                      className={`shrink-0 rounded-md border px-1.5 font-mono text-xs ${
+                      className={`shrink-0 rounded-md border px-2 font-mono text-xs ${
                         ref.kind === "tag" ? "border-border bg-muted text-muted-foreground" : "border-ring text-foreground"
                       }`}
                     >

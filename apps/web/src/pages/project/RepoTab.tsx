@@ -48,7 +48,7 @@ function Pulls({ base }: { base: string }) {
         <ul className="rounded-md border border-border bg-card">
           {state.data.pulls.map((pr) => (
             <li key={pr.number} className="border-b border-border last:border-b-0">
-              <a href={pr.url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+              <a href={pr.url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                 {pr.ci ? <CiIcon status={pr.ci.status} conclusion={pr.ci.conclusion} /> : <span className="w-4" />}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm">{pr.title}</span>

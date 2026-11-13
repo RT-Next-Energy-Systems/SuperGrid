@@ -35,7 +35,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
         {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="mt-1 shrink-0 text-muted-foreground" />}
       </div>
       {/* 沒有任何工作項的分類不顯示 0/0（design.md 2.1：數字沒有資訊就不放）。 */}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         {(["general", "circuit", "code"] as const).map((tab) =>
           (project.progress[tab]?.total ?? 0) > 0 ? (
             <Progress key={tab} label={t(`tab.${tab}`)} done={project.progress[tab]!.done} total={project.progress[tab]!.total} overdue={overdue} />
