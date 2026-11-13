@@ -16,7 +16,10 @@ export function githubAdapter(github: GitHubService): Adapter {
     },
     async deliver(_ctx, event, target) {
       try {
-        if (target === "repo") return await github.syncRepo(event.subjectId);
+        if (target === "repo") {
+          await github.syncRepo(event.subjectId);
+          return;
+        }
         const payload = (event.payload ?? {}) as Record<string, unknown>;
         if (event.type === "work_item.created") return await github.createIssueFor(event.subjectId);
         return await github.updateIssueFor(event.subjectId, payload.github as Record<string, unknown>);

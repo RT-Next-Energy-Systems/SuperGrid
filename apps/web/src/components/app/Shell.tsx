@@ -100,7 +100,10 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
         <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-md bg-primary text-xs font-medium text-primary-foreground">
           S
         </span>
-        <span className="text-sm font-medium">{t("app.name")}</span>
+        <span className="flex-1 text-sm font-medium">{t("app.name")}</span>
+        <button type="button" className={`${sideIcon} max-md:hidden`} aria-label={t("nav.collapse")} onClick={() => setCollapsed(true)}>
+          <PanelLeftClose size={16} aria-hidden />
+        </button>
       </div>
       <nav aria-label={t("app.name")} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-1">
         <Link href="/" aria-current={path === "/" ? "page" : undefined} className={`${navItem} ${path === "/" ? navActive : ""}`}>
@@ -150,6 +153,17 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
         )}
         <PageSidebar />
       </nav>
+      <div className="shrink-0 px-2 pb-2">
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className={`flex h-8 w-full items-center gap-2 rounded-md border bg-background px-2 text-sm text-muted-foreground hover:bg-accent ${focus}`}
+        >
+          <Search size={16} aria-hidden />
+          <span className="flex-1 text-left">{t("nav.search")}</span>
+          <kbd className="font-mono text-xs">Ctrl K</kbd>
+        </button>
+      </div>
       <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
         <Link
           href="/settings/account"
@@ -203,24 +217,15 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
         </div>
       )}
 
-      <div className={`min-w-0 flex-1 md:p-2 ${collapsed ? "" : "md:pl-0"}`}>
+      <div className={`min-w-0 flex-1 md:p-1 ${collapsed ? "" : "md:pl-0"}`}>
         <div className="flex h-full flex-col overflow-hidden bg-container md:rounded-md md:border">
-          <header className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
+          {/* 只在手機或側邊欄收起時顯示，放開合鈕 */}
+          <header className={`flex h-9 shrink-0 items-center gap-1 px-2 ${collapsed ? "" : "md:hidden"}`}>
             <button type="button" className={`${iconButton} inline-flex md:hidden`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
               <Menu size={16} aria-hidden />
             </button>
-            <button type="button" className={`${iconButton} hidden md:inline-flex`} aria-label={collapsed ? t("nav.expand") : t("nav.collapse")} onClick={() => setCollapsed((v) => !v)}>
-              {collapsed ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
-            </button>
-            <div className="flex-1" />
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className={`inline-flex h-7 items-center gap-2 rounded-md border bg-background px-2 text-sm text-muted-foreground hover:bg-accent ${focus}`}
-            >
-              <Search size={16} aria-hidden />
-              <span>{t("nav.search")}</span>
-              <kbd className="hidden font-mono text-xs sm:inline">Ctrl K</kbd>
+            <button type="button" className={`${iconButton} hidden md:inline-flex`} aria-label={t("nav.expand")} onClick={() => setCollapsed(false)}>
+              <PanelLeftOpen size={16} aria-hidden />
             </button>
           </header>
           <div id="main" ref={main} tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none">

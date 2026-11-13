@@ -192,7 +192,8 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
     if (!repo) return c.json({ error: "not_found" }, 404);
     if (!github?.enabled) return c.json({ error: "github_unavailable" }, 503);
     try {
-      await github.syncRepo(repo.id);
+      const synced = await github.syncRepo(repo.id);
+      if (!synced) return c.json({ error: "github_app_not_installed", installUrl: github.installUrl }, 409);
     } catch (err) {
       if (err instanceof GitHubError) return c.json({ error: "github_error", status: err.status }, 502);
       throw err;

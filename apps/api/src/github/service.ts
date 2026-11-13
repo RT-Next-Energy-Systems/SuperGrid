@@ -125,9 +125,10 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
   /** 完整同步一個 repo（初次綁定、定期校正、webhook 遺漏時）。 */
   async function syncRepo(repoId: string) {
     let [repo] = await db.select().from(repos).where(eq(repos.id, repoId));
-    if (!repo) return;
+    if (!repo) return false;
     if (!repo.installationId) repo = await linkRepo(repo);
-    if (!repo.installationId) return;
+    // App 沒有安裝在這個 repo 的帳號或組織：回報未連結，讓呼叫端提示安裝。
+    if (!repo.installationId) return false;
     const inst = repo.installationId;
 
     const issues = await gh().paginate<GhIssue>(inst, path(repo, "/issues?state=all&sort=updated&direction=desc"), { maxPages: 20 });
@@ -162,6 +163,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     }
 
     await db.update(repos).set({ lastSyncedAt: new Date() }).where(eq(repos.id, repo.id));
+    return true;
   }
 
   async function syncAll() {

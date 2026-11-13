@@ -1,6 +1,6 @@
 // 整合測試共用：真資料庫 + 假登入（x-test-user 標頭指定使用者）。
 import { eq } from "drizzle-orm";
-import { createApp } from "../app.js";
+import { type AppDeps, createApp } from "../app.js";
 import type { AuthService } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import { roles, userRoles, users } from "../db/schema.js";
@@ -17,8 +17,8 @@ export function testAuth(db: Db): AuthService {
   };
 }
 
-export function createHarness(db: Db) {
-  const app = createApp({ auth: testAuth(db), db });
+export function createHarness(db: Db, extra: Partial<AppDeps> = {}) {
+  const app = createApp({ auth: testAuth(db), db, ...extra });
 
   async function call(userId: string, method: string, path: string, body?: unknown) {
     const res = await app.request(`/api${path}`, {

@@ -58,7 +58,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const current: DetailTab = tabs.includes(tab as DetailTab) ? (tab as DetailTab) : (tabs[0] ?? "settings");
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 px-4 pb-6 pt-2">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-medium">{project.name}</h1>
