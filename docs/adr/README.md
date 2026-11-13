@@ -12,13 +12,14 @@
 | [0004](./0004-event-driven-integrations.md) | 以事件表驅動所有整合 | 已採納 |
 | [0005](./0005-licensing.md) | 授權：可使用 AGPL，自用不營利 | 已採納 |
 | [0006](./0006-git-graph-and-kicanvas.md) | Git 樹狀圖與 KiCanvas 版本切換的實作方式 | 已採納 |
-| [0007](./0007-ui-direction.md) | UI 方向與前端技術選擇 | 已採納 |
+| [0007](./0007-ui-direction.md) | UI 方向與前端技術選擇 | 已取代（0014） |
 | [0008](./0008-backend-enforced-permissions.md) | 權限在後端強制 | 已採納 |
 | [0009](./0009-new-backend-not-based-on-kaneo.md) | 後端全新建立，不以 Kaneo 為底座 | 已採納 |
 | [0010](./0010-backend-stack.md) | 後端與專案結構的技術選擇 | 已採納 |
 | [0011](./0011-role-and-permission-model.md) | 角色與權限模型：權限鍵決定操作，權重只用於管理，分頁編輯由分組決定 | 已採納 |
 | [0012](./0012-drc-erc-from-ci.md) | DRC 與 ERC 結果由 repo 的 CI 產生，SuperGrid 只讀取與顯示 | 已採納 |
 | [0013](./0013-integration-implementation.md) | 整合的實作方式：自建事件分發器、webhook 推播、最小權限的日曆、協作服務與 API 同行程 | 提議中 |
+| [0014](./0014-circle-as-ui-base.md) | 以 Circle 作為介面的視覺與元件基礎 | 已採納 |
 
 ## 新增 ADR
 

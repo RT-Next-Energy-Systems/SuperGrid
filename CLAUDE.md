@@ -7,7 +7,7 @@
 | 文件 | 何時讀 |
 |---|---|
 | docs/requirements.md | 實作任何功能前。開頭說明需求狀態標記的處理方式，並用需求編號（例如 `TSK-3`）找到對應需求 |
-| docs/design.md | 實作任何介面前 |
+| docs/design.md | 實作任何介面前。設計介面時先查 Circle（ADR 0014） |
 | docs/data-model.md | 新增或修改資料表前 |
 | docs/adr/ | 想改變架構、授權、權限、整合方式前 |
 | docs/references/ | 需要 Grid 的整理資料時 |
@@ -56,6 +56,7 @@
 4. 在筆電上開發與測試，不要連進 Pi 直接修改容器（ADR 0001）。
 5. 授權、版本、API 行為與資源需求，實作前以官方文件為準。
 6. 後端變更附測試，變更說明引用對應的需求編號。介面變更以 docs/design.md 第 15 節為準。
+7. 設計或實作任何介面前，先採用 Circle（https://github.com/ln-dev7/circle，MIT）：在專案目錄外的暫存資料夾 clone，找對應的版型與元件，依它的結構與尺寸做；沒有對應才自行設計並回寫 design.md。複製程式碼的規定見 ADR 0014 與 docs/design.md 第 0、13 節。
 
 ## 參考專案：Grid
 
