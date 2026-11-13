@@ -64,6 +64,17 @@
   --lane-4: oklch(0.65 0.15 75);
   --lane-5: oklch(0.55 0.2 330);
   --lane-6: var(--muted-foreground);
+
+  /* 資料庫選項顏色（KB-14）：底色與文字色成對，文字對底色 ≥ 4.5:1。 */
+  --opt-gray-bg: oklch(0.94 0 0);  --opt-gray-fg: oklch(0.4 0.02 0);
+  --opt-brown-bg: oklch(0.94 0.05 55);  --opt-brown-fg: oklch(0.4 0.07 55);
+  --opt-orange-bg: oklch(0.94 0.05 60);  --opt-orange-fg: oklch(0.4 0.12000000000000001 60);
+  --opt-yellow-bg: oklch(0.94 0.05 95);  --opt-yellow-fg: oklch(0.4 0.12000000000000001 95);
+  --opt-green-bg: oklch(0.94 0.05 155);  --opt-green-fg: oklch(0.4 0.11 155);
+  --opt-blue-bg: oklch(0.94 0.05 255);  --opt-blue-fg: oklch(0.4 0.12000000000000001 255);
+  --opt-purple-bg: oklch(0.94 0.05 300);  --opt-purple-fg: oklch(0.4 0.12000000000000001 300);
+  --opt-pink-bg: oklch(0.94 0.05 350);  --opt-pink-fg: oklch(0.4 0.12000000000000001 350);
+  --opt-red-bg: oklch(0.94 0.05 25);  --opt-red-fg: oklch(0.4 0.13999999999999999 25);
   color-scheme: light;
 }
 
@@ -103,6 +114,16 @@
   --lane-3: oklch(0.75 0.11 195);
   --lane-4: oklch(0.8 0.15 80);
   --lane-5: oklch(0.72 0.18 330);
+
+  --opt-gray-bg: oklch(0.32 0 0);  --opt-gray-fg: oklch(0.88 0 0);
+  --opt-brown-bg: oklch(0.32 0.05 55);  --opt-brown-fg: oklch(0.88 0.05 55);
+  --opt-orange-bg: oklch(0.32 0.06 60);  --opt-orange-fg: oklch(0.88 0.1 60);
+  --opt-yellow-bg: oklch(0.32 0.06 95);  --opt-yellow-fg: oklch(0.88 0.1 95);
+  --opt-green-bg: oklch(0.32 0.06 155);  --opt-green-fg: oklch(0.88 0.09 155);
+  --opt-blue-bg: oklch(0.32 0.06 255);  --opt-blue-fg: oklch(0.88 0.1 255);
+  --opt-purple-bg: oklch(0.32 0.06 300);  --opt-purple-fg: oklch(0.88 0.1 300);
+  --opt-pink-bg: oklch(0.32 0.06 350);  --opt-pink-fg: oklch(0.88 0.1 350);
+  --opt-red-bg: oklch(0.32 0.06 25);  --opt-red-fg: oklch(0.88 0.12 25);
   color-scheme: dark;
 }
 
@@ -308,3 +329,56 @@ button:not(:disabled),
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* 資料庫選項標籤（KB-14） */
+.opt { display:inline-flex; align-items:center; max-width:100%; height:20px; padding:0 8px; border-radius:4px; font-size:12px; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:var(--muted); color:var(--foreground); }
+.opt-gray { background:var(--opt-gray-bg); color:var(--opt-gray-fg); }
+.opt-brown { background:var(--opt-brown-bg); color:var(--opt-brown-fg); }
+.opt-orange { background:var(--opt-orange-bg); color:var(--opt-orange-fg); }
+.opt-yellow { background:var(--opt-yellow-bg); color:var(--opt-yellow-fg); }
+.opt-green { background:var(--opt-green-bg); color:var(--opt-green-fg); }
+.opt-blue { background:var(--opt-blue-bg); color:var(--opt-blue-fg); }
+.opt-purple { background:var(--opt-purple-bg); color:var(--opt-purple-fg); }
+.opt-pink { background:var(--opt-pink-bg); color:var(--opt-pink-fg); }
+.opt-red { background:var(--opt-red-bg); color:var(--opt-red-fg); }
+.opt-default { background:var(--muted); color:var(--foreground); }
+.opt-dot { display:inline-block; width:10px; height:10px; border-radius:9999px; }
+.opt-dot-gray { background:var(--opt-gray-fg); }
+.opt-dot-brown { background:var(--opt-brown-fg); }
+.opt-dot-orange { background:var(--opt-orange-fg); }
+.opt-dot-yellow { background:var(--opt-yellow-fg); }
+.opt-dot-green { background:var(--opt-green-fg); }
+.opt-dot-blue { background:var(--opt-blue-fg); }
+.opt-dot-purple { background:var(--opt-purple-fg); }
+.opt-dot-pink { background:var(--opt-pink-fg); }
+.opt-dot-red { background:var(--opt-red-fg); }
+.opt-dot-default { background:var(--muted-foreground); }
+
+/* 知識庫編輯器的區塊（對齊 Notion）：待辦事項、收合清單、表格、標註、分隔線。 */
+.prose-kb ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+.prose-kb ul[data-type="taskList"] li { display: flex; gap: 8px; align-items: flex-start; }
+.prose-kb ul[data-type="taskList"] li > label { flex: none; margin-top: 4px; user-select: none; }
+.prose-kb ul[data-type="taskList"] li > label input { width: 16px; height: 16px; accent-color: var(--primary); }
+.prose-kb ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.prose-kb ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--muted-foreground); text-decoration: line-through; }
+.prose-kb ul[data-type="taskList"] ul[data-type="taskList"] { margin-top: 2px; }
+.prose-kb hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+.prose-kb [data-type="details"] { display: flex; gap: 4px; }
+.prose-kb [data-type="details"] > button { flex: none; width: 24px; height: 26px; background: transparent; border: 0; border-radius: 4px; color: var(--muted-foreground); cursor: pointer; }
+.prose-kb [data-type="details"] > button::before { content: "▸"; display: inline-block; transition: transform 120ms ease-out; }
+.prose-kb [data-type="details"].is-open > button::before { transform: rotate(90deg); }
+.prose-kb [data-type="details"] > button:hover { background: var(--accent); }
+.prose-kb [data-type="details"] > div { flex: 1; min-width: 0; }
+.prose-kb [data-type="detailsContent"] { margin-left: 0; padding-left: 4px; }
+.prose-kb [data-type="detailsContent"] > * + * { margin-top: 8px; }
+.prose-kb [data-type="detailsContent"] > :first-child { margin-top: 4px; }
+.prose-kb [data-type="detailsContent"][hidden] { display: none; }
+.prose-kb table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 8px 0; overflow: hidden; }
+.prose-kb th, .prose-kb td { border: 1px solid var(--border); padding: 4px 8px; vertical-align: top; min-width: 80px; position: relative; }
+.prose-kb th { background: var(--muted); font-weight: 500; text-align: left; }
+.prose-kb td > p, .prose-kb th > p { margin: 0; }
+.prose-kb .selectedCell::after { content: ""; position: absolute; inset: 0; background: color-mix(in oklab, var(--ring) 40%, transparent); pointer-events: none; }
+.prose-kb [data-callout] { display: flex; gap: 8px; padding: 12px 16px; border-radius: 6px; background: var(--muted); }
+.prose-kb [data-callout] .callout-icon { flex: none; font-size: 18px; line-height: 26px; user-select: none; }
+.prose-kb [data-callout] .callout-body { flex: 1; min-width: 0; }
+.prose-kb [data-callout] .callout-body > * + * { margin-top: 8px; }

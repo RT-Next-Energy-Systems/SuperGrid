@@ -1,4 +1,6 @@
 // 繁體中文字串表（NFR-3）。新增語言時複製本檔並翻譯，元件不需修改。
+import { dbMessages } from "./db";
+
 export const zhTW = {
   "app.name": "SuperGrid",
   "login.signInWithGoogle": "使用 Google 登入",
@@ -309,8 +311,8 @@ export const zhTW = {
   "kb.untitled": "未命名",
   "kb.titlePlaceholder": "頁面標題",
   "kb.bodyPlaceholder": "輸入文字，或輸入 [[ 引用其他頁面",
-  "kb.delete": "刪除頁面",
-  "kb.deleteConfirm": "刪除「{title}」與所有子頁面？",
+  "kb.delete": "移到垃圾桶",
+  "kb.deleteConfirm": "將「{title}」與所有子頁面移到垃圾桶？可以在側邊欄的垃圾桶還原。",
   "kb.backlinks": "引用此頁的頁面",
   "kb.noPermission": "無權限",
   "kb.missing": "頁面已刪除",
@@ -334,6 +336,7 @@ export const zhTW = {
   "kb.bulletList": "項目清單",
   "kb.orderedList": "編號清單",
   "kb.codeBlock": "程式碼",
+  ...dbMessages,
 } as const;
 
 export type MessageKey = keyof typeof zhTW;

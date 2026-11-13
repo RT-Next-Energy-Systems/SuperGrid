@@ -1,0 +1,232 @@
+// 「/」快捷指令（對齊 Notion）：輸入 / 開啟，依輸入即時篩選（名稱與別名，例如 h1、todo、ul），
+// 上下鍵選取、Enter 執行、Esc 關閉。項目的分組、順序與名稱沿用 Notion 繁體中文版。
+import { type Editor, Extension, type Range } from "@tiptap/core";
+import { PluginKey } from "@tiptap/pm/state";
+import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
+import {
+  AtSign, Calendar, CalendarDays, Code, Columns3, Database, FileText, Heading1, Heading2, Heading3, Image as ImageIcon, LayoutGrid, Lightbulb,
+  Link2, List, ListChecks, ListOrdered, ListTodo, ListTree, Minus, Quote, Rows3, StretchHorizontal, Table, Type, ChevronRight,
+} from "lucide-react";
+import { type ComponentType, useEffect, useRef } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { t } from "../../i18n";
+import type { ViewType } from "./database/types";
+
+export interface SlashContext {
+  /** 目前頁面是否可以新增子頁面（資料庫的列不行）。 */
+  canCreatePage: boolean;
+  /** 開啟圖片選擇器。 */
+  pickImage(): void;
+  /** 開啟「連結資料庫檢視」的選單。 */
+  openDatabasePicker(): void;
+  /** 新增子頁面並回傳 id。 */
+  createSubpage(): Promise<string | null>;
+  /** 在目前頁面底下建立一個新的行內資料庫，並指定檢視類型。 */
+  createInlineDatabase(type: ViewType): Promise<{ databaseId: string; viewId: string | null } | null>;
+}
+
+interface SlashItem {
+  id: string;
+  group: string;
+  title: string;
+  description: string;
+  /** 比對用的別名（小寫）。 */
+  keywords: string[];
+  icon: ComponentType<{ size?: number; "aria-hidden"?: boolean }>;
+  enabled?: (ctx: SlashContext) => boolean;
+  run: (editor: Editor, ctx: SlashContext) => void | Promise<void>;
+}
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const inlineDb = (type: ViewType, id: string, title: string, description: string, icon: SlashItem["icon"], keywords: string[]): SlashItem => ({
+  id,
+  group: "database",
+  title,
+  description,
+  keywords: [...keywords, "database", "資料庫", "view", "檢視"],
+  icon,
+  enabled: (ctx) => ctx.canCreatePage,
+  async run(editor, ctx) {
+    const made = await ctx.createInlineDatabase(type);
+    if (made) editor.chain().focus().insertContent({ type: "databaseView", attrs: { databaseId: made.databaseId, viewId: made.viewId } }).run();
+  },
+});
+
+// 順序與分組對照 Notion 的「/」選單。
+export const SLASH_ITEMS: SlashItem[] = [
+  { id: "text", group: "basic", title: "文字", description: "用純文字開始書寫。", keywords: ["text", "paragraph", "p", "段落", "plain"], icon: Type, run: (e) => void e.chain().focus().clearNodes().setParagraph().run() },
+  {
+    id: "page", group: "basic", title: "頁面", description: "在這頁底下新增子頁面。", keywords: ["page", "subpage", "子頁面", "新頁面"], icon: FileText,
+    enabled: (c) => c.canCreatePage,
+    async run(e, c) {
+      const id = await c.createSubpage();
+      if (id) e.chain().focus().insertContent([{ type: "pageMention", attrs: { pageId: id } }, { type: "text", text: " " }]).run();
+    },
+  },
+  { id: "todo", group: "basic", title: "待辦事項清單", description: "用待辦事項清單追蹤工作。", keywords: ["todo", "to-do", "task", "list", "checkbox", "check", "[]", "待辦", "核取"], icon: ListTodo, run: (e) => void e.chain().focus().toggleTaskList().run() },
+  { id: "h1", group: "basic", title: "標題 1", description: "大型章節標題。", keywords: ["h1", "heading1", "heading 1", "#", "title", "big", "large", "標題"], icon: Heading1, run: (e) => void e.chain().focus().setHeading({ level: 1 }).run() },
+  { id: "h2", group: "basic", title: "標題 2", description: "中型章節標題。", keywords: ["h2", "heading2", "heading 2", "##", "subtitle", "medium", "標題"], icon: Heading2, run: (e) => void e.chain().focus().setHeading({ level: 2 }).run() },
+  { id: "h3", group: "basic", title: "標題 3", description: "小型章節標題。", keywords: ["h3", "heading3", "heading 3", "###", "subtitle", "small", "標題"], icon: Heading3, run: (e) => void e.chain().focus().setHeading({ level: 3 }).run() },
+  { id: "table", group: "basic", title: "表格", description: "新增簡單的表格。", keywords: ["table", "rows", "columns", "grid", "表格", "欄", "列"], icon: Table, run: (e) => void e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { id: "bullet", group: "basic", title: "項目符號清單", description: "建立簡單的項目符號清單。", keywords: ["bullet", "bulleted", "list", "ul", "unordered", "point", "-", "項目", "清單"], icon: List, run: (e) => void e.chain().focus().toggleBulletList().run() },
+  { id: "number", group: "basic", title: "編號清單", description: "建立附編號的清單。", keywords: ["number", "numbered", "ordered", "ol", "list", "1.", "編號", "清單"], icon: ListOrdered, run: (e) => void e.chain().focus().toggleOrderedList().run() },
+  { id: "toggle", group: "basic", title: "收合清單", description: "可展開與收合的內容。", keywords: ["toggle", "collapsible", "expand", "details", "收合", "摺疊", "展開"], icon: ChevronRight, run: (e) => void e.chain().focus().setDetails().updateAttributes("details", { open: true }).run() },
+  { id: "quote", group: "basic", title: "引用", description: "引述一段文字。", keywords: ["quote", "quotes", "blockquote", "citation", "\"", "引用", "引言"], icon: Quote, run: (e) => void e.chain().focus().toggleBlockquote().run() },
+  { id: "divider", group: "basic", title: "分隔線", description: "用一條線區隔內容。", keywords: ["divider", "separator", "hr", "horizontal rule", "horizontal", "line", "---", "分隔", "分隔線"], icon: Minus, run: (e) => void e.chain().focus().setHorizontalRule().run() },
+  { id: "link-page", group: "basic", title: "連結到頁面", description: "連結到知識庫中的頁面。", keywords: ["link", "page", "reference", "mention", "連結", "引用頁面"], icon: Link2, run: (e) => void e.chain().focus().insertContent("[[").run() },
+  { id: "callout", group: "basic", title: "標註", description: "讓文字更醒目。", keywords: ["callout", "note", "info", "highlight", "標註", "提示"], icon: Lightbulb, run: (e) => void e.chain().focus().insertContent({ type: "callout", attrs: { icon: "💡" }, content: [{ type: "paragraph" }] }).run() },
+
+  { id: "image", group: "media", title: "圖片", description: "上傳或內嵌圖片。", keywords: ["image", "photo", "picture", "img", "upload", "圖片", "相片", "照片"], icon: ImageIcon, run: (_e, c) => c.pickImage() },
+  { id: "code", group: "media", title: "程式碼", description: "記錄一段程式碼。", keywords: ["code", "codeblock", "```", "snippet", "程式碼", "程式"], icon: Code, run: (e) => void e.chain().focus().toggleCodeBlock().run() },
+
+  inlineDb("table", "db-table", "表格檢視", "在這頁新增資料庫，以表格顯示。", Rows3, ["table", "表格"]),
+  inlineDb("board", "db-board", "看板檢視", "在這頁新增資料庫，以看板顯示。", Columns3, ["board", "kanban", "看板"]),
+  inlineDb("gallery", "db-gallery", "圖庫檢視", "在這頁新增資料庫，以圖庫顯示。", LayoutGrid, ["gallery", "圖庫"]),
+  inlineDb("list", "db-list", "清單檢視", "在這頁新增資料庫，以清單顯示。", ListChecks, ["list", "清單"]),
+  inlineDb("calendar", "db-calendar", "日曆檢視", "在這頁新增資料庫，以日曆顯示。", CalendarDays, ["calendar", "日曆", "月曆"]),
+  inlineDb("timeline", "db-timeline", "時間軸檢視", "在這頁新增資料庫，以時間軸顯示。", StretchHorizontal, ["timeline", "gantt", "時間軸", "甘特"]),
+  { id: "db-link", group: "database", title: "連結資料庫檢視", description: "嵌入既有資料庫的檢視。", keywords: ["linked", "link", "database", "view", "連結資料庫", "嵌入"], icon: Database, run: (_e, c) => c.openDatabasePicker() },
+
+  { id: "mention", group: "inline", title: "提及頁面", description: "提及知識庫中的頁面。", keywords: ["mention", "@", "page", "提及", "引用"], icon: AtSign, run: (e) => void e.chain().focus().insertContent("@").run() },
+  { id: "date", group: "inline", title: "日期", description: "插入今天的日期。", keywords: ["date", "today", "time", "reminder", "日期", "今天"], icon: Calendar, run: (e) => void e.chain().focus().insertContent(today()).run() },
+
+  { id: "time", group: "inline", title: "時間", description: "插入目前的時間。", keywords: ["time", "now", "clock", "時間", "現在"], icon: Calendar, run: (e) => void e.chain().focus().insertContent(`${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`).run() },
+  { id: "toc", group: "advanced", title: "目錄", description: "顯示這頁所有標題。", keywords: ["toc", "table of contents", "contents", "outline", "目錄", "大綱"], icon: ListTree, run: (e) => void e.chain().focus().insertContent({ type: "tableOfContents" }).run() },
+];
+
+const GROUP_LABEL: Record<string, string> = { basic: "基本區塊", media: "媒體", database: "資料庫", inline: "行內", advanced: "進階區塊" };
+
+export function filterSlashItems(query: string, ctx: SlashContext): SlashItem[] {
+  const q = query.trim().toLowerCase();
+  const enabled = SLASH_ITEMS.filter((i) => !i.enabled || i.enabled(ctx));
+  if (!q) return enabled;
+  const score = (i: SlashItem) => {
+    const title = i.title.toLowerCase();
+    if (title === q || i.keywords.includes(q)) return 0;
+    if (title.startsWith(q) || i.keywords.some((k) => k.startsWith(q))) return 1;
+    if (title.includes(q) || i.keywords.some((k) => k.includes(q))) return 2;
+    return 3;
+  };
+  return enabled.filter((i) => score(i) < 3).sort((a, b) => score(a) - score(b));
+}
+
+function SlashList({ items, active, onPick }: { items: SlashItem[]; active: number; onPick: (i: number) => void }) {
+  const activeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => activeRef.current?.scrollIntoView({ block: "nearest" }), [active]);
+  let lastGroup = "";
+  return (
+    <div role="listbox" aria-label={t("kb.slash.label")} className="max-h-[330px] w-[320px] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+      {items.map((item, i) => {
+        const header = item.group !== lastGroup ? GROUP_LABEL[item.group] : null;
+        lastGroup = item.group;
+        const Icon = item.icon;
+        return (
+          <div key={item.id}>
+            {header && <div className="px-2 pb-1 pt-2 text-xs text-muted-foreground">{header}</div>}
+            <button
+              ref={i === active ? activeRef : undefined}
+              type="button"
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => { e.preventDefault(); onPick(i); }}
+              className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left ${i === active ? "bg-accent" : "hover:bg-accent/60"}`}
+            >
+              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground">
+                <Icon size={20} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{item.title}</span>
+                <span className="block truncate text-xs text-muted-foreground">{item.description}</span>
+              </span>
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function renderer() {
+  let root: Root | null = null;
+  let host: HTMLDivElement | null = null;
+  let props: SuggestionProps<SlashItem> | null = null;
+  let active = 0;
+
+  const draw = () => {
+    if (!root || !props || !host) return;
+    if (props.items.length === 0) {
+      host.style.display = "none";
+      return;
+    }
+    host.style.display = "block";
+    const rect = props.clientRect?.();
+    if (rect) {
+      const height = Math.min(330, 56 * props.items.length + 40);
+      const below = rect.bottom + 4;
+      host.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 336))}px`;
+      host.style.top = `${below + height > window.innerHeight - 8 && rect.top - height - 4 > 8 ? rect.top - height - 4 : below}px`;
+    }
+    root.render(<SlashList items={props.items} active={active} onPick={(i) => props?.command(props.items[i]!)} />);
+  };
+
+  return {
+    onStart(p: SuggestionProps<SlashItem>) {
+      props = p;
+      active = 0;
+      host = document.createElement("div");
+      host.style.position = "fixed";
+      host.style.zIndex = "60";
+      document.body.appendChild(host);
+      root = createRoot(host);
+      draw();
+    },
+    onUpdate(p: SuggestionProps<SlashItem>) {
+      props = p;
+      active = 0;
+      draw();
+    },
+    onKeyDown({ event }: SuggestionKeyDownProps) {
+      if (!props || props.items.length === 0) return false;
+      if (event.key === "ArrowDown") { active = (active + 1) % props.items.length; draw(); return true; }
+      if (event.key === "ArrowUp") { active = (active - 1 + props.items.length) % props.items.length; draw(); return true; }
+      if (event.key === "Enter" || event.key === "Tab") { props.command(props.items[active]!); return true; }
+      return event.key === "Escape";
+    },
+    onExit() {
+      root?.unmount();
+      host?.remove();
+      root = null;
+      host = null;
+      props = null;
+    },
+  };
+}
+
+export const SlashCommand = Extension.create<{ getContext: () => SlashContext }>({
+  name: "slashCommand",
+  addOptions() {
+    return { getContext: () => ({ canCreatePage: false, pickImage() {}, openDatabasePicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } }) };
+  },
+  addProseMirrorPlugins() {
+    return [
+      Suggestion<SlashItem>({
+        editor: this.editor,
+        char: "/",
+        pluginKey: new PluginKey("slashCommand"),
+        allowSpaces: true,
+        // 程式碼區塊裡的 / 就是 /。
+        allow: ({ state, range }) => !state.doc.resolve(range.from).parent.type.spec.code,
+        items: ({ query }) => filterSlashItems(query, this.options.getContext()),
+        command: ({ editor, range, props }: { editor: Editor; range: Range; props: SlashItem }) => {
+          editor.chain().focus().deleteRange(range).run();
+          void props.run(editor, this.options.getContext());
+        },
+        render: renderer,
+      }),
+    ];
+  },
+});

@@ -3,15 +3,25 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
+import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import { Image } from "@tiptap/extension-image";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
-import { Bold, Code, Heading2, ImagePlus, Italic, List, ListOrdered } from "lucide-react";
+import { Bold, Code, Database, Heading2, ImagePlus, Italic, List, ListOrdered } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
 import { t } from "../../i18n";
+import { api } from "../../lib/api";
+import { navigate } from "../../lib/router";
+import { notifyTreeChanged } from "../../lib/tree-events";
+import { Callout, NotionBlockquote, NotionKeys, TableOfContents } from "./blocks";
+import { DatabaseEmbed, DatabasePicker } from "./database/DatabaseEmbed";
+import type { ViewType } from "./database/types";
+import { SlashCommand, type SlashContext } from "./SlashCommand";
 import { uploadImage } from "./images";
 import { PageMention } from "./PageMention";
 
@@ -30,7 +40,7 @@ function collabUrl() {
 
 type Status = "connecting" | "connected" | "disconnected";
 
-export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id: string; name: string }; canEdit: boolean }) {
+export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false }: { pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean }) {
   const doc = useMemo(() => new Y.Doc(), [pageId]);
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
@@ -38,6 +48,42 @@ export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id
   const [uploadError, setUploadError] = useState(false);
   const [online, setOnline] = useState<{ name: string; color: string }[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [dbPickerAnchor, setDbPickerAnchor] = useState<HTMLElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  // 「/」選單與快速鍵用的動作；放在 ref 裡，編輯器不必因為它們改變而重建。
+  const slashCtx = useRef<SlashContext>({ canCreatePage, pickImage() {}, openDatabasePicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } });
+  slashCtx.current = {
+    canCreatePage: canCreatePage && Boolean(spaceId),
+    pickImage: () => fileInput.current?.click(),
+    openDatabasePicker: () => setDbPickerAnchor(wrapRef.current),
+    async createSubpage() {
+      if (!spaceId) return null;
+      const res = await api<{ id: string }>("POST", `/kb/spaces/${spaceId}/pages`, { title: "", parentId: pageId });
+      if (!res.ok) return null;
+      notifyTreeChanged();
+      return res.data.id;
+    },
+    async createInlineDatabase(type: ViewType) {
+      if (!spaceId) return null;
+      const made = await api<{ id: string }>("POST", `/kb/spaces/${spaceId}/databases`, { title: "", parentId: pageId });
+      if (!made.ok) return null;
+      const meta = await api<{ properties: { id: string; type: string }[]; views: { id: string }[] }>("GET", `/kb/databases/${made.data.id}`);
+      if (!meta.ok) return null;
+      let config: Record<string, unknown> = {};
+      if (type === "board") {
+        const tags = meta.data.properties.find((p) => p.type === "multi_select");
+        if (tags) config = { group: { propertyId: tags.id, sort: "manual", hideEmpty: false, hiddenGroups: [] } };
+      } else if (type === "calendar" || type === "timeline") {
+        const date = await api<{ id: string }>("POST", `/kb/databases/${made.data.id}/properties`, { name: "日期", type: "date" });
+        if (date.ok) config = { dateProperty: date.data.id };
+      }
+      const viewId = meta.data.views[0]?.id ?? null;
+      if (viewId && type !== "table") await api("PATCH", `/kb/databases/${made.data.id}/views/${viewId}`, { type, name: type, config });
+      notifyTreeChanged();
+      return { databaseId: made.data.id, viewId };
+    },
+  };
 
   useEffect(() => {
     // KB-13：離線編輯先存在本機。
@@ -78,12 +124,29 @@ export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id
     {
       editable,
       extensions: [
-        StarterKit.configure({ undoRedo: false, link: { openOnClick: true, autolink: true } }),
+        StarterKit.configure({ undoRedo: false, blockquote: false, link: { openOnClick: true, autolink: true } }),
+        NotionBlockquote,
+        TaskList,
+        TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => t("kb.todoLabel", { text: node.textContent || t("kb.untitled") }) } }),
+        Details.configure({ persist: true }),
+        DetailsSummary,
+        DetailsContent,
+        Table.configure({ resizable: false }),
+        TableRow,
+        TableHeader,
+        TableCell,
+        Callout,
+        TableOfContents,
+        NotionKeys.configure({
+          onNewPage: () => void slashCtx.current.createSubpage().then((id) => id && navigate(`/kb/${id}`)),
+        }),
+        SlashCommand.configure({ getContext: () => slashCtx.current }),
         Collaboration.configure({ document: doc }),
         ...(provider ? [CollaborationCaret.configure({ provider, user: { name: user.name, color: colorFor(user.id) } })] : []),
         Image.configure({ inline: false }),
         Placeholder.configure({ placeholder: t("kb.bodyPlaceholder") }),
         PageMention,
+        DatabaseEmbed.configure({ user: { id: user.id, name: user.name } }),
       ],
       editorProps: {
         attributes: { class: "prose-kb min-h-[50vh] focus:outline-none", "aria-label": t("kb.title") },
@@ -122,7 +185,7 @@ export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id
   const tool = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-pressed:bg-muted aria-pressed:text-foreground";
 
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={wrapRef} className="flex flex-col gap-2">
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-border bg-container py-1">
         {editable && editor && (
           <>
@@ -147,6 +210,12 @@ export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id
             <button type="button" className={tool} aria-label={t("kb.uploadImage")} onClick={() => fileInput.current?.click()}>
               <ImagePlus size={16} strokeWidth={1.5} aria-hidden />
             </button>
+            <button type="button" className={tool} aria-label={t("db.embed.insert")} title={t("db.embed.insert")} onClick={(e) => setDbPickerAnchor(dbPickerAnchor ? null : e.currentTarget)}>
+              <Database size={16} strokeWidth={1.5} aria-hidden />
+            </button>
+            {dbPickerAnchor && (
+              <DatabasePicker anchor={dbPickerAnchor} onClose={() => setDbPickerAnchor(null)} onPick={(databaseId) => editor.chain().focus().insertContent({ type: "databaseView", attrs: { databaseId } }).run()} />
+            )}
             <input
               ref={fileInput}
               type="file"

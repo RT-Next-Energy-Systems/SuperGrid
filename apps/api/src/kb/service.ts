@@ -72,15 +72,16 @@ export async function listSpaces(db: Db, actor: KbActor) {
 
 export async function listPages(db: Db, spaceId: string) {
   return db
-    .select({ id: kbPages.id, title: kbPages.title, parentId: kbPages.parentId, position: kbPages.position, updatedAt: kbPages.updatedAt })
+    .select({ id: kbPages.id, title: kbPages.title, kind: kbPages.kind, icon: kbPages.icon, parentId: kbPages.parentId, position: kbPages.position, updatedAt: kbPages.updatedAt })
     .from(kbPages)
-    .where(and(eq(kbPages.spaceId, spaceId), isNull(kbPages.deletedAt)))
+    // 資料庫的列不出現在頁面樹（KB-14）。
+    .where(and(eq(kbPages.spaceId, spaceId), isNull(kbPages.deletedAt), sql`${kbPages.kind} <> 'row'`))
     .orderBy(asc(kbPages.position), asc(kbPages.createdAt));
 }
 
 export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null }) {
   if (input.parentId) {
-    const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), isNull(kbPages.deletedAt)));
+    const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), eq(kbPages.kind, "page"), isNull(kbPages.deletedAt)));
     if (!parent) return null;
   }
   const [{ next }] = (await db
@@ -105,16 +106,18 @@ export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input:
 }
 
 /** 移動或改名（KB-7：連結以 id 記錄，不受影響）。不允許移到自己的子頁面底下。 */
-export async function updatePage(db: Db, page: PageRow, input: { title?: string; parentId?: string | null; position?: number }) {
+export async function updatePage(db: Db, page: PageRow, input: { title?: string; parentId?: string | null; position?: number; icon?: string | null }) {
+  // 資料庫的列固定掛在資料庫底下，不能移動或排序到頁面樹。
+  if (page.kind === "row" && (input.parentId !== undefined || input.position !== undefined)) return false;
   if (input.parentId !== undefined && input.parentId !== null) {
     if (input.parentId === page.id) return false;
     let cursor: string | null = input.parentId;
     while (cursor) {
-      const [p]: { id: string; parentId: string | null; spaceId: string }[] = await db
-        .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId })
+      const [p]: { id: string; parentId: string | null; spaceId: string; kind: string }[] = await db
+        .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId, kind: kbPages.kind })
         .from(kbPages)
         .where(eq(kbPages.id, cursor));
-      if (!p || p.spaceId !== page.spaceId) return false;
+      if (!p || p.spaceId !== page.spaceId || p.kind !== "page") return false;
       if (p.id === page.id) return false;
       cursor = p.parentId;
     }
@@ -123,6 +126,7 @@ export async function updatePage(db: Db, page: PageRow, input: { title?: string;
   if (input.title !== undefined) set.title = input.title;
   if (input.parentId !== undefined) set.parentId = input.parentId;
   if (input.position !== undefined) set.position = input.position;
+  if (input.icon !== undefined) set.icon = input.icon;
   if (Object.keys(set).length > 0) await db.update(kbPages).set(set).where(eq(kbPages.id, page.id));
   return true;
 }

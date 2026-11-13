@@ -1,7 +1,9 @@
 // 知識庫的編輯頁範本（design.md 第 6 節）：頁面樹 + 編輯區。用於 /kb 與專案的知識庫分頁。
-import { ChevronDown, ChevronRight, FileText, History, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, Database, FileText, History, Plus, Star, Trash2 } from "lucide-react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
+import { EmojiPicker } from "../../components/app/EmojiPicker";
+import { notifyTreeChanged } from "../../lib/tree-events";
 import { button, select } from "../../components/app/styles";
 import { Drawer, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
@@ -12,9 +14,15 @@ import { navigate } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { KbEditor } from "./Editor";
 
+// 資料庫的介面較大，只在開啟資料庫或列時才載入。
+const DatabaseView = lazy(() => import("./database/DatabaseView").then((m) => ({ default: m.DatabaseView })));
+const RowProperties = lazy(() => import("./database/RowPanel").then((m) => ({ default: m.RowProperties })));
+
 interface PageNode {
   id: string;
   title: string;
+  kind: "page" | "database";
+  icon: string | null;
   parentId: string | null;
   position: number;
 }
@@ -25,7 +33,11 @@ interface PageDetail {
   spaceId: string;
   projectId: string | null;
   parentId: string | null;
+  kind: "page" | "database" | "row";
+  icon: string | null;
+  databaseId: string | null;
   canEdit: boolean;
+  favorite: boolean;
   updatedAt: string;
   backlinks: { id: string; title: string | null; forbidden: boolean }[];
 }
@@ -80,13 +92,13 @@ function Tree({
                 </button>
               ) : (
                 <span className="inline-flex size-6 items-center justify-center text-muted-foreground">
-                  <FileText size={16} strokeWidth={1.5} aria-hidden />
+                  {p.kind === "database" ? <Database size={16} strokeWidth={1.5} aria-hidden /> : <FileText size={16} strokeWidth={1.5} aria-hidden />}
                 </span>
               )}
               <Link href={hrefFor(p.id)} className="min-w-0 flex-1 truncate pr-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                 {p.title || t("kb.untitled")}
               </Link>
-              {onAddChild && (
+              {onAddChild && p.kind === "page" && (
                 <button
                   type="button"
                   aria-label={t("kb.newSubpageIn", { title: p.title || t("kb.untitled") })}
@@ -131,6 +143,13 @@ export function SpaceTree({
     if (first) navigate(hrefFor(first.id), { replace: true });
   }, [autoOpen, selectedId, state, hrefFor]);
 
+  async function createDatabase() {
+    const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/databases`, { title: "" });
+    if (!res.ok) return setError(res.error);
+    await reload();
+    navigate(hrefFor(res.data.id));
+  }
+
   async function createPage(parentId?: string) {
     const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/pages`, { title: "", ...(parentId ? { parentId } : {}) });
     if (!res.ok) return setError(res.error);
@@ -142,6 +161,17 @@ export function SpaceTree({
     <section className="flex flex-col gap-1">
       <div className="flex h-8 items-center gap-1">
         <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{space.label}</h2>
+        {state.status === "ready" && state.data.canEdit && (
+          <button
+            type="button"
+            aria-label={t("db.newDatabase")}
+            title={t("db.newDatabase")}
+            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            onClick={() => void createDatabase()}
+          >
+            <Database size={16} strokeWidth={1.5} aria-hidden />
+          </button>
+        )}
         {state.status === "ready" && state.data.canEdit && (
           <button
             type="button"
@@ -230,6 +260,10 @@ export function PageView({
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const page = state.status === "ready" ? state.data : null;
+  const changed = () => {
+    changed();
+    notifyTreeChanged();
+  };
   const { state: tree } = useApi<{ pages: PageNode[] }>(page ? `/kb/spaces/${page.spaceId}/pages` : null);
 
   useEffect(() => {
@@ -262,12 +296,22 @@ export function PageView({
     const res = await api("PATCH", `/kb/pages/${p.id}`, { title });
     if (!res.ok) return setError(res.error);
     await reload();
-    onTreeChanged();
+    changed();
   }
 
   return (
     <article className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
+        <EmojiPicker
+          icon={p.icon}
+          canEdit={p.canEdit}
+          onPick={async (icon) => {
+            const res = await api("PATCH", `/kb/pages/${p.id}`, { icon });
+            if (!res.ok) return setError(res.error);
+            await reload();
+            changed();
+          }}
+        />
         <input
           aria-label={t("kb.titlePlaceholder")}
           placeholder={t("kb.titlePlaceholder")}
@@ -277,16 +321,32 @@ export function PageView({
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => void saveTitle()}
           onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-          className="min-w-0 max-w-[760px] flex-1 bg-transparent text-xl font-medium outline-none placeholder:text-muted-foreground"
+          className="min-w-0 max-w-[760px] flex-1 bg-transparent text-3xl font-semibold outline-none placeholder:text-muted-foreground"
           maxLength={200}
         />
-        <button type="button" className={button.ghost} onClick={() => setVersionsOpen(true)}>
-          <History size={16} strokeWidth={1.5} aria-hidden />
-          <span className="ml-1">{t("kb.versions")}</span>
+        <button
+          type="button"
+          className={button.ghost}
+          aria-pressed={p.favorite}
+          aria-label={p.favorite ? t("side.unfavorite") : t("side.addFavorite")}
+          title={p.favorite ? t("side.unfavorite") : t("side.addFavorite")}
+          onClick={async () => {
+            await api(p.favorite ? "DELETE" : "POST", `/kb/pages/${p.id}/favorite`);
+            await reload();
+            notifyTreeChanged();
+          }}
+        >
+          <Star size={16} strokeWidth={1.5} aria-hidden className={p.favorite ? "fill-current" : ""} />
         </button>
+        {p.kind !== "database" && (
+          <button type="button" className={button.ghost} onClick={() => setVersionsOpen(true)}>
+            <History size={16} strokeWidth={1.5} aria-hidden />
+            <span className="ml-1">{t("kb.versions")}</span>
+          </button>
+        )}
         {p.canEdit && (
           <>
-            <select
+            {p.kind !== "row" && <select
               aria-label={t("kb.moveTo")}
               className={select}
               value={p.parentId ?? ""}
@@ -294,7 +354,7 @@ export function PageView({
                 const res = await api("PATCH", `/kb/pages/${p.id}`, { parentId: e.target.value || null });
                 if (!res.ok) return setError(res.error);
                 await reload();
-                onTreeChanged();
+                changed();
               }}
             >
               <option value="">
@@ -305,8 +365,8 @@ export function PageView({
                   {t("kb.moveTo")}：{tp.title || t("kb.untitled")}
                 </option>
               ))}
-            </select>
-            <button
+            </select>}
+            {p.kind === "page" && <button
               type="button"
               className={button.ghost}
               aria-label={t("kb.newSubpage")}
@@ -314,12 +374,12 @@ export function PageView({
               onClick={async () => {
                 const res = await api<{ id: string }>("POST", `/kb/spaces/${p.spaceId}/pages`, { title: "", parentId: p.id });
                 if (!res.ok) return setError(res.error);
-                onTreeChanged();
+                changed();
                 navigate(hrefFor(res.data.id));
               }}
             >
               <Plus size={16} strokeWidth={1.5} aria-hidden />
-            </button>
+            </button>}
             <button type="button" className={button.ghost} aria-label={t("kb.delete")} title={t("kb.delete")} onClick={() => setConfirmDelete(true)}>
               <Trash2 size={16} strokeWidth={1.5} aria-hidden />
             </button>
@@ -327,7 +387,23 @@ export function PageView({
         )}
       </div>
       <ErrorText error={error} />
-      <KbEditor key={`${p.id}:${editorKey}`} pageId={p.id} user={{ id: me.id, name: me.name }} canEdit={p.canEdit} />
+      {p.kind === "row" && p.databaseId && (
+        <>
+          <Link href={hrefFor(p.databaseId)} className="self-start text-xs text-muted-foreground hover:text-foreground hover:underline">
+            {t("db.backToDatabase")}
+          </Link>
+          <Suspense fallback={<Skeleton rows={3} height="h-8" />}>
+            <RowProperties databaseId={p.databaseId} rowId={p.id} />
+          </Suspense>
+        </>
+      )}
+      {p.kind === "database" ? (
+        <Suspense fallback={<Skeleton rows={6} height="h-8" />}>
+          <DatabaseView databaseId={p.id} me={me} hrefFor={hrefFor} onTreeChanged={changed} />
+        </Suspense>
+      ) : (
+        <KbEditor key={`${p.id}:${editorKey}`} pageId={p.id} user={{ id: me.id, name: me.name }} canEdit={p.canEdit} spaceId={p.spaceId} canCreatePage={p.kind === "page"} />
+      )}
       {p.backlinks.length > 0 && (
         <section className="mt-8 flex max-w-[760px] flex-col gap-1 border-t border-border pt-4">
           <h2 className="text-xs font-medium text-muted-foreground">{t("kb.backlinks")}</h2>
@@ -365,8 +441,8 @@ export function PageView({
           setConfirmDelete(false);
           const res = await api("DELETE", `/kb/pages/${p.id}`);
           if (!res.ok) return setError(res.error);
-          onTreeChanged();
-          navigate(spaces.length > 0 ? hrefFor("").replace(/\/$/, "") : "/kb");
+          changed();
+          navigate(p.kind === "row" && p.databaseId ? hrefFor(p.databaseId) : spaces.length > 0 ? hrefFor("").replace(/\/$/, "") : "/kb");
         }}
       />
     </article>

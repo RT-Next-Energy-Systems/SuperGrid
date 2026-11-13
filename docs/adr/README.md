@@ -20,6 +20,7 @@
 | [0012](./0012-drc-erc-from-ci.md) | DRC 與 ERC 結果由 repo 的 CI 產生，SuperGrid 只讀取與顯示 | 已採納 |
 | [0013](./0013-integration-implementation.md) | 整合的實作方式：自建事件分發器、webhook 推播、最小權限的日曆、協作服務與 API 同行程 | 提議中 |
 | [0014](./0014-circle-as-ui-base.md) | 以 Circle 作為介面的視覺與元件基礎 | 已採納 |
+| [0015](./0015-notion-style-databases.md) | 知識庫的資料庫：架構、功能與操作對齊 Notion，以頁面為基礎自行實作 | 提議中 |
 
 ## 新增 ADR
 

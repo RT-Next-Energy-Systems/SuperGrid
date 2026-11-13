@@ -29,6 +29,27 @@
       "when": 1794494556933,
       "tag": "0003_integrations_kb",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794560196154,
+      "tag": "0004_kb_databases",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794561715480,
+      "tag": "0005_kb_database_extras",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794571962569,
+      "tag": "0006_kb_favorites",
+      "breakpoints": true
     }
   ]
 }

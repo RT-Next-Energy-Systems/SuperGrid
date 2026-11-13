@@ -22,6 +22,7 @@
 | 專案與任務（PRJ、TSK） | `projects`、`work-items` | `/projects`、`/projects/:id/:tab` |
 | GitHub、樹狀圖、KiCad（GIT、COD、CKT） | `github`、`git` | 專案的電路、程式分頁 |
 | 知識庫（KB） | `kb`（協作在 `/collab`） | `/kb`、專案的知識庫分頁 |
+| 知識庫的資料庫（KB-14 至 KB-34，ADR 0015 提議中） | `kb/database`（公式、查詢、服務、routes） | `pages/kb/database`（表格、看板、清單、圖庫、日曆、時間軸、表單、屬性與篩選選單、列預覽、嵌入頁面的檢視），側邊欄的頁面樹在 `components/app/PageSidebar.tsx`，「/」指令在 `pages/kb/SlashCommand.tsx` |
 | 通知、日曆（NTF、CAL） | `events`、`notifications`、`calendar`、`integrations`；`worker.ts` | `/settings/integrations`、專案設定 |
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |

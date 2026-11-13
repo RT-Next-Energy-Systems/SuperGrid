@@ -6,7 +6,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
-import { attachments, kbSpaces } from "../db/schema-kb.js";
+import { and } from "drizzle-orm";
+import { attachments, kbFavorites, kbSpaces } from "../db/schema-kb.js";
 import { systemSettings } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadProjectContext } from "../projects/access.js";
@@ -34,7 +35,7 @@ const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": 
 
 const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null) });
 const updatePageInput = z
-  .object({ title: z.string().trim().max(200), parentId: z.uuid().nullable(), position: z.number().int().min(0).max(100_000) })
+  .object({ title: z.string().trim().max(200), parentId: z.uuid().nullable(), position: z.number().int().min(0).max(100_000), icon: z.string().max(16).nullable() })
   .partial();
 
 export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") {
@@ -113,12 +114,17 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
   app.get("/kb/pages/:pageId", async (c) => {
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
+    const [fav] = await db.select({ id: kbFavorites.pageId }).from(kbFavorites).where(and(eq(kbFavorites.userId, c.get("user").id), eq(kbFavorites.pageId, p.page.id)));
     return c.json({
       id: p.page.id,
+      favorite: Boolean(fav),
       title: p.page.title,
       spaceId: p.space.id,
       projectId: p.space.projectId,
       parentId: p.page.parentId,
+      kind: p.page.kind,
+      icon: p.page.icon,
+      databaseId: p.page.kind === "row" ? p.page.parentId : null,
       canEdit: p.access.canEdit,
       updatedAt: p.page.updatedAt,
       backlinks: await backlinks(db, p.page.id, actor(c)),
@@ -204,6 +210,17 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     const path = c.req.query("thumb") && row.thumbnailPath ? row.thumbnailPath : row.storagePath;
     const content = await readFile(path).catch(() => null);
     if (!content) return c.json({ error: "not_found" }, 404);
+    // 資料庫「檔案」屬性的上傳：一律當下載處理，不讓瀏覽器直接執行（HTML、SVG 等）。圖片與 PDF 用 inline 之外的方式也可下載。
+    if (row.fileName) {
+      const safeInline = /^image\/(png|jpe?g|gif|webp)$/.test(row.mimeType);
+      return c.body(content, 200, {
+        "content-type": safeInline ? row.mimeType : "application/octet-stream",
+        "content-disposition": `${safeInline && c.req.query("inline") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(row.fileName)}`,
+        "cache-control": "private, max-age=3600",
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "sandbox",
+      });
+    }
     return c.body(content, 200, {
       "content-type": row.mimeType,
       "cache-control": "private, max-age=86400, immutable",

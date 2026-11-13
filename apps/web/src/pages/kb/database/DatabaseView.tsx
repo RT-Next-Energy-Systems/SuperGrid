@@ -1,0 +1,491 @@
+// 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
+import {
+  ArrowDownUp, Calendar, Columns3, Copy, Download, Filter, GalleryVerticalEnd, LayoutGrid, List, MoreHorizontal,
+  ChevronDown, ClipboardList, Pencil, Plus, Rows3, Search, Settings2, SlidersHorizontal, StretchHorizontal, Trash2, Upload, X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ConfirmDialog } from "../../../components/app/ConfirmDialog";
+import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
+import { button, input } from "../../../components/app/styles";
+import { Drawer, ErrorText, LoadError, Skeleton } from "../../../components/app/ui";
+import { errorMessage, t } from "../../../i18n";
+import { type ApiError, api } from "../../../lib/api";
+import type { Me } from "../../../lib/auth-client";
+import { navigate } from "../../../lib/router";
+import { showToast } from "../../../lib/toast";
+import { useApi } from "../../../lib/use-api";
+import { KbEditor } from "../Editor";
+import { BoardView, CalendarView, GalleryView, ListView } from "./OtherViews";
+import { DbContext, type DbContextValue, type PersonInfo } from "./context";
+import { FilterMenu, GroupMenu, LayoutMenu, PropertiesMenu, SortMenu, countConditions } from "./menus";
+import { makeOps } from "./ops";
+import { RowProperties } from "./RowPanel";
+import { TableView } from "./TableView";
+import { FormView } from "./FormView";
+import { TimelineView } from "./Timeline";
+import {
+  BOARD_GROUPABLE,
+  COMPUTED,
+  type DbMeta,
+  type FilterGroup,
+  type QueryResult,
+  type Row,
+  type SortSpec,
+  type View,
+  type ViewConfig,
+  type ViewType,
+  VIEW_TYPES,
+  parseCsv,
+  titleProp,
+  toCsv,
+} from "./types";
+
+const VIEW_ICONS: Record<ViewType, typeof Rows3> = { table: Rows3, board: Columns3, list: List, gallery: LayoutGrid, calendar: Calendar, timeline: StretchHorizontal, form: ClipboardList };
+const EMPTY_FILTER: FilterGroup = { op: "and", children: [] };
+
+function ToolbarButton({ label, active = false, count, icon: Icon, onClick, innerRef }: { label: string; active?: boolean; count?: number; icon: typeof Filter; onClick: () => void; innerRef?: (el: HTMLButtonElement | null) => void }) {
+  return (
+    <button
+      ref={innerRef}
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "bg-accent font-medium" : "text-muted-foreground hover:text-foreground"}`}
+    >
+      <Icon size={16} aria-hidden />
+      <span className="hidden sm:inline">{label}</span>
+      {count ? <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{count}</span> : null}
+    </button>
+  );
+}
+
+type PanelName = "filter" | "sort" | "group" | "props" | "layout" | "more" | "newView" | "viewMenu" | "template" | null;
+
+export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded = false, initialViewId = null, onViewChange }: { databaseId: string; me: Pick<Me, "id" | "name">; hrefFor: (id: string) => string; onTreeChanged?: () => void; /** 嵌在頁面裡：檢視由頁面節點記住，不寫 sessionStorage。 */ embedded?: boolean; initialViewId?: string | null; onViewChange?: (viewId: string) => void }) {
+  const metaState = useApi<DbMeta>(`/kb/databases/${databaseId}`);
+  const peopleState = useApi<{ users: PersonInfo[] }>("/users");
+  const [viewId, setViewId] = useState<string | null>(() => { if (embedded) return initialViewId; try { return sessionStorage.getItem(`db-view:${databaseId}`); } catch { return null; } });
+  const [draft, setDraft] = useState<Partial<ViewConfig>>({});
+  const [search, setSearch] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [result, setResult] = useState<QueryResult | null>(null);
+  const [loadError, setLoadError] = useState<{ error: ApiError; status: number } | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [peek, setPeek] = useState<string | null>(null);
+  const [panel, setPanel] = useState<PanelName>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [confirmDeleteView, setConfirmDeleteView] = useState(false);
+  const [renaming, setRenaming] = useState("");
+  const anchors = useRef<Record<string, HTMLElement | null>>({});
+  const setAnchor = (name: string) => (el: HTMLElement | null) => { anchors.current[name] = el; };
+  const seq = useRef(0);
+  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const meta = metaState.state.status === "ready" ? metaState.state.data : null;
+  const view: View | null = meta ? (meta.views.find((v) => v.id === viewId) ?? meta.views[0] ?? null) : null;
+  const config: ViewConfig = useMemo(() => (view ? { ...view.config, ...draft } : {}), [view, draft]);
+  const canEdit = meta?.canEdit ?? false;
+
+  useEffect(() => { setDraft({}); setSelected(new Set()); }, [view?.id]);
+  useEffect(() => {
+    if (!view) return;
+    if (embedded) { if (view.id !== initialViewId) onViewChange?.(view.id); return; }
+    try { sessionStorage.setItem(`db-view:${databaseId}`, view.id); } catch { /* 無痕模式 */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view?.id, databaseId]);
+
+  const report = useCallback((e: ApiError) => showToast({ message: errorMessage(e), tone: "error" }), []);
+
+  // ----- 查詢 -----
+  const queryKey = view ? JSON.stringify([view.id, config.filter, config.sorts, search]) : "";
+  const reloadRows = useCallback(async () => {
+    if (!view) return;
+    const id = ++seq.current;
+    const res = await api<QueryResult>("POST", `/kb/databases/${databaseId}/query`, { viewId: view.id, filter: config.filter ?? EMPTY_FILTER, sorts: config.sorts ?? [], search: search || undefined });
+    if (id !== seq.current) return;
+    if (res.ok) { setResult(res.data); setLoadError(null); } else setLoadError({ error: res.error, status: res.status });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [databaseId, queryKey]);
+
+  useEffect(() => { void reloadRows(); }, [reloadRows]);
+  // 其他人的修改：每 20 秒、或視窗重新取得焦點時更新。
+  useEffect(() => {
+    const tick = () => { if (!document.hidden) void reloadRows(); };
+    const id = setInterval(tick, 5_000);
+    window.addEventListener("focus", tick);
+    return () => { clearInterval(id); window.removeEventListener("focus", tick); };
+  }, [reloadRows]);
+
+  const rows = result?.rows ?? [];
+  const rowsById = useMemo(() => new Map(rows.map((r) => [r.id, r] as const)), [rows]);
+
+  // ----- 檢視設定 -----
+  const updateConfig = useCallback(async (patch: Partial<ViewConfig>) => {
+    if (!view || !meta) return;
+    const next = { ...view.config, ...draft, ...patch } as ViewConfig;
+    for (const k of Object.keys(next) as (keyof ViewConfig)[]) if (next[k] === undefined) delete next[k];
+    if (!canEdit) { setDraft((d) => ({ ...d, ...patch })); return; }
+    metaState.setState({ status: "ready", data: { ...meta, views: meta.views.map((v) => (v.id === view.id ? { ...v, config: next } : v)) } });
+    setDraft({});
+    // 畫面立即更新；寫入伺服器合併成最後一次，避免連續輸入時請求亂序。
+    if (persistTimer.current) clearTimeout(persistTimer.current);
+    const viewIdNow = view.id;
+    persistTimer.current = setTimeout(async () => {
+      const res = await api("PATCH", `/kb/databases/${databaseId}/views/${viewIdNow}`, { config: next });
+      if (!res.ok) { report(res.error); void metaState.reload(); }
+    }, 300);
+  }, [view, meta, draft, canEdit, databaseId, metaState, report]);
+
+  // ----- 列的操作 -----
+  const title = meta ? titleProp(meta.properties) : null;
+
+  const setCells = useCallback(async (rowId: string, cells: Record<string, unknown>) => {
+    if (!meta) return false;
+    // 樂觀更新：先改畫面，失敗再還原。計算型屬性等伺服器回傳。
+    setResult((r) => r && { ...r, rows: r.rows.map((x) => (x.id === rowId ? { ...x, cells: { ...x.cells, ...cells } } : x)) });
+    const res = await api("PATCH", `/kb/databases/${databaseId}/rows/${rowId}`, { cells });
+    if (!res.ok) { report(res.error); await reloadRows(); return false; }
+    await reloadRows();
+    return true;
+  }, [meta, databaseId, report, reloadRows]);
+
+  const setTitle = useCallback(async (rowId: string, text: string) => {
+    if (!title) return false;
+    setResult((r) => r && { ...r, rows: r.rows.map((x) => (x.id === rowId ? { ...x, cells: { ...x.cells, [title.id]: text } } : x)) });
+    const res = await api("PATCH", `/kb/databases/${databaseId}/rows/${rowId}`, { title: text });
+    if (!res.ok) { report(res.error); await reloadRows(); return false; }
+    await reloadRows();
+    onTreeChanged?.();
+    return true;
+  }, [title, databaseId, report, reloadRows, onTreeChanged]);
+
+  const addRow = useCallback(async (cells: Record<string, unknown> = {}) => {
+    const res = await api<{ id: string }>("POST", `/kb/databases/${databaseId}/rows`, { cells });
+    if (!res.ok) { report(res.error); return null; }
+    await reloadRows();
+    return res.data.id;
+  }, [databaseId, report, reloadRows]);
+
+  const deleteRows = useCallback(async (ids: string[]) => {
+    const res = await api("POST", `/kb/databases/${databaseId}/rows/bulk`, { action: "delete", ids });
+    if (!res.ok) return report(res.error);
+    setSelected(new Set());
+    await reloadRows();
+    showToast({
+      message: t("db.rowsDeleted", { n: ids.length }),
+      action: { label: t("db.undo"), run: async () => { await api("POST", `/kb/databases/${databaseId}/rows/bulk`, { action: "restore", ids }); await reloadRows(); } },
+    });
+  }, [databaseId, report, reloadRows]);
+
+  const duplicateRow = useCallback(async (id: string) => {
+    const res = await api("POST", `/kb/databases/${databaseId}/rows/${id}/duplicate`);
+    if (!res.ok) return report(res.error);
+    await reloadRows();
+  }, [databaseId, report, reloadRows]);
+
+  const moveRow = useCallback(async (id: string, targetId: string | null, after: boolean) => {
+    const res = await api("POST", `/kb/databases/${databaseId}/rows/${id}/move`, { targetId, after });
+    if (!res.ok) return report(res.error);
+    await reloadRows();
+  }, [databaseId, report, reloadRows]);
+
+  const reloadMeta = useCallback(() => { void metaState.reload(); void reloadRows(); }, [metaState, reloadRows]);
+
+  async function saveTemplate(rowId: string) {
+    const row = rowsById.get(rowId);
+    const name = String((title && row?.cells[title.id]) || "").trim() || t("db.template.untitled", { n: (meta?.templates.length ?? 0) + 1 });
+    const res = await api("POST", `/kb/databases/${databaseId}/templates`, { rowId, name });
+    if (!res.ok) return report(res.error);
+    await metaState.reload();
+    showToast({ message: t("db.template.saved", { name }) });
+  }
+
+  async function addFromTemplate(templateId: string) {
+    const res = await api<{ id: string }>("POST", `/kb/databases/${databaseId}/rows`, { templateId });
+    if (!res.ok) return report(res.error);
+    await reloadRows();
+    setPeek(res.data.id);
+  }
+
+  async function deleteTemplate(templateId: string) {
+    const res = await api("DELETE", `/kb/databases/${databaseId}/templates/${templateId}`);
+    if (!res.ok) return report(res.error);
+    await metaState.reload();
+  }
+
+  async function enableSubItems() {
+    const res = await api("POST", `/kb/databases/${databaseId}/sub-items`);
+    if (!res.ok) return report(res.error);
+    await metaState.reload();
+    await updateConfig({ subItems: true });
+    await reloadRows();
+  }
+
+  const ctx: DbContextValue | null = useMemo(() => {
+    if (!meta || !result) return null;
+    return {
+      meta,
+      canEdit,
+      refs: result.refs,
+      people: peopleState.state.status === "ready" ? peopleState.state.data.users : [],
+      setCells,
+      setTitle,
+      ...makeOps(meta, () => void metaState.reload(), report),
+      openRow: (id: string) => setPeek(id),
+      reportError: report,
+      refresh: reloadRows,
+      async runButton(rowId: string, propertyId: string) {
+        const res = await api("POST", `/kb/databases/${databaseId}/rows/${rowId}/buttons/${propertyId}`);
+        if (!res.ok) { report(res.error); return false; }
+        await reloadRows();
+        return true;
+      },
+      rowsById,
+    };
+  }, [meta, result, canEdit, peopleState, setCells, setTitle, metaState, report, rowsById, reloadRows, databaseId]);
+
+  // ----- 檢視管理 -----
+  async function createView(type: ViewType) {
+    if (!meta) return;
+    const props = meta.properties;
+    const group = type === "board" ? props.find((p) => p.type === "status") ?? props.find((p) => BOARD_GROUPABLE.has(p.type)) : undefined;
+    const date = type === "calendar" || type === "timeline" ? props.find((p) => p.type === "date") : undefined;
+    const res = await api<View>("POST", `/kb/databases/${databaseId}/views`, {
+      name: t(`db.view.${type}` as any),
+      type,
+      config: { ...(group ? { group: { propertyId: group.id, sort: "manual", hideEmpty: false, hiddenGroups: [] } } : {}), ...(date ? { dateProperty: date.id } : {}) },
+    });
+    if (!res.ok) return report(res.error);
+    await metaState.reload();
+    setViewId(res.data.id);
+    setPanel(null);
+  }
+
+  async function patchView(patch: { name?: string; type?: ViewType }) {
+    if (!view) return;
+    const res = await api("PATCH", `/kb/databases/${databaseId}/views/${view.id}`, patch);
+    if (!res.ok) return report(res.error);
+    await metaState.reload();
+  }
+
+  async function exportCsv() {
+    const res = await api<{ header: string[]; lines: string[][] }>("GET", `/kb/databases/${databaseId}/export`);
+    if (!res.ok) return report(res.error);
+    const blob = new Blob([toCsv([res.data.header, ...res.data.lines])], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${meta?.title || "database"}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  async function importCsv(file: File) {
+    const table = parseCsv(await file.text());
+    const res = await api<{ created: number }>("POST", `/kb/databases/${databaseId}/import`, { table });
+    if (!res.ok) return setError(res.error);
+    setError(null);
+    await metaState.reload();
+    await reloadRows();
+    showToast({ message: t("db.imported", { n: res.data.created }) });
+  }
+
+  if (metaState.state.status === "loading") return <Skeleton rows={6} height="h-8" />;
+  if (metaState.state.status === "error") return <LoadError error={metaState.state.error} httpStatus={metaState.state.httpStatus} />;
+  if (!meta || !view) return null;
+
+  const sorts: SortSpec[] = config.sorts ?? [];
+  const filterCount = countConditions(config.filter);
+  const manualOrder = sorts.length === 0 && !config.group && filterCount === 0 && !search;
+  const props = meta.properties;
+  const ViewIcon = VIEW_ICONS[view.type];
+
+  const common = {
+    view, config, props, rows, refs: result?.refs ?? { users: {}, rows: {} }, canEdit, manualOrder, selected, setSelected,
+    addRow, deleteRows, duplicateRow, moveRow, updateConfig, reloadMeta, saveTemplate, subItems: meta.subItems,
+  };
+
+  const filterByProperty = (id: string) => {
+    const group = config.filter ?? EMPTY_FILTER;
+    void updateConfig({ filter: { ...group, children: [...group.children, { propertyId: id, op: "contains", value: "" }] } });
+    setPanel("filter");
+  };
+
+  return (
+    <section aria-label={meta.title || t("kb.untitled")} className="flex min-w-0 flex-col gap-3">
+      {/* 檢視分頁 */}
+      <div className="flex flex-col gap-1">
+        <div role="tablist" aria-label={t("db.views")} className="flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border">
+          {meta.views.map((v) => {
+            const Icon = VIEW_ICONS[v.type];
+            const active = v.id === view.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                ref={active ? setAnchor("viewTab") : undefined}
+                onClick={() => (active && canEdit ? (setRenaming(v.name), setPanel(panel === "viewMenu" ? null : "viewMenu")) : setViewId(v.id))}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              >
+                <Icon size={16} aria-hidden />
+                {v.name}
+              </button>
+            );
+          })}
+          {canEdit && (
+            <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+              <Plus size={16} aria-hidden />
+            </button>
+          )}
+        </div>
+
+        {/* 工具列 */}
+        <div className="flex flex-wrap items-center gap-0.5">
+          {view.type !== "form" && <ToolbarButton label={t("db.filter")} icon={Filter} count={filterCount} active={filterCount > 0} innerRef={setAnchor("filter")} onClick={() => setPanel(panel === "filter" ? null : "filter")} />}
+          {view.type !== "form" && <ToolbarButton label={t("db.sort")} icon={ArrowDownUp} count={sorts.length} active={sorts.length > 0} innerRef={setAnchor("sort")} onClick={() => setPanel(panel === "sort" ? null : "sort")} />}
+          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.group")} icon={GalleryVerticalEnd} active={Boolean(config.group)} innerRef={setAnchor("group")} onClick={() => setPanel(panel === "group" ? null : "group")} />}
+          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={SlidersHorizontal} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => setPanel(panel === "props" ? null : "props")} />}
+          <ToolbarButton label={t("db.layout")} icon={Settings2} innerRef={setAnchor("layout")} onClick={() => setPanel(panel === "layout" ? null : "layout")} />
+          {searching || search ? (
+            <span className="flex h-8 items-center gap-1 rounded-md border border-input px-2">
+              <Search size={16} aria-hidden className="text-muted-foreground" />
+              <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => !search && setSearching(false)} onKeyDown={(e) => { if (e.key === "Escape") { setSearch(""); setSearching(false); } }} placeholder={t("db.search")} aria-label={t("db.search")} className="w-32 bg-transparent text-sm outline-none" />
+              <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="text-muted-foreground hover:text-foreground"><X size={16} aria-hidden /></button>
+            </span>
+          ) : <ToolbarButton label={t("db.search")} icon={Search} onClick={() => setSearching(true)} />}
+          <ToolbarButton label={t("db.more")} icon={MoreHorizontal} innerRef={setAnchor("more")} onClick={() => setPanel(panel === "more" ? null : "more")} />
+          {canEdit && view.type !== "form" && (
+            <span className="inline-flex">
+              <button type="button" className={`${button.sm.primary} rounded-r-none`} onClick={() => void addRow().then((id) => id && setPeek(view.type === "table" ? null : id))}><Plus size={16} aria-hidden />{t("db.newRow")}</button>
+              <button type="button" ref={setAnchor("template")} aria-label={t("db.template.new")} title={t("db.template.new")} aria-haspopup="dialog" onClick={() => setPanel(panel === "template" ? null : "template")} className={`${button.sm.primary} rounded-l-none border-l border-primary-foreground/30 px-2`}><ChevronDown size={16} aria-hidden /></button>
+            </span>
+          )}
+        </div>
+      </div>
+
+      <ErrorText error={error} />
+      {!canEdit && (filterCount > 0 || sorts.length > 0 || Object.keys(draft).length > 0) && <p className="text-xs text-muted-foreground">{t("db.draftNotice")}</p>}
+
+      {/* 選取列的操作 */}
+      {selected.size > 0 && (
+        <div role="status" className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
+          <span>{t("db.selectedCount", { n: selected.size })}</span>
+          <button type="button" className={button.sm.danger} onClick={() => void deleteRows([...selected])}><Trash2 size={16} aria-hidden />{t("db.deleteRow")}</button>
+          <button type="button" className={button.sm.ghost} onClick={() => setSelected(new Set())}>{t("db.cancelSelection")}</button>
+        </div>
+      )}
+
+      {loadError ? <LoadError error={loadError.error} httpStatus={loadError.status} /> : !ctx ? <Skeleton rows={6} height="h-9" /> : (
+        <DbContext.Provider value={ctx}>
+          {view.type === "table" && <TableView {...common} onFilterProperty={filterByProperty} onSortProperty={(id, direction) => void updateConfig({ sorts: [{ propertyId: id, direction }] })} onHideProperty={(id) => void updateConfig({ hidden: [...(config.hidden ?? []), id] })} />}
+          {view.type === "board" && <BoardView {...common} />}
+          {view.type === "list" && <ListView {...common} />}
+          {view.type === "gallery" && <GalleryView {...common} />}
+          {view.type === "calendar" && <CalendarView {...common} />}
+          {view.type === "timeline" && <TimelineView {...common} />}
+          {view.type === "form" && <FormView {...common} />}
+          {result?.truncated && <p className="text-xs text-muted-foreground">{t("db.truncated")}</p>}
+          {result && result.matched !== result.total && <p className="text-xs tabular-nums text-muted-foreground">{t("db.matched", { n: result.matched, total: result.total })}</p>}
+
+          {/* 彈出的選單 */}
+          {panel === "filter" && <FilterMenu anchor={anchors.current.filter ?? null} props={props} value={config.filter} onChange={(filter) => void updateConfig({ filter })} onClose={() => setPanel(null)} />}
+          {panel === "sort" && <SortMenu anchor={anchors.current.sort ?? null} props={props} value={sorts} onChange={(s) => void updateConfig({ sorts: s.length ? s : undefined })} onClose={() => setPanel(null)} />}
+          {panel === "group" && <GroupMenu anchor={anchors.current.group ?? null} props={props} view={{ ...view, config }} onChange={(group) => void updateConfig({ group })} onClose={() => setPanel(null)} />}
+          {panel === "props" && <PropertiesMenu anchor={anchors.current.props ?? null} props={props} config={config} canEdit={canEdit} onChange={(patch) => void updateConfig(patch)} onClose={() => setPanel(null)} />}
+          {panel === "layout" && <LayoutMenu databaseId={databaseId} anchor={anchors.current.layout ?? null} props={props} hasSubItems={Boolean(meta.subItems)} onEnableSubItems={enableSubItems} canEdit={canEdit} view={{ ...view, config }} onChange={(patch) => void updateConfig(patch)} onClose={() => setPanel(null)} />}
+          {panel === "template" && (
+            <Popover anchor={anchors.current.template ?? null} open onClose={() => setPanel(null)} width={260} label={t("db.template.new")}>
+              <p className="px-2 py-1 text-xs text-muted-foreground">{t("db.template.new")}</p>
+              {meta.templates.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">{t("db.template.empty")}</p>}
+              {meta.templates.map((tpl) => (
+                <div key={tpl.id} className="group/tpl flex items-center rounded-md hover:bg-accent">
+                  <button type="button" className="h-8 min-w-0 flex-1 truncate px-2 text-left text-sm" onClick={() => { setPanel(null); void addFromTemplate(tpl.id); }}>{tpl.name}</button>
+                  <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => void deleteTemplate(tpl.id)} className="mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><Trash2 size={14} aria-hidden /></button>
+                </div>
+              ))}
+            </Popover>
+          )}
+          {panel === "more" && (
+            <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={220} label={t("db.more")}>
+              <MenuItem icon={<Download size={16} />} onClick={() => { setPanel(null); void exportCsv(); }}>{t("db.export")}</MenuItem>
+              {canEdit && <MenuItem icon={<Upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
+            </Popover>
+          )}
+          {panel === "newView" && (
+            <Popover anchor={anchors.current.newView ?? null} open onClose={() => setPanel(null)} width={200} label={t("db.newView")}>
+              {VIEW_TYPES.map((v) => { const Icon = VIEW_ICONS[v]; return <MenuItem key={v} icon={<Icon size={16} />} onClick={() => void createView(v)}>{t(`db.view.${v}` as any)}</MenuItem>; })}
+            </Popover>
+          )}
+          {panel === "viewMenu" && canEdit && (
+            <Popover anchor={anchors.current.viewTab ?? null} open onClose={() => setPanel(null)} width={240} label={view.name}>
+              <div className="flex flex-col gap-1 p-1">
+                <input autoFocus aria-label={t("db.viewName")} value={renaming} maxLength={100} onChange={(e) => setRenaming(e.target.value)} onBlur={() => renaming.trim() && renaming.trim() !== view.name && void patchView({ name: renaming.trim() })} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} className={`${input} h-8`} />
+                <label className="flex flex-col gap-1 px-1 text-xs text-muted-foreground">
+                  {t("db.layout")}
+                  <select value={view.type} onChange={(e) => void patchView({ type: e.target.value as ViewType })} className={`${input} h-8`}>
+                    {VIEW_TYPES.map((v) => <option key={v} value={v}>{t(`db.view.${v}` as any)}</option>)}
+                  </select>
+                </label>
+              </div>
+              <MenuSeparator />
+              <MenuItem icon={<Copy size={16} />} onClick={async () => { setPanel(null); const res = await api<View>("POST", `/kb/databases/${databaseId}/views/${view.id}/duplicate`); if (!res.ok) return report(res.error); await metaState.reload(); setViewId(res.data.id); }}>{t("db.duplicateView")}</MenuItem>
+              {meta.views.length > 1 && <MenuItem danger icon={<Trash2 size={16} />} onClick={() => { setPanel(null); setConfirmDeleteView(true); }}>{t("db.deleteView")}</MenuItem>}
+            </Popover>
+          )}
+        </DbContext.Provider>
+      )}
+
+      <input ref={fileInput} type="file" accept=".csv,text/csv" hidden aria-label={t("db.import")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importCsv(f); }} />
+      <ConfirmDialog
+        open={confirmDeleteView}
+        message={t("db.deleteViewConfirm", { name: view.name })}
+        confirmLabel={t("db.deleteView")}
+        onCancel={() => setConfirmDeleteView(false)}
+        onConfirm={async () => {
+          setConfirmDeleteView(false);
+          const res = await api("DELETE", `/kb/databases/${databaseId}/views/${view.id}`);
+          if (!res.ok) return report(res.error);
+          setViewId(null);
+          await metaState.reload();
+        }}
+      />
+
+      {/* 側邊預覽：同一個列的屬性與頁面內容 */}
+      <Drawer open={peek !== null} title={peek ? String(rowsById.get(peek)?.cells[title?.id ?? ""] || t("kb.untitled")) : ""} onClose={() => { setPeek(null); void reloadRows(); onTreeChanged?.(); }}>
+        {peek && (
+          <div className="flex flex-col gap-3">
+            <button type="button" className={`${button.sm.secondary} self-start`} onClick={() => { const id = peek; setPeek(null); navigate(hrefFor(id)); }}>{t("db.openAsPage")}</button>
+            <RowTitle key={peek} databaseId={databaseId} rowId={peek} canEdit={canEdit} onSaved={() => void reloadRows()} />
+            <RowProperties databaseId={databaseId} rowId={peek} onChanged={() => void reloadRows()} />
+            <KbEditor key={peek} pageId={peek} user={{ id: me.id, name: me.name }} canEdit={canEdit} />
+          </div>
+        )}
+      </Drawer>
+      <span hidden><ViewIcon /></span>
+    </section>
+  );
+}
+
+/** 抽屜裡的列標題（直接編輯）。 */
+function RowTitle({ databaseId, rowId, canEdit, onSaved }: { databaseId: string; rowId: string; canEdit: boolean; onSaved: () => void }) {
+  const detail = useApi<{ title: string }>(`/kb/pages/${rowId}`);
+  const [text, setText] = useState<string | null>(null);
+  const value = text ?? (detail.state.status === "ready" ? detail.state.data.title : "");
+  return (
+    <input
+      aria-label={t("kb.titlePlaceholder")}
+      placeholder={t("kb.titlePlaceholder")}
+      value={value}
+      readOnly={!canEdit}
+      maxLength={200}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={async () => { if (text === null) return; const res = await api("PATCH", `/kb/databases/${databaseId}/rows/${rowId}`, { title: text }); if (res.ok) onSaved(); }}
+      onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+      className="w-full bg-transparent text-xl font-medium outline-none placeholder:text-muted-foreground"
+    />
+  );
+}
+
+export { COMPUTED, Pencil, type Row };

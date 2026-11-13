@@ -51,6 +51,9 @@ erDiagram
   kb_pages ||--o{ kb_page_links : target
   kb_pages ||--o{ kb_page_versions : has
   kb_pages ||--o{ attachments : has
+  kb_pages ||--o{ kb_db_properties : defines
+  kb_pages ||--o{ kb_db_views : displays
+  kb_pages ||--o{ kb_db_templates : templates
 
   events ||--o{ event_deliveries : dispatched
   integration_connections ||--o{ notification_channels : exposes
@@ -318,12 +321,63 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `space_id` | FK → kb_spaces | |
 | `parent_id` | FK → kb_pages，可空 | 頁面樹 |
 | `title` | text | |
-| `position` | integer | 同層排序 |
+| `kind` | text | `page`、`database`、`row`（KB-14）。`row` 的 `parent_id` 是所屬資料庫，不出現在頁面樹 |
+| `icon` | text，可空 | |
+| `cells` | jsonb | 資料庫列的屬性值，鍵為 `kb_db_properties.id`（標題在 `title`）；計算型屬性不儲存（自動編號例外，存編號）。`kind = 'database'` 的頁面用它存設定，目前只有 `subItems`（父項目與子項目屬性 id，KB-24） |
+| `last_edited_by` | FK → users，可空 | |
+| `position` | integer | 同層排序；資料庫的列用它做手動排序 |
 | `ydoc` | bytea | Yjs 協作狀態 |
 | `text_content` | text | 純文字副本 |
 | `search_vector` | tsvector | 全文檢索 |
 | `created_by` | FK → users | |
 | `deleted_at` | timestamptz，可空 | |
+
+### kb_db_properties
+
+對應 KB-15、ADR 0015。資料庫（`kind = 'database'` 的頁面）的屬性定義；每個資料庫恰有一個 `type = 'title'` 的屬性，不可刪除、不可改型別。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `database_id` | FK → kb_pages，刪除時連帶刪除 | |
+| `name` | text | 同一資料庫內不分大小寫唯一 |
+| `type` | text | 見 KB-15 的型別清單 |
+| `config` | jsonb | 選項（`options[{id,name,color,group}]`）、數字格式、日期是否含時間、關聯目標與反向屬性（`targetDatabaseId`、`reversePropertyId`）、彙整（`relationPropertyId`、`targetPropertyId`、`function`）、公式（`expression`） |
+| `position` | integer | 顯示順序 |
+
+### kb_db_templates
+
+對應 KB-23。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `database_id` | FK → kb_pages，刪除時連帶刪除 | |
+| `name` | text | |
+| `title` | text | 新列的標題 |
+| `cells` | jsonb | 預設的屬性值（不含關聯、檔案與計算型屬性） |
+| `ydoc` | bytea，可空 | 新列的頁面內容 |
+| `position` | integer | |
+
+### kb_db_views
+
+對應 KB-16。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `database_id` | FK → kb_pages，刪除時連帶刪除 | |
+| `name` | text | |
+| `type` | text | `table`、`board`、`list`、`gallery`、`calendar`、`timeline`、`form` |
+| `config` | jsonb | `filter`（巢狀且／或）、`sorts`、`group`、`hidden`、`order`、`widths`、`wrap`、`frozen`、`calcs`、`dateProperty`、`cardSize`、`cardPreview`、`showRowNumbers`、`subItems`、`calendarMode`、`timelineZoom`、`dependencyProperty`、`formFields`、`formRequired`、`formDescription`；伺服器端只保留已知欄位 |
+| `position` | integer | 分頁順序 |
+
+### kb_favorites
+
+對應 KB-31。每個使用者各自的「我的最愛」。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `user_id` | FK → users | 主鍵之一 |
+| `page_id` | FK → kb_pages，刪除時連帶刪除 | 主鍵之一 |
+| `position` | integer | 顯示順序 |
 
 ### kb_page_links
 
@@ -360,6 +414,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `storage_path` | text | 本機磁碟位置 |
 | `thumbnail_path` | text，可空 | |
 | `mime_type` | text | |
+| `file_name` | text，可空 | 資料庫「檔案」屬性上傳的原始檔名（KB-25）；圖片附件為空。有檔名的附件一律以下載方式提供 |
 | `size_bytes` | bigint | |
 | `width`、`height` | integer，可空 | |
 

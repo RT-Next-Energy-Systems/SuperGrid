@@ -23,6 +23,7 @@ import { useApi } from "../../lib/use-api";
 import type { ProjectSummary } from "../../pages/project/types";
 import { Avatar } from "./Avatar";
 import { CommandPalette } from "./CommandPalette";
+import { PageSidebar } from "./PageSidebar";
 import { Link } from "./ui";
 
 function readCollapsed() {
@@ -147,6 +148,7 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
             {t("nav.settings")}
           </Link>
         )}
+        <PageSidebar />
       </nav>
       <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
         <Link

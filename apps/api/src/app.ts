@@ -7,7 +7,9 @@ import type { Db } from "./db/client.js";
 import { githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/routes.js";
 import type { GitHubService } from "./github/service.js";
 import { integrationRoutes, projectIntegrationRoutes } from "./integrations/routes.js";
+import { databaseRoutes } from "./kb/database/routes.js";
 import { kbRoutes } from "./kb/routes.js";
+import { kbTreeRoutes } from "./kb/tree.js";
 import type { KbService } from "./kb/service.js";
 import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
 import { loadAccess } from "./permissions/access.js";
@@ -56,6 +58,8 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", githubAccountRoutes(db, config));
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
   protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR));
+  protectedRoutes.route("/", kbTreeRoutes(db));
+  protectedRoutes.route("/", databaseRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", config?.DATA_DIR));
 
   // 未定義的 route 也要先通過登入檢查，避免洩漏 route 是否存在。
   app.route("/", protectedRoutes);
