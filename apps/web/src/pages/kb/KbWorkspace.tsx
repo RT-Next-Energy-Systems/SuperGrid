@@ -76,11 +76,11 @@ function Tree({
                     })
                   }
                 >
-                  {open ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden />}
+                  {open ? <ChevronDown size={16} strokeWidth={1.5} aria-hidden /> : <ChevronRight size={16} strokeWidth={1.5} aria-hidden />}
                 </button>
               ) : (
                 <span className="inline-flex size-6 items-center justify-center text-muted-foreground">
-                  <FileText size={12} strokeWidth={1.5} aria-hidden />
+                  <FileText size={16} strokeWidth={1.5} aria-hidden />
                 </span>
               )}
               <Link href={hrefFor(p.id)} className="min-w-0 flex-1 truncate pr-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
@@ -94,7 +94,7 @@ function Tree({
                   onClick={() => onAddChild(p.id)}
                   className="mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-120 ease-out hover:bg-accent focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none group-hover:opacity-100 pointer-coarse:opacity-100"
                 >
-                  <Plus size={14} aria-hidden />
+                  <Plus size={16} aria-hidden />
                 </button>
               )}
             </div>

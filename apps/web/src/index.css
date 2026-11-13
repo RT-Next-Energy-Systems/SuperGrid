@@ -166,6 +166,11 @@
   }
 }
 
+/* 圖示：同一套（lucide）、同一個線寬（design.md 第 7 節）。 */
+.lucide {
+  stroke-width: 1.5;
+}
+
 /* 觸控裝置：點擊區域至少 40px（design.md 第 11 節）。 */
 @media (pointer: coarse) {
   button:not(.prose-kb *),

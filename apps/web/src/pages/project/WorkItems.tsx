@@ -517,7 +517,7 @@ function WorkItemForm({
           </button>
           {item?.pending && (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <RefreshCw size={14} strokeWidth={1.5} aria-hidden />
+              <RefreshCw size={16} strokeWidth={1.5} aria-hidden />
               {t("task.pending")}
             </span>
           )}

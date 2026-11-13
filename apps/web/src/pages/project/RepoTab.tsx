@@ -141,7 +141,7 @@ function Releases({ base }: { base: string }) {
               <span className="font-mono text-sm">{r.tag}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.name}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{formatFullDate(r.publishedAt)}</span>
-              <ExternalLink size={14} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
+              <ExternalLink size={16} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
             </a>
           </li>
         ))}
@@ -207,7 +207,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         )}
         <a href={repo.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:underline">
           {repo.owner}/{repo.name}
-          <ExternalLink size={12} strokeWidth={1.5} aria-hidden />
+          <ExternalLink size={16} strokeWidth={1.5} aria-hidden />
         </a>
         {!repo.linked && <Badge tone="warn">{t("repo.unlinked")}</Badge>}
         {repo.lastSyncedAt && <span className="text-xs text-muted-foreground">{t("repo.lastSynced", { time: formatRelative(repo.lastSyncedAt) })}</span>}
