@@ -23,14 +23,14 @@ export function AccountPage({ me }: { me: Me }) {
     <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6">
       <SettingsNav me={me} />
       <SectionCard title={t("account.github")}>
-        <p className="text-small text-secondary">{t("account.githubHint")}</p>
-        {status === "taken" && <p role="alert" className="text-small text-danger">{t("account.githubTaken")}</p>}
-        {status === "error" && <p role="alert" className="text-small text-danger">{t("account.githubError")}</p>}
+        <p className="text-xs text-muted-foreground">{t("account.githubHint")}</p>
+        {status === "taken" && <p role="alert" className="text-xs text-danger">{t("account.githubTaken")}</p>}
+        {status === "error" && <p role="alert" className="text-xs text-danger">{t("account.githubError")}</p>}
         {state.status === "ready" && (
           <div className="flex flex-wrap items-center gap-2">
             {state.data.githubLogin ? (
               <>
-                <span className="text-base">{t("account.githubLinked", { login: state.data.githubLogin })}</span>
+                <span className="text-sm">{t("account.githubLinked", { login: state.data.githubLogin })}</span>
                 <button
                   type="button"
                   className={button.secondary}
@@ -48,7 +48,7 @@ export function AccountPage({ me }: { me: Me }) {
                 {t("account.githubConnect")}
               </a>
             ) : (
-              <span className="text-small text-secondary">{t("error.github_unavailable")}</span>
+              <span className="text-xs text-muted-foreground">{t("error.github_unavailable")}</span>
             )}
           </div>
         )}

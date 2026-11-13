@@ -9,11 +9,11 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
   const error = unavailable ? t("login.unavailable") : denied ? t("login.denied") : null;
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-page px-4">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="flex w-full max-w-80 flex-col items-center gap-6">
-        <h1 className="text-h1 font-medium text-primary">{t("app.name")}</h1>
+        <h1 className="text-xl font-medium text-foreground">{t("app.name")}</h1>
         {error && (
-          <p role="alert" className="w-full rounded-control bg-danger-soft px-3 py-2 text-base text-danger">
+          <p role="alert" className="w-full rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
             {error}
           </p>
         )}
@@ -25,7 +25,7 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
             await signInWithGoogle();
             setPending(false);
           }}
-          className="h-9 w-full rounded-control bg-accent px-4 text-base font-medium text-on-accent transition-colors duration-120 ease-out hover:bg-accent-hover focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-60"
+          className="h-9 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-120 ease-out hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"
         >
           {t("login.signInWithGoogle")}
         </button>

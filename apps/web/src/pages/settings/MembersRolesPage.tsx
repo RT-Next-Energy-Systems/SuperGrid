@@ -61,7 +61,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
   if (!canManageRoles && !canManageMembers) {
     return (
       <Page me={me}>
-        <p className="text-base text-secondary">
+        <p className="text-sm text-muted-foreground">
           {t("error.forbidden", { permission: permissionLabel("system.roles.manage") })}
         </p>
       </Page>
@@ -81,7 +81,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
       <Page me={me}>
         <div aria-hidden className="flex flex-col gap-2">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-9 rounded-control bg-subtle" />
+            <div key={i} className="h-9 rounded-md bg-muted" />
           ))}
         </div>
       </Page>
@@ -124,7 +124,7 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
   return (
     <section aria-labelledby="roles-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 id="roles-heading" className="text-h2 font-medium">
+        <h2 id="roles-heading" className="text-lg font-medium">
           {t("settings.roles")}
         </h2>
         <button type="button" className={button.secondary} onClick={() => setEditing("new")}>
@@ -143,23 +143,23 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
         />
       )}
 
-      <ul className="rounded-card border border-border bg-surface">
+      <ul className="rounded-md border border-border bg-card">
         {data.roles.map((role) => (
           <li key={role.id} className="border-b border-border last:border-b-0">
             <button
               type="button"
               aria-expanded={editing !== "new" && editing?.id === role.id}
               onClick={() => setEditing(editing !== "new" && editing?.id === role.id ? null : role)}
-              className="flex h-12 w-full items-center gap-3 px-4 text-left transition-colors duration-120 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+              className="flex h-12 w-full items-center gap-3 px-4 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <span className="flex-1 text-base font-medium">{role.name}</span>
+              <span className="flex-1 text-sm font-medium">{role.name}</span>
               {role.isSystem && (
-                <span className="rounded-control bg-idle-soft px-2 text-caption text-idle">{t("role.system")}</span>
+                <span className="rounded-md bg-idle-soft px-2 text-xs text-idle">{t("role.system")}</span>
               )}
-              <span className="w-20 text-right text-small text-secondary tabular-nums">
+              <span className="w-20 text-right text-xs text-muted-foreground tabular-nums">
                 {t("role.level")} {role.level}
               </span>
-              <span className="w-16 text-right text-small text-secondary tabular-nums">
+              <span className="w-16 text-right text-xs text-muted-foreground tabular-nums">
                 {t("role.memberCount", { count: role.memberCount })}
               </span>
             </button>
@@ -226,7 +226,7 @@ function RoleEditor({
 
   return (
     <form
-      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4"
+      className="flex flex-col gap-4 rounded-md border border-border bg-card p-4"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -234,11 +234,11 @@ function RoleEditor({
     >
       <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
         <label className="flex flex-col gap-1">
-          <span className="text-small text-secondary">{t("role.name")}</span>
+          <span className="text-xs text-muted-foreground">{t("role.name")}</span>
           <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-small text-secondary">{t("role.level")}</span>
+          <span className="text-xs text-muted-foreground">{t("role.level")}</span>
           <input
             className={`${input} tabular-nums`}
             type="number"
@@ -252,16 +252,16 @@ function RoleEditor({
           />
         </label>
       </div>
-      <p id={`${idPrefix}-level-hint`} className="-mt-2 text-small text-secondary">
+      <p id={`${idPrefix}-level-hint`} className="-mt-2 text-xs text-muted-foreground">
         {isAdminRole ? t("role.adminLocked") : t("role.levelHint")}
       </p>
 
       {!isAdminRole && (
         <fieldset className="flex flex-col">
-          <legend className="mb-2 text-small text-secondary">{t("role.permissions")}</legend>
+          <legend className="mb-2 text-xs text-muted-foreground">{t("role.permissions")}</legend>
           {permissionKeys.map((key) => (
             <div key={key} className="flex min-h-9 items-center gap-3 border-b border-border last:border-b-0">
-              <label htmlFor={`${idPrefix}-${key}`} className="flex-1 text-base">
+              <label htmlFor={`${idPrefix}-${key}`} className="flex-1 text-sm">
                 {permissionLabel(key)}
               </label>
               <select
@@ -339,10 +339,10 @@ function MembersSection({
 
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
-      <h2 id="members-heading" className="text-h2 font-medium">
+      <h2 id="members-heading" className="text-lg font-medium">
         {t("settings.members")}
       </h2>
-      <ul className="rounded-card border border-border bg-surface">
+      <ul className="rounded-md border border-border bg-card">
         {members.map((member) => (
           <MemberRow
             key={member.id}
@@ -406,13 +406,13 @@ function MemberRow({
       <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1">
         <Avatar name={member.name} src={member.avatarUrl} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-base">{member.name}</span>
-          <span className="truncate text-small text-secondary">{member.email}</span>
+          <span className="truncate text-sm">{member.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{member.email}</span>
         </div>
         {!member.isActive && (
-          <span className="rounded-control bg-idle-soft px-2 text-caption text-idle">{t("member.inactive")}</span>
+          <span className="rounded-md bg-idle-soft px-2 text-xs text-idle">{t("member.inactive")}</span>
         )}
-        {roles && <span className="text-small text-secondary">{roleNames || t("member.noRoles")}</span>}
+        {roles && <span className="text-xs text-muted-foreground">{roleNames || t("member.noRoles")}</span>}
         {manageable && canManageRoles && (
           <button type="button" className={button.ghost} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
             {t("member.editRoles")}
@@ -426,20 +426,20 @@ function MemberRow({
       </div>
 
       {editing && roles && (
-        <fieldset className="mt-2 flex flex-col gap-1 rounded-card border border-border p-3">
-          <legend className="px-1 text-small text-secondary">{t("member.roles")}</legend>
+        <fieldset className="mt-2 flex flex-col gap-1 rounded-md border border-border p-3">
+          <legend className="px-1 text-xs text-muted-foreground">{t("member.roles")}</legend>
           {roles.map((role) => (
-            <label key={role.id} className="flex h-8 items-center gap-2 text-base">
+            <label key={role.id} className="flex h-8 items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 accent-primary"
                 checked={selected.includes(role.id)}
                 onChange={(e) =>
                   setSelected((prev) => (e.target.checked ? [...prev, role.id] : prev.filter((id) => id !== role.id)))
                 }
               />
               {role.name}
-              <span className="text-small text-secondary tabular-nums">{t("member.level", { level: role.level })}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{t("member.level", { level: role.level })}</span>
             </label>
           ))}
           <div className="mt-2 flex gap-2">

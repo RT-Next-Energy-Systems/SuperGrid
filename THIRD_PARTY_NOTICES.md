@@ -1,0 +1,42 @@
+# 第三方聲明
+
+## Circle
+
+SuperGrid 的介面以 Circle 為視覺與元件基礎（ADR 0014）。下列檔案中的設計 token 數值、元件尺寸與 Tailwind 樣式字串取自或改寫自 Circle：
+
+- `apps/web/src/index.css`：shadcn 標準 token 的 oklch 數值、`--radius`、`--container`（來源 `app/globals.css`）
+- `apps/web/src/components/app/styles.ts`：按鈕與輸入框的尺寸與樣式（來源 `components/ui/button.tsx`、`components/ui/input.tsx`）
+- `apps/web/src/components/app/Shell.tsx`：側邊欄與圓角內容殼的結構與尺寸（來源 `components/layout/main-layout.tsx`、`components/ui/sidebar.tsx`）
+- `apps/web/src/pages/project/WorkItems.tsx`、`components/app/icons.tsx`：列表列的版型、狀態與優先級圖示的造型概念（來源 `components/common/issues/issue-line.tsx`、`mock-data/status.tsx`、`mock-data/priorities.tsx`）。圖示為重新繪製，狀態顏色改用 SuperGrid 的 token
+
+來源：https://github.com/ln-dev7/circle（clone 時的 HEAD：`b0ba7ddcc3d0f4c16092236ca6a01b56c0614810`，2026-09-04）
+
+```
+MIT License
+
+Copyright (c) 2025 lndev-ui | Circle Template
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+上列授權文字依 Circle 的 `LICENSE.md` 前段摘錄；完整原文以來源 repo 為準。
+
+## 字型
+
+- Geist Sans、Geist Mono，經由 npm 套件 `@fontsource-variable/geist`、`@fontsource-variable/geist-mono`（5.3.0）自行託管。npm 登錄的授權欄位為 OFL-1.1。

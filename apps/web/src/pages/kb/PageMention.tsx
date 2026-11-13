@@ -52,11 +52,11 @@ function MentionView({ node }: ReactNodeViewProps) {
     };
   }, [pageId]);
 
-  const base = "mx-0.5 inline-flex items-center gap-1 rounded-control px-1 align-baseline text-base";
-  if (!state) return <NodeViewWrapper as="span" className={`${base} bg-subtle text-secondary`}>…</NodeViewWrapper>;
+  const base = "mx-0.5 inline-flex items-center gap-1 rounded-md px-1 align-baseline text-sm";
+  if (!state) return <NodeViewWrapper as="span" className={`${base} bg-muted text-muted-foreground`}>…</NodeViewWrapper>;
   if (state.status !== "ok") {
     return (
-      <NodeViewWrapper as="span" className={`${base} bg-subtle text-secondary`}>
+      <NodeViewWrapper as="span" className={`${base} bg-muted text-muted-foreground`}>
         <Lock size={12} strokeWidth={1.5} aria-hidden />
         {state.status === "forbidden" ? t("kb.noPermission") : t("kb.missing")}
       </NodeViewWrapper>
@@ -71,7 +71,7 @@ function MentionView({ node }: ReactNodeViewProps) {
           e.preventDefault();
           navigate(`/kb/${pageId}`);
         }}
-        className={`${base} text-accent-ink underline decoration-1 underline-offset-2 hover:bg-subtle`}
+        className={`${base} text-foreground underline decoration-1 underline-offset-2 hover:bg-muted`}
       >
         <FileText size={12} strokeWidth={1.5} aria-hidden />
         {state.title || t("kb.untitled")}
@@ -88,8 +88,8 @@ interface SearchResult {
 
 function SuggestionList({ items, active, onPick }: { items: SearchResult[]; active: number; onPick: (i: number) => void }) {
   return (
-    <div role="listbox" className="w-72 rounded-popover border border-border bg-surface py-1 text-primary shadow-[0_8px_24px_rgba(20,33,61,.12)]">
-      {items.length === 0 && <div className="px-3 py-2 text-small text-secondary">{t("kb.noResults")}</div>}
+    <div role="listbox" className="w-72 rounded-lg border border-border bg-card py-1 text-foreground shadow-lg">
+      {items.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">{t("kb.noResults")}</div>}
       {items.map((item, i) => (
         <button
           key={item.id}
@@ -100,11 +100,11 @@ function SuggestionList({ items, active, onPick }: { items: SearchResult[]; acti
             e.preventDefault();
             onPick(i);
           }}
-          className={`flex h-9 w-full items-center gap-2 px-3 text-left text-base ${i === active ? "bg-subtle" : ""}`}
+          className={`flex h-9 w-full items-center gap-2 px-3 text-left text-sm ${i === active ? "bg-muted" : ""}`}
         >
-          <FileText size={14} strokeWidth={1.5} aria-hidden className="shrink-0 text-secondary" />
+          <FileText size={14} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
           <span className="truncate">{item.title || t("kb.untitled")}</span>
-          <span className="ml-auto shrink-0 text-caption text-secondary">{item.spaceName ?? t("kb.team")}</span>
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.spaceName ?? t("kb.team")}</span>
         </button>
       ))}
     </div>

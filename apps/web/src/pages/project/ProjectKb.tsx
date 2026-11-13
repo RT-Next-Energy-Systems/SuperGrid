@@ -17,7 +17,7 @@ export function ProjectKb({ project, me }: { project: ProjectDetail; me: Me }) {
   if (state.status === "error") return <LoadError error={state.error} />;
   const space = { id: state.data.id, label: project.name };
   return (
-    <KbLayout tree={<SpaceTree space={space} selectedId={pageId} hrefFor={hrefFor} refreshKey={refresh} />}>
+    <KbLayout tree={<SpaceTree space={space} selectedId={pageId} hrefFor={hrefFor} refreshKey={refresh} autoOpen />}>
       {pageId ? <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={[space]} onTreeChanged={() => setRefresh((r) => r + 1)} /> : null}
     </KbLayout>
   );

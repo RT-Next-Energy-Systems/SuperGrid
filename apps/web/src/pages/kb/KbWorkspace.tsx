@@ -58,12 +58,12 @@ function Tree({
         const open = !collapsed.has(p.id);
         return (
           <li key={p.id} role="treeitem" aria-expanded={hasChildren ? open : undefined} aria-selected={selectedId === p.id}>
-            <div className={`flex h-8 items-center rounded-control ${selectedId === p.id ? "bg-subtle font-medium" : "hover:bg-subtle"}`} style={{ paddingLeft: depth * 12 }}>
+            <div className={`flex h-8 items-center rounded-md ${selectedId === p.id ? "bg-muted font-medium" : "hover:bg-muted"}`} style={{ paddingLeft: depth * 12 }}>
               {hasChildren ? (
                 <button
                   type="button"
                   aria-label={open ? t("nav.collapse") : t("nav.expand")}
-                  className="inline-flex size-6 items-center justify-center text-secondary"
+                  className="inline-flex size-6 items-center justify-center text-muted-foreground"
                   onClick={() =>
                     setCollapsed((s) => {
                       const n = new Set(s);
@@ -76,11 +76,11 @@ function Tree({
                   {open ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden />}
                 </button>
               ) : (
-                <span className="inline-flex size-6 items-center justify-center text-muted">
+                <span className="inline-flex size-6 items-center justify-center text-muted-foreground">
                   <FileText size={12} strokeWidth={1.5} aria-hidden />
                 </span>
               )}
-              <Link href={hrefFor(p.id)} className="min-w-0 flex-1 truncate pr-2 text-base focus-visible:shadow-focus focus-visible:outline-none">
+              <Link href={hrefFor(p.id)} className="min-w-0 flex-1 truncate pr-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                 {p.title || t("kb.untitled")}
               </Link>
             </div>
@@ -97,34 +97,44 @@ export function SpaceTree({
   selectedId,
   hrefFor,
   refreshKey,
+  autoOpen = false,
 }: {
   space: SpaceRef;
   selectedId: string | null;
   hrefFor: (id: string) => string;
   refreshKey: number;
+  /** 沒有選取頁面時，自動開啟第一個頁面（避免右側一片空白）。 */
+  autoOpen?: boolean;
 }) {
   const { state, reload } = useApi<{ canEdit: boolean; pages: PageNode[] }>(`/kb/spaces/${space.id}/pages`);
   const [error, setError] = useState<ApiError | null>(null);
   useEffect(() => {
     if (refreshKey > 0) void reload();
   }, [refreshKey, reload]);
+  useEffect(() => {
+    if (!autoOpen || selectedId || state.status !== "ready") return;
+    const first = state.data.pages.find((p) => p.parentId === null);
+    if (first) navigate(hrefFor(first.id), { replace: true });
+  }, [autoOpen, selectedId, state, hrefFor]);
+
+  async function createPage() {
+    const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/pages`, { title: "" });
+    if (!res.ok) return setError(res.error);
+    await reload();
+    navigate(hrefFor(res.data.id));
+  }
 
   return (
     <section className="flex flex-col gap-1">
       <div className="flex h-8 items-center gap-1">
-        <h2 className="min-w-0 flex-1 truncate text-small font-medium text-secondary">{space.label}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{space.label}</h2>
         {state.status === "ready" && state.data.canEdit && (
           <button
             type="button"
             aria-label={t("kb.newPage")}
             title={t("kb.newPage")}
-            className="inline-flex size-7 items-center justify-center rounded-control text-secondary hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
-            onClick={async () => {
-              const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/pages`, { title: "" });
-              if (!res.ok) return setError(res.error);
-              await reload();
-              navigate(hrefFor(res.data.id));
-            }}
+            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            onClick={() => void createPage()}
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden />
           </button>
@@ -133,6 +143,12 @@ export function SpaceTree({
       <ErrorText error={error} />
       {state.status === "loading" && <Skeleton rows={3} height="h-7" />}
       {state.status === "ready" && <Tree pages={state.data.pages} parentId={null} selectedId={selectedId} hrefFor={hrefFor} />}
+      {state.status === "ready" && state.data.canEdit && state.data.pages.length === 0 && (
+        <button type="button" className={button.secondary} onClick={() => void createPage()}>
+          <Plus size={16} aria-hidden />
+          {t("kb.newPage")}
+        </button>
+      )}
     </section>
   );
 }
@@ -150,8 +166,8 @@ function Versions({ pageId, canEdit, onRestored }: { pageId: string; canEdit: bo
         {state.data.versions.map((v) => (
           <li key={v.id} className="flex min-h-12 items-center gap-2 border-b border-border py-1 last:border-b-0">
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-base">{v.title || t("kb.untitled")}</span>
-              <span className="text-small text-secondary">
+              <span className="truncate text-sm">{v.title || t("kb.untitled")}</span>
+              <span className="text-xs text-muted-foreground">
                 {formatRelative(v.createdAt)} {v.createdBy}
               </span>
             </div>
@@ -243,10 +259,11 @@ export function PageView({
           placeholder={t("kb.titlePlaceholder")}
           value={title}
           readOnly={!p.canEdit}
+          autoFocus={p.canEdit && !p.title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => void saveTitle()}
           onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-          className="min-w-0 max-w-[760px] flex-1 bg-transparent text-h1 font-medium outline-none placeholder:text-muted"
+          className="min-w-0 max-w-[760px] flex-1 bg-transparent text-xl font-medium outline-none placeholder:text-muted-foreground"
           maxLength={200}
         />
         <button type="button" className={button.ghost} onClick={() => setVersionsOpen(true)}>
@@ -299,14 +316,14 @@ export function PageView({
       <KbEditor key={`${p.id}:${editorKey}`} pageId={p.id} user={{ id: me.id, name: me.name }} canEdit={p.canEdit} />
       {p.backlinks.length > 0 && (
         <section className="mt-8 flex max-w-[760px] flex-col gap-1 border-t border-border pt-4">
-          <h2 className="text-small font-medium text-secondary">{t("kb.backlinks")}</h2>
+          <h2 className="text-xs font-medium text-muted-foreground">{t("kb.backlinks")}</h2>
           <ul className="flex flex-col">
             {p.backlinks.map((b) => (
               <li key={b.id} className="flex h-8 items-center">
                 {b.forbidden ? (
-                  <span className="text-base text-secondary">{t("kb.noPermission")}</span>
+                  <span className="text-sm text-muted-foreground">{t("kb.noPermission")}</span>
                 ) : (
-                  <Link href={hrefFor(b.id)} className="text-base text-accent-ink hover:underline">
+                  <Link href={hrefFor(b.id)} className="text-sm text-foreground hover:underline">
                     {b.title || t("kb.untitled")}
                   </Link>
                 )}
@@ -345,7 +362,7 @@ export function PageView({
 export function KbLayout({ tree, children }: { tree: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid min-h-[60vh] gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-4 md:sticky md:top-16 md:max-h-[calc(100dvh-80px)] md:overflow-y-auto">{tree}</aside>
+      <aside className="flex flex-col gap-4 md:sticky md:top-0 md:max-h-[calc(100dvh-120px)] md:overflow-y-auto">{tree}</aside>
       <div className="min-w-0">{children}</div>
     </div>
   );

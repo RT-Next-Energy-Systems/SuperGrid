@@ -29,9 +29,9 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       onClose={onCancel}
-      className="m-auto w-[min(400px,calc(100vw-32px))] rounded-popover border border-border bg-surface p-5 text-primary shadow-[0_8px_24px_rgba(20,33,61,.12)] backdrop:bg-black/30"
+      className="m-auto w-[min(400px,calc(100vw-32px))] rounded-lg border border-border bg-card p-5 text-foreground shadow-lg backdrop:bg-black/30"
     >
-      <p className="text-base">{message}</p>
+      <p className="text-sm">{message}</p>
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" className={button.ghost} onClick={onCancel}>
           {t("role.cancel")}

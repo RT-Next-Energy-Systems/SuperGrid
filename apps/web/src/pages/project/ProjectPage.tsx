@@ -22,10 +22,10 @@ function GeneralTab({ project }: { project: ProjectDetail }) {
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <WorkItemsPanel project={project} tab="general" repos={[]} />
       <aside className="flex flex-col gap-2">
-        <h2 className="text-h2 font-medium">{t("overview.activity")}</h2>
+        <h2 className="text-lg font-medium">{t("overview.activity")}</h2>
         {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
         {state.status === "ready" && state.data.activity.length > 0 && (
-          <div className="rounded-card border border-border bg-surface">
+          <div className="rounded-md border border-border bg-card">
             <ActivityList items={state.data.activity.slice(0, 15)} />
           </div>
         )}
@@ -60,27 +60,27 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-6">
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-h1 font-medium">{project.name}</h1>
-          {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="text-secondary" />}
+          <h1 className="text-xl font-medium">{project.name}</h1>
+          {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="text-muted-foreground" />}
           <Badge>{t(`project.status.${project.status}`)}</Badge>
           {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
         </div>
         {(project.startDate || project.dueDate || project.description) && (
-          <p className="text-small text-secondary">
+          <p className="text-xs text-muted-foreground">
             {project.startDate && `${formatFullDate(project.startDate)} – `}
             {project.dueDate && formatFullDate(project.dueDate)}
             {project.description && <span className="ml-2">{project.description.split("\n")[0]}</span>}
           </p>
         )}
       </header>
-      <nav aria-label={project.name} className="flex gap-1 no-scrollbar overflow-x-auto border-b border-border">
+      <nav aria-label={project.name} className="flex gap-1 no-scrollbar overflow-x-auto">
         {tabs.map((tb) => (
           <Link
             key={tb}
             href={`/projects/${project.id}/${tb}`}
             aria-current={current === tb ? "page" : undefined}
-            className={`-mb-px inline-flex h-10 shrink-0 items-center border-b-2 px-3 text-base focus-visible:shadow-focus focus-visible:outline-none ${
-              current === tb ? "border-primary font-medium text-primary" : "border-transparent text-secondary hover:text-primary"
+            className={`inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+              current === tb ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
             }`}
           >
             {t(`tab.${tb}`)}
@@ -90,7 +90,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
       {current === "general" && <GeneralTab project={project} />}
       {current === "circuit" && <RepoTab project={project} category="circuit" onChanged={() => void reload()} />}
       {current === "code" && <RepoTab project={project} category="code" onChanged={() => void reload()} />}
-      {current === "mechanical" && <p className="text-base text-secondary">{t("mechanical.placeholder")}</p>}
+      {current === "mechanical" && <p className="text-sm text-muted-foreground">{t("mechanical.placeholder")}</p>}
       {current === "kb" && (
         <Suspense fallback={<Skeleton rows={6} />}>
           <ProjectKb project={project} me={me} />

@@ -60,7 +60,7 @@ function RowGraph({ row, width }: { row: GraphRow; width: number }) {
       {paths.map((p, i) => (
         <path key={i} d={p.d} stroke={p.color} strokeWidth={1.5} fill="none" />
       ))}
-      <circle cx={x(row.lane)} cy={mid} r={4} fill={laneColor(row.lane)} stroke="var(--bg-surface)" strokeWidth={1.5} />
+      <circle cx={x(row.lane)} cy={mid} r={4} fill={laneColor(row.lane)} stroke="var(--card)" strokeWidth={1.5} />
     </svg>
   );
 }
@@ -141,7 +141,7 @@ export function GitGraph({
             </option>
           ))}
         </select>
-        {meta && <span className="text-small text-secondary tabular-nums">{meta.total}</span>}
+        {meta && <span className="text-xs text-muted-foreground tabular-nums">{meta.total}</span>}
       </div>
       {!meta ? (
         <Skeleton rows={8} />
@@ -168,7 +168,7 @@ export function GitGraph({
             }
           }}
           style={{ height }}
-          className="relative overflow-y-auto rounded-card border border-border bg-surface focus-visible:shadow-focus focus-visible:outline-none"
+          className="relative overflow-y-auto rounded-md border border-border bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <div style={{ height: rows.length * ROW }} className="relative">
             {rows.slice(first, last).map((row, i) => {
@@ -183,25 +183,25 @@ export function GitGraph({
                   aria-label={`${row.message}，${row.author}，${row.refs.map((r) => r.name).join("、")}`}
                   onClick={() => choose(index)}
                   style={{ top: index * ROW, height: ROW }}
-                  className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 border-b border-border pr-3 text-base ${
-                    selected ? "bg-accent-soft" : index === active ? "bg-subtle" : "hover:bg-subtle"
+                  className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 border-b border-border pr-3 text-sm ${
+                    selected ? "bg-muted" : index === active ? "bg-muted" : "hover:bg-muted"
                   }`}
                 >
                   <RowGraph row={row} width={graphWidth} />
                   {row.refs.map((ref) => (
                     <span
                       key={`${ref.kind}${ref.name}`}
-                      className={`shrink-0 rounded-control border px-1.5 font-mono text-caption ${
-                        ref.kind === "tag" ? "border-border bg-subtle text-secondary" : "border-border-strong text-primary"
+                      className={`shrink-0 rounded-md border px-1.5 font-mono text-xs ${
+                        ref.kind === "tag" ? "border-border bg-muted text-muted-foreground" : "border-ring text-foreground"
                       }`}
                     >
                       {ref.name}
                     </span>
                   ))}
                   <span className="min-w-0 flex-1 truncate">{row.message}</span>
-                  <span className="hidden shrink-0 text-small text-secondary sm:inline">{row.author}</span>
-                  <span className="hidden w-20 shrink-0 text-right text-small text-muted sm:inline">{formatRelative(row.committedAt)}</span>
-                  <span className="w-16 shrink-0 text-right font-mono text-small text-secondary">{row.shortSha}</span>
+                  <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{row.author}</span>
+                  <span className="hidden w-20 shrink-0 text-right text-xs text-muted-foreground sm:inline">{formatRelative(row.committedAt)}</span>
+                  <span className="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground">{row.shortSha}</span>
                 </div>
               );
             })}

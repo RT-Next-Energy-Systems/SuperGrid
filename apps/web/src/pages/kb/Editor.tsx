@@ -15,7 +15,7 @@ import { t } from "../../i18n";
 import { uploadImage } from "./images";
 import { PageMention } from "./PageMention";
 
-const COLORS = ["#E0553F", "#1E7F8C", "#B7791F", "#7A3F6E", "#1E7A57", "#14213D"];
+const COLORS = ["var(--lane-2)", "var(--lane-3)", "var(--lane-4)", "var(--lane-5)", "var(--lane-6)"];
 
 function colorFor(id: string) {
   let h = 0;
@@ -119,11 +119,11 @@ export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id
     }
   }
 
-  const tool = "inline-flex size-8 items-center justify-center rounded-control text-secondary hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none aria-pressed:bg-subtle aria-pressed:text-primary";
+  const tool = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-pressed:bg-muted aria-pressed:text-foreground";
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="sticky top-12 z-10 flex flex-wrap items-center gap-1 border-b border-border bg-page/95 py-1 backdrop-blur">
+      <div className="sticky top-12 z-10 flex flex-wrap items-center gap-1 border-b border-border bg-background/95 py-1 backdrop-blur">
         {editable && editor && (
           <>
             <button type="button" className={tool} aria-label={t("kb.heading")} aria-pressed={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
@@ -164,16 +164,16 @@ export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id
         {/* KB-11：在線成員有名稱，不只靠顏色 */}
         <span className="flex items-center gap-1" aria-label={online.map((o) => o.name).join("、")}>
           {online.slice(0, 6).map((o, i) => (
-            <span key={`${o.name}${i}`} title={o.name} className="inline-flex size-[22px] items-center justify-center rounded-full text-caption text-white" style={{ background: o.color }}>
+            <span key={`${o.name}${i}`} title={o.name} className="inline-flex size-[22px] items-center justify-center rounded-full text-xs text-background" style={{ background: o.color }}>
               {o.name.charAt(0)}
             </span>
           ))}
         </span>
-        {status !== "connected" && <span className="text-small text-secondary">{t("kb.offline")}</span>}
+        {status !== "connected" && <span className="text-xs text-muted-foreground">{t("kb.offline")}</span>}
       </div>
-      {readOnlyReason && <p className="text-small text-secondary">{t(readOnlyReason === "editor_limit" ? "kb.readOnly.editor_limit" : "kb.readOnly.no_permission")}</p>}
+      {readOnlyReason && <p className="text-xs text-muted-foreground">{t(readOnlyReason === "editor_limit" ? "kb.readOnly.editor_limit" : "kb.readOnly.no_permission")}</p>}
       {uploadError && (
-        <p role="alert" className="text-small text-danger">
+        <p role="alert" className="text-xs text-danger">
           {t("kb.uploadFailed")}
         </p>
       )}

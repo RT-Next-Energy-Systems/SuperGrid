@@ -16,7 +16,7 @@ import { WorkItemsPanel } from "./WorkItems";
 type View = "issues" | "preview" | "graph" | "pulls" | "ci" | "releases";
 
 function CiIcon({ status, conclusion }: { status: string; conclusion: string | null }) {
-  if (status !== "completed") return <CircleDashed size={16} strokeWidth={1.5} className="text-secondary" aria-label={t("pr.ciRunning")} />;
+  if (status !== "completed") return <CircleDashed size={16} strokeWidth={1.5} className="text-muted-foreground" aria-label={t("pr.ciRunning")} />;
   if (conclusion === "success") return <CircleCheck size={16} strokeWidth={1.5} className="text-ok" aria-label={t("pr.ciPassed")} />;
   return <CircleX size={16} strokeWidth={1.5} className="text-danger" aria-label={t("pr.ciFailed")} />;
 }
@@ -38,28 +38,28 @@ function Pulls({ base }: { base: string }) {
   const { state } = useApi<{ pulls: Pull[] }>(`${base}/pulls${all ? "?state=all" : ""}`);
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex h-8 items-center gap-2 text-base text-secondary">
-        <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={all} onChange={(e) => setAll(e.target.checked)} />
+      <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+        <input type="checkbox" className="size-4 accent-primary" checked={all} onChange={(e) => setAll(e.target.checked)} />
         {t("pr.showAll")}
       </label>
       {state.status === "loading" && <Skeleton rows={5} height="h-12" />}
       {state.status === "error" && <LoadError error={state.error} />}
       {state.status === "ready" && state.data.pulls.length > 0 && (
-        <ul className="rounded-card border border-border bg-surface">
+        <ul className="rounded-md border border-border bg-card">
           {state.data.pulls.map((pr) => (
             <li key={pr.number} className="border-b border-border last:border-b-0">
-              <a href={pr.url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none">
+              <a href={pr.url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-1.5 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                 {pr.ci ? <CiIcon status={pr.ci.status} conclusion={pr.ci.conclusion} /> : <span className="w-4" />}
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-base">{pr.title}</span>
-                  <span className="truncate text-small text-secondary">
+                  <span className="truncate text-sm">{pr.title}</span>
+                  <span className="truncate text-xs text-muted-foreground">
                     <span className="font-mono">#{pr.number}</span> {pr.authorLogin}
                     {pr.reviewers.length > 0 && ` · ${t("pr.reviewers")} ${pr.reviewers.join("、")}`}
                   </span>
                 </div>
                 {pr.isDraft && <Badge>{t("pr.draft")}</Badge>}
                 <Badge tone={pr.state === "merged" ? "ok" : "idle"}>{t(`pr.state.${pr.state}`)}</Badge>
-                <span className="hidden w-20 text-right text-small text-muted sm:inline">{formatRelative(pr.githubUpdatedAt)}</span>
+                <span className="hidden w-20 text-right text-xs text-muted-foreground sm:inline">{formatRelative(pr.githubUpdatedAt)}</span>
               </a>
             </li>
           ))}
@@ -86,23 +86,23 @@ function Ci({ base }: { base: string }) {
   if (state.status === "loading") return <Skeleton rows={5} />;
   if (state.status === "error") return <LoadError error={state.error} />;
   const { latest, runs } = state.data;
-  if (!latest) return <p className="text-base text-secondary">{t("ci.none")}</p>;
+  if (!latest) return <p className="text-sm text-muted-foreground">{t("ci.none")}</p>;
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
-        <h3 className="text-lead font-medium">{t("ci.latest")}</h3>
-        <a href={latest.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-base hover:underline">
+      <section className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
+        <h3 className="text-base font-medium">{t("ci.latest")}</h3>
+        <a href={latest.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm hover:underline">
           <CiIcon status={latest.status} conclusion={latest.conclusion} />
           {latest.workflowName}
-          <span className="font-mono text-small text-secondary">
+          <span className="font-mono text-xs text-muted-foreground">
             {latest.branch} {latest.headSha.slice(0, 7)}
           </span>
         </a>
         {latest.failedJobs.length > 0 && (
           <div className="flex flex-col gap-1">
-            <span className="text-small text-secondary">{t("ci.failedJobs")}</span>
+            <span className="text-xs text-muted-foreground">{t("ci.failedJobs")}</span>
             {latest.failedJobs.map((j) => (
-              <a key={j.url} href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-base text-danger hover:underline">
+              <a key={j.url} href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-danger hover:underline">
                 <CircleX size={16} strokeWidth={1.5} aria-hidden />
                 {j.name}
               </a>
@@ -110,14 +110,14 @@ function Ci({ base }: { base: string }) {
           </div>
         )}
       </section>
-      <ul className="rounded-card border border-border bg-surface">
+      <ul className="rounded-md border border-border bg-card">
         {runs.map((r) => (
           <li key={r.runId} className="border-b border-border last:border-b-0">
-            <a href={r.url} target="_blank" rel="noreferrer" className="flex h-9 items-center gap-3 px-4 hover:bg-subtle">
+            <a href={r.url} target="_blank" rel="noreferrer" className="flex h-9 items-center gap-3 px-4 hover:bg-muted">
               <CiIcon status={r.status} conclusion={r.conclusion} />
-              <span className="min-w-0 flex-1 truncate text-base">{r.workflowName}</span>
-              <span className="font-mono text-small text-secondary">{r.branch}</span>
-              <span className="w-20 text-right text-small text-muted">{formatRelative(r.startedAt)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm">{r.workflowName}</span>
+              <span className="font-mono text-xs text-muted-foreground">{r.branch}</span>
+              <span className="w-20 text-right text-xs text-muted-foreground">{formatRelative(r.startedAt)}</span>
             </a>
           </li>
         ))}
@@ -134,25 +134,25 @@ function Releases({ base }: { base: string }) {
   if (state.status === "error") return <LoadError error={state.error} />;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <ul className="rounded-card border border-border bg-surface">
+      <ul className="rounded-md border border-border bg-card">
         {state.data.releases.map((r) => (
           <li key={r.tag} className="border-b border-border last:border-b-0">
-            <a href={r.url} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-3 px-4 hover:bg-subtle">
-              <span className="font-mono text-base">{r.tag}</span>
-              <span className="min-w-0 flex-1 truncate text-small text-secondary">{r.name}</span>
-              <span className="text-small text-secondary tabular-nums">{formatFullDate(r.publishedAt)}</span>
-              <ExternalLink size={14} strokeWidth={1.5} aria-hidden className="text-secondary" />
+            <a href={r.url} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-3 px-4 hover:bg-muted">
+              <span className="font-mono text-sm">{r.tag}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.name}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{formatFullDate(r.publishedAt)}</span>
+              <ExternalLink size={14} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
             </a>
           </li>
         ))}
       </ul>
       <section className="flex flex-col gap-2">
-        <h3 className="text-lead font-medium">{t("release.tags")}</h3>
-        <ul className="rounded-card border border-border bg-surface">
+        <h3 className="text-base font-medium">{t("release.tags")}</h3>
+        <ul className="rounded-md border border-border bg-card">
           {state.data.tags.map((tag) => (
             <li key={tag.name} className="flex h-9 items-center gap-3 border-b border-border px-4 last:border-b-0">
-              <span className="font-mono text-base">{tag.name}</span>
-              <span className="ml-auto font-mono text-small text-secondary">{tag.sha.slice(0, 7)}</span>
+              <span className="font-mono text-sm">{tag.name}</span>
+              <span className="ml-auto font-mono text-xs text-muted-foreground">{tag.sha.slice(0, 7)}</span>
             </li>
           ))}
         </ul>
@@ -187,7 +187,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         </Link>
       </div>
     ) : (
-      <p className="text-base text-secondary">{t("repo.noneHint")}</p>
+      <p className="text-sm text-muted-foreground">{t("repo.noneHint")}</p>
     );
   }
 
@@ -205,12 +205,12 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
             ))}
           </select>
         )}
-        <a href={repo.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-small text-secondary hover:underline">
+        <a href={repo.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:underline">
           {repo.owner}/{repo.name}
           <ExternalLink size={12} strokeWidth={1.5} aria-hidden />
         </a>
         {!repo.linked && <Badge tone="warn">{t("repo.unlinked")}</Badge>}
-        {repo.lastSyncedAt && <span className="text-small text-muted">{t("repo.lastSynced", { time: formatRelative(repo.lastSyncedAt) })}</span>}
+        {repo.lastSyncedAt && <span className="text-xs text-muted-foreground">{t("repo.lastSynced", { time: formatRelative(repo.lastSyncedAt) })}</span>}
         {project.access.canManage && (
           <button
             type="button"
@@ -231,7 +231,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         )}
       </div>
       <ErrorText error={syncError} />
-      <div role="tablist" className="flex gap-1 no-scrollbar overflow-x-auto border-b border-border">
+      <div role="tablist" className="flex gap-1 no-scrollbar overflow-x-auto">
         {views.map((v) => (
           <button
             key={v}
@@ -239,8 +239,8 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
             role="tab"
             aria-selected={view === v}
             onClick={() => setParam("view", v)}
-            className={`-mb-px h-9 shrink-0 border-b-2 px-3 text-base focus-visible:shadow-focus focus-visible:outline-none ${
-              view === v ? "border-primary font-medium text-primary" : "border-transparent text-secondary hover:text-primary"
+            className={`inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+              view === v ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
             }`}
           >
             {t(`repo.${v === "preview" ? "preview" : v}`)}
@@ -251,7 +251,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
       {view === "preview" && (
         <div className="flex flex-col gap-4">
           {sha && (
-            <div className="flex items-center gap-2 text-small text-secondary">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {t("graph.viewing", { sha: sha.slice(0, 7) })}
               <button type="button" className={button.ghost} onClick={() => setSha(null)}>
                 {t("graph.latest")}

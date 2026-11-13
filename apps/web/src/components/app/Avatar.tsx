@@ -21,7 +21,7 @@ export function Avatar({ name, src }: { name: string; src: string | null }) {
     <span
       role="img"
       aria-label={alt}
-      className="inline-flex size-[22px] items-center justify-center rounded-full bg-accent-soft text-caption text-accent-ink"
+      className="inline-flex size-[22px] items-center justify-center rounded-full bg-muted text-xs text-foreground"
     >
       {name.trim().charAt(0)}
     </span>

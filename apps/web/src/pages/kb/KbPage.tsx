@@ -39,14 +39,12 @@ export function KbPage({ me, pageId }: { me: Me; pageId: string | null }) {
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-6">
       <KbLayout
         tree={spaces.map((s) => (
-          <SpaceTree key={s.id} space={s} selectedId={pageId} hrefFor={hrefFor} refreshKey={refresh} />
+          <SpaceTree key={s.id} space={s} selectedId={pageId} hrefFor={hrefFor} refreshKey={refresh} autoOpen={s.id === spaces[0]?.id} />
         ))}
       >
         {pageId ? (
           <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={spaces} onTreeChanged={() => setRefresh((r) => r + 1)} />
-        ) : (
-          <h1 className="text-h1 font-medium">{t("kb.title")}</h1>
-        )}
+        ) : null}
       </KbLayout>
     </main>
   );

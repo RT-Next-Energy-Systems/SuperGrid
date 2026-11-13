@@ -30,7 +30,7 @@ export function App() {
 
   if (!result) {
     // 載入中：與頂列同尺寸的骨架（design.md 第 9 節）。
-    return <div aria-hidden className="h-12 border-b border-border bg-surface" />;
+    return <div aria-hidden className="h-12 border-b border-border bg-card" />;
   }
   if (result.status !== "signed-in") {
     return <LoginPage unavailable={result.status === "error"} />;

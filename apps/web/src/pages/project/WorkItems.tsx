@@ -1,10 +1,12 @@
 // 工作項列表與編輯（TSK-1 至 TSK-4、CAL-4）。通用分頁為原生任務，電路與程式分頁為 GitHub Issue。
-import { CalendarCheck, CalendarClock, CalendarX, ExternalLink, RefreshCw } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, ExternalLink, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, select, textarea } from "../../components/app/styles";
-import { Badge, Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
+import { PriorityIcon, StatusIcon } from "../../components/app/icons";
+import { PickerMenu } from "../../components/app/PickerMenu";
+import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { navigate, useSearch } from "../../lib/router";
@@ -21,21 +23,19 @@ interface SyncState {
   lastError: string | null;
 }
 
-const PRIORITY_TONE = { low: "idle", medium: "idle", high: "warn", urgent: "danger" } as const;
-
 function CalendarStatus({ sync, projectId, itemId, onRetried }: { sync: SyncState | undefined; projectId: string; itemId: string; onRetried: () => void }) {
   if (!sync) return null;
   if (sync.status === "synced")
     return <CalendarCheck size={16} strokeWidth={1.5} className="text-ok" aria-label={t("task.calendar.synced")} />;
   if (sync.status === "pending")
-    return <CalendarClock size={16} strokeWidth={1.5} className="text-secondary" aria-label={t("task.calendar.pending")} />;
+    return <CalendarClock size={16} strokeWidth={1.5} className="text-muted-foreground" aria-label={t("task.calendar.pending")} />;
   return (
-    <span className="inline-flex items-center gap-1 text-small text-danger" title={sync.lastError ?? undefined}>
+    <span className="inline-flex items-center gap-1 text-xs text-danger" title={sync.lastError ?? undefined}>
       <CalendarX size={16} strokeWidth={1.5} aria-hidden />
       {t("task.calendar.failed")}
       <button
         type="button"
-        className="rounded-control px-1 underline focus-visible:shadow-focus focus-visible:outline-none"
+        className="rounded-md px-1 underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         onClick={async (e) => {
           e.stopPropagation();
           await api("POST", `/projects/${projectId}/calendar-sync/retry`, { subjectType: "work_item", subjectId: itemId });
@@ -45,6 +45,26 @@ function CalendarStatus({ sync, projectId, itemId, onRetried }: { sync: SyncStat
         {t("task.calendar.retry")}
       </button>
     </span>
+  );
+}
+
+function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex h-8 items-center rounded-md bg-muted p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={`h-7 rounded-[6px] px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+            o.value === value ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -61,6 +81,13 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const editable = project.access.editableTabs.includes(tab);
   const openId = search.get("item");
   const [creating, setCreating] = useState(false);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickRepo, setQuickRepo] = useState(repos.length === 1 ? repos[0]!.id : "");
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [actionError, setActionError] = useState<ApiError | null>(null);
+  const isNative = tab === "general";
+  // Issue 一定要屬於某個 repo；沒有連結 repo 時無法快速新增。
+  const canQuickAdd = editable && (isNative || repos.length > 0) && state !== "completed";
 
   const items = list.status === "ready" ? list.data.items : [];
   // 等待 GitHub 建立 Issue 或同步日曆時，定期重新整理。
@@ -80,70 +107,164 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ""}`, { replace: true });
   }
 
-  const newLabel = tab === "general" ? t("task.new") : t("task.newIssue");
+  async function patch(item: WorkItem, changes: Record<string, unknown>) {
+    setActionError(null);
+    const res = await api("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
+    if (!res.ok) return setActionError(res.error);
+    await reload();
+    await reloadSync();
+  }
+
+  async function quickAdd() {
+    const title = quickTitle.trim();
+    if (!title || quickBusy) return;
+    if (!isNative && !quickRepo) return setActionError({ error: "repo_required" });
+    setQuickBusy(true);
+    setActionError(null);
+    const res = await api("POST", `/projects/${project.id}/work-items`, { title, tab, ...(isNative ? {} : { repoId: quickRepo }) });
+    setQuickBusy(false);
+    if (!res.ok) return setActionError(res.error);
+    setQuickTitle("");
+    await reload();
+    await reloadSync();
+  }
+
+  const newLabel = isNative ? t("task.new") : t("task.newIssue");
+  const statusOptions = (isNative ? (["todo", "in_progress", "done"] as const) : (["open", "closed"] as const)).map((s) => ({
+    value: s as WorkItem["status"],
+    label: t(`task.status.${s}`),
+    icon: <StatusIcon status={s} />,
+  }));
+  const priorityOptions = ([null, "low", "medium", "high", "urgent"] as const).map((p) => ({
+    value: (p ?? "none") as string,
+    label: t(`task.priority.${p ?? "none"}`),
+    icon: <PriorityIcon priority={p} />,
+  }));
 
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={t("task.status")} className={select} value={state} onChange={(e) => setStateFilter(e.target.value as typeof state)}>
-          <option value="open">{t("task.filter.open")}</option>
-          <option value="completed">{t("task.filter.completed")}</option>
-          <option value="all">{t("task.filter.all")}</option>
-        </select>
-        <label className="flex h-8 items-center gap-2 text-base text-secondary">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+        <Segmented
+          label={t("task.status")}
+          value={state}
+          onChange={setStateFilter}
+          options={[
+            { value: "open", label: t("task.filter.open") },
+            { value: "completed", label: t("task.filter.completed") },
+            { value: "all", label: t("task.filter.all") },
+          ]}
+        />
+        <button
+          type="button"
+          aria-pressed={mine}
+          onClick={() => setMine((v) => !v)}
+          className={`${button.sm.secondary} ${mine ? "bg-accent text-accent-foreground" : ""}`}
+        >
           {t("task.filter.mine")}
-        </label>
-        <span className="flex-1" />
-        {editable ? (
-          <button type="button" className={button.primary} onClick={() => setCreating(true)}>
-            {newLabel}
-          </button>
-        ) : (
-          <span className="text-small text-secondary">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>
-        )}
+        </button>
+        {!editable && <span className="ml-auto text-xs text-muted-foreground">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>}
       </div>
 
-      {list.status === "loading" && <Skeleton rows={6} />}
+      <ErrorText error={actionError} />
+      {list.status === "loading" && <Skeleton rows={6} height="h-11" />}
       {list.status === "error" && <LoadError error={list.error} />}
-      {list.status === "ready" && items.length > 0 && (
-        <ul className="rounded-card border border-border bg-surface">
+      {list.status === "ready" && (canQuickAdd || items.length > 0) && (
+        <ul className="overflow-hidden rounded-md border bg-card">
+          {canQuickAdd && (
+            <li className="border-b last:border-b-0">
+              <form
+                className="flex h-11 items-center gap-2 px-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void quickAdd();
+                }}
+              >
+                <Plus size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+                <input
+                  value={quickTitle}
+                  onChange={(e) => setQuickTitle(e.target.value)}
+                  placeholder={newLabel}
+                  aria-label={newLabel}
+                  maxLength={256}
+                  readOnly={quickBusy}
+                  className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                />
+                {!isNative && repos.length > 1 && (
+                  <select aria-label={t("task.repo")} value={quickRepo} onChange={(e) => setQuickRepo(e.target.value)} className={`${select} h-8`}>
+                    <option value="">{t("task.repo")}</option>
+                    {repos.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.displayName}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {quickTitle.trim() && (
+                  <button type="submit" disabled={quickBusy} className={button.sm.primary}>
+                    {t("task.create")}
+                  </button>
+                )}
+              </form>
+            </li>
+          )}
           {items.map((item) => (
-            <li key={item.id} className="border-b border-border last:border-b-0">
+            <li
+              key={item.id}
+              onClick={() => setOpen(item.id)}
+              className="flex min-h-11 cursor-pointer items-center gap-1 border-b px-3 transition-colors duration-120 ease-out last:border-b-0 hover:bg-accent/50"
+            >
+              <PickerMenu
+                label={t("task.priority")}
+                value={item.priority ?? "none"}
+                disabled={!editable}
+                options={priorityOptions}
+                onSelect={(v) => void patch(item, { priority: v === "none" ? null : v })}
+              >
+                <PriorityIcon priority={item.priority} />
+              </PickerMenu>
+              <PickerMenu
+                label={t("task.status")}
+                value={item.status}
+                disabled={!editable}
+                options={statusOptions}
+                onSelect={(v) => void patch(item, { status: v })}
+              >
+                <StatusIcon status={item.status} />
+              </PickerMenu>
               <button
                 type="button"
-                onClick={() => setOpen(item.id)}
-                className="flex min-h-12 w-full items-center gap-3 px-4 py-1.5 text-left transition-colors duration-120 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen(item.id);
+                }}
+                className="ml-1 min-w-0 flex-1 truncate rounded-md py-2 text-left text-sm font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
               >
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className={`truncate text-base ${item.isCompleted ? "text-secondary line-through" : ""}`}>{item.title}</span>
-                  <span className="flex items-center gap-2 truncate text-small text-secondary">
-                    {item.repo && (
-                      <span className="font-mono">
-                        {item.repo.displayName}
-                        {item.number ? `#${item.number}` : ""}
-                      </span>
-                    )}
-                    {item.pending && <span>{t("task.pending")}</span>}
-                    <span>{tx(`task.status.${item.status}`, item.status)}</span>
-                    {item.labels.slice(0, 2).map((l) => (
-                      <span key={l.name}>{l.name}</span>
-                    ))}
+                <span className={item.isCompleted ? "text-muted-foreground line-through" : ""}>{item.title}</span>
+                {item.pending && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("task.pending")}</span>}
+              </button>
+              <span className="flex shrink-0 items-center gap-2">
+                {item.repo && (
+                  <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
+                    {item.repo.displayName}
+                    {item.number ? `#${item.number}` : ""}
                   </span>
-                </div>
-                {item.priority && item.priority !== "low" && (
-                  <Badge tone={PRIORITY_TONE[item.priority]}>{t(`task.priority.${item.priority}`)}</Badge>
                 )}
+                {item.labels.slice(0, 2).map((l) => (
+                  <span key={l.name} className="hidden items-center gap-1.5 rounded-full border bg-background px-2 py-0.5 text-xs text-muted-foreground md:inline-flex">
+                    <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground" style={l.color ? { backgroundColor: `#${l.color.replace(/^#/, "")}` } : undefined} />
+                    {l.name}
+                  </span>
+                ))}
                 <CalendarStatus sync={syncById.get(item.id)} projectId={project.id} itemId={item.id} onRetried={reloadSync} />
                 <span className="flex -space-x-1">
                   {item.assignees.slice(0, 3).map((a) => (
                     <Avatar key={a.userId ?? a.githubLogin} name={a.name ?? "?"} src={a.avatarUrl} />
                   ))}
                 </span>
-                <span className="w-16 text-right">
+                <span className="min-w-12 text-right">
                   <DueBadge date={item.dueDate} />
                 </span>
-              </button>
+              </span>
             </li>
           ))}
         </ul>
@@ -267,7 +388,7 @@ function WorkItemForm({
       }}
     >
       {item?.url && (
-        <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-base text-accent-ink hover:underline">
+        <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-foreground hover:underline">
           <ExternalLink size={16} strokeWidth={1.5} aria-hidden />
           {t("task.openOnGithub")}
         </a>
@@ -317,13 +438,13 @@ function WorkItemForm({
         </Field>
       </div>
       <fieldset className="flex flex-col gap-1" disabled={disabled}>
-        <legend className="mb-1 text-small text-secondary">{t("task.assignees")}</legend>
+        <legend className="mb-1 text-xs text-muted-foreground">{t("task.assignees")}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {project.members.map((m) => (
-            <label key={m.id} className="flex h-8 items-center gap-2 text-base">
+            <label key={m.id} className="flex h-8 items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 accent-primary"
                 checked={assignees.includes(m.id)}
                 onChange={(e) => setAssignees((prev) => (e.target.checked ? [...prev, m.id] : prev.filter((id) => id !== m.id)))}
               />
@@ -335,7 +456,7 @@ function WorkItemForm({
         {item?.assignees
           .filter((a) => !a.userId || !memberIds.has(a.userId))
           .map((a) => (
-            <span key={a.githubLogin ?? a.userId} className="font-mono text-small text-secondary">
+            <span key={a.githubLogin ?? a.userId} className="font-mono text-xs text-muted-foreground">
               @{a.githubLogin}
             </span>
           ))}
@@ -344,14 +465,14 @@ function WorkItemForm({
         <input id="wi-labels" className={input} value={labels} onChange={(e) => setLabels(e.target.value)} disabled={disabled} />
       </Field>
       <ErrorText error={error} />
-      {notice && <p className="text-small text-secondary">{notice}</p>}
+      {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       {editable && (
         <div className="flex items-center gap-2">
           <button type="submit" className={button.primary} disabled={saving}>
             {item ? t("task.save") : t("task.create")}
           </button>
           {item?.pending && (
-            <span className="inline-flex items-center gap-1 text-small text-secondary">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <RefreshCw size={14} strokeWidth={1.5} aria-hidden />
               {t("task.pending")}
             </span>

@@ -235,6 +235,8 @@
 | Badge | 預設灰底，`rounded-md`；顏色只用於狀態（ok、warn、danger） | `components/ui/badge.tsx` |
 | 分頁（Tabs） | Circle 的分頁樣式（作用中分頁為膠囊底色）。被隱藏的分頁不顯示，設定分頁固定顯示 | `components/ui/tabs.tsx`、各頁 header |
 | 列表列 | 單行 44px，hover `bg-sidebar/50`。前置：優先級圖示、編號、狀態圖示；標題；右側：標籤、日期、頭像。任務、Issue、PR 一律用列，不用卡片 | `components/common/issues/issue-line.tsx` |
+| 快速選單 | 列表列的狀態與優先級圖示本身是按鈕：點一下開選單，選了立即儲存，不必開抽屜。上下鍵移動、Enter 選取、Esc 關閉。唯讀成員的圖示不可點 | `apps/web/src/components/app/PickerMenu.tsx`（SuperGrid 自行實作） |
+| 快速新增 | 列表最上方一列「＋ 新增任務」，輸入標題按 Enter 就建立，游標留在輸入框可連續新增。詳細欄位在建立後點列開抽屜補。電路與程式分頁需先選 repo | `apps/web/src/pages/project/WorkItems.tsx` |
 | 狀態與優先級圖示 | 使用 Circle 的圖示造型；狀態顏色改為 `--progress`／`--ok`／`--warn`／`--danger`／`--idle` token，且旁邊有文字 | `mock-data/status.tsx`、`mock-data/priorities.tsx` |
 | 卡片 | 只用於專案卡片與總覽摘要。1px 邊框，無陰影，hover 邊框加深 | `components/ui/card.tsx` |
 | 進度條 | 高 6px，軌道 `--border`，填色 `--primary`；逾期專案填色改 `--danger`。旁邊必須有數字（例如 8/12） | `components/ui/progress.tsx` |
@@ -357,11 +359,12 @@
 
 ## 14. 待定項目
 
+（`apps/web` 已於 2026/11/13 遷移到本版 token 與外框；ADR 0014。）
+
 - Logo 與品牌（原本的 navy、cream、coral 與 IBM Plex 已停用）。
 - 機構分頁（暫為空白佔位，之後與 Onshape 整合時再設計）。
 - 系統設定頁（成員與角色權限、通知連線、Google 整合）。權限頁依 ADR 0011 的模型設計；版型先參考 Circle 的設定頁（`components/common/settings/shared.tsx`）。
 - 手機版的詳細行為（目前只要求「可用」，抽屜導覽與列表單欄）。
-- 現有介面（`apps/web/src` 內使用舊 token 的檔案）遷移到本版 token 的排程。
 - 狀態色、分支色的對比度驗證。
 
 ## 15. 完成定義（每個頁面交付前自我檢查）

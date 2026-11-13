@@ -6,6 +6,7 @@ import { button } from "../../components/app/styles";
 import { ErrorText, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
+import { isDark } from "../../lib/theme";
 
 const KICANVAS_SRC = (import.meta.env.VITE_KICANVAS_SRC as string | undefined) ?? "https://kicanvas.org/kicanvas/kicanvas.js";
 
@@ -29,7 +30,7 @@ function loadKicanvas() {
     scriptPromise = new Promise((resolve, reject) => {
       // Grid 的觀察：theme 屬性無效，需在載入前寫入偏好（docs/references/grid-kicad.md 第 3 節第 6 項）。
       try {
-        const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+        const dark = isDark();
         localStorage.setItem("kc:prefs:theme", JSON.stringify(dark ? "kicad" : "witchhazel"));
       } catch {
         /* 無痕模式 */
@@ -79,12 +80,12 @@ function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "boa
   }, [files.map((f) => `${f.name}:${f.content.length}`).join("|"), view]);
 
   if (failed) return <ErrorText error={{ error: "network" }} />;
-  return <div ref={host} className="h-[520px] w-full overflow-hidden rounded-card border border-border bg-surface" />;
+  return <div ref={host} className="h-[520px] w-full overflow-hidden rounded-md border border-border bg-card" />;
 }
 
 function Checks({ results }: { results: CheckResult[] | null }) {
   if (!results) return null;
-  if (results.length === 0) return <span className="text-small text-secondary">{t("kicad.noResults")}</span>;
+  if (results.length === 0) return <span className="text-xs text-muted-foreground">{t("kicad.noResults")}</span>;
   return (
     <div className="flex flex-wrap items-center gap-3">
       {(["erc", "drc"] as const).map((kind) => {
@@ -92,10 +93,10 @@ function Checks({ results }: { results: CheckResult[] | null }) {
         if (!r) return null;
         const Icon = r.passed ? CircleCheck : CircleX;
         const body = (
-          <span className={`inline-flex items-center gap-1 text-small ${r.passed ? "text-ok" : "text-danger"}`}>
+          <span className={`inline-flex items-center gap-1 text-xs ${r.passed ? "text-ok" : "text-danger"}`}>
             <Icon size={16} strokeWidth={1.5} aria-hidden />
             {t(`kicad.${kind}`)} {r.passed ? t("kicad.passed") : t("kicad.failed")}
-            <span className="text-secondary">（{t("kicad.counts", { errors: r.errors, warnings: r.warnings })}）</span>
+            <span className="text-muted-foreground">（{t("kicad.counts", { errors: r.errors, warnings: r.warnings })}）</span>
           </span>
         );
         return r.url ? (
@@ -144,13 +145,13 @@ export function KicadPreview({ projectId, repoId, sha }: { projectId: string; re
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={`${button.ghost} ${view === v ? "bg-subtle font-medium text-primary" : ""}`}
+              className={`${button.ghost} ${view === v ? "bg-muted font-medium text-foreground" : ""}`}
             >
               {t(`kicad.${v}`)}
             </button>
           ))}
         </div>
-        {data && <span className="font-mono text-small text-secondary">{data.sha.slice(0, 7)}</span>}
+        {data && <span className="font-mono text-xs text-muted-foreground">{data.sha.slice(0, 7)}</span>}
         <span className="ml-auto">
           <Checks results={checks} />
         </span>
@@ -158,10 +159,10 @@ export function KicadPreview({ projectId, repoId, sha }: { projectId: string; re
       {error && <ErrorText error={error} />}
       {!data && !error && <Skeleton rows={1} height="h-[520px]" />}
       {data && (view === "schematic" ? hasSchematic : hasBoard) && <Viewer sources={data.sources} view={view} />}
-      {data && !(view === "schematic" ? hasSchematic : hasBoard) && <p className="text-base text-secondary">{t("kicad.noFiles")}</p>}
-      {data?.truncated && <p className="text-small text-warn">{t("kicad.truncated")}</p>}
+      {data && !(view === "schematic" ? hasSchematic : hasBoard) && <p className="text-sm text-muted-foreground">{t("kicad.noFiles")}</p>}
+      {data?.truncated && <p className="text-xs text-warn">{t("kicad.truncated")}</p>}
       {nonLatin && (
-        <p className="inline-flex items-center gap-1 text-small text-warn">
+        <p className="inline-flex items-center gap-1 text-xs text-warn">
           <AlertTriangle size={16} strokeWidth={1.5} aria-hidden />
           {t("kicad.unsupportedText")}
         </p>

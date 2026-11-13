@@ -71,7 +71,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       ref={ref}
       onClose={onClose}
       aria-label={t("nav.search")}
-      className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-popover border border-border bg-surface p-0 text-primary shadow-[0_8px_24px_rgba(20,33,61,.12)] backdrop:bg-black/30"
+      className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-lg border border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
     >
       <input
         autoFocus
@@ -98,7 +98,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         aria-expanded
         aria-controls="palette-list"
         aria-activedescendant={items[active] ? `palette-${items[active]!.id}` : undefined}
-        className="h-12 w-full border-b border-border bg-transparent px-4 text-base outline-none"
+        className="h-12 w-full border-b border-border bg-transparent px-4 text-sm outline-none"
       />
       <ul id="palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto py-1">
         {items.map((item, i) => (
@@ -109,11 +109,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             aria-selected={i === active}
             onMouseEnter={() => setActive(i)}
             onClick={() => go(item)}
-            className={`flex h-9 cursor-pointer items-center gap-3 px-4 text-base ${i === active ? "bg-subtle" : ""}`}
+            className={`flex h-9 cursor-pointer items-center gap-3 px-4 text-sm ${i === active ? "bg-muted" : ""}`}
           >
-            <item.icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-secondary" />
+            <item.icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
             <span className="truncate">{item.label}</span>
-            {item.hint && <span className="ml-auto shrink-0 text-small text-secondary">{item.hint}</span>}
+            {item.hint && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.hint}</span>}
           </li>
         ))}
       </ul>

@@ -17,10 +17,10 @@ const GROUPS = ["circuit", "code", "mechanical"] as const;
 
 function Countdown({ date }: { date: string | null }) {
   const days = daysUntil(date);
-  if (days === null) return <span className="text-small text-muted">{t("project.noDueDate")}</span>;
-  if (days < 0) return <span className="text-small font-medium text-danger">{t("project.overdue", { days: -days })}</span>;
-  if (days === 0) return <span className="text-small font-medium text-warn">{t("project.dueToday")}</span>;
-  return <span className="text-small text-secondary tabular-nums">{t("project.daysLeft", { days })}</span>;
+  if (days === null) return <span className="text-xs text-muted-foreground">{t("project.noDueDate")}</span>;
+  if (days < 0) return <span className="text-xs font-medium text-danger">{t("project.overdue", { days: -days })}</span>;
+  if (days === 0) return <span className="text-xs font-medium text-warn">{t("project.dueToday")}</span>;
+  return <span className="text-xs text-muted-foreground tabular-nums">{t("project.daysLeft", { days })}</span>;
 }
 
 function ProjectCard({ project }: { project: ProjectSummary }) {
@@ -28,11 +28,11 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link
       href={`/projects/${project.id}`}
-      className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4 transition-colors duration-120 ease-out hover:border-border-strong focus-visible:shadow-focus focus-visible:outline-none"
+      className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 transition-colors duration-120 ease-out hover:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <div className="flex items-start gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-lead font-medium">{project.name}</h2>
-        {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="mt-1 shrink-0 text-secondary" />}
+        <h2 className="min-w-0 flex-1 truncate text-base font-medium">{project.name}</h2>
+        {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="mt-1 shrink-0 text-muted-foreground" />}
       </div>
       <div className="flex flex-col gap-1.5">
         {(["general", "circuit", "code"] as const).map((tab) =>
@@ -43,7 +43,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
       </div>
       <div className="flex items-center gap-2">
         {project.owner && <Avatar name={project.owner.name} src={project.owner.avatarUrl} />}
-        <span className="text-small text-secondary">{tx(`project.status.${project.status}`, project.status)}</span>
+        <span className="text-xs text-muted-foreground">{tx(`project.status.${project.status}`, project.status)}</span>
         <span className="ml-auto">
           <Countdown date={project.dueDate} />
         </span>
@@ -136,7 +136,7 @@ export function ProjectsPage({ me }: { me: Me }) {
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-h1 font-medium">{t("project.list")}</h1>
+        <h1 className="mr-auto text-xl font-medium">{t("project.list")}</h1>
         {canCreate && (
           <button type="button" className={button.primary} onClick={() => setCreating(true)}>
             {t("project.new")}
@@ -160,8 +160,8 @@ export function ProjectsPage({ me }: { me: Me }) {
             </option>
           ))}
         </select>
-        <label className="flex h-8 items-center gap-2 text-base text-secondary">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={archived} onChange={(e) => setFilter("archived", e.target.checked ? "true" : "")} />
+        <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" className="size-4 accent-primary" checked={archived} onChange={(e) => setFilter("archived", e.target.checked ? "true" : "")} />
           {t("project.filter.archived")}
         </label>
       </div>
@@ -169,13 +169,21 @@ export function ProjectsPage({ me }: { me: Me }) {
       {state.status === "loading" && (
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} aria-hidden className="h-44 rounded-card bg-subtle" />
+            <div key={i} aria-hidden className="h-44 rounded-md bg-muted" />
           ))}
         </div>
       )}
       {state.status === "error" && <LoadError error={state.error} />}
       {state.status === "ready" &&
-        (state.data.projects.length === 0 ? null : (
+        (state.data.projects.length === 0 ? (
+          canCreate && !status && !group && !archived ? (
+            <div>
+              <button type="button" className={button.primary} onClick={() => setCreating(true)}>
+                {t("project.new")}
+              </button>
+            </div>
+          ) : null
+        ) : (
           <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
             {state.data.projects.map((p) => (
               <ProjectCard key={p.id} project={p} />
@@ -187,7 +195,7 @@ export function ProjectsPage({ me }: { me: Me }) {
         <NewProjectForm
           onCreated={(id) => {
             setCreating(false);
-            navigate(`/projects/${id}/settings`);
+            navigate(`/projects/${id}`);
           }}
         />
       </Drawer>

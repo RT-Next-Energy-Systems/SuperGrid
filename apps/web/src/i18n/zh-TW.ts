@@ -66,6 +66,7 @@ export const zhTW = {
   "error.github_error": "GitHub 暫時無法回應。稍後再試。",
   "error.network": "無法連線到伺服器。檢查網路後再試。",
   "error.invalid_input.repoId": "這個分類有多個 repo，需要選擇一個。",
+  "error.repo_required": "先選擇一個 repo。",
   "error.invalid_input.dates": "開始日期不能晚於截止日期。",
 
   "nav.projects": "專案",
@@ -78,6 +79,9 @@ export const zhTW = {
   "nav.newTask": "新增任務",
   "nav.newPage": "新增頁面",
   "nav.account": "我的帳號",
+  "nav.theme": "主題：{theme}",
+  "nav.collapseProjects": "收合專案清單",
+  "nav.expandProjects": "展開專案清單",
   "settings.integrations": "通知與 Google",
   "settings.account": "我的帳號",
 

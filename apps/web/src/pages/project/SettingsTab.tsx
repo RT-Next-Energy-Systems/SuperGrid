@@ -95,13 +95,13 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
       </SectionCard>
 
       <SectionCard title={t("settings.tabs")}>
-        <p className="text-small text-secondary">{t("settings.tabsHint")}</p>
+        <p className="text-xs text-muted-foreground">{t("settings.tabsHint")}</p>
         <div className="flex flex-wrap gap-x-6 gap-y-1">
           {TABS.map((tab) => (
-            <label key={tab} className="flex h-8 items-center gap-2 text-base">
+            <label key={tab} className="flex h-8 items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 accent-primary"
                 checked={form.tabs[tab]}
                 onChange={(e) => set("tabs", { ...form.tabs, [tab]: e.target.checked })}
               />
@@ -112,10 +112,10 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
       </SectionCard>
 
       <SectionCard title={t("settings.calendar")}>
-        <label className="flex h-8 items-center gap-2 text-base">
+        <label className="flex h-8 items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="size-4 accent-[var(--accent)]"
+            className="size-4 accent-primary"
             checked={form.calendarPushEnabled}
             onChange={(e) => set("calendarPushEnabled", e.target.checked)}
           />
@@ -124,7 +124,7 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
       </SectionCard>
 
       {dirty && (
-        <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-border bg-surface px-4 py-3">
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-border bg-card px-4 py-3">
           <ErrorText error={error} />
           <span className="flex-1" />
           <button type="button" className={button.ghost} onClick={() => setForm(initial)}>
@@ -172,9 +172,9 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
       <input aria-label={t("nav.search")} placeholder={t("nav.search")} className={`${input} max-w-xs`} value={filter} onChange={(e) => setFilter(e.target.value)} />
       <ErrorText error={error} />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-base">
+        <table className="w-full min-w-[520px] text-sm">
           <thead>
-            <tr className="border-b border-border text-left text-small text-secondary">
+            <tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th className="py-2 font-normal">{t("settings.projectMembers")}</th>
               {GROUPS.map((g) => (
                 <th key={g} className="w-24 py-2 text-center font-normal">
@@ -193,14 +193,14 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
-                        className="size-4 accent-[var(--accent)]"
+                        className="size-4 accent-primary"
                         checked={isMember}
                         disabled={!canEdit || isOwner}
                         onChange={(e) => void toggleMember(u.id, e.target.checked)}
                       />
                       <Avatar name={u.name} src={u.avatarUrl} />
                       <span className="truncate">{u.name}</span>
-                      {isOwner && <span className="text-small text-secondary">{t("project.owner")}</span>}
+                      {isOwner && <span className="text-xs text-muted-foreground">{t("project.owner")}</span>}
                     </label>
                   </td>
                   {GROUPS.map((g) => (
@@ -208,7 +208,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
                       <input
                         type="checkbox"
                         aria-label={`${u.name} ${t(`group.${g}`)}`}
-                        className="size-4 accent-[var(--accent)]"
+                        className="size-4 accent-primary"
                         checked={groupOf(g).has(u.id)}
                         disabled={!canEdit || !isMember}
                         onChange={(e) => void toggleGroup(g, u.id, e.target.checked)}
@@ -236,8 +236,8 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
       <ul id="repos" className="flex flex-col">
         {project.repos.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
-            <span className="w-12 text-small text-secondary">{t(`tab.${r.category}`)}</span>
-            <span className="font-mono text-base">
+            <span className="w-12 text-xs text-muted-foreground">{t(`tab.${r.category}`)}</span>
+            <span className="font-mono text-sm">
               {r.owner}/{r.name}
             </span>
             <input
@@ -325,17 +325,17 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
 
   return (
     <SectionCard title={t("settings.notifications")}>
-      <p className="text-small text-secondary">{t("settings.notificationsHint")}</p>
+      <p className="text-xs text-muted-foreground">{t("settings.notificationsHint")}</p>
       {list.length === 0 ? null : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] text-base">
+          <table className="w-full min-w-[480px] text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-small text-secondary">
+              <tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th className="py-2 font-normal" />
                 {list.map((c) => (
                   <th key={c.id} className="px-2 py-2 text-center font-normal">
                     {c.name}
-                    <span className="block text-caption text-muted">{c.provider === "discord" ? "Discord" : "Slack"}</span>
+                    <span className="block text-xs text-muted-foreground">{c.provider === "discord" ? "Discord" : "Slack"}</span>
                   </th>
                 ))}
               </tr>
@@ -349,7 +349,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
                       <input
                         type="checkbox"
                         aria-label={`${tx(`event.${e}`, e)} → ${c.name}`}
-                        className="size-4 accent-[var(--accent)]"
+                        className="size-4 accent-primary"
                         checked={has(e, c.id)}
                         onChange={(ev) => void toggle(e, c.id, ev.target.checked)}
                       />
@@ -371,7 +371,7 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
   const [error, setError] = useState<ApiError | null>(null);
 
   if (!project.access.canManage && !project.access.canManageMembers) {
-    return <p className="text-base text-secondary">{t("settings.noPermission")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("settings.noPermission")}</p>;
   }
 
   return (

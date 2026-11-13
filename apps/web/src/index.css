@@ -1,132 +1,139 @@
 @import "tailwindcss";
 
-/* 設計 token：docs/design.md 第 3 節。元件只用下方 @theme 映射出的語意名稱，不寫色碼。 */
+/* Geist（OFL-1.1）：只載入 Latin 子集，自行託管（design.md 第 4 節）。 */
+@font-face {
+  font-family: "Geist Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* 設計 token：docs/design.md 第 3 節（ADR 0014）。
+ * shadcn 標準變數的數值取自 Circle 的 app/globals.css（MIT，見 THIRD_PARTY_NOTICES.md）。
+ * 元件只用下方 @theme 映射出的語意名稱，不寫色碼。 */
+@custom-variant dark (&:is(.dark *));
+
 :root {
-  --bg-page: #FAF5EA;
-  --bg-surface: #FFFDF8;
-  --bg-subtle: #F0E9DA;
-  --border: #E4DCC9;
-  --border-strong: #CFC5AD;
+  --background: oklch(0.975 0.001 286.375);
+  --container: #fff;
+  --foreground: oklch(0.141 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.141 0.005 285.823);
+  --primary: oklch(0.21 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.016 285.938);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: oklch(0.871 0.006 286.286);
+  --radius: 0.625rem;
 
-  --text-primary: #14213D;
-  --text-secondary: #4A5670;
-  --text-muted: #5E687D;
+  --sidebar: oklch(0.975 0.001 286.375);
+  --sidebar-foreground: oklch(0.141 0.005 285.823);
+  --sidebar-accent: oklch(0.967 0.001 286.375);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+  --sidebar-border: oklch(0.92 0.004 286.32);
 
-  --accent: #EE6A55;
-  --accent-hover: #E0553F;
-  --accent-ink: #A8341F;
-  --accent-soft: #FDE7E1;
-  --on-accent: #14213D;
+  /* SuperGrid 補充：狀態燈與 Git 分支色 */
+  --progress: oklch(0.55 0.2 260);   --progress-soft: oklch(0.96 0.03 260);
+  --ok: oklch(0.55 0.13 155);        --ok-soft: oklch(0.96 0.04 155);
+  --warn: oklch(0.55 0.13 70);       --warn-soft: oklch(0.96 0.06 85);
+  --danger: oklch(0.577 0.245 27.325); --danger-soft: oklch(0.97 0.02 25);
+  --idle: var(--muted-foreground);   --idle-soft: var(--muted);
 
-  --nav-bg: #14213D;
-  --nav-text: #C9D0DF;
-  --nav-text-active: #FAF5EA;
-  --nav-muted: #A9B2C6;
-  --nav-active-bg: #22325A;
-  --nav-border: #2B3C63;
-
-  --progress: #14213D;
-  --ok: #1E7A57;       --ok-soft: #E3F1E8;
-  --warn: #9A5A06;     --warn-soft: #FBEBCB;
-  --danger: #B3261E;   --danger-soft: #F9DDD8;
-  --idle: #5E687D;     --idle-soft: #F0E9DA;
-
-  --lane-1: #14213D;
-  --lane-2: #E0553F;
-  --lane-3: #1E7F8C;
-  --lane-4: #B7791F;
-  --lane-5: #7A3F6E;
-  --lane-6: #5E687D;
-
-  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--text-primary);
+  --lane-1: var(--foreground);
+  --lane-2: oklch(0.55 0.2 275);
+  --lane-3: oklch(0.6 0.11 195);
+  --lane-4: oklch(0.65 0.15 75);
+  --lane-5: oklch(0.55 0.2 330);
+  --lane-6: var(--muted-foreground);
   color-scheme: light;
 }
 
-/* 預設跟隨系統；明確設定 data-theme 時以設定為準。 */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg-page: #0B1424;
-    --bg-surface: #111D33;
-    --bg-subtle: #1A2944;
-    --border: #26365A;
-    --border-strong: #34476E;
-    --text-primary: #F3EDDF;
-    --text-secondary: #B8BFCE;
-    --text-muted: #9AA4B8;
-    --accent: #FF7A66;
-    --accent-hover: #FF9482;
-    --accent-ink: #FF9482;
-    --accent-soft: #3A2028;
-    --on-accent: #0B1424;
-    --nav-bg: #0A1120;
-    --nav-text: #B8BFCE;
-    --nav-text-active: #F3EDDF;
-    --nav-muted: #9AA4B8;
-    --nav-active-bg: #1A2944;
-    --nav-border: #26365A;
-    --progress: #F3EDDF;
-    --ok: #5FD39B;       --ok-soft: #12301F;
-    --warn: #F2B24C;     --warn-soft: #3A2A0E;
-    --danger: #FF7B93;   --danger-soft: #3B1822;
-    --idle: #9AA4B8;     --idle-soft: #1A2944;
-    --lane-1: #F3EDDF;
-    --lane-2: #FF7A66;
-    --lane-3: #4FC3D0;
-    --lane-4: #F2B24C;
-    --lane-5: #C78BC0;
-    --lane-6: #9AA4B8;
-    color-scheme: dark;
-  }
-}
+.dark {
+  --background: oklch(0.141 0.005 285.823);
+  --container: #101011;
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.141 0.005 285.823);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.141 0.005 285.823);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.21 0.006 285.885);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.396 0.141 25.723);
+  --border: oklch(0.274 0.006 286.033);
+  --input: oklch(0.274 0.006 286.033);
+  --ring: oklch(0.442 0.017 285.786);
 
-[data-theme="dark"] {
-  --bg-page: #0B1424;
-  --bg-surface: #111D33;
-  --bg-subtle: #1A2944;
-  --border: #26365A;
-  --border-strong: #34476E;
-  --text-primary: #F3EDDF;
-  --text-secondary: #B8BFCE;
-  --text-muted: #9AA4B8;
-  --accent: #FF7A66;
-  --accent-hover: #FF9482;
-  --accent-ink: #FF9482;
-  --accent-soft: #3A2028;
-  --on-accent: #0B1424;
-  --nav-bg: #0A1120;
-  --nav-text: #B8BFCE;
-  --nav-text-active: #F3EDDF;
-  --nav-muted: #9AA4B8;
-  --nav-active-bg: #1A2944;
-  --nav-border: #26365A;
-  --progress: #F3EDDF;
-  --ok: #5FD39B;       --ok-soft: #12301F;
-  --warn: #F2B24C;     --warn-soft: #3A2A0E;
-  --danger: #FF7B93;   --danger-soft: #3B1822;
-  --idle: #9AA4B8;     --idle-soft: #1A2944;
-  --lane-1: #F3EDDF;
-  --lane-2: #FF7A66;
-  --lane-3: #4FC3D0;
-  --lane-4: #F2B24C;
-  --lane-5: #C78BC0;
-  --lane-6: #9AA4B8;
+  --sidebar: oklch(0.21 0.006 285.885);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.274 0.006 286.033);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.274 0.006 286.033);
+
+  --progress: oklch(0.72 0.15 260);  --progress-soft: oklch(0.27 0.05 260);
+  --ok: oklch(0.78 0.15 155);        --ok-soft: oklch(0.27 0.06 155);
+  --warn: oklch(0.82 0.15 80);       --warn-soft: oklch(0.28 0.06 75);
+  --danger: oklch(0.704 0.191 22.2); --danger-soft: oklch(0.28 0.08 25);
+
+  --lane-2: oklch(0.72 0.15 275);
+  --lane-3: oklch(0.75 0.11 195);
+  --lane-4: oklch(0.8 0.15 80);
+  --lane-5: oklch(0.72 0.18 330);
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-page: var(--bg-page);
-  --color-surface: var(--bg-surface);
-  --color-subtle: var(--bg-subtle);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-  --color-primary: var(--text-primary);
-  --color-secondary: var(--text-secondary);
-  --color-muted: var(--text-muted);
+  --color-background: var(--background);
+  --color-container: var(--container);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-ink: var(--accent-ink);
-  --color-accent-soft: var(--accent-soft);
-  --color-on-accent: var(--on-accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --color-progress: var(--progress);
+  --color-progress-soft: var(--progress-soft);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
@@ -136,35 +143,27 @@
   --color-idle: var(--idle);
   --color-idle-soft: var(--idle-soft);
 
-  --shadow-focus: var(--focus-ring);
-  --radius-control: 6px;
-  --radius-card: 8px;
-  --radius-popover: 12px;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 
-  /* 字級：design.md 第 4 節 */
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
-  --text-small: 13px;
-  --text-small--line-height: 20px;
-  --text-base: 14px;
-  --text-base--line-height: 22px;
-  --text-lead: 16px;
-  --text-lead--line-height: 24px;
-  --text-h2: 18px;
-  --text-h2--line-height: 26px;
-  --text-h1: 22px;
-  --text-h1--line-height: 30px;
-
-  --font-sans: "IBM Plex Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Geist Variable", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
-body {
-  background: var(--bg-page);
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 22px;
-  letter-spacing: 0;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -180,7 +179,7 @@ body {
 .prose-kb {
   font-size: 15px;
   line-height: 26px;
-  color: var(--text-primary);
+  color: var(--foreground);
 }
 .prose-kb > * + * {
   margin-top: 8px;
@@ -212,20 +211,20 @@ body {
   padding-left: 24px;
 }
 .prose-kb blockquote {
-  border-left: 2px solid var(--border-strong);
+  border-left: 2px solid var(--ring);
   padding-left: 12px;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 .prose-kb code {
   font-family: var(--font-mono);
-  background: var(--bg-subtle);
+  background: var(--muted);
   border-radius: 4px;
   padding: 0 4px;
   font-size: 13px;
 }
 .prose-kb pre {
   font-family: var(--font-mono);
-  background: var(--bg-subtle);
+  background: var(--muted);
   border-radius: 8px;
   padding: 12px;
   font-size: 13px;
@@ -237,7 +236,7 @@ body {
   padding: 0;
 }
 .prose-kb a {
-  color: var(--accent-ink);
+  color: var(--foreground);
   text-decoration: underline;
 }
 .prose-kb img {
@@ -247,11 +246,11 @@ body {
   border: 1px solid var(--border);
 }
 .prose-kb img.ProseMirror-selectednode {
-  box-shadow: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
 }
 .prose-kb p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: var(--text-muted);
+  color: var(--muted-foreground);
   float: left;
   height: 0;
   pointer-events: none;
@@ -273,7 +272,7 @@ body {
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
-  color: #fff;
+  color: var(--background);
   padding: 0 4px;
   border-radius: 4px 4px 4px 0;
   white-space: nowrap;

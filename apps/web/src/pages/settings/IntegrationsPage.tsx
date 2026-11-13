@@ -34,7 +34,7 @@ export function IntegrationsPage({ me }: { me: Me }) {
     return (
       <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6">
         <SettingsNav me={me} />
-        <p className="text-base text-secondary">{t("error.forbidden", { permission: permissionLabel("system.integrations.manage") })}</p>
+        <p className="text-sm text-muted-foreground">{t("error.forbidden", { permission: permissionLabel("system.integrations.manage") })}</p>
       </main>
     );
   }
@@ -50,16 +50,16 @@ export function IntegrationsPage({ me }: { me: Me }) {
       {state.status === "ready" && (
         <>
           <SectionCard title={t("integrations.webhooks")}>
-            <p className="text-small text-secondary">{t("integrations.webhooksHint")}</p>
+            <p className="text-xs text-muted-foreground">{t("integrations.webhooksHint")}</p>
             {hooks.length > 0 && (
               <ul className="flex flex-col">
                 {hooks.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
-                    <span className="w-16 text-small text-secondary">{c.provider === "discord" ? "Discord" : "Slack"}</span>
-                    <span className="text-base">{c.name}</span>
+                    <span className="w-16 text-xs text-muted-foreground">{c.provider === "discord" ? "Discord" : "Slack"}</span>
+                    <span className="text-sm">{c.name}</span>
                     <Badge tone={c.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${c.status}`)}</Badge>
-                    {c.lastError && <span className="text-small text-danger">{c.lastError}</span>}
-                    {tested === c.id && <span className="text-small text-secondary">{t("integrations.testOk")}</span>}
+                    {c.lastError && <span className="text-xs text-danger">{c.lastError}</span>}
+                    {tested === c.id && <span className="text-xs text-muted-foreground">{t("integrations.testOk")}</span>}
                     <span className="flex-1" />
                     <button
                       type="button"
@@ -113,18 +113,18 @@ export function IntegrationsPage({ me }: { me: Me }) {
           </SectionCard>
 
           <SectionCard title={t("integrations.google")}>
-            <p className="text-small text-secondary">{t("integrations.googleHint")}</p>
+            <p className="text-xs text-muted-foreground">{t("integrations.googleHint")}</p>
             {search.get("google") === "error" && (
-              <p role="alert" className="text-small text-danger">
+              <p role="alert" className="text-xs text-danger">
                 {t("integrations.googleError")}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
               {google && (
                 <>
-                  <span className="text-base">{google.name}</span>
+                  <span className="text-sm">{google.name}</span>
                   <Badge tone={google.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${google.status}`)}</Badge>
-                  {google.lastError && <span className="text-small text-danger">{google.lastError}</span>}
+                  {google.lastError && <span className="text-xs text-danger">{google.lastError}</span>}
                 </>
               )}
               <a href="/api/integrations/google/connect" className={google ? button.secondary : button.primary}>

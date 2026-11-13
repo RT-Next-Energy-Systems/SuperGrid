@@ -21,7 +21,7 @@ export function Badge({ tone = "idle", children }: { tone?: "idle" | "ok" | "war
     warn: "bg-warn-soft text-warn",
     danger: "bg-danger-soft text-danger",
   };
-  return <span className={`inline-flex h-5 items-center rounded-control px-1.5 text-caption whitespace-nowrap ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex h-5 items-center rounded-md px-1.5 text-xs whitespace-nowrap ${tones[tone]}`}>{children}</span>;
 }
 
 /** 進度條：高 6px，旁邊一定有數字（design.md 第 7 節）。 */
@@ -29,7 +29,7 @@ export function Progress({ done, total, overdue = false, label }: { done: number
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <div className="flex items-center gap-2">
-      <span className="w-10 shrink-0 text-small text-secondary">{label}</span>
+      <span className="w-10 shrink-0 text-xs text-muted-foreground">{label}</span>
       <div
         role="progressbar"
         aria-label={label}
@@ -38,9 +38,9 @@ export function Progress({ done, total, overdue = false, label }: { done: number
         aria-valuenow={done}
         className="h-1.5 flex-1 overflow-hidden rounded-full bg-border"
       >
-        <div className={`h-full rounded-full ${overdue ? "bg-danger" : "bg-accent"}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full ${overdue ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-12 shrink-0 text-right text-small text-secondary tabular-nums">
+      <span className="w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
         {done}/{total}
       </span>
     </div>
@@ -51,7 +51,7 @@ export function Skeleton({ rows = 5, height = "h-9" }: { rows?: number; height?:
   return (
     <div aria-hidden className="flex flex-col gap-2">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className={`${height} rounded-control bg-subtle`} />
+        <div key={i} className={`${height} rounded-md bg-muted`} />
       ))}
     </div>
   );
@@ -60,7 +60,7 @@ export function Skeleton({ rows = 5, height = "h-9" }: { rows?: number; height?:
 export function ErrorText({ error }: { error: ApiError | null | undefined }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-small text-danger">
+    <p role="alert" className="text-xs text-danger">
       {errorMessage(error)}
     </p>
   );
@@ -69,7 +69,7 @@ export function ErrorText({ error }: { error: ApiError | null | undefined }) {
 /** 載入失敗的整頁狀態：原因與下一步各一句。 */
 export function LoadError({ error, httpStatus }: { error: ApiError; httpStatus?: number }) {
   return (
-    <div role="alert" className="rounded-card border border-border bg-surface p-4 text-base text-secondary">
+    <div role="alert" className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
       {httpStatus === 404 ? t("error.not_found") : errorMessage(error)}
     </div>
   );
@@ -89,10 +89,10 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
       ref={ref}
       onClose={onClose}
       aria-label={title}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-surface p-0 text-primary shadow-[0_8px_24px_rgba(20,33,61,.12)] backdrop:bg-black/30"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
     >
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
-        <h2 className="truncate text-lead font-medium">{title}</h2>
+        <h2 className="truncate text-base font-medium">{title}</h2>
         <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={onClose}>
           <X size={16} strokeWidth={1.5} aria-hidden />
         </button>
@@ -105,20 +105,20 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
 export function Field({ label, children, hint, htmlFor }: { label: string; children: ReactNode; hint?: string; htmlFor?: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={htmlFor} className="text-small text-secondary">
+      <label htmlFor={htmlFor} className="text-xs text-muted-foreground">
         {label}
       </label>
       {children}
-      {hint && <p className="text-caption text-muted">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
 export function SectionCard({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-h2 font-medium">{title}</h2>
+        <h2 className="text-lg font-medium">{title}</h2>
         {actions}
       </div>
       {children}

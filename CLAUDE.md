@@ -26,6 +26,8 @@
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 
+介面已依 ADR 0014 遷移到 Circle 風格（docs/design.md v0.3）：token 在 `apps/web/src/index.css`，外框在 `components/app/Shell.tsx`，列表列的快速選單與快速新增在 `pages/project/WorkItems.tsx`。
+
 結構：npm workspaces，`apps/api`（Hono、Drizzle ORM）與 `apps/web`（Vite、React、Tailwind CSS）。需要 Node.js 24 以上。
 
 | 用途 | 指令（在專案根目錄執行） |
