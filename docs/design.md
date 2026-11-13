@@ -235,6 +235,9 @@
 | Badge | 預設灰底，`rounded-md`；顏色只用於狀態（ok、warn、danger） | `components/ui/badge.tsx` |
 | 分頁（Tabs） | Circle 的分頁樣式（作用中分頁為膠囊底色）。被隱藏的分頁不顯示，設定分頁固定顯示 | `components/ui/tabs.tsx`、各頁 header |
 | 列表列 | 單行 44px，hover `bg-sidebar/50`。前置：優先級圖示、編號、狀態圖示；標題；右側：標籤、日期、頭像。任務、Issue、PR 一律用列，不用卡片 | `components/common/issues/issue-line.tsx` |
+| 切換器 | 同組內互斥的選項（列表篩選、原理圖／PCB、權限的未設定／允許／拒絕）用 Segmented：灰底軌道，選中項白底；「拒絕」選中時用 `--danger`。表單內不用下拉選單做三選一 | `apps/web/src/components/app/Segmented.tsx` |
+| 未儲存的修改 | 抽屜與對話框內有未儲存的修改時，按 Esc 或關閉鈕先確認「放棄尚未儲存的修改？」 | `apps/web/src/components/app/ui.tsx`（Drawer） |
+| 設定頁區塊跳轉 | 設定頁超過兩個區塊時，左側（小螢幕為頂部）放區塊跳轉，點了捲到該區塊；從其他頁面可用 `#repos` 這類錨點直接連到區塊 | `apps/web/src/pages/project/SettingsTab.tsx` |
 | 快速選單 | 列表列的狀態與優先級圖示本身是按鈕：點一下開選單，選了立即儲存，不必開抽屜。上下鍵移動、Enter 選取、Esc 關閉。唯讀成員的圖示不可點 | `apps/web/src/components/app/PickerMenu.tsx`（SuperGrid 自行實作） |
 | 快速新增 | 列表最上方一列「＋ 新增任務」，輸入標題按 Enter 就建立，游標留在輸入框可連續新增。詳細欄位在建立後點列開抽屜補。電路與程式分頁需先選 repo | `apps/web/src/pages/project/WorkItems.tsx` |
 | 狀態與優先級圖示 | 使用 Circle 的圖示造型；狀態顏色改為 `--progress`／`--ok`／`--warn`／`--danger`／`--idle` token，且旁邊有文字 | `mock-data/status.tsx`、`mock-data/priorities.tsx` |

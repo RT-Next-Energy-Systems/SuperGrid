@@ -14,6 +14,7 @@ export const button = {
     primary: `${base} ${sm} bg-primary text-primary-foreground hover:bg-primary/90`,
     secondary: `${base} ${sm} border bg-background hover:bg-accent hover:text-accent-foreground`,
     ghost: `${base} ${sm} hover:bg-accent hover:text-accent-foreground`,
+    danger: `${base} ${sm} border bg-background text-danger hover:bg-danger-soft`,
   },
 };
 

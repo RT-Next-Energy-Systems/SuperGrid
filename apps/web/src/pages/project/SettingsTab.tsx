@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, select, textarea } from "../../components/app/styles";
+import { SettingRow, Switch } from "../../components/app/Switch";
 import { ErrorText, Field, SectionCard } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -51,7 +52,7 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
 
   return (
     <>
-      <SectionCard title={t("settings.basic")}>
+      <SectionCard id="basic" title={t("settings.basic")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("project.name")} htmlFor="ps-name">
             <input id="ps-name" className={input} value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={100} />
@@ -96,35 +97,23 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
 
       <SectionCard title={t("settings.tabs")}>
         <p className="text-xs text-muted-foreground">{t("settings.tabsHint")}</p>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
+        <div className="flex flex-col">
           {TABS.map((tab) => (
-            <label key={tab} className="flex h-8 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={form.tabs[tab]}
-                onChange={(e) => set("tabs", { ...form.tabs, [tab]: e.target.checked })}
-              />
-              {t(`tab.${tab}`)}
-            </label>
+            <SettingRow key={tab} label={t(`tab.${tab}`)}>
+              <Switch label={t(`tab.${tab}`)} checked={form.tabs[tab]} onChange={(on) => set("tabs", { ...form.tabs, [tab]: on })} />
+            </SettingRow>
           ))}
         </div>
       </SectionCard>
 
       <SectionCard title={t("settings.calendar")}>
-        <label className="flex h-8 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={form.calendarPushEnabled}
-            onChange={(e) => set("calendarPushEnabled", e.target.checked)}
-          />
-          {t("settings.calendarPush")}
-        </label>
+        <SettingRow label={t("settings.calendarPush")}>
+          <Switch label={t("settings.calendarPush")} checked={form.calendarPushEnabled} onChange={(on) => set("calendarPushEnabled", on)} />
+        </SettingRow>
       </SectionCard>
 
       {dirty && (
-        <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-border bg-card px-4 py-3">
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-border bg-container px-4 py-3">
           <ErrorText error={error} />
           <span className="flex-1" />
           <button type="button" className={button.ghost} onClick={() => setForm(initial)}>
@@ -168,7 +157,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
   const canEdit = project.access.canManageMembers;
 
   return (
-    <SectionCard title={t("settings.membersGroups")}>
+    <SectionCard id="members" title={t("settings.membersGroups")}>
       <input aria-label={t("nav.search")} placeholder={t("nav.search")} className={`${input} max-w-xs`} value={filter} onChange={(e) => setFilter(e.target.value)} />
       <ErrorText error={error} />
       <div className="overflow-x-auto">
@@ -232,8 +221,8 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
   const [names, setNames] = useState<Record<string, string>>({});
 
   return (
-    <SectionCard title={t("settings.repos")}>
-      <ul id="repos" className="flex flex-col">
+    <SectionCard id="repos" title={t("settings.repos")}>
+      <ul className="flex flex-col">
         {project.repos.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
             <span className="w-12 text-xs text-muted-foreground">{t(`tab.${r.category}`)}</span>
@@ -324,7 +313,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
   }
 
   return (
-    <SectionCard title={t("settings.notifications")}>
+    <SectionCard id="notifications" title={t("settings.notifications")}>
       <p className="text-xs text-muted-foreground">{t("settings.notificationsHint")}</p>
       {list.length === 0 ? null : (
         <div className="overflow-x-auto">
@@ -366,22 +355,59 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
   );
 }
 
+/** 設定頁內的區塊跳轉：設定很長，不必一路往下捲（design.md 第 6 節設定頁範本）。 */
+function SettingsJump({ sections }: { sections: { id: string; label: string }[] }) {
+  if (sections.length < 3) return null;
+  return (
+    <nav aria-label={t("nav.settings")} className="no-scrollbar flex gap-1 overflow-x-auto md:sticky md:top-2 md:z-10 md:w-40 md:shrink-0 md:flex-col md:self-start md:overflow-visible">
+      {sections.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          onClick={() => document.getElementById(s.id)?.scrollIntoView({ block: "start" })}
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md px-3 text-left text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          {s.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectDetail; canDelete: boolean; onSaved: () => Promise<void> }) {
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+
+  // 從電路／程式分頁的「新增 Repo」連過來時（#repos），捲到對應區塊。
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [project.id]);
 
   if (!project.access.canManage && !project.access.canManageMembers) {
     return <p className="text-sm text-muted-foreground">{t("settings.noPermission")}</p>;
   }
 
   return (
-    <div className="flex max-w-[960px] flex-col gap-4">
+    <div className="flex max-w-[1100px] flex-col gap-4 md:flex-row md:items-start md:gap-6">
+      <SettingsJump sections={[
+        ...(project.access.canManage ? [{ id: "basic", label: t("settings.basic") }] : []),
+        { id: "members", label: t("settings.membersGroups") },
+        ...(project.access.canManage
+          ? [
+              { id: "repos", label: t("settings.repos") },
+              { id: "notifications", label: t("settings.notifications") },
+              { id: "advanced", label: t("settings.advanced") },
+            ]
+          : []),
+      ]} />
+      <div className="flex min-w-0 max-w-[900px] flex-1 flex-col gap-4">
       {project.access.canManage && <BasicSettings project={project} onSaved={onSaved} />}
       <MembersSettings project={project} onSaved={onSaved} />
       {project.access.canManage && <RepoSettings project={project} onSaved={onSaved} />}
       {project.access.canManage && <NotificationSettings project={project} />}
       {project.access.canManage && (
-        <section className="flex flex-wrap items-center gap-2">
+        <section id="advanced" className="flex scroll-mt-14 flex-wrap items-center gap-2">
           <button
             type="button"
             className={button.secondary}
@@ -401,6 +427,7 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
           <ErrorText error={error} />
         </section>
       )}
+      </div>
       <ConfirmDialog
         open={confirm}
         message={t("settings.deleteProjectConfirm", { name: project.name })}

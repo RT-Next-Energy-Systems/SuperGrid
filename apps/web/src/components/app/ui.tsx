@@ -1,9 +1,10 @@
 // SuperGrid 共用的小元件（design.md 第 7、9 節）。顏色只用語意 token。
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
 import { linkClick } from "../../lib/router";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { button } from "./styles";
 
 export function Link({ href, className, children, ...rest }: { href: string; className?: string; children: ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
@@ -23,6 +24,19 @@ export function Badge({ tone = "idle", children }: { tone?: "idle" | "ok" | "war
   };
   return <span className={`inline-flex h-5 items-center rounded-md px-1.5 text-xs whitespace-nowrap ${tones[tone]}`}>{children}</span>;
 }
+
+/** 狀態燈（design.md 8.1）：8px 圓點加文字，間距 6px；顏色之外一定有文字。 */
+export function StatusDot({ tone, children }: { tone: "idle" | "progress" | "ok" | "warn" | "danger"; children: ReactNode }) {
+  const dot = { idle: "bg-idle", progress: "bg-progress", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger" };
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span aria-hidden className={`size-2 rounded-full ${dot[tone]}`} />
+      {children}
+    </span>
+  );
+}
+
+export const PROJECT_STATUS_TONE = { planning: "idle", active: "progress", paused: "warn", done: "ok" } as const;
 
 /** 進度條：高 6px，旁邊一定有數字（design.md 第 7 節）。 */
 export function Progress({ done, total, overdue = false, label }: { done: number; total: number; overdue?: boolean; label: string }) {
@@ -76,8 +90,10 @@ export function LoadError({ error, httpStatus }: { error: ApiError; httpStatus?:
 }
 
 /** 抽屜：用於檢視與編輯詳情（design.md 第 7 節）。原生 dialog 提供焦點鎖定與 Esc。 */
-export function Drawer({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Drawer({ open, title, onClose, dirty = false, children }: { open: boolean; title: string; onClose: () => void; /** 有未儲存的修改時，關閉前先確認。 */ dirty?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [asking, setAsking] = useState(false);
+  const requestClose = () => (dirty ? setAsking(true) : onClose());
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -88,25 +104,41 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
     <dialog
       ref={ref}
       onClose={onClose}
+      onCancel={(e) => {
+        if (!dirty) return;
+        e.preventDefault();
+        setAsking(true);
+      }}
       aria-label={title}
       className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
     >
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
         <h2 className="truncate text-base font-medium">{title}</h2>
-        <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={onClose}>
+        <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={requestClose}>
           <X size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
       <div className="h-[calc(100dvh-48px)] overflow-y-auto p-4">{open ? children : null}</div>
+      <ConfirmDialog
+        open={asking}
+        message={t("drawer.discardConfirm")}
+        confirmLabel={t("drawer.discard")}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          onClose();
+        }}
+      />
     </dialog>
   );
 }
 
-export function Field({ label, children, hint, htmlFor }: { label: string; children: ReactNode; hint?: string; htmlFor?: string }) {
+export function Field({ label, children, hint, htmlFor, required = false }: { label: string; children: ReactNode; hint?: string; htmlFor?: string; required?: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={htmlFor} className="text-xs text-muted-foreground">
         {label}
+        {required && <span aria-hidden className="ml-0.5 text-danger">*</span>}
       </label>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -114,9 +146,9 @@ export function Field({ label, children, hint, htmlFor }: { label: string; child
   );
 }
 
-export function SectionCard({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
+export function SectionCard({ id, title, children, actions }: { id?: string; title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
+    <section id={id} className="flex scroll-mt-14 flex-col gap-3 rounded-md border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-medium">{title}</h2>
         {actions}

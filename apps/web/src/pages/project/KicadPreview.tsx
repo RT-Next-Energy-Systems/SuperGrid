@@ -2,8 +2,8 @@
 // KiCanvas 沒有 npm 套件；script 位址可用 VITE_KICANVAS_SRC 改為自行託管的檔案。
 import { AlertTriangle, CircleCheck, CircleX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { button } from "../../components/app/styles";
 import { ErrorText, Skeleton } from "../../components/app/ui";
+import { Segmented } from "../../components/app/Segmented";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { isDark } from "../../lib/theme";
@@ -80,7 +80,7 @@ function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "boa
   }, [files.map((f) => `${f.name}:${f.content.length}`).join("|"), view]);
 
   if (failed) return <ErrorText error={{ error: "network" }} />;
-  return <div ref={host} className="h-[520px] w-full overflow-hidden rounded-md border border-border bg-card" />;
+  return <div ref={host} className="h-[min(70dvh,640px)] w-full overflow-hidden rounded-md border border-border bg-card" />;
 }
 
 function Checks({ results }: { results: CheckResult[] | null }) {
@@ -137,27 +137,22 @@ export function KicadPreview({ projectId, repoId, sha }: { projectId: string; re
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" className="flex gap-1">
-          {(["schematic", "board"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={`${button.ghost} ${view === v ? "bg-muted font-medium text-foreground" : ""}`}
-            >
-              {t(`kicad.${v}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t("repo.preview")}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "schematic", label: t("kicad.schematic") },
+            { value: "board", label: t("kicad.board") },
+          ]}
+        />
         {data && <span className="font-mono text-xs text-muted-foreground">{data.sha.slice(0, 7)}</span>}
         <span className="ml-auto">
           <Checks results={checks} />
         </span>
       </div>
       {error && <ErrorText error={error} />}
-      {!data && !error && <Skeleton rows={1} height="h-[520px]" />}
+      {!data && !error && <Skeleton rows={1} height="h-[min(70dvh,640px)]" />}
       {data && (view === "schematic" ? hasSchematic : hasBoard) && <Viewer sources={data.sources} view={view} />}
       {data && !(view === "schematic" ? hasSchematic : hasBoard) && <p className="text-sm text-muted-foreground">{t("kicad.noFiles")}</p>}
       {data?.truncated && <p className="text-xs text-warn">{t("kicad.truncated")}</p>}

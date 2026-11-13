@@ -1,8 +1,10 @@
 // 系統設定：成員與角色（AUTH-2、AUTH-6、SYS-1）。授權在後端；這裡只依 /api/me 的權限決定要顯示哪些區塊。
 import { useCallback, useEffect, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
+import { Segmented } from "../../components/app/Segmented";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, errorText, input } from "../../components/app/styles";
+import { StatusDot } from "../../components/app/ui";
 import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
@@ -124,10 +126,10 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
   return (
     <section aria-labelledby="roles-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 id="roles-heading" className="text-lg font-medium">
+        <h2 id="roles-heading" className="text-base font-medium">
           {t("settings.roles")}
         </h2>
-        <button type="button" className={button.secondary} onClick={() => setEditing("new")}>
+        <button type="button" className={button.sm.secondary} onClick={() => setEditing("new")}>
           {t("role.new")}
         </button>
       </div>
@@ -154,7 +156,7 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
             >
               <span className="flex-1 text-sm font-medium">{role.name}</span>
               {role.isSystem && (
-                <span className="rounded-md bg-idle-soft px-2 text-xs text-idle">{t("role.system")}</span>
+                <span className="text-xs text-muted-foreground">{t("role.system")}</span>
               )}
               <span className="w-20 text-right text-xs text-muted-foreground tabular-nums">
                 {t("role.level")} {role.level}
@@ -261,27 +263,24 @@ function RoleEditor({
           <legend className="mb-2 text-xs text-muted-foreground">{t("role.permissions")}</legend>
           {permissionKeys.map((key) => (
             <div key={key} className="flex min-h-9 items-center gap-3 border-b border-border last:border-b-0">
-              <label htmlFor={`${idPrefix}-${key}`} className="flex-1 text-sm">
-                {permissionLabel(key)}
-              </label>
-              <select
-                id={`${idPrefix}-${key}`}
-                className={`${input} w-28`}
-                value={permissions[key] ?? ""}
-                onChange={(e) => {
-                  const value = e.target.value as Effect | "";
+              <span className="flex-1 text-sm">{permissionLabel(key)}</span>
+              <Segmented
+                label={permissionLabel(key)}
+                value={(permissions[key] ?? "") as Effect | ""}
+                onChange={(value) =>
                   setPermissions((prev) => {
                     const next = { ...prev };
                     if (value) next[key] = value;
                     else delete next[key];
                     return next;
-                  });
-                }}
-              >
-                <option value="">{t("role.effect.none")}</option>
-                <option value="allow">{t("role.effect.allow")}</option>
-                <option value="deny">{t("role.effect.deny")}</option>
-              </select>
+                  })
+                }
+                options={[
+                  { value: "", label: t("role.effect.none") },
+                  { value: "allow", label: t("role.effect.allow") },
+                  { value: "deny", label: t("role.effect.deny"), danger: true },
+                ]}
+              />
             </div>
           ))}
         </fieldset>
@@ -339,7 +338,7 @@ function MembersSection({
 
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
-      <h2 id="members-heading" className="text-lg font-medium">
+      <h2 id="members-heading" className="text-base font-medium">
         {t("settings.members")}
       </h2>
       <ul className="rounded-md border border-border bg-card">
@@ -383,8 +382,9 @@ function MemberRow({
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string[]>(member.roleIds);
   const [error, setError] = useState<ApiError | null>(null);
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
 
-  const roleNames = member.roleIds.map((id) => roleName.get(id)).filter(Boolean).join("、");
+  const roleList = member.roleIds.map((id) => roleName.get(id)).filter((n): n is string => Boolean(n));
 
   async function saveRoles() {
     setError(null);
@@ -409,17 +409,27 @@ function MemberRow({
           <span className="truncate text-sm">{member.name}</span>
           <span className="truncate text-xs text-muted-foreground">{member.email}</span>
         </div>
-        {!member.isActive && (
-          <span className="rounded-md bg-idle-soft px-2 text-xs text-idle">{t("member.inactive")}</span>
+        {!member.isActive && <StatusDot tone="idle">{t("member.inactive")}</StatusDot>}
+        {roles && (
+          <span className="flex flex-wrap items-center gap-1">
+            {roleList.length === 0 ? (
+              <span className="text-xs text-muted-foreground">{t("member.noRoles")}</span>
+            ) : (
+              roleList.map((name) => (
+                <span key={name} className="rounded-full border bg-background px-2 py-0.5 text-xs text-muted-foreground">
+                  {name}
+                </span>
+              ))
+            )}
+          </span>
         )}
-        {roles && <span className="text-xs text-muted-foreground">{roleNames || t("member.noRoles")}</span>}
         {manageable && canManageRoles && (
-          <button type="button" className={button.ghost} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
+          <button type="button" className={button.sm.ghost} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
             {t("member.editRoles")}
           </button>
         )}
         {manageable && canManageMembers && !isMe && (
-          <button type="button" className={member.isActive ? button.danger : button.secondary} onClick={() => void toggleActive()}>
+          <button type="button" className={member.isActive ? `${button.sm.ghost} text-danger hover:bg-danger-soft hover:text-danger` : button.sm.secondary} onClick={() => (member.isActive ? setConfirmDeactivate(true) : void toggleActive())}>
             {member.isActive ? t("member.deactivate") : t("member.activate")}
           </button>
         )}
@@ -459,6 +469,17 @@ function MemberRow({
           </div>
         </fieldset>
       )}
+
+      <ConfirmDialog
+        open={confirmDeactivate}
+        message={t("member.deactivateConfirm", { name: member.name })}
+        confirmLabel={t("member.deactivate")}
+        onCancel={() => setConfirmDeactivate(false)}
+        onConfirm={() => {
+          setConfirmDeactivate(false);
+          void toggleActive();
+        }}
+      />
 
       {error && (
         <p role="alert" className={`${errorText} mt-1`}>

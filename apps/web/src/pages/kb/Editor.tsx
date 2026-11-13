@@ -123,7 +123,7 @@ export function KbEditor({ pageId, user, canEdit }: { pageId: string; user: { id
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="sticky top-12 z-10 flex flex-wrap items-center gap-1 border-b border-border bg-background/95 py-1 backdrop-blur">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-border bg-container py-1">
         {editable && editor && (
           <>
             <button type="button" className={tool} aria-label={t("kb.heading")} aria-pressed={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>

@@ -1,0 +1,30 @@
+// 切換器：同一組內互斥的選項（列表篩選、原理圖／PCB 切換）。樣式沿用 Circle 的 tabs（design.md 第 7 節）。
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: string; /** 選中時用危險色（例如「拒絕」）。 */ danger?: boolean }[];
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex h-8 items-center rounded-md bg-muted p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={`h-7 cursor-pointer rounded-[6px] px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+            o.value === value ? `bg-background font-medium shadow-xs ${o.danger ? "text-danger" : "text-foreground"}` : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}

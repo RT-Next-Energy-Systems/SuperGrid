@@ -15,7 +15,7 @@ import {
   Settings,
   Sun,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { authClient, type Me } from "../../lib/auth-client";
 import { applyTheme, readTheme, type Theme } from "../../lib/theme";
@@ -63,6 +63,13 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
 
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => setDrawerOpen(false), [path]);
+  // 換頁後把焦點移到內容區，讓鍵盤與螢幕閱讀器使用者從新頁面開頭開始（WCAG）。
+  const main = useRef<HTMLDivElement>(null);
+  const firstPath = useRef(path);
+  useEffect(() => {
+    if (firstPath.current !== path) main.current?.focus({ preventScroll: true });
+    firstPath.current = path;
+  }, [path]);
   // 回到專案列表（可能剛新增或封存專案）時更新側邊欄的專案清單。
   useEffect(() => {
     if (path === "/projects") void reloadProjects();
@@ -174,6 +181,16 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          main.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
+      >
+        {t("nav.skip")}
+      </a>
       {/* 桌面側邊欄（可完全收起） */}
       {!collapsed && <aside className="hidden w-[244px] shrink-0 md:block">{sidebar}</aside>}
 
@@ -205,7 +222,9 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
               <kbd className="hidden font-mono text-xs sm:inline">Ctrl K</kbd>
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-auto">{children}</div>
+          <div id="main" ref={main} tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none">
+            {children}
+          </div>
         </div>
       </div>
 

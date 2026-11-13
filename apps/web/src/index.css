@@ -166,6 +166,23 @@
   }
 }
 
+/* 觸控裝置：點擊區域至少 40px（design.md 第 11 節）。 */
+@media (pointer: coarse) {
+  button:not(.prose-kb *),
+  select,
+  input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 40px;
+  }
+  button:has(> svg:only-child) {
+    min-width: 40px;
+  }
+}
+
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

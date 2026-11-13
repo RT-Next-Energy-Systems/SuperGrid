@@ -1,9 +1,9 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
 import { Lock } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "../components/app/Avatar";
 import { button, input, select, textarea } from "../components/app/styles";
-import { Drawer, ErrorText, Field, Link, LoadError, Progress } from "../components/app/ui";
+import { Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
 import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";
 import type { Me } from "../lib/auth-client";
@@ -34,16 +34,17 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
         <h2 className="min-w-0 flex-1 truncate text-base font-medium">{project.name}</h2>
         {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="mt-1 shrink-0 text-muted-foreground" />}
       </div>
+      {/* 沒有任何工作項的分類不顯示 0/0（design.md 2.1：數字沒有資訊就不放）。 */}
       <div className="flex flex-col gap-1.5">
         {(["general", "circuit", "code"] as const).map((tab) =>
-          project.progress[tab] ? (
+          (project.progress[tab]?.total ?? 0) > 0 ? (
             <Progress key={tab} label={t(`tab.${tab}`)} done={project.progress[tab]!.done} total={project.progress[tab]!.total} overdue={overdue} />
           ) : null,
         )}
       </div>
       <div className="flex items-center gap-2">
         {project.owner && <Avatar name={project.owner.name} src={project.owner.avatarUrl} />}
-        <span className="text-xs text-muted-foreground">{tx(`project.status.${project.status}`, project.status)}</span>
+        <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{tx(`project.status.${project.status}`, project.status)}</StatusDot>
         <span className="ml-auto">
           <Countdown date={project.dueDate} />
         </span>
@@ -52,10 +53,12 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
   );
 }
 
-export function NewProjectForm({ onCreated }: { onCreated: (id: string) => void }) {
+export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: string) => void; onDirtyChange?: (dirty: boolean) => void }) {
   const [form, setForm] = useState({ name: "", description: "", startDate: "", dueDate: "", visibility: "internal", status: "planning" });
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
+  const dirty = Boolean(form.name || form.description);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
@@ -74,7 +77,7 @@ export function NewProjectForm({ onCreated }: { onCreated: (id: string) => void 
         onCreated(res.data.id);
       }}
     >
-      <Field label={t("project.name")} htmlFor="np-name">
+      <Field label={t("project.name")} htmlFor="np-name" required>
         <input id="np-name" className={input} value={form.name} onChange={set("name")} required maxLength={100} />
       </Field>
       <Field label={t("project.description")} htmlFor="np-desc">
@@ -124,6 +127,7 @@ export function ProjectsPage({ me }: { me: Me }) {
   if (archived) query.set("archived", "true");
   const { state } = useApi<{ projects: ProjectSummary[] }>(`/projects?${query}`);
   const [creating, setCreating] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const canCreate = me.permissions.includes("project.create");
 
   function setFilter(key: string, value: string) {
@@ -191,9 +195,19 @@ export function ProjectsPage({ me }: { me: Me }) {
           </div>
         ))}
 
-      <Drawer open={creating} title={t("project.new")} onClose={() => setCreating(false)}>
+      <Drawer
+        open={creating}
+        title={t("project.new")}
+        dirty={dirty}
+        onClose={() => {
+          setDirty(false);
+          setCreating(false);
+        }}
+      >
         <NewProjectForm
+          onDirtyChange={setDirty}
           onCreated={(id) => {
+            setDirty(false);
             setCreating(false);
             navigate(`/projects/${id}`);
           }}

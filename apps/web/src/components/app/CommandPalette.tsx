@@ -1,5 +1,5 @@
 // 指令面板（Ctrl/Cmd+K，design.md 第 7 節）：跳轉專案、知識庫頁面與我的任務。
-import { BookOpen, FileText, FolderKanban, ListTodo } from "lucide-react";
+import { BookOpen, FileText, FilePlus, FolderKanban, ListTodo } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
@@ -9,7 +9,9 @@ interface Item {
   id: string;
   label: string;
   hint?: string;
-  href: string;
+  href?: string;
+  /** 動作項目：執行而不是跳轉。 */
+  run?: () => Promise<void>;
   icon: typeof FileText;
 }
 
@@ -20,6 +22,25 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [tasks, setTasks] = useState<Item[]>([]);
   const [pages, setPages] = useState<Item[]>([]);
   const [active, setActive] = useState(0);
+  const [teamSpace, setTeamSpace] = useState<string | null>(null);
+  // 常用動作（design.md 第 7 節）：新增知識庫頁面。
+  const actions = useMemo<Item[]>(
+    () =>
+      teamSpace
+        ? [
+            {
+              id: "a-new-page",
+              label: t("nav.newPage"),
+              icon: FilePlus,
+              run: async () => {
+                const res = await api<{ id: string }>("POST", `/kb/spaces/${teamSpace}/pages`, { title: "" });
+                if (res.ok) navigate(`/kb/${res.data.id}`);
+              },
+            },
+          ]
+        : [],
+    [teamSpace],
+  );
 
   useEffect(() => {
     const d = ref.current;
@@ -28,6 +49,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       d.showModal();
       setQuery("");
       setActive(0);
+      void api<{ spaces: { id: string; kind: string }[] }>("GET", "/kb/spaces").then((r) => {
+        if (r.ok) setTeamSpace(r.data.spaces.find((s) => s.kind === "team")?.id ?? null);
+      });
       void api<{ projects: { id: string; name: string }[] }>("GET", "/projects").then((r) => {
         if (r.ok) setProjects(r.data.projects.map((p) => ({ id: `p${p.id}`, label: p.name, href: `/projects/${p.id}`, icon: FolderKanban })));
       });
@@ -57,13 +81,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filter = (list: Item[]) => (q ? list.filter((i) => i.label.toLowerCase().includes(q)) : list);
-    return [...filter(projects).slice(0, 6), ...filter(tasks).slice(0, 6), ...pages];
-  }, [projects, tasks, pages, query]);
+    return [...filter(actions), ...filter(projects).slice(0, 6), ...filter(tasks).slice(0, 6), ...pages];
+  }, [actions, projects, tasks, pages, query]);
 
   function go(item: Item | undefined) {
     if (!item) return;
     onClose();
-    navigate(item.href);
+    if (item.run) void item.run();
+    else if (item.href) navigate(item.href);
   }
 
   return (

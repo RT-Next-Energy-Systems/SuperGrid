@@ -5,6 +5,7 @@ import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, select, textarea } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
+import { Segmented } from "../../components/app/Segmented";
 import { PickerMenu } from "../../components/app/PickerMenu";
 import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
@@ -48,26 +49,6 @@ function CalendarStatus({ sync, projectId, itemId, onRetried }: { sync: SyncStat
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex h-8 items-center rounded-md bg-muted p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={`h-7 rounded-[6px] px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
-            o.value === value ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail; tab: ListTab; repos: Repo[] }) {
   const search = useSearch();
   const [state, setStateFilter] = useState<"open" | "completed" | "all">("open");
@@ -81,6 +62,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const editable = project.access.editableTabs.includes(tab);
   const openId = search.get("item");
   const [creating, setCreating] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [quickTitle, setQuickTitle] = useState("");
   const [quickRepo, setQuickRepo] = useState(repos.length === 1 ? repos[0]!.id : "");
   const [quickBusy, setQuickBusy] = useState(false);
@@ -270,20 +252,38 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         </ul>
       )}
 
-      <Drawer open={creating} title={newLabel} onClose={() => setCreating(false)}>
+      <Drawer
+        open={creating}
+        title={newLabel}
+        dirty={dirty}
+        onClose={() => {
+          setDirty(false);
+          setCreating(false);
+        }}
+      >
         <WorkItemForm
           project={project}
           tab={tab}
           repos={repos}
           editable={editable}
+          onDirtyChange={setDirty}
           onDone={async () => {
+            setDirty(false);
             setCreating(false);
             await reload();
             await reloadSync();
           }}
         />
       </Drawer>
-      <Drawer open={Boolean(open)} title={open?.title ?? ""} onClose={() => setOpen(null)}>
+      <Drawer
+        open={Boolean(open)}
+        title={open?.title ?? ""}
+        dirty={dirty}
+        onClose={() => {
+          setDirty(false);
+          setOpen(null);
+        }}
+      >
         {open && (
           <WorkItemForm
             key={open.id}
@@ -292,8 +292,12 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
             repos={repos}
             item={open}
             editable={editable}
+            onDirtyChange={setDirty}
             onDone={async (close) => {
-              if (close) setOpen(null);
+              if (close) {
+                setDirty(false);
+                setOpen(null);
+              }
               await reload();
               await reloadSync();
             }}
@@ -310,6 +314,7 @@ function WorkItemForm({
   repos,
   item,
   editable,
+  onDirtyChange,
   onDone,
 }: {
   project: ProjectDetail;
@@ -317,6 +322,7 @@ function WorkItemForm({
   repos: Repo[];
   item?: WorkItem;
   editable: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onDone: (close: boolean) => Promise<void>;
 }) {
   const isNative = tab === "general";
@@ -335,6 +341,16 @@ function WorkItemForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => setNotice(null), [title, body, status]);
+  const dirty = item
+    ? title !== item.title ||
+      body !== item.body ||
+      status !== item.status ||
+      (priority || null) !== item.priority ||
+      (dueDate || null) !== item.dueDate ||
+      labels !== item.labels.map((l) => l.name).join(", ") ||
+      [...assignees].sort().join() !== item.assignees.map((a) => a.userId).filter(Boolean).sort().join()
+    : Boolean(title || body);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   async function save() {
     setSaving(true);
@@ -405,7 +421,7 @@ function WorkItemForm({
           </select>
         </Field>
       )}
-      <Field label={t("task.title")} htmlFor="wi-title">
+      <Field label={t("task.title")} htmlFor="wi-title" required>
         <input id="wi-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={256} disabled={disabled} />
       </Field>
       <Field label={t("task.body")} htmlFor="wi-body">

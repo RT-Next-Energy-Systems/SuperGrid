@@ -27,8 +27,9 @@ interface GraphPage {
   rows: GraphRow[];
 }
 
-const ROW = 36;
-const LANE = 14;
+// design.md 8.3：列高 40、欄間距 20、提交點直徑 12、連線寬 2。
+const ROW = 40;
+const LANE = 20;
 const BATCH = 100;
 
 function laneColor(i: number) {
@@ -36,7 +37,7 @@ function laneColor(i: number) {
 }
 
 function RowGraph({ row, width }: { row: GraphRow; width: number }) {
-  const x = (lane: number) => 8 + lane * LANE;
+  const x = (lane: number) => 10 + lane * LANE;
   const mid = ROW / 2;
   const parents = new Set(row.parents);
   const paths: { d: string; color: string }[] = [];
@@ -58,9 +59,14 @@ function RowGraph({ row, width }: { row: GraphRow; width: number }) {
   return (
     <svg width={width} height={ROW} aria-hidden className="shrink-0">
       {paths.map((p, i) => (
-        <path key={i} d={p.d} stroke={p.color} strokeWidth={1.5} fill="none" />
+        <path key={i} d={p.d} stroke={p.color} strokeWidth={2} fill="none" />
       ))}
-      <circle cx={x(row.lane)} cy={mid} r={4} fill={laneColor(row.lane)} stroke="var(--card)" strokeWidth={1.5} />
+      {/* 合併提交以空心圓點區分（design.md 8.3） */}
+      {row.parents.length > 1 ? (
+        <circle cx={x(row.lane)} cy={mid} r={5} fill="var(--card)" stroke={laneColor(row.lane)} strokeWidth={2} />
+      ) : (
+        <circle cx={x(row.lane)} cy={mid} r={6} fill={laneColor(row.lane)} stroke="var(--card)" strokeWidth={2} />
+      )}
     </svg>
   );
 }
@@ -112,7 +118,7 @@ export function GitGraph({
   }, [load]);
 
   const maxLanes = useMemo(() => rows.reduce((m, r) => Math.max(m, r.lanesIn.length, r.lanesOut.length, r.lane + 1), 1), [rows]);
-  const graphWidth = Math.min(16 + maxLanes * LANE, 200);
+  const graphWidth = Math.min(20 + maxLanes * LANE, 240);
 
   const first = Math.max(0, Math.floor(scrollTop / ROW) - 10);
   const last = Math.min(rows.length, Math.ceil((scrollTop + height) / ROW) + 10);
@@ -184,7 +190,7 @@ export function GitGraph({
                   onClick={() => choose(index)}
                   style={{ top: index * ROW, height: ROW }}
                   className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 border-b border-border pr-3 text-sm ${
-                    selected ? "bg-muted" : index === active ? "bg-muted" : "hover:bg-muted"
+                    selected ? "bg-accent" : "hover:bg-accent/50"} ${index === active ? "ring-1 ring-inset ring-ring" : ""
                   }`}
                 >
                   <RowGraph row={row} width={graphWidth} />

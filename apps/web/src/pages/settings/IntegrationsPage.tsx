@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, select } from "../../components/app/styles";
-import { Badge, ErrorText, Field, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
+import { ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { permissionLabel, t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
@@ -27,6 +27,8 @@ export function IntegrationsPage({ me }: { me: Me }) {
   const [form, setForm] = useState({ provider: "discord", name: "", webhookUrl: "" });
   const [error, setError] = useState<ApiError | null>(null);
   const [tested, setTested] = useState<string | null>(null);
+  const [testFailed, setTestFailed] = useState<{ id: string; error: ApiError } | null>(null);
+  const [testing, setTesting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Connection | null>(null);
   const [maxEditors, setMaxEditors] = useState<string>("");
 
@@ -55,25 +57,35 @@ export function IntegrationsPage({ me }: { me: Me }) {
               <ul className="flex flex-col">
                 {hooks.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
-                    <span className="w-16 text-xs text-muted-foreground">{c.provider === "discord" ? "Discord" : "Slack"}</span>
+                    <span className="w-16 text-xs font-medium">{c.provider === "discord" ? "Discord" : "Slack"}</span>
                     <span className="text-sm">{c.name}</span>
-                    <Badge tone={c.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${c.status}`)}</Badge>
+                    <StatusDot tone={c.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${c.status}`)}</StatusDot>
                     {c.lastError && <span className="text-xs text-danger">{c.lastError}</span>}
-                    {tested === c.id && <span className="text-xs text-muted-foreground">{t("integrations.testOk")}</span>}
+                    {tested === c.id && (
+                      <span role="status" className="text-xs text-ok">
+                        {t("integrations.testOk")}
+                      </span>
+                    )}
+                    {testFailed?.id === c.id && <ErrorText error={testFailed.error} />}
                     <span className="flex-1" />
                     <button
                       type="button"
-                      className={button.ghost}
+                      className={button.sm.ghost}
+                      disabled={testing === c.id}
                       onClick={async () => {
                         setTested(null);
+                        setTestFailed(null);
+                        setTesting(c.id);
                         const res = await api("POST", `/integrations/${c.id}/test`);
+                        setTesting(null);
                         if (res.ok) setTested(c.id);
+                        else setTestFailed({ id: c.id, error: res.error });
                         await reload();
                       }}
                     >
                       {t("integrations.test")}
                     </button>
-                    <button type="button" className={button.danger} onClick={() => setRemoving(c)}>
+                    <button type="button" className={button.sm.danger} onClick={() => setRemoving(c)}>
                       {t("integrations.remove")}
                     </button>
                   </li>
@@ -105,7 +117,7 @@ export function IntegrationsPage({ me }: { me: Me }) {
                   <input id="ig-url" type="url" className={`${input} font-mono`} value={form.webhookUrl} onChange={(e) => setForm({ ...form, webhookUrl: e.target.value })} required />
                 </Field>
               </div>
-              <button type="submit" className={button.secondary}>
+              <button type="submit" className={button.sm.secondary}>
                 {t("integrations.add")}
               </button>
             </form>
@@ -123,7 +135,7 @@ export function IntegrationsPage({ me }: { me: Me }) {
               {google && (
                 <>
                   <span className="text-sm">{google.name}</span>
-                  <Badge tone={google.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${google.status}`)}</Badge>
+                  <StatusDot tone={google.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${google.status}`)}</StatusDot>
                   {google.lastError && <span className="text-xs text-danger">{google.lastError}</span>}
                 </>
               )}

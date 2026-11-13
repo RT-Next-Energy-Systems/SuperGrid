@@ -1,7 +1,7 @@
 // 專案詳情（PRJ-1）：專案標題 + 分頁列 + 分頁內容。被隱藏的分頁不顯示，設定分頁固定顯示（design.md 第 7 節）。
 import { Lock } from "lucide-react";
 import { lazy, Suspense } from "react";
-import { Badge, Link, LoadError, Skeleton } from "../../components/app/ui";
+import { Badge, Link, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { formatFullDate } from "../../lib/format";
@@ -62,7 +62,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-medium">{project.name}</h1>
           {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="text-muted-foreground" />}
-          <Badge>{t(`project.status.${project.status}`)}</Badge>
+          <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
           {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
         </div>
         {(project.startDate || project.dueDate || project.description) && (

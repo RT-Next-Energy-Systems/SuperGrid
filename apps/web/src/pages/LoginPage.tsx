@@ -11,7 +11,12 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="flex w-full max-w-80 flex-col items-center gap-6">
-        <h1 className="text-xl font-medium text-foreground">{t("app.name")}</h1>
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="inline-flex size-9 items-center justify-center rounded-md bg-primary text-base font-medium text-primary-foreground">
+            S
+          </span>
+          <h1 className="text-xl font-medium text-foreground">{t("app.name")}</h1>
+        </div>
         {error && (
           <p role="alert" className="w-full rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
             {error}
