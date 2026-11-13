@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { t } from "../i18n";
-import { signInWithGoogle } from "../lib/auth-client";
+import { safeNext, signInWithGoogle } from "../lib/auth-client";
 
 export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
   const denied = new URLSearchParams(window.location.search).has("error");
@@ -27,7 +27,7 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
           disabled={pending}
           onClick={async () => {
             setPending(true);
-            await signInWithGoogle();
+            await signInWithGoogle(safeNext(new URLSearchParams(window.location.search).get("next")));
             setPending(false);
           }}
           className="h-9 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-120 ease-out hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"

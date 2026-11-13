@@ -6,7 +6,8 @@ import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, select, textarea } from "../../components/app/styles";
 import { SettingRow, Switch } from "../../components/app/Switch";
 import { ErrorText, Field, SectionCard } from "../../components/app/ui";
-import { t, tx } from "../../i18n";
+import { errorMessage, t, tx } from "../../i18n";
+import { showToast } from "../../lib/toast";
 import { type ApiError, api } from "../../lib/api";
 import { navigate } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
@@ -25,16 +26,31 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
       dueDate: project.dueDate ?? "",
       status: project.status,
       visibility: project.visibility,
-      calendarPushEnabled: project.calendarPushEnabled,
-      tabs: project.tabSettings,
     }),
     [project],
   );
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setForm(initial), [initial]);
+  // 只有專案的文字欄位本身變了才重設表單；開關儲存後重新載入專案，不會洗掉還沒儲存的輸入。
+  const initialKey = JSON.stringify(initial);
+  useEffect(() => setForm(initial), [initialKey]);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  // 有未儲存的修改時，關閉或重新整理分頁前提醒（瀏覽器原生提示）。
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  // 開關立即儲存，不經過下方的儲存列，也不會洗掉還沒儲存的文字欄位。
+  async function toggle(changes: Record<string, unknown>) {
+    setError(null);
+    const res = await api("PATCH", `/projects/${project.id}`, changes);
+    if (!res.ok) return showToast({ tone: "error", message: errorMessage(res.error) });
+    await onSaved();
+  }
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   async function save() {
@@ -100,7 +116,7 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
         <div className="flex flex-col">
           {TABS.map((tab) => (
             <SettingRow key={tab} label={t(`tab.${tab}`)}>
-              <Switch label={t(`tab.${tab}`)} checked={form.tabs[tab]} onChange={(on) => set("tabs", { ...form.tabs, [tab]: on })} />
+              <Switch label={t(`tab.${tab}`)} checked={project.tabSettings[tab]} onChange={(on) => void toggle({ tabs: { ...project.tabSettings, [tab]: on } })} />
             </SettingRow>
           ))}
         </div>
@@ -108,7 +124,7 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
 
       <SectionCard title={t("settings.calendar")}>
         <SettingRow label={t("settings.calendarPush")}>
-          <Switch label={t("settings.calendarPush")} checked={form.calendarPushEnabled} onChange={(on) => set("calendarPushEnabled", on)} />
+          <Switch label={t("settings.calendarPush")} checked={project.calendarPushEnabled} onChange={(on) => void toggle({ calendarPushEnabled: on })} />
         </SettingRow>
       </SectionCard>
 
@@ -215,7 +231,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
 }
 
 function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: () => Promise<void> }) {
-  const [form, setForm] = useState({ category: "circuit", owner: "", name: "", displayName: "" });
+  const [form, setForm] = useState({ category: "circuit", repo: "", displayName: "" });
   const [error, setError] = useState<ApiError | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -254,9 +270,12 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
-          const res = await api("POST", `/projects/${project.id}/repos`, { ...form, displayName: form.displayName || null });
+          // 接受「owner/名稱」或貼上 GitHub 網址。
+          const m = form.repo.trim().match(/^(?:https?:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
+          if (!m) return setError({ error: "repo_format" });
+          const res = await api("POST", `/projects/${project.id}/repos`, { category: form.category, owner: m[1], name: m[2], displayName: form.displayName || null });
           if (!res.ok) return setError(res.error);
-          setForm({ ...form, owner: "", name: "", displayName: "" });
+          setForm({ ...form, repo: "", displayName: "" });
           await onSaved();
         }}
       >
@@ -266,12 +285,11 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
             <option value="code">{t("tab.code")}</option>
           </select>
         </Field>
-        <Field label={t("settings.repoOwner")} htmlFor="r-owner">
-          <input id="r-owner" className={`${input} w-40 font-mono`} value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} required />
-        </Field>
-        <Field label={t("settings.repoName")} htmlFor="r-name">
-          <input id="r-name" className={`${input} w-48 font-mono`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-        </Field>
+        <div className="min-w-64 flex-1">
+          <Field label={t("settings.repoPath")} htmlFor="r-repo" required>
+            <input id="r-repo" className={`${input} font-mono`} placeholder="acme/motor-pcb" value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} required />
+          </Field>
+        </div>
         <button type="submit" className={button.secondary}>
           {t("settings.addRepo")}
         </button>

@@ -25,10 +25,15 @@ export async function fetchMe(): Promise<MeResult> {
   }
 }
 
-export function signInWithGoogle() {
+/** 只接受站內路徑，避免登入後被導向其他網站。 */
+export function safeNext(value: string | null): string {
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/";
+}
+
+export function signInWithGoogle(next = "/") {
   return authClient.signIn.social({
     provider: "google",
-    callbackURL: "/",
+    callbackURL: safeNext(next),
     errorCallbackURL: "/login?error=denied",
   });
 }

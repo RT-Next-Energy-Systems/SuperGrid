@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Shell } from "./components/app/Shell";
-import { Skeleton } from "./components/app/ui";
-import { fetchMe, type MeResult } from "./lib/auth-client";
+import { button } from "./components/app/styles";
+import { Toaster } from "./components/app/Toaster";
+import { Link, Skeleton } from "./components/app/ui";
+import { t } from "./i18n";
+import { fetchMe, type MeResult, safeNext } from "./lib/auth-client";
 import { match, navigate, usePath } from "./lib/router";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -14,6 +17,17 @@ import { MembersRolesPage } from "./pages/settings/MembersRolesPage";
 const ProjectPage = lazy(() => import("./pages/project/ProjectPage").then((m) => ({ default: m.ProjectPage })));
 const KbPage = lazy(() => import("./pages/kb/KbPage").then((m) => ({ default: m.KbPage })));
 
+function NotFound() {
+  return (
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col items-start gap-4 px-4 py-6">
+      <p className="text-sm text-muted-foreground">{t("error.pageNotFound")}</p>
+      <Link href="/" className={button.primary}>
+        {t("nav.backHome")}
+      </Link>
+    </main>
+  );
+}
+
 export function App() {
   const [result, setResult] = useState<MeResult | null>(null);
   const path = usePath();
@@ -24,9 +38,20 @@ export function App() {
 
   // 未登入者一律導向登入頁（AUTH-1）。
   useEffect(() => {
-    if (result?.status === "signed-out" && path !== "/login") navigate("/login", { replace: true });
-    if (result?.status === "signed-in" && path === "/login") navigate("/", { replace: true });
+    // 登入後回到原本要去的頁面（深層連結不會掉回首頁）。
+    if (result?.status === "signed-out" && path !== "/login") {
+      const here = path + window.location.search;
+      navigate(here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`, { replace: true });
+    }
+    if (result?.status === "signed-in" && path === "/login") navigate(safeNext(new URLSearchParams(window.location.search).get("next")), { replace: true });
   }, [result, path]);
+
+  // 分頁標題跟著頁面走，瀏覽器的分頁列與歷史紀錄才看得出在哪一頁。
+  useEffect(() => {
+    const names: [string, string][] = [["/projects", t("nav.projects")], ["/kb", t("nav.kb")], ["/settings", t("nav.settings")]];
+    const hit = path === "/" ? t("nav.home") : names.find(([p]) => path.startsWith(p))?.[1];
+    if (!path.startsWith("/projects/")) document.title = hit ? `${hit} · ${t("app.name")}` : t("app.name");
+  }, [path]);
 
   if (!result) {
     // 載入中：與頂列同尺寸的骨架（design.md 第 9 節）。
@@ -48,7 +73,7 @@ export function App() {
   else if (path === "/settings/members") page = <MembersRolesPage me={me} />;
   else if (path === "/settings/integrations") page = <IntegrationsPage me={me} />;
   else if (path === "/settings/account") page = <AccountPage me={me} />;
-  else page = <OverviewPage />;
+  else page = <NotFound />;
 
   return (
     <Shell me={me} path={path} onSignedOut={() => setResult({ status: "signed-out" })}>
@@ -61,6 +86,7 @@ export function App() {
       >
         {page}
       </Suspense>
+      <Toaster />
     </Shell>
   );
 }

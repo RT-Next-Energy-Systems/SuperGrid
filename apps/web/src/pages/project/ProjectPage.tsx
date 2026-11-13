@@ -53,6 +53,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   }
 
   const project = state.data;
+  document.title = `${project.name} · ${t("app.name")}`;
   const tabs: DetailTab[] = [...project.tabs, "settings"];
   const current: DetailTab = tabs.includes(tab as DetailTab) ? (tab as DetailTab) : (tabs[0] ?? "settings");
 

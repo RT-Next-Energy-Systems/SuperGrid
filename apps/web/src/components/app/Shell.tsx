@@ -18,7 +18,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { authClient, type Me } from "../../lib/auth-client";
-import { applyTheme, readTheme, type Theme } from "../../lib/theme";
+import { type Theme, useTheme } from "../../lib/theme";
 import { useApi } from "../../lib/use-api";
 import type { ProjectSummary } from "../../pages/project/types";
 import { Avatar } from "./Avatar";
@@ -50,7 +50,7 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const [theme, setTheme] = useState<Theme>(readTheme);
+  const [theme, setTheme] = useTheme();
   const { state: projects, reload: reloadProjects } = useApi<{ projects: ProjectSummary[] }>("/projects");
 
   useEffect(() => {
@@ -61,7 +61,6 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
     }
   }, [collapsed]);
 
-  useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => setDrawerOpen(false), [path]);
   // 換頁後把焦點移到內容區，讓鍵盤與螢幕閱讀器使用者從新頁面開頭開始（WCAG）。
   const main = useRef<HTMLDivElement>(null);

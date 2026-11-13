@@ -1,0 +1,37 @@
+// 提示（design.md 第 7 節）：只用於失敗與可復原的操作。成功不顯示；失敗類提示不自動消失，可復原的提示 6 秒後消失。
+import { useSyncExternalStore } from "react";
+
+export interface Toast {
+  id: number;
+  message: string;
+  tone: "info" | "error";
+  action?: { label: string; run: () => void | Promise<void> };
+}
+
+let toasts: Toast[] = [];
+let seq = 0;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+export function dismissToast(id: number) {
+  toasts = toasts.filter((t) => t.id !== id);
+  emit();
+}
+
+export function showToast(input: Omit<Toast, "id" | "tone"> & { tone?: Toast["tone"] }) {
+  const toast: Toast = { id: ++seq, tone: "info", ...input };
+  toasts = [...toasts.slice(-2), toast];
+  emit();
+  if (toast.tone === "info") setTimeout(() => dismissToast(toast.id), 6000);
+  return toast.id;
+}
+
+export function useToasts() {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => toasts,
+  );
+}

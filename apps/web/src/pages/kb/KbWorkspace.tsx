@@ -40,12 +40,15 @@ function Tree({
   parentId,
   selectedId,
   hrefFor,
+  onAddChild,
   depth = 0,
 }: {
   pages: PageNode[];
   parentId: string | null;
   selectedId: string | null;
   hrefFor: (id: string) => string;
+  /** 有編輯權限時，游標移到列上會出現「在這頁底下新增頁面」。 */
+  onAddChild?: (id: string) => void;
   depth?: number;
 }) {
   const children = pages.filter((p) => p.parentId === parentId);
@@ -58,7 +61,7 @@ function Tree({
         const open = !collapsed.has(p.id);
         return (
           <li key={p.id} role="treeitem" aria-expanded={hasChildren ? open : undefined} aria-selected={selectedId === p.id}>
-            <div className={`flex h-8 items-center rounded-md ${selectedId === p.id ? "bg-muted font-medium" : "hover:bg-muted"}`} style={{ paddingLeft: depth * 12 }}>
+            <div className={`group flex h-8 items-center rounded-md ${selectedId === p.id ? "bg-muted font-medium" : "hover:bg-muted"}`} style={{ paddingLeft: depth * 12 }}>
               {hasChildren ? (
                 <button
                   type="button"
@@ -83,8 +86,19 @@ function Tree({
               <Link href={hrefFor(p.id)} className="min-w-0 flex-1 truncate pr-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                 {p.title || t("kb.untitled")}
               </Link>
+              {onAddChild && (
+                <button
+                  type="button"
+                  aria-label={t("kb.newSubpageIn", { title: p.title || t("kb.untitled") })}
+                  title={t("kb.newSubpage")}
+                  onClick={() => onAddChild(p.id)}
+                  className="mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-120 ease-out hover:bg-accent focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none group-hover:opacity-100 pointer-coarse:opacity-100"
+                >
+                  <Plus size={14} aria-hidden />
+                </button>
+              )}
             </div>
-            {hasChildren && open && <Tree pages={pages} parentId={p.id} selectedId={selectedId} hrefFor={hrefFor} depth={depth + 1} />}
+            {hasChildren && open && <Tree pages={pages} parentId={p.id} selectedId={selectedId} hrefFor={hrefFor} onAddChild={onAddChild} depth={depth + 1} />}
           </li>
         );
       })}
@@ -117,8 +131,8 @@ export function SpaceTree({
     if (first) navigate(hrefFor(first.id), { replace: true });
   }, [autoOpen, selectedId, state, hrefFor]);
 
-  async function createPage() {
-    const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/pages`, { title: "" });
+  async function createPage(parentId?: string) {
+    const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/pages`, { title: "", ...(parentId ? { parentId } : {}) });
     if (!res.ok) return setError(res.error);
     await reload();
     navigate(hrefFor(res.data.id));
@@ -142,7 +156,7 @@ export function SpaceTree({
       </div>
       <ErrorText error={error} />
       {state.status === "loading" && <Skeleton rows={3} height="h-7" />}
-      {state.status === "ready" && <Tree pages={state.data.pages} parentId={null} selectedId={selectedId} hrefFor={hrefFor} />}
+      {state.status === "ready" && <Tree pages={state.data.pages} parentId={null} selectedId={selectedId} hrefFor={hrefFor} onAddChild={state.data.canEdit ? (id) => void createPage(id) : undefined} />}
       {state.status === "ready" && state.data.canEdit && state.data.pages.length === 0 && (
         <button type="button" className={button.secondary} onClick={() => void createPage()}>
           <Plus size={16} aria-hidden />

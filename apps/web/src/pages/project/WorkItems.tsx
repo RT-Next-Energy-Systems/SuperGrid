@@ -8,8 +8,9 @@ import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Segmented } from "../../components/app/Segmented";
 import { PickerMenu } from "../../components/app/PickerMenu";
 import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
-import { t, tx } from "../../i18n";
+import { errorMessage, t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
+import { showToast } from "../../lib/toast";
 import { navigate, useSearch } from "../../lib/router";
 import { useApi, useInterval } from "../../lib/use-api";
 import { DueBadge } from "../OverviewPage";
@@ -51,9 +52,18 @@ function CalendarStatus({ sync, projectId, itemId, onRetried }: { sync: SyncStat
 
 export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail; tab: ListTab; repos: Repo[] }) {
   const search = useSearch();
-  const [state, setStateFilter] = useState<"open" | "completed" | "all">("open");
-  const [mine, setMine] = useState(false);
+  // 篩選放在網址：重新整理、上一頁、分享連結都會保留。
+  const state = ((["open", "completed", "all"] as const).find((v) => v === search.get("state")) ?? "open");
+  const mine = search.get("mine") === "1";
   const repoFilter = search.get("repo") ?? "";
+  function setParam(key: string, value: string | null) {
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ""}`, { replace: true });
+  }
+  const setStateFilter = (v: "open" | "completed" | "all") => setParam("state", v === "open" ? null : v);
+  const setMine = (fn: (v: boolean) => boolean) => setParam("mine", fn(mine) ? "1" : null);
   const query = new URLSearchParams({ tab, state });
   if (mine) query.set("assignee", "me");
   if (repoFilter) query.set("repoId", repoFilter);
@@ -89,12 +99,30 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ""}`, { replace: true });
   }
 
-  async function patch(item: WorkItem, changes: Record<string, unknown>) {
+  async function patch(item: WorkItem, changes: Record<string, unknown>, undo?: Record<string, unknown>) {
     setActionError(null);
     const res = await api("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
-    if (!res.ok) return setActionError(res.error);
+    if (!res.ok) {
+      showToast({ tone: "error", message: errorMessage(res.error) });
+      return;
+    }
     await reload();
     await reloadSync();
+    // 完成後項目會從「未完成」消失，給一個復原（design.md 第 7 節：可復原的操作）。
+    if (undo) {
+      showToast({
+        message: t("task.doneToast", { title: item.title }),
+        action: {
+          label: t("toast.undo"),
+          run: async () => {
+            const back = await api("PATCH", `/projects/${project.id}/work-items/${item.id}`, undo);
+            if (!back.ok) showToast({ tone: "error", message: errorMessage(back.error) });
+            await reload();
+            await reloadSync();
+          },
+        },
+      });
+    }
   }
 
   async function quickAdd() {
@@ -209,7 +237,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                 value={item.status}
                 disabled={!editable}
                 options={statusOptions}
-                onSelect={(v) => void patch(item, { status: v })}
+                onSelect={(v) => void patch(item, { status: v }, v === "done" || v === "closed" ? { status: item.status } : undefined)}
               >
                 <StatusIcon status={item.status} />
               </PickerMenu>

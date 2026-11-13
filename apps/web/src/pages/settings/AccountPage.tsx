@@ -1,21 +1,21 @@
 // 我的帳號：連結 GitHub 帳號（OVR-2、data-model 已確認事項 1）與主題。
-import { useEffect, useState } from "react";
-import { button, select } from "../../components/app/styles";
-import { ErrorText, Field, SectionCard } from "../../components/app/ui";
+import { useState } from "react";
+import { Segmented } from "../../components/app/Segmented";
+import { button } from "../../components/app/styles";
+import { ErrorText, SectionCard } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
-import { applyTheme, readTheme, type Theme } from "../../lib/theme";
+import { type Theme, useTheme } from "../../lib/theme";
 import { SettingsNav } from "./SettingsNav";
 
 export function AccountPage({ me }: { me: Me }) {
   const { state, reload } = useApi<{ githubLogin: string | null; githubAvailable: boolean }>("/me/github");
   const search = useSearch();
   const [error, setError] = useState<ApiError | null>(null);
-  const [theme, setTheme] = useState<Theme>(readTheme);
-  useEffect(() => applyTheme(theme), [theme]);
+  const [theme, setTheme] = useTheme();
 
   const status = search.get("github");
 
@@ -55,13 +55,16 @@ export function AccountPage({ me }: { me: Me }) {
         <ErrorText error={error} />
       </SectionCard>
       <SectionCard title={t("account.theme")}>
-        <Field label={t("account.theme")} htmlFor="acc-theme">
-          <select id="acc-theme" className={`${select} w-40`} value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
-            <option value="system">{t("account.theme.system")}</option>
-            <option value="light">{t("account.theme.light")}</option>
-            <option value="dark">{t("account.theme.dark")}</option>
-          </select>
-        </Field>
+        <Segmented
+          label={t("account.theme")}
+          value={theme}
+          onChange={(v: Theme) => setTheme(v)}
+          options={[
+            { value: "system", label: t("account.theme.system") },
+            { value: "light", label: t("account.theme.light") },
+            { value: "dark", label: t("account.theme.dark") },
+          ]}
+        />
       </SectionCard>
     </main>
   );
