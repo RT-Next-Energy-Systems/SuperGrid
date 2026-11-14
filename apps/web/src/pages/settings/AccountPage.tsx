@@ -5,8 +5,10 @@ import { button } from "../../components/app/styles";
 import { ErrorText, SectionCard } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
-import type { Me } from "../../lib/auth-client";
+import { authClient, type Me } from "../../lib/auth-client";
 import { useSearch } from "../../lib/router";
+import { type DisplayMode, setDisplayMode, useDevice } from "../../lib/device";
+import { promptInstall, usePwa } from "../../lib/pwa";
 import { useApi } from "../../lib/use-api";
 import { type Theme, useTheme } from "../../lib/theme";
 import { SettingsNav } from "./SettingsNav";
@@ -16,14 +18,15 @@ export function AccountPage({ me }: { me: Me }) {
   const search = useSearch();
   const [error, setError] = useState<ApiError | null>(null);
   const [theme, setTheme] = useTheme();
+  const { mode } = useDevice();
+  const pwa = usePwa();
 
   const status = search.get("github");
 
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
       <SettingsNav me={me} />
       <SectionCard title={t("account.github")}>
-        <p className="text-xs text-muted-foreground">{t("account.githubHint")}</p>
         {status === "taken" && <p role="alert" className="text-xs text-danger">{t("account.githubTaken")}</p>}
         {status === "error" && <p role="alert" className="text-xs text-danger">{t("account.githubError")}</p>}
         {state.status === "ready" && (
@@ -65,6 +68,42 @@ export function AccountPage({ me }: { me: Me }) {
             { value: "dark", label: t("account.theme.dark") },
           ]}
         />
+      </SectionCard>
+      <SectionCard title={t("account.display")}>
+        <Segmented
+          label={t("account.display")}
+          value={mode}
+          onChange={(v: DisplayMode) => setDisplayMode(v)}
+          options={[
+            { value: "auto", label: t("display.auto") },
+            { value: "phone", label: t("display.phone") },
+            { value: "tablet", label: t("display.tablet") },
+            { value: "desktop", label: t("display.desktop") },
+          ]}
+        />
+      </SectionCard>
+      {pwa.canInstall && (
+        <SectionCard title={t("pwa.title")}>
+          <div>
+            <button type="button" className={button.primary} onClick={() => void promptInstall()}>
+              {t("pwa.install")}
+            </button>
+          </div>
+        </SectionCard>
+      )}
+      <SectionCard title={me.name}>
+        <div>
+          <button
+            type="button"
+            className={button.secondary}
+            onClick={async () => {
+              await authClient.signOut();
+              window.location.assign("/login");
+            }}
+          >
+            {t("account.signOut")}
+          </button>
+        </div>
       </SectionCard>
     </main>
   );

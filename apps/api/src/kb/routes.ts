@@ -11,6 +11,7 @@ import { attachments, kbFavorites, kbSpaces } from "../db/schema-kb.js";
 import { systemSettings } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadProjectContext } from "../projects/access.js";
+import { DEPARTMENT_PERMISSION, registerDepartmentRoutes } from "./departments.js";
 import {
   attachmentWithAccess,
   backlinks,
@@ -33,13 +34,14 @@ import {
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
-const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null) });
+const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null), kind: z.enum(["page", "folder"]).default("page") });
 const updatePageInput = z
   .object({ title: z.string().trim().max(200), parentId: z.uuid().nullable(), position: z.number().int().min(0).max(100_000), icon: z.string().max(16).nullable() })
   .partial();
 
 export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") {
   const app = new Hono<AuthEnv>();
+  registerDepartmentRoutes(app, db);
   const actor = (c: { get: (k: "user" | "access") => any }) => ({ id: c.get("user").id as string, access: c.get("access") });
   const attachmentDir = resolve(dataDir, "attachments");
 
@@ -135,6 +137,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
     if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    if (p.page.kind === "department" && !c.get("access").permissions.has(DEPARTMENT_PERMISSION)) return c.json({ error: "forbidden", permissions: [DEPARTMENT_PERMISSION] }, 403);
     const input = await parseBody(c, updatePageInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
     if (!(await updatePage(db, p.page, input))) return c.json({ error: "invalid_input", field: "parentId" }, 400);
@@ -145,6 +148,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
     if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    if (p.page.kind === "department" && !c.get("access").permissions.has(DEPARTMENT_PERMISSION)) return c.json({ error: "forbidden", permissions: [DEPARTMENT_PERMISSION] }, 403);
     await deletePage(db, p.page.id);
     return c.json({ ok: true });
   });

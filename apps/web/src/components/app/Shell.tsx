@@ -1,24 +1,12 @@
 // 應用外框（design.md 第 6 節，沿用 Circle 的 MainLayout 與側邊欄結構）：
-// 側邊欄 244px，右側為圓角內容殼；小於 768px 時側邊欄改為抽屜。
-import {
-  BookOpen,
-  ChevronRight,
-  FolderKanban,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Monitor,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-  Settings,
-  Sun,
-} from "lucide-react";
+// 依裝置類型（lib/device.ts）換版型（design.md 6.2）：
+// 電腦、平板：左側 52px 的 rail，展開時 244px 蓋在內容上；手機：頂端精簡列 + 底部分頁列 + 抽屜。
+import { BookOpen, ChevronRight, FolderKanban, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
-import { authClient, type Me } from "../../lib/auth-client";
-import { type Theme, useTheme } from "../../lib/theme";
+import type { Me } from "../../lib/auth-client";
+import { useDevice } from "../../lib/device";
+import { usePwa } from "../../lib/pwa";
 import { useApi } from "../../lib/use-api";
 import type { ProjectSummary } from "../../pages/project/types";
 import { Avatar } from "./Avatar";
@@ -26,41 +14,24 @@ import { CommandPalette } from "./CommandPalette";
 import { PageSidebar } from "./PageSidebar";
 import { Link } from "./ui";
 
-function readCollapsed() {
-  try {
-    return localStorage.getItem("sg:sidebar") === "collapsed";
-  } catch {
-    return false;
-  }
-}
-
-export function canOpenSettings(me: Me) {
-  return ["system.roles.manage", "system.members.manage", "system.integrations.manage"].some((p) => me.permissions.includes(p));
-}
-
-const THEMES: Theme[] = ["system", "light", "dark"];
-const THEME_ICON = { system: Monitor, light: Sun, dark: Moon } as const;
-
 const focus = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
 const navItem = `flex h-8 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
 const navActive = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
-export function Shell({ me, path, onSignedOut, children }: { me: Me; path: string; onSignedOut: () => void; children: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+export function Shell({ me, path, children }: { me: Me; path: string; children: ReactNode }) {
+  // 預設與重新整理後一律是 52px 的 rail；展開只是暫時蓋在內容上（design.md 第 6 節），所以不記住。
+  const [collapsed, setCollapsed] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const [theme, setTheme] = useTheme();
+  const { isPhone, touch, spanned: dual } = useDevice();
+  // 並排雙螢幕（Surface Duo 等）：側邊欄放在左螢幕，內容放在右螢幕，鉸鏈不會切到內容。
+  const spanned = dual && !isPhone;
+  // 桌面版 PWA 開啟視窗控制列覆蓋時，自己畫標題列（可拖曳），視窗按鈕疊在右上角。
+  const { overlay } = usePwa();
+  const titlebar = overlay && !isPhone;
   const { state: projects, reload: reloadProjects } = useApi<{ projects: ProjectSummary[] }>("/projects");
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("sg:sidebar", collapsed ? "collapsed" : "expanded");
-    } catch {
-      /* 無痕模式 */
-    }
-  }, [collapsed]);
 
   useEffect(() => setDrawerOpen(false), [path]);
   // 換頁後把焦點移到內容區，讓鍵盤與螢幕閱讀器使用者從新頁面開頭開始（WCAG）。
@@ -86,116 +57,130 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const settingsHref =
-    me.permissions.includes("system.roles.manage") || me.permissions.includes("system.members.manage") ? "/settings/members" : "/settings/integrations";
-  const settingsActive = path.startsWith("/settings") && path !== "/settings/account";
+  // 展開的側邊欄蓋在內容上，按 Esc 收回（對話框自己處理 Esc 時不重複處理）。
+  useEffect(() => {
+    if (collapsed) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) setCollapsed(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [collapsed]);
+
+  const settingsActive = path.startsWith("/settings");
   const projectList = projects.status === "ready" ? projects.data.projects.slice(0, 8) : [];
-  const ThemeIcon = THEME_ICON[theme];
-  const nextTheme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!;
-  const themeLabel = t("nav.theme", { theme: t(`account.theme.${theme}` as const) });
 
-  const sidebar = (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-        <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-md bg-primary text-xs font-medium text-primary-foreground">
-          S
-        </span>
-        <span className="flex-1 text-sm font-medium">{t("app.name")}</span>
-        <button type="button" className={`${sideIcon} max-md:hidden`} aria-label={t("nav.collapse")} onClick={() => setCollapsed(true)}>
-          <PanelLeftClose size={16} aria-hidden />
-        </button>
-      </div>
-      <nav aria-label={t("app.name")} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-1">
-        <Link href="/" aria-current={path === "/" ? "page" : undefined} className={`${navItem} ${path === "/" ? navActive : ""}`}>
-          <LayoutDashboard size={16} aria-hidden className="shrink-0" />
-          {t("nav.home")}
-        </Link>
-        <div className="flex items-center">
-          <Link href="/projects" aria-current={path === "/projects" ? "page" : undefined} className={`${navItem} flex-1 ${path === "/projects" ? navActive : ""}`}>
-            <FolderKanban size={16} aria-hidden className="shrink-0" />
-            {t("nav.projects")}
+  // 收合時只留 icon（rail）。已在目前頁面再點一次同一個按鈕，切換展開與收合。
+  const renderSidebar = (rail: boolean) => {
+    const tall = touch ? "!h-11" : "";
+    const item = (active: boolean) => `${navItem} ${tall} ${rail ? "justify-center px-0" : ""} ${active ? navActive : ""}`;
+    // 已經在這一頁，再點一次同一個按鈕：收合的就展開，展開的就收合。
+    const again = (active: boolean) => () => {
+      if (active && !spanned) setCollapsed((c) => !c);
+    };
+    const label = (text: string) => (rail ? <span className="sr-only">{text}</span> : text);
+    const homeActive = path === "/";
+    const projectsActive = path === "/projects" || path.startsWith("/projects/");
+    return (
+      <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+        {!titlebar && (
+          <div className={`flex h-12 shrink-0 items-center gap-2 ${rail ? "justify-center px-2" : "px-3"}`}>
+            {!rail && <span className="flex-1 font-brand text-xl uppercase italic tracking-[0.22em]">{t("app.name")}</span>}
+            {!isPhone && !spanned && (
+              <button
+                type="button"
+                className={`${sideIcon}`}
+                aria-label={rail ? t("nav.expand") : t("nav.collapse")}
+                title={rail ? t("nav.expand") : t("nav.collapse")}
+                onClick={() => setCollapsed(!rail)}
+              >
+                {rail ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
+              </button>
+            )}
+          </div>
+        )}
+        <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1 ${rail ? "px-1.5" : "px-2"}`}>
+          <Link href="/" aria-current={homeActive ? "page" : undefined} title={rail ? t("nav.home") : undefined} onClick={again(homeActive)} className={item(homeActive)}>
+            <LayoutDashboard size={16} aria-hidden className="shrink-0" />
+            {label(t("nav.home"))}
           </Link>
-          {projectList.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setProjectsOpen((v) => !v)}
-              aria-expanded={projectsOpen}
-              aria-label={projectsOpen ? t("nav.collapseProjects") : t("nav.expandProjects")}
-              className={`ml-0.5 ${sideIcon}`}
+          <div className="flex items-center">
+            <Link
+              href="/projects"
+              aria-current={path === "/projects" ? "page" : undefined}
+              title={rail ? t("nav.projects") : undefined}
+              onClick={again(projectsActive)}
+              className={`${item(path === "/projects")} flex-1`}
             >
-              <ChevronRight size={16} aria-hidden className={`transition-transform duration-120 ease-out ${projectsOpen ? "rotate-90" : ""}`} />
-            </button>
+              <FolderKanban size={16} aria-hidden className="shrink-0" />
+              {label(t("nav.projects"))}
+            </Link>
+            {!rail && projectList.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setProjectsOpen((v) => !v)}
+                aria-expanded={projectsOpen}
+                aria-label={projectsOpen ? t("nav.collapseProjects") : t("nav.expandProjects")}
+                className={`ml-0.5 ${sideIcon}`}
+              >
+                <ChevronRight size={16} aria-hidden className={`transition-transform duration-120 ease-out ${projectsOpen ? "rotate-90" : ""}`} />
+              </button>
+            )}
+          </div>
+          {!rail && projectsOpen && projectList.length > 0 && (
+            <ul className="ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
+              {projectList.map((p) => {
+                const active = path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`);
+                return (
+                  <li key={p.id}>
+                    <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${tall} ${active ? navActive : "text-muted-foreground"}`}>
+                      <span className="truncate">{p.name}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
-        {projectsOpen && projectList.length > 0 && (
-          <ul className="ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-            {projectList.map((p) => {
-              const active = path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`);
-              return (
-                <li key={p.id}>
-                  <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${active ? navActive : "text-muted-foreground"}`}>
-                    <span className="truncate">{p.name}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Link href="/kb" aria-current={path.startsWith("/kb") ? "page" : undefined} className={`${navItem} ${path.startsWith("/kb") ? navActive : ""}`}>
-          <BookOpen size={16} aria-hidden className="shrink-0" />
-          {t("nav.kb")}
-        </Link>
-        {canOpenSettings(me) && (
-          <Link href={settingsHref} aria-current={settingsActive ? "page" : undefined} className={`${navItem} ${settingsActive ? navActive : ""}`}>
-            <Settings size={16} aria-hidden className="shrink-0" />
-            {t("nav.settings")}
+          <PageSidebar rail={rail} onRepeat={() => setCollapsed((c) => !c)} />
+        </nav>
+        <div className={`flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border py-2 ${rail ? "px-1.5" : "px-2"}`}>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            title={rail ? `${t("nav.search")} (Ctrl K)` : undefined}
+            className={`flex w-full items-center gap-2 rounded-md text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${touch ? "h-11" : "h-8"} ${focus} ${rail ? "justify-center px-0" : "px-2"}`}
+          >
+            <Search size={16} aria-hidden className="shrink-0" />
+            {rail ? <span className="sr-only">{t("nav.search")}</span> : <span className="flex-1 text-left">{t("nav.search")}</span>}
+            {!rail && !touch && <kbd className="font-mono text-xs text-muted-foreground">Ctrl K</kbd>}
+          </button>
+          <Link
+            href="/settings/account"
+            aria-current={settingsActive ? "page" : undefined}
+            title={rail ? me.name : undefined}
+            onClick={again(settingsActive)}
+            className={item(settingsActive)}
+          >
+            <Avatar name={me.name} src={me.avatarUrl} />
+            {rail ? <span className="sr-only">{me.name}</span> : <span className="truncate">{me.name}</span>}
           </Link>
-        )}
-        <PageSidebar />
-      </nav>
-      <div className="shrink-0 px-2 pb-2">
-        <button
-          type="button"
-          onClick={() => setPaletteOpen(true)}
-          className={`flex h-8 w-full items-center gap-2 rounded-md border bg-background px-2 text-sm text-muted-foreground hover:bg-accent ${focus}`}
-        >
-          <Search size={16} aria-hidden />
-          <span className="flex-1 text-left">{t("nav.search")}</span>
-          <kbd className="font-mono text-xs">Ctrl K</kbd>
-        </button>
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
-        <Link
-          href="/settings/account"
-          aria-current={path === "/settings/account" ? "page" : undefined}
-          className={`${navItem} min-w-0 flex-1 ${path === "/settings/account" ? navActive : ""}`}
-        >
-          <Avatar name={me.name} src={me.avatarUrl} />
-          <span className="truncate">{me.name}</span>
-        </Link>
-        <button type="button" onClick={() => setTheme(nextTheme)} title={themeLabel} aria-label={themeLabel} className={sideIcon}>
-          <ThemeIcon size={16} aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            await authClient.signOut();
-            onSignedOut();
-          }}
-          title={t("account.signOut")}
-          aria-label={t("account.signOut")}
-          className={sideIcon}
-        >
-          <LogOut size={16} aria-hidden />
-        </button>
-      </div>
-    </div>
-  );
+    );
+  };
 
-  const iconButton = `size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
+  const iconButton = `size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
+
+  const tabs = [
+    { href: "/", label: t("nav.home"), icon: LayoutDashboard, active: path === "/" },
+    { href: "/projects", label: t("nav.projects"), icon: FolderKanban, active: path.startsWith("/projects") },
+    { href: "/kb", label: t("nav.kb"), icon: BookOpen, active: path.startsWith("/kb") },
+  ];
+  const tabClass = (active: boolean) =>
+    `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <a
         href="#main"
         onClick={(e) => {
@@ -206,32 +191,90 @@ export function Shell({ me, path, onSignedOut, children }: { me: Me; path: strin
       >
         {t("nav.skip")}
       </a>
-      {/* 桌面側邊欄（可完全收起） */}
-      {!collapsed && <aside className="hidden w-[244px] shrink-0 md:block">{sidebar}</aside>}
 
-      {/* 手機抽屜 */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <button type="button" aria-label={t("task.close")} className="absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[260px] shadow-lg">{sidebar}</aside>
+      {titlebar && (
+        <div
+          className="wco-drag flex shrink-0 items-center gap-3 border-b border-sidebar-border bg-sidebar"
+          style={{
+            height: "max(40px, env(titlebar-area-height, 40px))",
+            paddingLeft: "max(12px, env(titlebar-area-x, 0px))",
+            paddingRight: "calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))",
+          }}
+        >
+          <span className="font-brand text-lg uppercase italic tracking-[0.22em]">{t("app.name")}</span>
+          <button
+            type="button"
+            className={`wco-nodrag ${sideIcon}`}
+            aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
+            title={collapsed ? t("nav.expand") : t("nav.collapse")}
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            {collapsed ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
+          </button>
+        </div>
+      )}
+      <div
+        className={spanned ? "grid min-h-0 flex-1 overflow-hidden" : "flex min-h-0 flex-1 overflow-hidden"}
+        style={
+          spanned
+            ? {
+                gridTemplateColumns: "env(viewport-segment-width 0 0, 50%) env(viewport-segment-width 1 0, 50%)",
+                columnGap: "max(0px, calc(env(viewport-segment-left 1 0, 50%) - env(viewport-segment-right 0 0, 50%)))",
+              }
+            : undefined
+        }
+      >
+      {spanned && <aside className="min-w-0 overflow-hidden border-r border-sidebar-border bg-sidebar">{renderSidebar(false)}</aside>}
+      {/* 電腦、平板：左側永遠留 52px 給 rail；展開時 244px 的側邊欄蓋在內容上，不擠壓內容。 */}
+      {!isPhone && !spanned && (
+        <div className="relative w-[52px] shrink-0">
+          {!collapsed && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} className="fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
+          <aside className={`absolute inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar ${collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(collapsed)}</aside>
         </div>
       )}
 
-      <div className={`min-w-0 flex-1 md:p-1 ${collapsed ? "" : "md:pl-0"}`}>
-        <div className="flex h-full flex-col overflow-hidden bg-container md:rounded-md md:border">
-          {/* 只在手機或側邊欄收起時顯示，放開合鈕 */}
-          <header className={`flex h-9 shrink-0 items-center gap-1 px-2 ${collapsed ? "" : "md:hidden"}`}>
-            <button type="button" className={`${iconButton} inline-flex md:hidden`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
-              <Menu size={16} aria-hidden />
-            </button>
-            <button type="button" className={`${iconButton} hidden md:inline-flex`} aria-label={t("nav.expand")} onClick={() => setCollapsed(false)}>
-              <PanelLeftOpen size={16} aria-hidden />
-            </button>
-          </header>
+      {/* 手機：抽屜（完整導覽與頁面樹） */}
+      {isPhone && drawerOpen && (
+        <div className="fixed inset-0 z-40">
+          <button type="button" aria-label={t("task.close")} className="absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] shadow-lg">{renderSidebar(false)}</aside>
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <div className="flex h-full flex-col overflow-hidden bg-container">
+          {isPhone && (
+            <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]">
+              <button type="button" className={`${iconButton} inline-flex`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
+                <Menu size={18} aria-hidden />
+              </button>
+              <span className="font-brand text-base uppercase italic tracking-[0.22em]">{t("app.name")}</span>
+            </header>
+          )}
           <div id="main" ref={main} tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none">
             {children}
           </div>
+          {isPhone && (
+            <nav aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)]">
+              {tabs.map(({ href, label, icon: Icon, active }) => (
+                <Link key={href} href={href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
+                  <Icon size={20} aria-hidden />
+                  {label}
+                </Link>
+              ))}
+              <button type="button" onClick={() => setPaletteOpen(true)} className={tabClass(false)}>
+                <Search size={20} aria-hidden />
+                {t("nav.search")}
+              </button>
+              <Link href="/settings/account" aria-current={settingsActive ? "page" : undefined} className={tabClass(settingsActive)}>
+                <Avatar name={me.name} src={me.avatarUrl} />
+                {t("nav.me")}
+              </Link>
+            </nav>
+          )}
         </div>
+      </div>
+
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

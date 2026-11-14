@@ -1,6 +1,7 @@
 // 專案詳情（PRJ-1）：專案標題 + 分頁列 + 分頁內容。被隱藏的分頁不顯示，設定分頁固定顯示（design.md 第 7 節）。
 import { Lock } from "lucide-react";
 import { lazy, Suspense } from "react";
+import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { Badge, Link, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
@@ -58,36 +59,33 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const current: DetailTab = tabs.includes(tab as DetailTab) ? (tab as DetailTab) : (tabs[0] ?? "settings");
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 px-4 pb-6 pt-2">
-      <header className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-medium">{project.name}</h1>
-          {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="text-muted-foreground" />}
-          <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
-          {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
-        </div>
-        {(project.startDate || project.dueDate || project.description) && (
-          <p className="text-xs text-muted-foreground">
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 px-4 pb-6">
+      <PageBar>
+        <PageTitle>{project.name}</PageTitle>
+        {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
+        <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
+        {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
+        <nav aria-label={project.name} className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto md:ml-2">
+          {tabs.map((tb) => (
+            <Link
+              key={tb}
+              href={`/projects/${project.id}/${tb}`}
+              aria-current={current === tb ? "page" : undefined}
+              className={`inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+                current === tb ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+              }`}
+            >
+              {t(`tab.${tb}`)}
+            </Link>
+          ))}
+        </nav>
+        {(project.startDate || project.dueDate) && (
+          <span className="ml-auto hidden whitespace-nowrap text-xs text-muted-foreground xl:inline">
             {project.startDate && `${formatFullDate(project.startDate)} – `}
             {project.dueDate && formatFullDate(project.dueDate)}
-            {project.description && <span className="ml-2">{project.description.split("\n")[0]}</span>}
-          </p>
+          </span>
         )}
-      </header>
-      <nav aria-label={project.name} className="flex gap-1 no-scrollbar overflow-x-auto">
-        {tabs.map((tb) => (
-          <Link
-            key={tb}
-            href={`/projects/${project.id}/${tb}`}
-            aria-current={current === tb ? "page" : undefined}
-            className={`inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
-              current === tb ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-            }`}
-          >
-            {t(`tab.${tb}`)}
-          </Link>
-        ))}
-      </nav>
+      </PageBar>
       {current === "general" && <GeneralTab project={project} />}
       {current === "circuit" && <RepoTab project={project} category="circuit" onChanged={() => void reload()} />}
       {current === "code" && <RepoTab project={project} category="code" onChanged={() => void reload()} />}

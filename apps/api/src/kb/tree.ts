@@ -13,6 +13,8 @@ type PageRow = typeof kbPages.$inferSelect;
 /** 在同一空間內移動頁面：改父頁面並插到 beforeId 之前（null 表示最後），重新編號同層。 */
 export async function movePage(db: Db, page: PageRow, parentId: string | null, beforeId: string | null): Promise<boolean> {
   if (page.kind === "row") return false;
+  // 部門只能留在團隊空間的最上層，彼此之間可排序。
+  if (page.kind === "department" && parentId !== null) return false;
   if (parentId) {
     if (parentId === page.id) return false;
     // 目標必須是同空間的一般頁面，且不能是自己的後代。
@@ -22,7 +24,7 @@ export async function movePage(db: Db, page: PageRow, parentId: string | null, b
         .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId, kind: kbPages.kind })
         .from(kbPages)
         .where(and(eq(kbPages.id, cursor), isNull(kbPages.deletedAt)));
-      if (!p || p.spaceId !== page.spaceId || (n === 0 && p.kind !== "page") || p.id === page.id) return false;
+      if (!p || p.spaceId !== page.spaceId || (n === 0 && !["page", "folder", "department"].includes(p.kind)) || p.id === page.id) return false;
       cursor = p.parentId;
     }
   }
@@ -112,6 +114,7 @@ export function kbTreeRoutes(db: Db) {
   app.post("/kb/pages/:pageId/move", async (c) => {
     const { p, res } = await load(c, true);
     if (!p) return res;
+    if (p.page.kind === "department" && !c.get("access").permissions.has("kb.departments.manage")) return c.json({ error: "forbidden", permissions: ["kb.departments.manage"] }, 403);
     const input = await parseBody(c, z.object({ parentId: z.uuid().nullable(), beforeId: z.uuid().nullable().default(null) }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return (await movePage(db, p.page, input.parentId, input.beforeId)) ? c.json({ ok: true }) : c.json({ error: "invalid_input", field: "parentId" }, 400);

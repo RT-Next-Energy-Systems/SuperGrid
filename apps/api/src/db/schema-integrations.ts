@@ -25,7 +25,7 @@ export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 
 export const integrationConnections = pgTable("integration_connections", {
   id: uuid("id").primaryKey().defaultRandom(),
-  provider: text("provider", { enum: ["discord", "slack", "google"] }).notNull(),
+  provider: text("provider", { enum: ["discord", "slack", "zulip", "google"] }).notNull(),
   name: text("name").notNull(),
   // AES-256-GCM 加密（src/crypto.ts）。
   credentialsEncrypted: bytea("credentials_encrypted").notNull(),

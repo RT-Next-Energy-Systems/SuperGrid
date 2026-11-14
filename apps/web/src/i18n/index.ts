@@ -31,6 +31,7 @@ export function errorMessage(err: ApiError & { tab?: string; field?: string }): 
       return t("error.tab_forbidden", { tab: tx(`tab.${err.tab}`, err.tab ?? "") });
     case "invalid_input":
       if (err.field === "repoId") return t("error.invalid_input.repoId");
+      if (err.field === "siteUrl" || err.field === "apiKey" || err.field === "stream") return t(`error.zulip.${err.field}` as const);
       return t("error.invalid_input");
     default:
       return tx(`error.${err.error}`, t("error.unknown"));

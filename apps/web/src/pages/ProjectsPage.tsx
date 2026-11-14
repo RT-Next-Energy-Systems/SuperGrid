@@ -2,6 +2,7 @@
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Avatar } from "../components/app/Avatar";
+import { PageBar, PageTitle } from "../components/app/PageBar";
 import { button, input, select, textarea } from "../components/app/styles";
 import { Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
 import { t, tx } from "../i18n";
@@ -138,17 +139,10 @@ export function ProjectsPage({ me }: { me: Me }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-medium">{t("project.list")}</h1>
-        {canCreate && (
-          <button type="button" className={button.primary} onClick={() => setCreating(true)}>
-            {t("project.new")}
-          </button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={t("project.status")} className={select} value={status} onChange={(e) => setFilter("status", e.target.value)}>
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-6">
+      <PageBar>
+        <PageTitle>{t("project.list")}</PageTitle>
+        <select aria-label={t("project.status")} className={`${select} !h-8`} value={status} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">{t("project.filter.allStatuses")}</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -156,7 +150,7 @@ export function ProjectsPage({ me }: { me: Me }) {
             </option>
           ))}
         </select>
-        <select aria-label={t("tab.general")} className={select} value={group} onChange={(e) => setFilter("group", e.target.value)}>
+        <select aria-label={t("tab.general")} className={`${select} !h-8`} value={group} onChange={(e) => setFilter("group", e.target.value)}>
           <option value="">{t("project.filter.allGroups")}</option>
           {GROUPS.map((g) => (
             <option key={g} value={g}>
@@ -168,7 +162,12 @@ export function ProjectsPage({ me }: { me: Me }) {
           <input type="checkbox" className="size-4 accent-primary" checked={archived} onChange={(e) => setFilter("archived", e.target.checked ? "true" : "")} />
           {t("project.filter.archived")}
         </label>
-      </div>
+        {canCreate && (
+          <button type="button" className={`${button.sm.primary} ml-auto`} onClick={() => setCreating(true)}>
+            {t("project.new")}
+          </button>
+        )}
+      </PageBar>
 
       {state.status === "loading" && (
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">

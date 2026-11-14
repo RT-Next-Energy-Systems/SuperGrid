@@ -26,6 +26,59 @@ const mk = async (title: string, parentId: string | null = null) => (await call(
 const tree = async () => (await call(user, "GET", `/kb/spaces/${spaceId}/pages`)).json.pages as { id: string; title: string; parentId: string | null; position: number }[];
 const order = async (parentId: string | null) => (await tree()).filter((p) => p.parentId === parentId).sort((a, b) => a.position - b.position).map((p) => p.title);
 
+describe("departments (KB-35)", () => {
+  it("only managers manage departments; links are symmetric; members add pages under them", async () => {
+    const boss = await createUser("Boss");
+    await giveRole(boss, "director");
+    const create = (who: string, body: object) => call(who, "POST", "/kb/departments", body);
+    expect((await create(user, { name: "電路組" })).status).toBe(403);
+    const a = (await create(boss, { name: "電路組", ownerId: user })).json.id as string;
+    const b = (await create(boss, { name: "機構組", ownerId: null, relatedIds: [a, a] })).json.id as string;
+    expect((await create(boss, { name: "x", ownerId: "11111111-1111-4111-8111-111111111111" })).status).toBe(400);
+    const list = async () => (await call(user, "GET", "/kb/departments")).json.departments as { id: string; name: string; ownerId: string | null; ownerName: string | null; relatedIds: string[] }[];
+    let rows = await list();
+    expect(rows.map((r) => r.name)).toEqual(["電路組", "機構組"]);
+    expect(rows.find((r) => r.id === a)).toMatchObject({ ownerId: user, ownerName: "Ann", relatedIds: [b] });
+    expect(rows.find((r) => r.id === b)!.relatedIds).toEqual([a]);
+    // 改掉對應部門，兩邊同步。
+    expect((await call(boss, "PATCH", `/kb/departments/${a}`, { name: "電路", ownerId: user, relatedIds: [] })).status).toBe(200);
+    rows = await list();
+    expect(rows.find((r) => r.id === b)!.relatedIds).toEqual([]);
+    expect(rows.find((r) => r.id === a)!.name).toBe("電路");
+    // 成員可以在部門底下建頁面，但不能改名、刪除或搬動部門。
+    const child = await mk("規格", a);
+    expect(child).toBeTruthy();
+    expect((await call(user, "PATCH", `/kb/pages/${a}`, { title: "x" })).status).toBe(403);
+    expect((await call(user, "DELETE", `/kb/pages/${a}`)).status).toBe(403);
+    expect((await call(user, "POST", `/kb/pages/${a}/move`, { parentId: null, beforeId: b })).status).toBe(403);
+    expect((await call(boss, "POST", `/kb/pages/${a}/move`, { parentId: null, beforeId: b })).status).toBe(200);
+    expect((await list()).map((r) => r.name)).toEqual(["電路", "機構組"]);
+    // 部門不能放進別的頁面底下。
+    expect((await call(boss, "POST", `/kb/pages/${a}/move`, { parentId: child, beforeId: null })).status).toBe(400);
+    expect((await call(boss, "DELETE", `/kb/pages/${b}`)).status).toBe(200);
+    expect((await list()).map((r) => r.id)).toEqual([a]);
+  });
+});
+
+describe("folders", () => {
+  it("creates nested folders without limit, holds pages, and cannot be duplicated", async () => {
+    const mkFolder = async (title: string, parentId: string | null = null) =>
+      (await call(user, "POST", `/kb/spaces/${spaceId}/pages`, { title, parentId, kind: "folder" })).json.id as string;
+    let parent: string | null = null;
+    for (let i = 0; i < 6; i++) parent = await mkFolder(`f${i}`, parent);
+    const leaf = await mk("leaf", parent);
+    const pages = (await call(user, "GET", `/kb/spaces/${spaceId}/pages`)).json.pages as { id: string; kind: string; parentId: string | null }[];
+    expect(pages.filter((p) => p.kind === "folder")).toHaveLength(6);
+    expect(pages.find((p) => p.id === leaf)!.parentId).toBe(parent);
+    // 頁面可以搬進資料夾，資料夾不能搬進自己底下。
+    const loose = await mk("loose");
+    expect((await call(user, "POST", `/kb/pages/${loose}/move`, { parentId: parent, beforeId: null })).status).toBe(200);
+    const root = pages.find((p) => p.kind === "folder" && p.parentId === null)!.id;
+    expect((await call(user, "POST", `/kb/pages/${root}/move`, { parentId: parent, beforeId: null })).status).toBe(400);
+    expect((await call(user, "POST", `/kb/pages/${root}/duplicate`)).status).toBe(400);
+  });
+});
+
 describe("page tree (KB-31)", () => {
   it("moves a page before another sibling and renumbers", async () => {
     const [a, b, c] = [await mk("A"), await mk("B"), await mk("C")];

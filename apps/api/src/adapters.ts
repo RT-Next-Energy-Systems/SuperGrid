@@ -4,12 +4,13 @@ import type { Config } from "./config.js";
 import type { Adapter } from "./events/dispatcher.js";
 import { githubAdapter } from "./github/adapter.js";
 import type { GitHubService } from "./github/service.js";
-import { discordAdapter, slackAdapter } from "./notifications/adapters.js";
+import { discordAdapter, slackAdapter, zulipAdapter } from "./notifications/adapters.js";
 
 export function createAdapters(config: Config, github: GitHubService): Adapter[] {
   return [
     discordAdapter,
     slackAdapter,
+    zulipAdapter,
     calendarAdapter({ clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET }),
     githubAdapter(github),
   ];

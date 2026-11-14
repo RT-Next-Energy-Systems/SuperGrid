@@ -21,6 +21,10 @@
 | [0013](./0013-integration-implementation.md) | 整合的實作方式：自建事件分發器、webhook 推播、最小權限的日曆、協作服務與 API 同行程 | 提議中 |
 | [0014](./0014-circle-as-ui-base.md) | 以 Circle 作為介面的視覺與元件基礎 | 已採納 |
 | [0015](./0015-notion-style-databases.md) | 知識庫的資料庫：架構、功能與操作對齊 Notion，以頁面為基礎自行實作 | 提議中 |
+| [0016](./0016-device-modes.md) | 依裝置類型（手機、平板、電腦）換版型，裝置偵測自建，開源專案只參考結構 | 已採納 |
+| [0017](./0017-foldable-devices.md) | 摺疊裝置：用網頁標準直接偵測，不引入現成程式庫 | 已採納 |
+| [0018](./0018-zulip-integration.md) | Zulip 整合：REST API 與機器人，不引入 zulip-js | 已採納 |
+| [0019](./0019-invitations.md) | 邀請連結：自動給角色，不改變登入限制 | 已採納 |
 
 ## 新增 ADR
 

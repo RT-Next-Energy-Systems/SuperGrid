@@ -1,6 +1,7 @@
 // 電路與程式分頁（CKT、COD、GIT、TSK-3）。同類別多個 repo 時才顯示切換器（PRJ-9）。
 import { CircleCheck, CircleDashed, CircleX, ExternalLink, RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { PageBar } from "../../components/app/PageBar";
 import { button, select } from "../../components/app/styles";
 import { Badge, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
@@ -169,6 +170,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
   const view = (views.includes(search.get("view") as View) ? search.get("view") : search.get("item") ? "issues" : views[0]) as View;
   const [sha, setSha] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null);
   const [syncError, setSyncError] = useState<ApiError | null>(null);
 
   function setParam(key: string, value: string | null) {
@@ -194,59 +196,62 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
   const base = `/projects/${project.id}/repos/${repo.id}`;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {repos.length > 1 && (
-          <select aria-label={t("repo.switch")} className={select} value={repo.id} onChange={(e) => setParam("repo", e.target.value)}>
-            {repos.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.displayName}
-              </option>
-            ))}
-          </select>
-        )}
-        <a href={repo.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:underline">
-          {repo.owner}/{repo.name}
-          <ExternalLink size={16} strokeWidth={1.5} aria-hidden />
-        </a>
-        {!repo.linked && <Badge tone="warn">{t("repo.unlinked")}</Badge>}
-        {repo.lastSyncedAt && <span className="text-xs text-muted-foreground">{t("repo.lastSynced", { time: formatRelative(repo.lastSyncedAt) })}</span>}
-        {project.access.canManage && (
-          <button
-            type="button"
-            className={`${button.ghost} ml-auto`}
-            disabled={syncing}
-            onClick={async () => {
-              setSyncing(true);
-              setSyncError(null);
-              const res = await api("POST", `${base}/sync`);
-              setSyncing(false);
-              if (!res.ok) setSyncError(res.error);
-              else onChanged();
-            }}
-          >
-            <RefreshCw size={16} strokeWidth={1.5} aria-hidden className={syncing ? "motion-safe:animate-spin" : ""} />
-            <span className="ml-1">{t("repo.sync")}</span>
-          </button>
-        )}
-      </div>
+    <div className="flex flex-col gap-3">
+      <PageBar bare top={44}>
+        <div role="tablist" className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto">
+          {views.map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setParam("view", v)}
+              className={`inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+                view === v ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+              }`}
+            >
+              {t(`repo.${v === "preview" ? "preview" : v}`)}
+            </button>
+          ))}
+        </div>
+        <div ref={setPreviewSlot} className="flex min-w-0 items-center gap-2" />
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          {repos.length > 1 && (
+            <select aria-label={t("repo.switch")} className={`${select} !h-7`} value={repo.id} onChange={(e) => setParam("repo", e.target.value)}>
+              {repos.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.displayName}
+                </option>
+              ))}
+            </select>
+          )}
+          <a href={repo.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 truncate font-mono text-xs text-muted-foreground hover:underline">
+            {repo.owner}/{repo.name}
+            <ExternalLink size={14} strokeWidth={1.5} aria-hidden />
+          </a>
+          {!repo.linked && <Badge tone="warn">{t("repo.unlinked")}</Badge>}
+          {repo.lastSyncedAt && <span className="hidden whitespace-nowrap text-xs text-muted-foreground lg:inline">{t("repo.lastSynced", { time: formatRelative(repo.lastSyncedAt) })}</span>}
+          {project.access.canManage && (
+            <button
+              type="button"
+              className={button.sm.ghost}
+              disabled={syncing}
+              onClick={async () => {
+                setSyncing(true);
+                setSyncError(null);
+                const res = await api("POST", `${base}/sync`);
+                setSyncing(false);
+                if (!res.ok) setSyncError(res.error);
+                else onChanged();
+              }}
+            >
+              <RefreshCw size={14} strokeWidth={1.5} aria-hidden className={syncing ? "motion-safe:animate-spin" : ""} />
+              {t("repo.sync")}
+            </button>
+          )}
+        </div>
+      </PageBar>
       <ErrorText error={syncError} />
-      <div role="tablist" className="flex gap-1 no-scrollbar overflow-x-auto">
-        {views.map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={view === v}
-            onClick={() => setParam("view", v)}
-            className={`inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
-              view === v ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-            }`}
-          >
-            {t(`repo.${v === "preview" ? "preview" : v}`)}
-          </button>
-        ))}
-      </div>
       {view === "issues" && <WorkItemsPanel project={project} tab={category} repos={repos} />}
       {view === "preview" && (
         <div className="flex flex-col gap-4">
@@ -258,7 +263,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
               </button>
             </div>
           )}
-          <KicadPreview projectId={project.id} repoId={repo.id} sha={sha} />
+          <KicadPreview projectId={project.id} repoId={repo.id} sha={sha} toolbarSlot={previewSlot} />
           <GitGraph projectId={project.id} repoId={repo.id} selectedSha={sha} onSelect={(row) => setSha(row.sha)} height={360} />
         </div>
       )}

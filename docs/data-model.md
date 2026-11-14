@@ -115,6 +115,24 @@ Google 帳號識別碼（`sub`）存在 `accounts`，不在本表重複儲存。
 - 系統至少保留一位啟用中的管理員：不能移除最後一位管理員的角色，也不能停用他；成員不能停用自己。
 - 第一位管理員：環境變數 `INITIAL_ADMIN_EMAILS` 中的成員，在系統沒有任何管理員時自動成為管理員（首次登入時，以及 API 啟動時）。
 
+### invitations、invitation_uses
+
+對應 AUTH-7、ADR 0019。
+
+| 表 | 欄位 | 型別 | 說明 |
+|---|---|---|---|
+| `invitations` | `label` | text | 備註，可空字串 |
+| | `role_id` | FK → roles，可空 | 加入時取得的角色；角色被刪除時設為空 |
+| | `token_hash` | text，唯一 | token 的 SHA-256，用來比對 |
+| | `token_encrypted` | bytea | token 原文，AES-256-GCM 加密，讓管理員能再次複製連結 |
+| | `expires_at` | timestamptz，可空 | 空表示不過期 |
+| | `max_uses` | integer，可空 | 空表示不限；大於 0 |
+| | `uses` | integer | 已使用人數 |
+| | `revoked_at` | timestamptz，可空 | 停用時間 |
+| | `created_by` | FK → users，可空 | 建立者；加入時會再檢查建立者仍啟用且仍有權限授予該角色 |
+| `invitation_uses` | `invitation_id`、`user_id` | FK | 主鍵；同一個人對同一個連結只算一次 |
+| | `used_at` | timestamptz | 加入時間 |
+
 ## 2. 專案
 
 ### projects
@@ -321,7 +339,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `space_id` | FK → kb_spaces | |
 | `parent_id` | FK → kb_pages，可空 | 頁面樹 |
 | `title` | text | |
-| `kind` | text | `page`、`database`、`row`（KB-14）。`row` 的 `parent_id` 是所屬資料庫，不出現在頁面樹 |
+| `kind` | text | `page`、`folder`（只用來分類，無內容）、`department`（團隊知識的第一層，KB-35）、`database`、`row`（KB-14）。`row` 的 `parent_id` 是所屬資料庫，不出現在頁面樹。`department` 只能在團隊空間的最上層 |
 | `icon` | text，可空 | |
 | `cells` | jsonb | 資料庫列的屬性值，鍵為 `kb_db_properties.id`（標題在 `title`）；計算型屬性不儲存（自動編號例外，存編號）。`kind = 'database'` 的頁面用它存設定，目前只有 `subItems`（父項目與子項目屬性 id，KB-24） |
 | `last_edited_by` | FK → users，可空 | |
@@ -368,6 +386,16 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `type` | text | `table`、`board`、`list`、`gallery`、`calendar`、`timeline`、`form` |
 | `config` | jsonb | `filter`（巢狀且／或）、`sorts`、`group`、`hidden`、`order`、`widths`、`wrap`、`frozen`、`calcs`、`dateProperty`、`cardSize`、`cardPreview`、`showRowNumbers`、`subItems`、`calendarMode`、`timelineZoom`、`dependencyProperty`、`formFields`、`formRequired`、`formDescription`；伺服器端只保留已知欄位 |
 | `position` | integer | 分頁順序 |
+
+### kb_departments、kb_department_links
+
+對應 KB-35。部門本身是 `kb_pages` 中 `kind = 'department'` 的一列（標題即部門名稱），這兩張表存它的額外資訊。
+
+| 表 | 欄位 | 型別 | 說明 |
+|---|---|---|---|
+| `kb_departments` | `page_id` | FK → kb_pages，刪除時連帶刪除 | 主鍵 |
+| | `owner_id` | FK → users，可空 | 負責人；使用者刪除時設為空 |
+| `kb_department_links` | `department_id`、`related_id` | FK → kb_pages | 主鍵；「對應部門」，無方向，寫入時兩個方向各存一列；兩者不可相同 |
 
 ### kb_favorites
 
@@ -443,7 +471,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `event_id` | FK → events | |
-| `adapter` | text | 值：`discord`、`slack`、`google_calendar`、`github` |
+| `adapter` | text | 值：`discord`、`slack`、`zulip`、`google_calendar`、`github` |
 | `target_key` | text | 例如頻道或日曆的識別碼 |
 | `status` | text | 值：`pending`、`delivered`、`failed` |
 | `attempts` | integer | |
@@ -458,7 +486,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|
-| `provider` | text | 值：`discord`、`slack`、`google` |
+| `provider` | text | 值：`discord`、`slack`、`zulip`、`google`。Zulip 的加密憑證含網址、機器人 Email、API key、頻道、主題（一個連線一個頻道加主題） |
 | `name` | text | |
 | `credentials_encrypted` | bytea | 加密後的 token |
 | `status` | text | 值：`connected`、`error` |

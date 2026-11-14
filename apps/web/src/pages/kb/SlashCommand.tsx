@@ -68,9 +68,9 @@ export const SLASH_ITEMS: SlashItem[] = [
     },
   },
   { id: "todo", group: "basic", title: "待辦事項清單", description: "用待辦事項清單追蹤工作。", keywords: ["todo", "to-do", "task", "list", "checkbox", "check", "[]", "待辦", "核取"], icon: ListTodo, run: (e) => void e.chain().focus().toggleTaskList().run() },
-  { id: "h1", group: "basic", title: "標題 1", description: "大型章節標題。", keywords: ["h1", "heading1", "heading 1", "#", "title", "big", "large", "標題"], icon: Heading1, run: (e) => void e.chain().focus().setHeading({ level: 1 }).run() },
-  { id: "h2", group: "basic", title: "標題 2", description: "中型章節標題。", keywords: ["h2", "heading2", "heading 2", "##", "subtitle", "medium", "標題"], icon: Heading2, run: (e) => void e.chain().focus().setHeading({ level: 2 }).run() },
-  { id: "h3", group: "basic", title: "標題 3", description: "小型章節標題。", keywords: ["h3", "heading3", "heading 3", "###", "subtitle", "small", "標題"], icon: Heading3, run: (e) => void e.chain().focus().setHeading({ level: 3 }).run() },
+  { id: "h1", group: "basic", title: "標題 1", description: "大型章節標題。", keywords: ["1", "h1", "heading1", "heading 1", "#", "title", "big", "large", "標題"], icon: Heading1, run: (e) => void e.chain().focus().setHeading({ level: 1 }).run() },
+  { id: "h2", group: "basic", title: "標題 2", description: "中型章節標題。", keywords: ["2", "h2", "heading2", "heading 2", "##", "subtitle", "medium", "標題"], icon: Heading2, run: (e) => void e.chain().focus().setHeading({ level: 2 }).run() },
+  { id: "h3", group: "basic", title: "標題 3", description: "小型章節標題。", keywords: ["3", "h3", "heading3", "heading 3", "###", "subtitle", "small", "標題"], icon: Heading3, run: (e) => void e.chain().focus().setHeading({ level: 3 }).run() },
   { id: "table", group: "basic", title: "表格", description: "新增簡單的表格。", keywords: ["table", "rows", "columns", "grid", "表格", "欄", "列"], icon: Table, run: (e) => void e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { id: "bullet", group: "basic", title: "項目符號清單", description: "建立簡單的項目符號清單。", keywords: ["bullet", "bulleted", "list", "ul", "unordered", "point", "-", "項目", "清單"], icon: List, run: (e) => void e.chain().focus().toggleBulletList().run() },
   { id: "number", group: "basic", title: "編號清單", description: "建立附編號的清單。", keywords: ["number", "numbered", "ordered", "ol", "list", "1.", "編號", "清單"], icon: ListOrdered, run: (e) => void e.chain().focus().toggleOrderedList().run() },
@@ -101,7 +101,8 @@ export const SLASH_ITEMS: SlashItem[] = [
 const GROUP_LABEL: Record<string, string> = { basic: "基本區塊", media: "媒體", database: "資料庫", inline: "行內", advanced: "進階區塊" };
 
 export function filterSlashItems(query: string, ctx: SlashContext): SlashItem[] {
-  const q = query.trim().toLowerCase();
+  // 全形轉半形（輸入法可能打出「１」）；再按一次 / 變成 //1 時，開頭多餘的 / 一律忽略（Notion 的 /1、//1 都是標題 1）。
+  const q = query.normalize("NFKC").trim().toLowerCase().replace(/^\/+/, "");
   const enabled = SLASH_ITEMS.filter((i) => !i.enabled || i.enabled(ctx));
   if (!q) return enabled;
   const score = (i: SlashItem) => {

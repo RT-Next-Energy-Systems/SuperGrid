@@ -6,6 +6,7 @@ import type { Cipher } from "./crypto.js";
 import type { Db } from "./db/client.js";
 import { githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/routes.js";
 import type { GitHubService } from "./github/service.js";
+import { invitationRoutes } from "./invitations/routes.js";
 import { integrationRoutes, projectIntegrationRoutes } from "./integrations/routes.js";
 import { databaseRoutes } from "./kb/database/routes.js";
 import { kbRoutes } from "./kb/routes.js";
@@ -26,6 +27,8 @@ export interface AppDeps {
   cipher?: Cipher;
   github?: GitHubService;
   kb?: KbService;
+  /** 外部服務（Zulip 驗證與測試訊息）用的 fetch；測試時以假的取代。 */
+  fetch?: typeof fetch;
 }
 
 export function createApp(deps: AppDeps) {
@@ -49,12 +52,13 @@ export function createApp(deps: AppDeps) {
   });
 
   protectedRoutes.route("/", permissionRoutes(db));
+  protectedRoutes.route("/", invitationRoutes({ db, config, cipher }));
   protectedRoutes.route("/", projectRoutes(db));
   protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db));
   protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
-  protectedRoutes.route("/", integrationRoutes({ db, config, cipher }));
+  protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
   protectedRoutes.route("/", githubAccountRoutes(db, config));
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
   protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR));

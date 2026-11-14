@@ -40,6 +40,9 @@ if (config.WEB_DIST && existsSync(config.WEB_DIST)) {
   const site = new Hono();
   site.route("/", api);
   site.use("/assets/*", serveStatic({ root, onFound: (_p, c) => c.header("cache-control", "public, max-age=31536000, immutable") }));
+  // service worker 與 manifest 不能被瀏覽器長期快取，否則更新不會生效。
+  site.use("/sw.js", serveStatic({ root, onFound: (_p, c) => c.header("cache-control", "no-cache") }));
+  site.use("/manifest.webmanifest", serveStatic({ root, onFound: (_p, c) => c.header("cache-control", "no-cache") }));
   site.use("*", serveStatic({ root }));
   // 前端路由：其餘路徑都回 index.html。
   site.get("*", serveStatic({ root, path: "index.html", onFound: (_p, c) => c.header("cache-control", "no-cache") }));

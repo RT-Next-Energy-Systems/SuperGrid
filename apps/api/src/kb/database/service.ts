@@ -101,7 +101,7 @@ export async function createDatabase(
     const [parent] = await db
       .select()
       .from(kbPages)
-      .where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), eq(kbPages.kind, "page"), isNull(kbPages.deletedAt)));
+      .where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "folder", "department"]), isNull(kbPages.deletedAt)));
     if (!parent) return fail("invalid_input", { field: "parentId" });
   }
   const [{ next }] = (await db

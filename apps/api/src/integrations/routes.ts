@@ -20,6 +20,7 @@ import { workItems } from "../db/schema.js";
 import { emit, NOTIFIABLE_EVENTS } from "../events/emit.js";
 import { parseBody } from "../http.js";
 import { formatPayload, validWebhookUrl } from "../notifications/adapters.js";
+import { formatZulip, normalizeSite, sendZulip, verifyZulip, type ZulipCredentials } from "../notifications/zulip.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 
 const webhookInput = z.object({
@@ -28,13 +29,25 @@ const webhookInput = z.object({
   webhookUrl: z.url(),
 });
 
+const zulipInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  siteUrl: z.string().trim().min(1).max(300),
+  botEmail: z.email().max(200),
+  apiKey: z.string().trim().min(8).max(200),
+  stream: z.string().trim().min(1).max(60),
+  topic: z.string().trim().min(1).max(60).default("SuperGrid"),
+});
+
 export interface IntegrationDeps {
   db: Db;
   config: Config | undefined;
   cipher: Cipher | undefined;
+  fetch?: typeof fetch;
 }
 
-export function integrationRoutes({ db, config, cipher }: IntegrationDeps) {
+const zulipTarget = (c: ZulipCredentials) => ({ siteUrl: c.siteUrl, stream: c.stream, topic: c.topic });
+
+export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }: IntegrationDeps) {
   const app = new Hono<AuthEnv>();
   const manage = requirePermission("system.integrations.manage");
 
@@ -51,6 +64,8 @@ export function integrationRoutes({ db, config, cipher }: IntegrationDeps) {
         status: conn.status,
         lastError: conn.lastError,
         createdAt: conn.createdAt,
+        // Zulip 顯示「頻道 › 主題」；金鑰不會回傳。
+        target: conn.provider === "zulip" && cipher ? zulipTarget(cipher.decrypt<ZulipCredentials>(conn.credentialsEncrypted)) : null,
         channels: channels.filter((ch) => ch.connectionId === conn.id).map((ch) => ({ id: ch.id, name: ch.name })),
         calendar: targets.find((t) => t.connectionId === conn.id) ? { kind: "shared" } : null,
       })),
@@ -78,18 +93,40 @@ export function integrationRoutes({ db, config, cipher }: IntegrationDeps) {
     return c.json({ id }, 201);
   });
 
+  // ADR 0018：Zulip 以機器人的 API key 連線，建立前先驗證網址、帳密與頻道。
+  app.post("/integrations/zulip", manage, async (c) => {
+    const input = await parseBody(c, zulipInput);
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    const siteUrl = normalizeSite(input.siteUrl);
+    if (!siteUrl) return c.json({ error: "invalid_input", field: "siteUrl" }, 400);
+    if (!cipher) return c.json({ error: "github_unavailable" }, 503);
+    const creds: ZulipCredentials = { siteUrl, botEmail: input.botEmail, apiKey: input.apiKey, stream: input.stream, topic: input.topic };
+    const check = await verifyZulip(fetchFn, creds);
+    if (!check.ok) return c.json({ error: "invalid_input", field: check.field }, 400);
+    const id = await db.transaction(async (tx) => {
+      const [conn] = await tx
+        .insert(integrationConnections)
+        .values({ provider: "zulip", name: input.name, credentialsEncrypted: cipher.encrypt(creds), connectedBy: c.get("user").id })
+        .returning({ id: integrationConnections.id });
+      await tx.insert(notificationChannels).values({ connectionId: conn!.id, externalId: conn!.id, name: input.name });
+      return conn!.id;
+    });
+    return c.json({ id }, 201);
+  });
+
   app.post("/integrations/:id/test", manage, async (c) => {
     const [conn] = await db.select().from(integrationConnections).where(eq(integrationConnections.id, c.req.param("id")));
     if (!conn || conn.provider === "google" || !cipher) return c.json({ error: "not_found" }, 404);
-    const { webhookUrl } = cipher.decrypt<{ webhookUrl: string }>(conn.credentialsEncrypted);
-    const res = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(
-        formatPayload(conn.provider, { title: "SuperGrid", text: "連線測試：通知可以送到這個頻道。", url: config?.BETTER_AUTH_URL ?? "" }),
-      ),
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => null);
+    const testMessage = { title: "SuperGrid", text: "連線測試：通知可以送到這個頻道。", url: config?.BETTER_AUTH_URL ?? "" };
+    const res =
+      conn.provider === "zulip"
+        ? await sendZulip(fetchFn, cipher.decrypt<ZulipCredentials>(conn.credentialsEncrypted), formatZulip(testMessage)).catch(() => null)
+        : await fetchFn(cipher.decrypt<{ webhookUrl: string }>(conn.credentialsEncrypted).webhookUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(formatPayload(conn.provider, testMessage)),
+            signal: AbortSignal.timeout(10_000),
+          }).catch(() => null);
     const ok = Boolean(res?.ok);
     await db
       .update(integrationConnections)

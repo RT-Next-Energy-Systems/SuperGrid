@@ -112,7 +112,6 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
       </SectionCard>
 
       <SectionCard title={t("settings.tabs")}>
-        <p className="text-xs text-muted-foreground">{t("settings.tabsHint")}</p>
         <div className="flex flex-col">
           {TABS.map((tab) => (
             <SettingRow key={tab} label={t(`tab.${tab}`)}>
@@ -247,7 +246,6 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
             </span>
             <input
               aria-label={t("settings.repoDisplayName")}
-              placeholder={t("settings.repoDisplayNameHint")}
               className={`${input} max-w-48`}
               value={names[r.id] ?? r.customDisplayName ?? ""}
               onChange={(e) => setNames((n) => ({ ...n, [r.id]: e.target.value }))}
@@ -332,7 +330,6 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
 
   return (
     <SectionCard id="notifications" title={t("settings.notifications")}>
-      <p className="text-xs text-muted-foreground">{t("settings.notificationsHint")}</p>
       {list.length === 0 ? null : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[480px] text-sm">
@@ -342,7 +339,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
                 {list.map((c) => (
                   <th key={c.id} className="px-2 py-2 text-center font-normal">
                     {c.name}
-                    <span className="block text-xs text-muted-foreground">{c.provider === "discord" ? "Discord" : "Slack"}</span>
+                    <span className="block text-xs text-muted-foreground">{c.provider === "discord" ? "Discord" : c.provider === "zulip" ? "Zulip" : "Slack"}</span>
                   </th>
                 ))}
               </tr>

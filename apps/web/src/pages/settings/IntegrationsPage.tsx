@@ -1,4 +1,4 @@
-// 系統設定：通知連線（Discord、Slack）、Google 整合、知識庫設定（SYS-1、NTF-3、CAL-2、KB-3）。
+// 設定：通知連線（Discord、Slack、Zulip）、Google 整合、知識庫設定（SYS-1、NTF-3、CAL-2、KB-3）。
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, select } from "../../components/app/styles";
@@ -12,8 +12,9 @@ import { SettingsNav } from "./SettingsNav";
 
 interface Connection {
   id: string;
-  provider: "discord" | "slack" | "google";
+  provider: "discord" | "slack" | "zulip" | "google";
   name: string;
+  target: { siteUrl: string; stream: string; topic: string } | null;
   status: "connected" | "error";
   lastError: string | null;
   calendar: { kind: string } | null;
@@ -31,10 +32,13 @@ export function IntegrationsPage({ me }: { me: Me }) {
   const [testing, setTesting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Connection | null>(null);
   const [maxEditors, setMaxEditors] = useState<string>("");
+  const [zform, setZform] = useState({ name: "", siteUrl: "", botEmail: "", apiKey: "", stream: "", topic: "SuperGrid" });
+  const [zerror, setZerror] = useState<(ApiError & { field?: string }) | null>(null);
+  const [zbusy, setZbusy] = useState(false);
 
   if (!allowed) {
     return (
-      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6">
+      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
         <SettingsNav me={me} />
         <p className="text-sm text-muted-foreground">{t("error.forbidden", { permission: permissionLabel("system.integrations.manage") })}</p>
       </main>
@@ -42,56 +46,59 @@ export function IntegrationsPage({ me }: { me: Me }) {
   }
 
   const google = state.status === "ready" ? state.data.connections.find((c) => c.provider === "google") : undefined;
-  const hooks = state.status === "ready" ? state.data.connections.filter((c) => c.provider !== "google") : [];
+  const hooks = state.status === "ready" ? state.data.connections.filter((c) => c.provider === "discord" || c.provider === "slack") : [];
+  const zulips = state.status === "ready" ? state.data.connections.filter((c) => c.provider === "zulip") : [];
+  const providerLabel = { discord: "Discord", slack: "Slack", zulip: "Zulip", google: "Google" } as const;
+  const renderRows = (items: Connection[]) =>
+    items.length > 0 && (
+        <ul className="flex flex-col">
+          {items.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
+              <span className="w-16 text-xs font-medium">{c.provider === "discord" ? "Discord" : "Slack"}</span>
+              <span className="text-sm">{c.name}</span>
+              <StatusDot tone={c.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${c.status}`)}</StatusDot>
+              {c.lastError && <span className="text-xs text-danger">{c.lastError}</span>}
+              {tested === c.id && (
+                <span role="status" className="text-xs text-ok">
+                  {t("integrations.testOk")}
+                </span>
+              )}
+              {testFailed?.id === c.id && <ErrorText error={testFailed.error} />}
+              <span className="flex-1" />
+              <button
+                type="button"
+                className={button.sm.ghost}
+                disabled={testing === c.id}
+                onClick={async () => {
+                  setTested(null);
+                  setTestFailed(null);
+                  setTesting(c.id);
+                  const res = await api("POST", `/integrations/${c.id}/test`);
+                  setTesting(null);
+                  if (res.ok) setTested(c.id);
+                  else setTestFailed({ id: c.id, error: res.error });
+                  await reload();
+                }}
+              >
+                {t("integrations.test")}
+              </button>
+              <button type="button" className={button.sm.danger} onClick={() => setRemoving(c)}>
+                {t("integrations.remove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+    );
 
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
       <SettingsNav me={me} />
       {state.status === "loading" && <Skeleton rows={6} />}
       {state.status === "error" && <LoadError error={state.error} />}
       {state.status === "ready" && (
         <>
           <SectionCard title={t("integrations.webhooks")}>
-            <p className="text-xs text-muted-foreground">{t("integrations.webhooksHint")}</p>
-            {hooks.length > 0 && (
-              <ul className="flex flex-col">
-                {hooks.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-2 border-b border-border py-2 last:border-b-0">
-                    <span className="w-16 text-xs font-medium">{c.provider === "discord" ? "Discord" : "Slack"}</span>
-                    <span className="text-sm">{c.name}</span>
-                    <StatusDot tone={c.status === "connected" ? "ok" : "danger"}>{t(`integrations.status.${c.status}`)}</StatusDot>
-                    {c.lastError && <span className="text-xs text-danger">{c.lastError}</span>}
-                    {tested === c.id && (
-                      <span role="status" className="text-xs text-ok">
-                        {t("integrations.testOk")}
-                      </span>
-                    )}
-                    {testFailed?.id === c.id && <ErrorText error={testFailed.error} />}
-                    <span className="flex-1" />
-                    <button
-                      type="button"
-                      className={button.sm.ghost}
-                      disabled={testing === c.id}
-                      onClick={async () => {
-                        setTested(null);
-                        setTestFailed(null);
-                        setTesting(c.id);
-                        const res = await api("POST", `/integrations/${c.id}/test`);
-                        setTesting(null);
-                        if (res.ok) setTested(c.id);
-                        else setTestFailed({ id: c.id, error: res.error });
-                        await reload();
-                      }}
-                    >
-                      {t("integrations.test")}
-                    </button>
-                    <button type="button" className={button.sm.danger} onClick={() => setRemoving(c)}>
-                      {t("integrations.remove")}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {renderRows(hooks)}
             <form
               className="flex flex-wrap items-end gap-2"
               onSubmit={async (e) => {
@@ -124,8 +131,49 @@ export function IntegrationsPage({ me }: { me: Me }) {
             <ErrorText error={error} />
           </SectionCard>
 
+          <SectionCard title="Zulip">
+            {renderRows(zulips)}
+            <form
+              className="grid gap-2 sm:grid-cols-2"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setZerror(null);
+                setZbusy(true);
+                const res = await api("POST", "/integrations/zulip", zform);
+                setZbusy(false);
+                if (!res.ok) return setZerror(res.error);
+                setZform({ ...zform, name: "", apiKey: "" });
+                await reload();
+              }}
+            >
+              <Field label={t("integrations.zulip.name")} htmlFor="zl-name">
+                <input id="zl-name" className={input} value={zform.name} onChange={(e) => setZform({ ...zform, name: e.target.value })} required maxLength={100} />
+              </Field>
+              <Field label={t("integrations.zulip.siteUrl")} htmlFor="zl-site">
+                <input id="zl-site" type="url" placeholder="https://" className={`${input} font-mono`} value={zform.siteUrl} onChange={(e) => setZform({ ...zform, siteUrl: e.target.value })} required />
+              </Field>
+              <Field label={t("integrations.zulip.botEmail")} htmlFor="zl-email">
+                <input id="zl-email" type="email" autoComplete="off" className={`${input} font-mono`} value={zform.botEmail} onChange={(e) => setZform({ ...zform, botEmail: e.target.value })} required />
+              </Field>
+              <Field label={t("integrations.zulip.apiKey")} htmlFor="zl-key">
+                <input id="zl-key" type="password" autoComplete="off" className={`${input} font-mono`} value={zform.apiKey} onChange={(e) => setZform({ ...zform, apiKey: e.target.value })} required minLength={8} />
+              </Field>
+              <Field label={t("integrations.zulip.stream")} htmlFor="zl-stream">
+                <input id="zl-stream" className={input} value={zform.stream} onChange={(e) => setZform({ ...zform, stream: e.target.value })} required maxLength={60} />
+              </Field>
+              <Field label={t("integrations.zulip.topic")} htmlFor="zl-topic">
+                <input id="zl-topic" className={input} value={zform.topic} onChange={(e) => setZform({ ...zform, topic: e.target.value })} required maxLength={60} />
+              </Field>
+              <div className="sm:col-span-2">
+                <button type="submit" className={button.sm.secondary} disabled={zbusy}>
+                  {t("integrations.add")}
+                </button>
+              </div>
+            </form>
+            <ErrorText error={zerror} />
+          </SectionCard>
+
           <SectionCard title={t("integrations.google")}>
-            <p className="text-xs text-muted-foreground">{t("integrations.googleHint")}</p>
             {search.get("google") === "error" && (
               <p role="alert" className="text-xs text-danger">
                 {t("integrations.googleError")}

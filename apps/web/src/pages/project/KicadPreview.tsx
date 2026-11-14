@@ -2,6 +2,7 @@
 // KiCanvas 沒有 npm 套件；script 位址可用 VITE_KICANVAS_SRC 改為自行託管的檔案。
 import { AlertTriangle, CircleCheck, CircleX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ErrorText, Skeleton } from "../../components/app/ui";
 import { Segmented } from "../../components/app/Segmented";
 import { t } from "../../i18n";
@@ -111,7 +112,8 @@ function Checks({ results }: { results: CheckResult[] | null }) {
   );
 }
 
-export function KicadPreview({ projectId, repoId, sha }: { projectId: string; repoId: string; sha: string | null }) {
+/** `toolbarSlot`：有的話，原理圖／PCB 切換、版本與檢查結果放進頁面頂列的這個位置（與檢視分頁同一列），否則顯示在預覽上方。 */
+export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { projectId: string; repoId: string; sha: string | null; toolbarSlot?: HTMLElement | null }) {
   const [view, setView] = useState<"schematic" | "board">("schematic");
   const [data, setData] = useState<{ sha: string; sources: Source[]; truncated: boolean } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -134,23 +136,25 @@ export function KicadPreview({ projectId, repoId, sha }: { projectId: string; re
   const hasBoard = data?.sources.some((s) => s.type === "board");
   const nonLatin = data?.sources.some((s) => s.type !== "project" && NON_LATIN.test(s.content));
 
+  const controls = (
+    <>
+      <Segmented
+        label={t("repo.preview")}
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "schematic", label: t("kicad.schematic") },
+          { value: "board", label: t("kicad.board") },
+        ]}
+      />
+      {data && <span className="font-mono text-xs text-muted-foreground">{data.sha.slice(0, 7)}</span>}
+      <Checks results={checks} />
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented
-          label={t("repo.preview")}
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "schematic", label: t("kicad.schematic") },
-            { value: "board", label: t("kicad.board") },
-          ]}
-        />
-        {data && <span className="font-mono text-xs text-muted-foreground">{data.sha.slice(0, 7)}</span>}
-        <span className="ml-auto">
-          <Checks results={checks} />
-        </span>
-      </div>
+      {toolbarSlot ? createPortal(controls, toolbarSlot) : <div className="flex flex-wrap items-center gap-2">{controls}</div>}
       {error && <ErrorText error={error} />}
       {!data && !error && <Skeleton rows={1} height="h-[min(70dvh,640px)]" />}
       {data && (view === "schematic" ? hasSchematic : hasBoard) && <Viewer sources={data.sources} view={view} />}

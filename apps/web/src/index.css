@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Anton（OFL-1.1）：只用於品牌字樣「SuperGrid」。 */
+@font-face {
+  font-family: "Anton";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/anton/files/anton-latin-400-normal.woff2") format("woff2");
+}
+
 /* Geist（OFL-1.1）：只載入 Latin 子集，自行託管（design.md 第 4 節）。 */
 @font-face {
   font-family: "Geist Variable";
@@ -171,6 +180,7 @@
 
   --font-sans: "Geist Variable", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-brand: "Anton", "Geist Variable", system-ui, sans-serif;
 }
 
 @layer base {
@@ -382,3 +392,24 @@ button:not(:disabled),
 .prose-kb [data-callout] .callout-icon { flex: none; font-size: 18px; line-height: 26px; user-select: none; }
 .prose-kb [data-callout] .callout-body { flex: 1; min-width: 0; }
 .prose-kb [data-callout] .callout-body > * + * { margin-top: 8px; }
+
+/* 裝置密度（design.md 6.2）：手機與平板用觸控，頂列內的控制項至少 36px 高（頂列維持 44px，黏頂的第二條工具列才疊得準）；手機輸入框 16px，避免 iOS 聚焦時自動放大。 */
+html:not([data-device="desktop"]) [data-pagebar] {
+  padding-block: 4px;
+}
+html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"]):not([type="radio"]) {
+  min-height: 36px;
+}
+html[data-device="phone"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  font-size: 16px;
+}
+
+/* 視窗控制列覆蓋（WCO，design.md 6.3）：標題列整條可拖曳視窗，裡面的按鈕與輸入框要排除。 */
+.wco-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.wco-nodrag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}

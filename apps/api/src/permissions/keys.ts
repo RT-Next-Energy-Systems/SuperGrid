@@ -18,11 +18,13 @@ export const PERMISSIONS = {
   "system.roles.manage": { defaultFor: [], requirement: "AUTH-2" },
   "system.members.manage": { defaultFor: [], requirement: "AUTH-6" },
   "system.integrations.manage": { defaultFor: [], requirement: "SYS-1" },
+  "system.invitations.manage": { defaultFor: [], requirement: "AUTH-7" },
   "project.create": { defaultFor: MANAGERS, requirement: "PRJ-3" },
   "project.manage": { defaultFor: MANAGERS, requirement: "PRJ-3" },
   "project.members.manage": { defaultFor: MANAGERS, requirement: "PRJ-3" },
   "project.view_private": { defaultFor: MANAGERS, requirement: "AUTH-5" },
   "tab.edit_any": { defaultFor: MANAGERS, requirement: "AUTH-3" },
+  "kb.departments.manage": { defaultFor: MANAGERS, requirement: "KB-35" },
 } as const satisfies Record<string, { defaultFor: readonly SystemRoleKey[]; requirement: string }>;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

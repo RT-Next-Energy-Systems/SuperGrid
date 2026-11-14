@@ -79,9 +79,9 @@ export async function listPages(db: Db, spaceId: string) {
     .orderBy(asc(kbPages.position), asc(kbPages.createdAt));
 }
 
-export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null }) {
+export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null; kind?: "page" | "folder" }) {
   if (input.parentId) {
-    const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), eq(kbPages.kind, "page"), isNull(kbPages.deletedAt)));
+    const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "folder", "department"]), isNull(kbPages.deletedAt)));
     if (!parent) return null;
   }
   const [{ next }] = (await db
@@ -92,7 +92,7 @@ export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input:
   ];
   const [page] = await db
     .insert(kbPages)
-    .values({ spaceId: space.id, parentId: input.parentId, title: input.title, position: Number(next), createdBy: actor.id })
+    .values({ spaceId: space.id, parentId: input.parentId, title: input.title, kind: input.kind ?? "page", position: Number(next), createdBy: actor.id })
     .returning();
   await emit(db, {
     type: "kb.page_created",
@@ -109,6 +109,8 @@ export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input:
 export async function updatePage(db: Db, page: PageRow, input: { title?: string; parentId?: string | null; position?: number; icon?: string | null }) {
   // 資料庫的列固定掛在資料庫底下，不能移動或排序到頁面樹。
   if (page.kind === "row" && (input.parentId !== undefined || input.position !== undefined)) return false;
+  // 部門只能在團隊空間最上層。
+  if (page.kind === "department" && input.parentId) return false;
   if (input.parentId !== undefined && input.parentId !== null) {
     if (input.parentId === page.id) return false;
     let cursor: string | null = input.parentId;
@@ -117,7 +119,7 @@ export async function updatePage(db: Db, page: PageRow, input: { title?: string;
         .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId, kind: kbPages.kind })
         .from(kbPages)
         .where(eq(kbPages.id, cursor));
-      if (!p || p.spaceId !== page.spaceId || p.kind !== "page") return false;
+      if (!p || p.spaceId !== page.spaceId || !["page", "folder", "department"].includes(p.kind)) return false;
       if (p.id === page.id) return false;
       cursor = p.parentId;
     }

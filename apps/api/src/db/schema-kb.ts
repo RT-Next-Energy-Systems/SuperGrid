@@ -33,8 +33,8 @@ export const kbPages = pgTable(
       .references(() => kbSpaces.id, { onDelete: "cascade" }),
     parentId: uuid("parent_id"),
     title: text("title").notNull().default(""),
-    // page：一般頁面；database：資料庫（KB-14）；row：資料庫的一列，parent_id 指向資料庫頁面。
-    kind: text("kind", { enum: ["page", "database", "row"] }).notNull().default("page"),
+    // page：一般頁面；folder：只用來分類的資料夾；department：團隊知識的第一層部門（KB-35）；database：資料庫（KB-14）；row：資料庫的一列，parent_id 指向資料庫頁面。
+    kind: text("kind", { enum: ["page", "folder", "department", "database", "row"] }).notNull().default("page"),
     icon: text("icon"),
     // 資料庫列的屬性值，鍵為 kb_db_properties.id（標題存在 title 欄位）。
     cells: jsonb("cells").$type<Record<string, unknown>>().notNull().default({}),
@@ -52,7 +52,7 @@ export const kbPages = pgTable(
   (t) => [
     index("kb_pages_space_parent_idx").on(t.spaceId, t.parentId, t.position),
     index("kb_pages_search_idx").using("gin", t.searchVector),
-    check("kb_pages_kind", sql`${t.kind} in ('page', 'database', 'row')`),
+    check("kb_pages_kind", sql`${t.kind} in ('page', 'folder', 'department', 'database', 'row')`),
   ],
 );
 
@@ -165,4 +165,27 @@ export const kbFavorites = pgTable(
     createdAt: timestamps.createdAt,
   },
   (t) => [primaryKey({ columns: [t.userId, t.pageId] })],
+);
+
+// 部門（KB-35）：團隊知識空間最上層的節點。節點本身是 kind = 'department' 的頁面（標題即部門名稱），
+// 這張表存負責人，kb_department_links 存「對應部門」（多對多，無方向；兩個方向都各存一列）。
+export const kbDepartments = pgTable("kb_departments", {
+  pageId: uuid("page_id")
+    .primaryKey()
+    .references(() => kbPages.id, { onDelete: "cascade" }),
+  ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+  ...timestamps,
+});
+
+export const kbDepartmentLinks = pgTable(
+  "kb_department_links",
+  {
+    departmentId: uuid("department_id")
+      .notNull()
+      .references(() => kbPages.id, { onDelete: "cascade" }),
+    relatedId: uuid("related_id")
+      .notNull()
+      .references(() => kbPages.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.departmentId, t.relatedId] }), check("kb_department_links_distinct", sql`${t.departmentId} <> ${t.relatedId}`)],
 );

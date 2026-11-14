@@ -1,17 +1,17 @@
 // 側邊欄的頁面區（對齊 Notion 的左側頁面欄，KB-31、KB-32）：我的最愛、各空間的頁面樹、垃圾桶。
 // 頁面樹：展開與收合（記住狀態）、游標移上去出現「⋯」與「+」、拖曳排序與放進其他頁面底下、行內改名。
-import { ChevronRight, Copy, Database, FileText, Link2, MoreHorizontal, Plus, SquarePen, Star, StarOff, Trash2, Undo2 } from "lucide-react";
+import { BookOpen, Building2, ChevronRight, Copy, Database, FileText, Folder, FolderOpen, FolderPlus, Link2, MoreHorizontal, Plus, SquarePen, Star, StarOff, Trash2 } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { match, navigate, usePath, useSearch } from "../../lib/router";
 import { showToast } from "../../lib/toast";
 import { notifyTreeChanged, onTreeChanged } from "../../lib/tree-events";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { Link } from "./ui";
 import { MenuItem, MenuSeparator, Popover } from "./Popover";
 
 interface SpaceRef { id: string; kind: "team" | "project"; projectId: string | null; name: string | null }
-interface PageNode { id: string; title: string; kind: "page" | "database"; icon: string | null; parentId: string | null; position: number }
+interface PageNode { id: string; title: string; kind: "page" | "folder" | "department" | "database"; icon: string | null; parentId: string | null; position: number }
 interface Fav { id: string; title: string; kind: string; icon: string | null }
 interface SpaceTree { canEdit: boolean; pages: PageNode[] }
 
@@ -66,9 +66,9 @@ function useKbTree() {
   return { spaces, trees, favorites, loaded, reload: load };
 }
 
-function PageIcon({ page }: { page: { kind: string; icon: string | null } }) {
+export function PageIcon({ page, open }: { page: { kind: string; icon: string | null }; open?: boolean }) {
   if (page.icon) return <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center text-sm leading-none">{page.icon}</span>;
-  const Icon = page.kind === "database" ? Database : FileText;
+  const Icon = page.kind === "database" ? Database : page.kind === "department" ? Building2 : page.kind === "folder" ? (open ? FolderOpen : Folder) : FileText;
   return <Icon size={16} strokeWidth={1.5} aria-hidden className="mx-0.5 shrink-0 text-muted-foreground" />;
 }
 
@@ -83,7 +83,7 @@ function Tree({
   drop: { id: string; pos: DropPos } | null; setDrop: (d: { id: string; pos: DropPos } | null) => void;
   menuFor: (page: PageNode, el: HTMLElement) => void;
   renaming: string | null; setRenaming: (id: string | null) => void;
-  createChild: (parentId: string) => void;
+  createChild: (parentId: string, el: HTMLElement) => void;
 }) {
   const children = tree.pages.filter((p) => p.parentId === parentId).sort((a, b) => a.position - b.position);
   if (children.length === 0) {
@@ -120,13 +120,15 @@ function Tree({
     <ul role={depth === 0 ? "tree" : "group"} className="flex flex-col">
       {children.map((p) => {
         const hasChildren = tree.pages.some((c) => c.parentId === p.id);
+        // 沒有子頁面的頁面不顯示箭頭；資料夾一律可展開（空的會顯示「沒有子頁面」）。
+        const canExpand = p.kind === "folder" || p.kind === "department" || (p.kind === "page" && hasChildren);
         const expanded = open.has(p.id);
         const active = selectedId === p.id;
         const isDrop = drop?.id === p.id ? drop.pos : null;
         return (
-          <li key={p.id} role="treeitem" aria-expanded={p.kind === "page" ? expanded : undefined} aria-selected={active}>
+          <li key={p.id} role="treeitem" aria-expanded={p.kind !== "database" && (p.kind === "folder" || p.kind === "department" || hasChildren) ? expanded : undefined} aria-selected={active}>
             <div
-              draggable={tree.canEdit && renaming !== p.id}
+              draggable={tree.canEdit && renaming !== p.id && p.kind !== "department"}
               onDragStart={(e: DragEvent) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", p.id); setDrag(p.id); }}
               onDragEnd={() => { setDrag(null); setDrop(null); }}
               onDragOver={(e: DragEvent) => {
@@ -134,7 +136,7 @@ function Tree({
                 e.preventDefault();
                 const r = e.currentTarget.getBoundingClientRect();
                 const y = (e.clientY - r.top) / r.height;
-                const pos: DropPos = p.kind === "page" && y > 0.28 && y < 0.72 ? "inside" : y < 0.5 ? "before" : "after";
+                const pos: DropPos = (p.kind === "page" || p.kind === "folder" || p.kind === "department") && y > 0.28 && y < 0.72 ? "inside" : y < 0.5 ? "before" : "after";
                 if (drop?.id !== p.id || drop.pos !== pos) setDrop({ id: p.id, pos });
               }}
               onDrop={(e: DragEvent) => { e.preventDefault(); const pos = isDrop ?? "inside"; setDrop(null); void performDrop(p, pos); setDrag(null); }}
@@ -147,12 +149,14 @@ function Tree({
                 type="button"
                 aria-label={expanded ? t("nav.collapse") : t("nav.expand")}
                 onClick={() => toggle(p.id)}
-                disabled={p.kind !== "page"}
-                className={`${iconBtn} ${p.kind !== "page" ? "invisible" : ""}`}
+                disabled={!canExpand}
+                tabIndex={canExpand ? 0 : -1}
+                aria-hidden={!canExpand}
+                className={`${iconBtn} ${canExpand ? "" : "invisible"}`}
               >
                 <ChevronRight size={14} aria-hidden className={`transition-transform duration-120 ease-out ${expanded ? "rotate-90" : ""}`} />
               </button>
-              <PageIcon page={p} />
+              <PageIcon page={p} open={expanded} />
               {renaming === p.id ? (
                 <input
                   autoFocus
@@ -171,7 +175,7 @@ function Tree({
               ) : (
                 <a
                   href={`/kb/${p.id}`}
-                  onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate(`/kb/${p.id}`); }}
+                  onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); if (p.kind === "folder" || p.kind === "department") toggle(p.id); else navigate(`/kb/${p.id}`); }}
                   className={`min-w-0 flex-1 truncate text-sm ${focus} rounded-sm`}
                   title={p.title || t("kb.untitled")}
                 >
@@ -180,21 +184,22 @@ function Tree({
               )}
               {favIds.has(p.id) && <Star size={12} aria-label={t("side.favorite")} className="shrink-0 fill-current text-muted-foreground" />}
               <span className="flex shrink-0 items-center opacity-0 focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-                <button type="button" aria-label={t("side.more")} title={t("side.more")} aria-haspopup="menu" onClick={(e) => menuFor(p, e.currentTarget)} className={iconBtn}>
-                  <MoreHorizontal size={16} aria-hidden />
-                </button>
-                {tree.canEdit && p.kind === "page" && (
-                  <button type="button" aria-label={t("kb.newSubpageIn", { title: p.title || t("kb.untitled") })} title={t("kb.newSubpage")} onClick={() => createChild(p.id)} className={iconBtn}>
+                {p.kind !== "department" && (
+                  <button type="button" aria-label={t("side.more")} title={t("side.more")} aria-haspopup="menu" onClick={(e) => menuFor(p, e.currentTarget)} className={iconBtn}>
+                    <MoreHorizontal size={16} aria-hidden />
+                  </button>
+                )}
+                {tree.canEdit && (p.kind === "page" || p.kind === "folder" || p.kind === "department") && (
+                  <button type="button" aria-label={t("kb.newSubpageIn", { title: p.title || t("kb.untitled") })} title={t("kb.newSubpage")} aria-haspopup="menu" onClick={(e) => createChild(p.id, e.currentTarget)} className={iconBtn}>
                     <Plus size={16} aria-hidden />
                   </button>
                 )}
               </span>
             </div>
-            {expanded && p.kind === "page" && (
+            {expanded && p.kind !== "database" && (
               <Tree space={space} tree={tree} parentId={p.id} depth={depth + 1} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} onChanged={onChanged}
                 drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={menuFor} renaming={renaming} setRenaming={setRenaming} createChild={createChild} />
             )}
-            {hasChildren && !expanded && null}
           </li>
         );
       })}
@@ -202,76 +207,25 @@ function Tree({
   );
 }
 
-function TrashPopover({ anchor, spaces, trees, onClose, onChanged }: { anchor: HTMLElement | null; spaces: SpaceRef[]; trees: Record<string, SpaceTree>; onClose: () => void; onChanged: () => void }) {
-  const [items, setItems] = useState<{ id: string; title: string; kind: string; icon: string | null; spaceName: string }[] | null>(null);
-  const [confirm, setConfirm] = useState<{ id: string; title: string } | null>(null);
-  const editable = spaces.filter((s) => trees[s.id]?.canEdit);
-
-  const load = useCallback(async () => {
-    const all = await Promise.all(
-      editable.map(async (s) => {
-        const r = await api<{ pages: { id: string; title: string; kind: string; icon: string | null }[] }>("GET", `/kb/spaces/${s.id}/trash`);
-        return r.ok ? r.data.pages.map((p) => ({ ...p, spaceName: s.kind === "team" ? t("kb.team") : (s.name ?? "") })) : [];
-      }),
-    );
-    setItems(all.flat());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spaces, trees]);
-  useEffect(() => { void load(); }, [load]);
-
-  return (
-    <>
-      <Popover anchor={anchor} open onClose={onClose} width={340} label={t("side.trash")}>
-        <p className="px-2 py-1 text-xs text-muted-foreground">{t("side.trash")}</p>
-        {items === null && <p className="px-2 py-2 text-xs text-muted-foreground">…</p>}
-        {items?.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{t("side.trashEmpty")}</p>}
-        <ul className="flex flex-col">
-          {items?.map((p) => (
-            <li key={p.id} className="flex h-9 items-center gap-1 rounded-md px-1 hover:bg-accent">
-              <PageIcon page={p} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{p.title || t("kb.untitled")}</span>
-                <span className="block truncate text-xs text-muted-foreground">{p.spaceName}</span>
-              </span>
-              <button type="button" aria-label={t("side.restore", { title: p.title || t("kb.untitled") })} title={t("side.restore", { title: p.title || t("kb.untitled") })} className={iconBtn} onClick={async () => { await api("POST", `/kb/pages/${p.id}/restore`); await load(); onChanged(); notifyTreeChanged(); }}>
-                <Undo2 size={16} aria-hidden />
-              </button>
-              <button type="button" aria-label={t("side.deleteForever")} title={t("side.deleteForever")} className={iconBtn} onClick={() => setConfirm({ id: p.id, title: p.title })}>
-                <Trash2 size={16} aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Popover>
-      <ConfirmDialog
-        open={confirm !== null}
-        message={t("side.deleteForeverConfirm", { title: confirm?.title || t("kb.untitled") })}
-        confirmLabel={t("side.deleteForever")}
-        onCancel={() => setConfirm(null)}
-        onConfirm={async () => {
-          const target = confirm!;
-          setConfirm(null);
-          await api("DELETE", `/kb/pages/${target.id}/permanent`);
-          await load();
-        }}
-      />
-    </>
-  );
-}
-
-export function PageSidebar() {
+export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepeat?: () => void }) {
   const { spaces, trees, favorites, loaded, reload } = useKbTree();
   const path = usePath();
   const search = useSearch();
   const selectedId = match("/kb/:pageId", path)?.pageId ?? (path.endsWith("/kb") ? search.get("page") : null);
   const [open, setOpen] = useState<Set<string>>(() => readSet("sg:tree-open"));
   const [closedSpaces, setClosedSpaces] = useState<Set<string>>(() => readSet("sg:tree-closed-spaces"));
+  const [kbOpen, setKbOpen] = useState(() => !readSet("sg:kb-closed").has("1"));
+  const toggleKb = () => {
+    setKbOpen((v) => {
+      writeSet("sg:kb-closed", v ? new Set(["1"]) : new Set());
+      return !v;
+    });
+  };
   const [drag, setDrag] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; pos: DropPos } | null>(null);
+  const [addMenu, setAddMenu] = useState<{ spaceId: string; parentId: string | null; el: HTMLElement } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ page: PageNode; el: HTMLElement } | null>(null);
-  const [trashEl, setTrashEl] = useState<HTMLElement | null>(null);
-  const [showTrash, setShowTrash] = useState(false);
   const favIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
 
   // 目前頁面的祖先自動展開。
@@ -301,13 +255,14 @@ export function PageSidebar() {
     writeSet("sg:tree-closed-spaces", next);
   };
 
-  async function createPage(spaceId: string, parentId: string | null) {
-    const res = await api<{ id: string }>("POST", `/kb/spaces/${spaceId}/pages`, { title: "", ...(parentId ? { parentId } : {}) });
+  async function createPage(spaceId: string, parentId: string | null, kind: "page" | "folder" = "page") {
+    const res = await api<{ id: string }>("POST", `/kb/spaces/${spaceId}/pages`, { title: "", kind, ...(parentId ? { parentId } : {}) });
     if (!res.ok) return void showToast({ message: t("side.createFailed"), tone: "error" });
     if (parentId) { const next = new Set(open); next.add(parentId); setOpen(next); writeSet("sg:tree-open", next); }
     await reload();
     notifyTreeChanged();
-    navigate(`/kb/${res.data.id}`);
+    if (kind === "folder") setRenaming(res.data.id);
+    else navigate(`/kb/${res.data.id}`);
   }
 
   async function trashPage(page: PageNode) {
@@ -326,74 +281,124 @@ export function PageSidebar() {
   const menuSpace = menu ? spaceOf(menu.page) : undefined;
   const menuCanEdit = menuSpace ? trees[menuSpace.id]!.canEdit : false;
 
+  if (rail) {
+    const active = path.startsWith("/kb");
+    return (
+      <Link
+        href="/kb"
+        aria-current={path === "/kb" ? "page" : undefined}
+        title={t("nav.kb")}
+        onClick={() => {
+          if (active) onRepeat?.();
+        }}
+        className={`flex h-8 items-center justify-center rounded-md text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus} ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : ""}`}
+      >
+        <BookOpen size={16} aria-hidden />
+        <span className="sr-only">{t("nav.kb")}</span>
+      </Link>
+    );
+  }
   if (!loaded) return null;
+
   const teamSpace = spaces.find((s) => s.kind === "team");
+  const projectSpaces = spaces.filter((s) => s.kind === "project" && (trees[s.id]?.pages.length || trees[s.id]?.canEdit));
+  const treeFor = (s: SpaceRef, tree: SpaceTree) => (
+    <Tree space={s} tree={tree} parentId={null} depth={0} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} onChanged={reload}
+      drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={(page, el) => setMenu({ page, el })} renaming={renaming} setRenaming={setRenaming}
+      createChild={(pid, el) => setAddMenu({ spaceId: s.id, parentId: pid, el })} />
+  );
+  const groupLabel = "flex h-7 min-w-0 flex-1 items-center px-2 text-left text-xs font-medium text-muted-foreground";
+  const rowBtn = `flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
+  const addBtn = `${iconBtn} opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100`;
 
   return (
-    <div className="mt-2 flex flex-col gap-0.5">
-      {favorites.length > 0 && (
-        <section aria-label={t("side.favorites")} className="mb-1 flex flex-col">
-          <h2 className="px-2 py-1 text-xs font-medium text-muted-foreground">{t("side.favorites")}</h2>
-          <ul>
-            {favorites.map((f) => (
-              <li key={f.id}>
-                <a
-                  href={`/kb/${f.id}`}
-                  aria-current={selectedId === f.id ? "page" : undefined}
-                  onClick={(e) => { if (e.metaKey || e.ctrlKey || e.button !== 0) return; e.preventDefault(); navigate(`/kb/${f.id}`); }}
-                  className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focus} ${selectedId === f.id ? "bg-sidebar-accent font-medium" : ""}`}
-                >
-                  <PageIcon page={f} />
-                  <span className="truncate">{f.title || t("kb.untitled")}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {spaces.map((s) => {
-        const tree = trees[s.id];
-        if (!tree) return null;
-        const label = s.kind === "team" ? t("kb.team") : (s.name ?? "");
-        const closed = closedSpaces.has(s.id);
-        // 沒有頁面的專案空間不佔位置。
-        if (s.kind === "project" && tree.pages.length === 0) return null;
-        return (
-          <section key={s.id} aria-label={label} className="flex flex-col">
-            <div className="group flex h-7 items-center rounded-md pr-1 hover:bg-sidebar-accent">
-              <button type="button" onClick={() => toggleSpace(s.id)} aria-expanded={!closed} className={`flex min-w-0 flex-1 items-center gap-1 px-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground ${focus} rounded-md`}>
-                <ChevronRight size={12} aria-hidden className={`shrink-0 transition-transform duration-120 ease-out ${closed ? "" : "rotate-90"}`} />
-                <span className="truncate">{label}</span>
-              </button>
-              {tree.canEdit && (
-                <button type="button" aria-label={t("kb.newPage")} title={t("kb.newPage")} onClick={() => void createPage(s.id, null)} className={`${iconBtn} opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100`}>
-                  <Plus size={16} aria-hidden />
-                </button>
-              )}
-            </div>
-            {!closed && (
-              <>
-                <Tree space={s} tree={tree} parentId={null} depth={0} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} onChanged={reload}
-                  drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={(page, el) => setMenu({ page, el })} renaming={renaming} setRenaming={setRenaming}
-                  createChild={(pid) => void createPage(s.id, pid)} />
-                {tree.pages.length === 0 && s.kind === "team" && <p className="px-2 py-1 text-xs text-muted-foreground">{t("side.empty")}</p>}
-              </>
-            )}
-          </section>
-        );
-      })}
-
-      <div className="mt-1 flex flex-col gap-0.5">
-        {teamSpace && trees[teamSpace.id]?.canEdit && (
-          <button type="button" onClick={() => void createPage(teamSpace.id, null)} className={`flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground ${focus}`}>
-            <Plus size={16} aria-hidden /> {t("kb.newPage")}
-          </button>
-        )}
-        <button type="button" ref={setTrashEl} aria-haspopup="dialog" onClick={() => setShowTrash((v) => !v)} className={`flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground ${focus}`}>
-          <Trash2 size={16} aria-hidden /> {t("side.trash")}
+    <div className="flex flex-col gap-0.5">
+      <div className="flex items-center">
+        <Link href="/kb" aria-current={path === "/kb" ? "page" : undefined} onClick={() => { if (path === "/kb") onRepeat?.(); }} className={`${rowBtn} flex-1 ${path === "/kb" ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : ""}`}>
+          <BookOpen size={16} aria-hidden className="shrink-0" />
+          {t("nav.kb")}
+        </Link>
+        <button
+          type="button"
+          onClick={toggleKb}
+          aria-expanded={kbOpen}
+          aria-label={kbOpen ? t("nav.collapse") : t("nav.expand")}
+          className={`ml-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`}
+        >
+          <ChevronRight size={16} aria-hidden className={`transition-transform duration-120 ease-out ${kbOpen ? "rotate-90" : ""}`} />
         </button>
       </div>
+
+      {kbOpen && (
+        <div className="ml-4 flex flex-col gap-2 border-l border-sidebar-border pb-1 pl-1 pt-1">
+          {favorites.length > 0 && (
+            <section aria-label={t("side.favorites")} className="flex flex-col">
+              <h2 className={groupLabel}>{t("side.favorites")}</h2>
+              <ul>
+                {favorites.map((f) => (
+                  <li key={f.id}>
+                    <a
+                      href={`/kb/${f.id}`}
+                      aria-current={selectedId === f.id ? "page" : undefined}
+                      onClick={(e) => { if (e.metaKey || e.ctrlKey || e.button !== 0) return; e.preventDefault(); navigate(`/kb/${f.id}`); }}
+                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focus} ${selectedId === f.id ? "bg-sidebar-accent font-medium" : ""}`}
+                    >
+                      <PageIcon page={f} />
+                      <span className="truncate">{f.title || t("kb.untitled")}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {teamSpace && trees[teamSpace.id] && (
+            <section aria-label={t("kb.teamKnowledge")} className="flex flex-col">
+              <div className="group flex h-7 items-center pr-1">
+                <h2 className={groupLabel}>{t("kb.teamKnowledge")}</h2>
+              </div>
+              {treeFor(teamSpace, trees[teamSpace.id]!)}
+              {trees[teamSpace.id]!.pages.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">{t("dept.empty")}</p>}
+            </section>
+          )}
+
+          {projectSpaces.length > 0 && (
+            <section aria-label={t("kb.projectKnowledge")} className="flex flex-col">
+              <h2 className={groupLabel}>{t("kb.projectKnowledge")}</h2>
+              {projectSpaces.map((s) => {
+                const tree = trees[s.id]!;
+                const closed = closedSpaces.has(s.id);
+                return (
+                  <div key={s.id} className="flex flex-col">
+                    <div className="group flex h-7 items-center rounded-md pr-1 hover:bg-sidebar-accent">
+                      <button type="button" onClick={() => toggleSpace(s.id)} aria-expanded={!closed} className={`flex h-7 min-w-0 flex-1 items-center gap-1 px-1 text-left text-sm ${focus} rounded-md`}>
+                        <span className="inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+                          <ChevronRight size={14} aria-hidden className={`transition-transform duration-120 ease-out ${closed ? "" : "rotate-90"}`} />
+                        </span>
+                        <span className="truncate">{s.name ?? ""}</span>
+                      </button>
+                      {tree.canEdit && (
+                        <button type="button" aria-label={t("kb.newPage")} title={t("kb.newPage")} aria-haspopup="menu" onClick={(e) => setAddMenu({ spaceId: s.id, parentId: null, el: e.currentTarget })} className={addBtn}>
+                          <Plus size={16} aria-hidden />
+                        </button>
+                      )}
+                    </div>
+                    {!closed && <div className="ml-2">{treeFor(s, tree)}</div>}
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+        </div>
+      )}
+
+      {addMenu && (
+        <Popover anchor={addMenu.el} open onClose={() => setAddMenu(null)} width={200} label={t("kb.newPage")}>
+          <MenuItem icon={<FileText size={16} />} onClick={() => { const a = addMenu; setAddMenu(null); void createPage(a.spaceId, a.parentId, "page"); }}>{t("kb.newPage")}</MenuItem>
+          <MenuItem icon={<FolderPlus size={16} />} onClick={() => { const a = addMenu; setAddMenu(null); void createPage(a.spaceId, a.parentId, "folder"); }}>{t("kb.newFolder")}</MenuItem>
+        </Popover>
+      )}
 
       {menu && (
         <Popover anchor={menu.el} open onClose={() => setMenu(null)} width={220} label={t("side.more")}>
@@ -416,7 +421,6 @@ export function PageSidebar() {
           )}
         </Popover>
       )}
-      {showTrash && <TrashPopover anchor={trashEl} spaces={spaces} trees={trees} onClose={() => setShowTrash(false)} onChanged={reload} />}
     </div>
   );
 }

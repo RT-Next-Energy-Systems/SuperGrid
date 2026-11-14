@@ -7,9 +7,19 @@ import { linkClick } from "../../lib/router";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { button } from "./styles";
 
-export function Link({ href, className, children, ...rest }: { href: string; className?: string; children: ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+export function Link({ href, className, children, onClick, ...rest }: { href: string; className?: string; children: ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  const go = linkClick(href);
   return (
-    <a href={href} className={className} onClick={linkClick(href)} {...rest}>
+    <a
+      href={href}
+      className={className}
+      {...rest}
+      // 呼叫端的 onClick 先執行，之後仍走前端路由；不能讓它蓋掉路由，否則會整頁重新載入、狀態全部重置。
+      onClick={(e) => {
+        onClick?.(e);
+        go(e);
+      }}
+    >
       {children}
     </a>
   );

@@ -1,0 +1,2 @@
+ALTER TABLE "kb_pages" DROP CONSTRAINT "kb_pages_kind";--> statement-breakpoint
+ALTER TABLE "kb_pages" ADD CONSTRAINT "kb_pages_kind" CHECK ("kb_pages"."kind" in ('page', 'folder', 'database', 'row'));

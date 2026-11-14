@@ -12,7 +12,7 @@ import { kbPageLinks, kbPages } from "../db/schema-kb.js";
 import { eventDeliveries, events, repos, users, workItems } from "../db/schema.js";
 import { githubAdapter } from "../github/adapter.js";
 import { createGitHubService } from "../github/service.js";
-import { discordAdapter, slackAdapter } from "../notifications/adapters.js";
+import { discordAdapter, slackAdapter, zulipAdapter } from "../notifications/adapters.js";
 import { seedPermissions } from "../permissions/seed.js";
 import { createTestDb, resetDatabase, testDatabaseUrl } from "../test/db.js";
 import { testAuth } from "../test/harness.js";
@@ -36,7 +36,7 @@ const config = loadConfig({
 });
 const cipher = createCipher(config.BETTER_AUTH_SECRET);
 
-type Call = { url: string; method: string; body: any };
+type Call = { url: string; method: string; body: any; headers: Record<string, string> };
 let calls: Call[] = [];
 let respond: (call: Call) => Response | Promise<Response> = () => new Response("{}", { status: 200 });
 const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -49,16 +49,16 @@ const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       /* 表單 */
     }
   }
-  const call = { url, method: init?.method ?? "GET", body };
+  const call = { url, method: init?.method ?? "GET", body, headers: (init?.headers ?? {}) as Record<string, string> };
   calls.push(call);
   return respond(call);
 }) as typeof fetch;
 
 const github = createGitHubService(db, config, fakeFetch);
-const adapters: Adapter[] = [discordAdapter, slackAdapter, calendarAdapter({ clientId: "gid", clientSecret: "gsecret" }), githubAdapter(github)];
+const adapters: Adapter[] = [discordAdapter, slackAdapter, zulipAdapter, calendarAdapter({ clientId: "gid", clientSecret: "gsecret" }), githubAdapter(github)];
 let now = new Date("2026-11-12T02:00:00Z");
 const ctx: AdapterContext = { db, cipher, config, fetch: fakeFetch, now: () => now };
-const app = createApp({ auth: testAuth(db), db, config, cipher, github });
+const app = createApp({ auth: testAuth(db), db, config, cipher, github, fetch: fakeFetch });
 
 async function call(userId: string, method: string, path: string, body?: unknown) {
   const res = await app.request(`/api${path}`, {
@@ -95,6 +95,74 @@ beforeEach(async () => {
   calls = [];
 });
 afterAll(() => pool.end());
+
+describe("zulip (ADR 0018)", () => {
+  const zulip = { name: "硬體", siteUrl: "https://chat.example.com/", botEmail: "sg-bot@chat.example.com", apiKey: "secretsecret", stream: "hardware", topic: "SuperGrid" };
+  const basic = `Basic ${Buffer.from("sg-bot@chat.example.com:secretsecret").toString("base64")}`;
+
+  async function connect() {
+    const res = await call(admin, "POST", "/integrations/zulip", zulip);
+    expect(res.status).toBe(201);
+    const [channel] = await db.select().from(notificationChannels);
+    return channel!.id;
+  }
+
+  it("verifies the credentials and the stream before connecting, and stores the key encrypted", async () => {
+    await connect();
+    expect(calls.map((c) => c.url)).toEqual(["https://chat.example.com/api/v1/users/me", "https://chat.example.com/api/v1/get_stream_id?stream=hardware"]);
+    expect(calls[0]!.headers.authorization).toBe(basic);
+    const [conn] = await db.select().from(integrationConnections);
+    expect(conn!.provider).toBe("zulip");
+    expect(conn!.credentialsEncrypted.toString("utf8")).not.toContain("secretsecret");
+    const list = JSON.stringify((await call(admin, "GET", "/integrations")).json);
+    expect(list).not.toContain("secretsecret");
+    expect(list).toContain('"stream":"hardware"');
+  });
+
+  it("reports which field is wrong", async () => {
+    expect((await call(admin, "POST", "/integrations/zulip", { ...zulip, siteUrl: "http://chat.example.com" })).json.field).toBe("siteUrl");
+    respond = (c) => (c.url.endsWith("/users/me") ? new Response("{}", { status: 401 }) : new Response("{}"));
+    expect((await call(admin, "POST", "/integrations/zulip", zulip)).json.field).toBe("apiKey");
+    respond = (c) => (c.url.includes("get_stream_id") ? new Response("{}", { status: 400 }) : new Response("{}"));
+    expect((await call(admin, "POST", "/integrations/zulip", zulip)).json.field).toBe("stream");
+    expect(await db.select().from(integrationConnections)).toHaveLength(0);
+  });
+
+  it("posts to the stream and topic with a bold title and no live mentions", async () => {
+    const channelId = await connect();
+    calls = [];
+    await call(admin, "PUT", `/projects/${projectId}/notification-rules`, { rules: [{ eventType: "task.assigned", channelId }] });
+    await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "通知 @**all**", assigneeIds: [admin] });
+    await dispatchAll();
+    const sent = calls.filter((c) => c.url === "https://chat.example.com/api/v1/messages");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.headers.authorization).toBe(basic);
+    const form = sent[0]!.body as URLSearchParams;
+    expect(form.get("type")).toBe("stream");
+    expect(form.get("to")).toBe("hardware");
+    expect(form.get("topic")).toBe("SuperGrid");
+    expect(form.get("content")).toContain("**主控板**");
+    expect(form.get("content")).not.toContain("@**");
+  });
+
+  it("marks the connection broken when the stream disappears", async () => {
+    const channelId = await connect();
+    await call(admin, "PUT", `/projects/${projectId}/notification-rules`, { rules: [{ eventType: "task.assigned", channelId }] });
+    respond = (c) => (c.url.endsWith("/messages") ? new Response('{"code":"STREAM_DOES_NOT_EXIST"}', { status: 400 }) : new Response("{}"));
+    await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "x", assigneeIds: [admin] });
+    await dispatchAll();
+    const [conn] = await db.select().from(integrationConnections);
+    expect(conn!.status).toBe("error");
+  });
+
+  it("sends a test message through the same path", async () => {
+    await connect();
+    calls = [];
+    const id = (await db.select().from(integrationConnections))[0]!.id;
+    expect((await call(admin, "POST", `/integrations/${id}/test`)).status).toBe(200);
+    expect((calls[0]!.body as URLSearchParams).get("content")).toContain("連線測試");
+  });
+});
 
 describe("notifications (NTF)", () => {
   async function connectDiscord() {

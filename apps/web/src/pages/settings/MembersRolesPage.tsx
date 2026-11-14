@@ -107,7 +107,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
 
 function Page({ children, me }: { children: React.ReactNode; me: Me }) {
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 pb-6">
       <SettingsNav me={me} />
       {children}
     </main>

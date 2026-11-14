@@ -143,13 +143,6 @@ export function SpaceTree({
     if (first) navigate(hrefFor(first.id), { replace: true });
   }, [autoOpen, selectedId, state, hrefFor]);
 
-  async function createDatabase() {
-    const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/databases`, { title: "" });
-    if (!res.ok) return setError(res.error);
-    await reload();
-    navigate(hrefFor(res.data.id));
-  }
-
   async function createPage(parentId?: string) {
     const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/pages`, { title: "", ...(parentId ? { parentId } : {}) });
     if (!res.ok) return setError(res.error);
@@ -161,17 +154,6 @@ export function SpaceTree({
     <section className="flex flex-col gap-1">
       <div className="flex h-8 items-center gap-1">
         <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{space.label}</h2>
-        {state.status === "ready" && state.data.canEdit && (
-          <button
-            type="button"
-            aria-label={t("db.newDatabase")}
-            title={t("db.newDatabase")}
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-            onClick={() => void createDatabase()}
-          >
-            <Database size={16} strokeWidth={1.5} aria-hidden />
-          </button>
-        )}
         {state.status === "ready" && state.data.canEdit && (
           <button
             type="button"

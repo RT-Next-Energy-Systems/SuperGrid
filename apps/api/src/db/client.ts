@@ -2,9 +2,10 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as core from "./schema.js";
 import * as integrations from "./schema-integrations.js";
+import * as invitations from "./schema-invitations.js";
 import * as kb from "./schema-kb.js";
 
-const schema = { ...core, ...integrations, ...kb };
+const schema = { ...core, ...integrations, ...kb, ...invitations };
 
 export function createDb(databaseUrl: string) {
   const pool = new pg.Pool({ connectionString: databaseUrl });
