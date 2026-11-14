@@ -56,19 +56,27 @@
 ```
 你推 v* tag → GitHub Actions 建 arm64 映像，推到 GHCR，並更新 stable 標籤
                           ↓
-Pi 每天 04:00（±10 分鐘）執行 scripts/pi/update.sh
-  ① 拉 stable，沒有新版本就結束
+Pi 每 2 分鐘執行 scripts/pi/update.sh（ADR 0024；映像約 1.5 分鐘建好，推 tag 後最慢約 4 分鐘上線）
+  ① 拉 stable，跟「正在跑的」映像比；沒有新版本就結束（不備份、不重啟、不寫 update.log）
   ② 先備份（失敗就中止，不更動任何服務）
   ③ 重啟 api 與 worker，等健康檢查最多 3 分鐘
-  ④ 沒通過：換回上一個映像，通知你
+  ④ 沒通過：換回上一個映像並通知你；這個映像記為失敗，出現更新的映像之前不再嘗試
   ⑤ 結果寫進 ~/supergrid/update.log，並送到 NOTIFY_WEBHOOK_URL（Discord 或 Slack，可留空）
 ```
 
 - 只有 `v*` tag 會更新 `stable`，推到 `main` 不會讓 Pi 更新。
 - 想立刻更新：`bash ~/supergrid/scripts/pi/update.sh`。
 - 想暫停自動更新：`sudo systemctl disable --now supergrid-update.timer`。
+- 從每天改成每 2 分鐘（2026/11/15）：timer 單元要重新安裝（需要 sudo），見下方「改成每 2 分鐘」。
 - 要固定在某個版本：把 `.env` 的 `SUPERGRID_IMAGE` 改成 `...:v0.2.0` 並暫停排程。
-- 更新時 api 會重啟，約幾十秒中斷，編輯中的人會短暫斷線後自動重連。
+- 更新時 api 會重啟，約幾十秒中斷，編輯中的人會短暫斷線後自動重連。**更新可能發生在白天**（推 tag 之後幾分鐘內）。
+- 沒有新版本時的檢查記錄在 `journalctl -u supergrid-update`，不寫 `update.log`。
+
+### 改成每 2 分鐘（已經用 setup.sh 裝過每日排程的 Pi）
+
+```bash
+sed -e "s|@USER@|$(id -un)|g" -e "s|@DIR@|$HOME/supergrid|g" ~/supergrid/scripts/pi/supergrid-update.timer | sudo tee /etc/systemd/system/supergrid-update.timer >/dev/null && sudo systemctl daemon-reload && sudo systemctl restart supergrid-update.timer && systemctl list-timers supergrid-update.timer --no-pager | head -3
+```
 
 ## 發新版本
 
@@ -83,6 +91,6 @@ git push origin v0.2.0
 
 - **資料庫遷移不能自動換回。** 換回舊映像不代表資料庫也回到舊結構；新版若已套用遷移又出問題，要用更新前的備份還原。這也是更新前一定先備份的原因。
 - 備份若只放在同一台 Pi（沒設 `RCLONE_REMOTE`），那 Pi 或儲存空間壞掉時備份會一起消失。
-- 任何人能推 `v*` tag，隔天凌晨就會上線到全隊；請限制誰有推 tag 的權限。
+- 任何人能推 `v*` tag，幾分鐘內就會上線到全隊；請限制誰有推 tag 的權限（GitHub 的 tag 保護規則）。
 - 目前的映像在 Pi 上只保留「上一版」作為換回用。
 - **自動更新只換映像，不更新 `compose.prod.yml` 與 `scripts/`。** 新版若新增服務或環境變數（例如 2026/11/15 的 `glances`），要把這兩樣重新複製到 Pi（見上面「一次性設定」第 1 步，`scp` 後在 Pi 執行 `docker compose -f compose.prod.yml up -d`），否則新功能在 Pi 上沒有資料來源。

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Pi 上的自動更新（docs/operations/pi.md）：拉 stable 映像 → 先備份 → 重啟 → 等健康檢查 → 失敗就換回舊版。
-# 由 systemd timer 每天執行；也可以手動執行。沒有新版本時什麼都不做。
+# Pi 上的自動更新（docs/operations/pi.md、ADR 0020、ADR 0024）：
+# 拉 stable 映像 → 跟「正在跑的」映像比 → 有新版本才備份 → 重啟 → 等健康檢查 → 失敗就換回舊版。
+# 由 systemd timer 每 2 分鐘執行；也可以手動執行。沒有新版本時只比對映像，不寫 update.log、不備份、不重啟。
 set -euo pipefail
 
 DIR=$(cd "$(dirname "$0")/../.." && pwd)
@@ -24,28 +25,57 @@ notify() {
 }
 
 exec 9>"$DIR/.update.lock"
-flock -n 9 || { log "另一個更新正在執行，略過"; exit 0; }
+flock -n 9 || { echo "$(date '+%F %T') 另一個更新正在執行，略過"; exit 0; }
+
+# 每 2 分鐘跑一次：同一個問題只通知一次，不要每 2 分鐘洗一次頻道。
+STATE="$DIR/.update.state"
+mark() { printf '%s' "$2" >"$STATE.$1"; }
+marked() { [ -f "$STATE.$1" ] && [ "$(cat "$STATE.$1")" = "$2" ]; }
+clear_mark() { rm -f "$STATE.$1"; }
 
 image_id() { docker image inspect "$1" --format '{{.Id}}' 2>/dev/null || true; }
+# 正在跑的 api 用的映像。拿它當「舊版」：只比標籤的話，拉下新映像後備份失敗，標籤已經是新的，下一次就誤判成已是最新。
+running_id() { docker inspect -f '{{.Image}}' "$(${COMPOSE[@]} ps -q api 2>/dev/null)" 2>/dev/null || true; }
 
-OLD_ID=$(image_id "$IMAGE")
-log "檢查 $IMAGE"
-if ! SUPERGRID_IMAGE="$IMAGE" "${COMPOSE[@]}" pull api >>"$LOG" 2>&1; then
-  notify "更新失敗：拉不到映像（檢查網路與 GHCR 登入）"
+OLD_ID=$(running_id)
+PULL_OUT=$(mktemp)
+trap 'rm -f "$PULL_OUT"' EXIT
+if ! SUPERGRID_IMAGE="$IMAGE" "${COMPOSE[@]}" pull api >"$PULL_OUT" 2>&1; then
+  if ! marked pullfail 1; then
+    cat "$PULL_OUT" >>"$LOG"
+    notify "更新失敗：拉不到映像（檢查網路與 GHCR 登入）；恢復前不再重複通知"
+    mark pullfail 1
+  else
+    echo "$(date '+%F %T') 仍然拉不到映像"
+  fi
   exit 1
 fi
+clear_mark pullfail
+
 NEW_ID=$(image_id "$IMAGE")
 if [ -n "$OLD_ID" ] && [ "$OLD_ID" = "$NEW_ID" ]; then
-  log "已是最新版本"
+  echo "$(date '+%F %T') 已是最新版本（$IMAGE）"
   exit 0
 fi
-
-# 更新包含資料庫遷移，遷移不能自動換回，所以先備份；備份失敗就不更新。
-log "有新版本，先備份"
-if ! "${COMPOSE[@]}" exec -T backup sh /scripts/backup.sh >>"$LOG" 2>&1; then
-  notify "更新中止：備份失敗，沒有更動任何服務"
+# 這個映像已經試過而且失敗（換回舊版了）：等有更新的映像再試，不要每 2 分鐘重啟一次。
+if marked failed "$NEW_ID"; then
+  echo "$(date '+%F %T') 略過已失敗過的映像 ${NEW_ID:0:19}，等待新的版本"
   exit 1
 fi
+
+log "有新映像 $IMAGE（${NEW_ID:0:19}）"
+cat "$PULL_OUT" >>"$LOG"
+
+# 更新包含資料庫遷移，遷移不能自動換回，所以先備份；備份失敗就不更新（下一輪再試）。
+log "先備份"
+if ! "${COMPOSE[@]}" exec -T backup sh /scripts/backup.sh >>"$LOG" 2>&1; then
+  if ! marked backupfail "$NEW_ID"; then
+    notify "更新中止：備份失敗，沒有更動任何服務；每 2 分鐘會重試"
+    mark backupfail "$NEW_ID"
+  fi
+  exit 1
+fi
+clear_mark backupfail
 
 [ -n "$OLD_ID" ] && docker tag "$OLD_ID" supergrid-rollback:prev
 
@@ -64,10 +94,12 @@ log "重啟 api 與 worker"
 SUPERGRID_IMAGE="$IMAGE" "${COMPOSE[@]}" up -d api worker >>"$LOG" 2>&1 || true
 if wait_healthy; then
   docker image prune -f >>"$LOG" 2>&1 || true
+  clear_mark failed
   notify "已更新到最新版本"
   exit 0
 fi
 
+mark failed "$NEW_ID"
 if [ -z "$OLD_ID" ]; then
   notify "更新失敗：新版本沒有通過健康檢查，而且沒有舊版本可換回（第一次部署）。看 update.log 與 docker compose logs api"
   exit 1
@@ -75,7 +107,7 @@ fi
 log "新版本沒有通過健康檢查，換回舊版本"
 SUPERGRID_IMAGE=supergrid-rollback:prev "${COMPOSE[@]}" up -d api worker >>"$LOG" 2>&1 || true
 if wait_healthy; then
-  notify "更新失敗，已換回舊版本。新版本的資料庫遷移可能已套用；若舊版本行為異常，請用更新前的備份還原（docs/operations/backup.md）"
+  notify "更新失敗，已換回舊版本，在有新的版本之前不會再試這個映像。新版本的資料庫遷移可能已套用；若舊版本行為異常，請用更新前的備份還原（docs/operations/backup.md）"
 else
   notify "更新失敗，換回舊版本後仍不健康，需要人工處理（docker compose logs api）"
 fi

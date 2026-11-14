@@ -1,11 +1,12 @@
 [Unit]
-Description=每天自動更新 SuperGrid
+Description=每 2 分鐘檢查並自動更新 SuperGrid
 
 [Timer]
-# 本機時間（Pi 的時區要設成 Asia/Taipei：sudo timedatectl set-timezone Asia/Taipei）。備份在台北 03:00，更新排在其後。
-OnCalendar=*-*-* 04:00:00
-RandomizedDelaySec=10m
-Persistent=true
+# 推 v* tag 後映像約 1.5 分鐘建好，Pi 最慢 2 分鐘內發現並更新（ADR 0024）。沒有新版本時只是一次 manifest 比對，不備份也不重啟。
+OnBootSec=2min
+OnUnitActiveSec=2min
+RandomizedDelaySec=15s
+AccuracySec=15s
 
 [Install]
 WantedBy=timers.target

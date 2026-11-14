@@ -29,6 +29,7 @@
 | [0021](./0021-server-status-glances.md) | 伺服器狀態：以 Glances 為資料來源，加一支 Pi 腳本補 GPU 與降頻資料 | 提議中 |
 | [0022](./0022-departments-devices-personal-calendar.md) | 部門由系統設定管理、無資料夾、登入裝置、個人日曆 | 已採納 |
 | [0023](./0023-fan-control.md) | 風扇控制：api 寫控制檔，主機上的 root 服務套用 | 已採納 |
+| [0024](./0024-pi-update-polling.md) | Pi 的更新改成每 2 分鐘檢查：推 tag 後幾分鐘內上線 | 已採納 |
 
 ## 新增 ADR
 

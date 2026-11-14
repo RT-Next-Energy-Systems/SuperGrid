@@ -87,7 +87,7 @@ else
   echo "稍後自行執行：docker login ghcr.io"
 fi
 
-say "7. 自動更新排程（每天 04:00 檢查 stable 映像）"
+say "7. 自動更新排程（每 2 分鐘檢查 stable 映像，ADR 0024）"
 if ask "安裝 systemd 排程？"; then
   for u in service timer; do
     sed -e "s|@USER@|$ME|g" -e "s|@DIR@|$DEPLOY|g" "$DEPLOY/scripts/pi/supergrid-update.$u" | sudo tee "/etc/systemd/system/supergrid-update.$u" >/dev/null
@@ -122,5 +122,5 @@ cat <<NEXT
      docker compose -f compose.prod.yml up -d
      docker compose -f compose.prod.yml logs -f api
 3. 用 INITIAL_ADMIN_EMAILS 的帳號登入，就是管理員。
-之後推新的版本 tag（v*），隔天凌晨 Pi 會自動更新；想立刻更新：bash $DEPLOY/scripts/pi/update.sh
+之後推新的版本 tag（v*），Pi 幾分鐘內會自動更新；想立刻更新：bash $DEPLOY/scripts/pi/update.sh
 NEXT
