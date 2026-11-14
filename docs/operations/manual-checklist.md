@@ -14,9 +14,10 @@
 | 8 | **摺疊與雙螢幕裝置** | 沒有實機 | 見 design.md 6.2 最後一段 |
 | 9 | **Circle、Docmost、Notion、Linear、Plane、Kaneo 的逐頁對照** | 這次沒有重新 clone 這些專案（沒有網路下載授權），版型依既有的 Circle 規格（design.md）與對 Notion 的認識實作 | 需要時依 CLAUDE.md 規則 7 在專案目錄外 clone Circle 與 Docmost，逐頁對照差異，並把差異回寫 design.md |
 | 10 | **對比度驗證** | 需要工具量測 | 選項標籤與狀態色的對比度仍是 design.md 第 3、14 節的待辦 |
-| 11 | **登入裝置的所在地（城市）** | 城市要 Cloudflare 的 `CF-IPCity` 標頭，預設不送 | Cloudflare 儀表板 › Rules › Transform Rules › Managed Transforms 開啟「Add visitor location headers」。沒開時只顯示國家（「臺灣」），開了才顯示「臺灣 台北」 |
-| 12 | **Cloudflare 的 Browser Cache TTL** | 它會把 `sw.js` 的 `no-cache` 改成 `max-age=14400`，service worker 的更新可能延遲最多 4 小時 | Caching › Configuration › Browser Cache TTL 改成「Respect Existing Headers」 |
+| 11 | ~~登入裝置的所在地（城市）~~ **已完成 2026/11/15** | Cloudflare 的 `CF-IPCity` 標頭預設不送 | 已在 Cloudflare › Rules › Transform Rules › Managed Transforms 開啟「新增訪客位置標頭」，已驗證 Pi 上新的登入工作階段會記錄城市。注意：顯示的是 Cloudflare 對你的 IP 判斷的位置（例如經 VPN 或電信業者出口時可能不是你實際所在地） |
+| 12 | ~~Cloudflare 的 Browser Cache TTL~~ **已完成 2026/11/15** | 它原本把 `sw.js` 的 `no-cache` 改成 `max-age=14400` | 已改成「採用現有標頭」，已驗證 `sw.js` 回應 `Cache-Control: no-cache` |
 | 13 | **風扇控制** | 要 sudo 安裝服務，且寫入 `/sys` 的行為只在假的目錄測過 | 見 [server-status.md](./server-status.md) 的「風扇控制」；裝好後在伺服器狀態頁切到手動、拉動拉桿，確認風扇實際改變、RPM 跟著變 |
+| 14 | **GitHub Actions 沒有啟用** | repo 的 Actions 頁面顯示「GitHub Actions is not currently enabled on this repository」（API 的 `enabled` 卻是 true），所以 push 與 tag 都不會自動觸發 CI 與映像建置，目前只能手動執行 Image | 到 repo › Actions 按「Enable Actions on this repository」（或組織層級的 Actions 政策允許這個 repo）。啟用後每次 push 會跑 CI，推 `v*` tag 會自動建映像並更新 `stable`，Pi 隔天 04:00 自動更新 |
 
 ## 部署前（Pi）
 
