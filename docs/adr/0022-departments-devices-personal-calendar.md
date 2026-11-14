@@ -17,7 +17,7 @@
 1. **部門唯一來源是系統設定。** 儲存沿用 `kb_pages.kind = 'department'` 加 `kb_departments`、`kb_department_links`（遷移成本最低，既有部門與底下頁面原封不動），只是管理入口搬到系統設定，並新增刪除與排序。知識庫沒有任何新增部門的入口；任務的「相關部門」從同一份清單多選（仍存在 `work_item_labels`，部門改名時一併改名）。
 2. **移除資料夾。** 遷移 0010 把 `kind = 'folder'` 轉成 `page`，約束只允許 `page`、`department`、`database`、`row`。任何頁面都可以有子頁面。
 3. **登入裝置。** `sessions` 加 `last_active_at`、`device_name`。請求經過驗證時，距離上次更新超過一分鐘才寫入（避免每個請求都寫資料庫）。IP 依 `CF-Connecting-IP`、`X-Forwarded-For` 第一個位址、連線位址的順序取得。裝置類型與預設名稱由 User-Agent（含 Client Hints 的 `Sec-CH-UA-*` 欄位）在後端解析。撤銷即刪除該 session。
-4. **個人日曆。** 登入時 Google 授權加上 `calendar.events` 與離線存取（better-auth 的 `scope`、`accessType: "offline"`），token 沿用 better-auth 加密儲存在 `accounts`。同步時以 `auth.api.getAccessToken` 取得可用的 access token（過期自動更新），不自行處理 refresh token。`calendar_targets` 一位成員一列（`kind = 'personal'`）。任務推送給負責人，專案開始與截止推送給專案負責人。授權失效時，個人設定的「重新連結」重新走一次 Google 登入授權。移除全組織共用日曆。
+4. **個人日曆。**（登入時要求日曆權限的部分已被 ADR 0025 取代：改在個人設定以 linkSocial 追加授權。）登入時 Google 授權加上 `calendar.events` 與離線存取（better-auth 的 `scope`、`accessType: "offline"`），token 沿用 better-auth 加密儲存在 `accounts`。同步時以 `auth.api.getAccessToken` 取得可用的 access token（過期自動更新），不自行處理 refresh token。`calendar_targets` 一位成員一列（`kind = 'personal'`）。任務推送給負責人，專案開始與截止推送給專案負責人。授權失效時，個人設定的「重新連結」重新走一次 Google 登入授權。移除全組織共用日曆。
 5. **GitHub App 設定進資料庫——2026/11/15 撤回。** 原本的做法（介面填寫、加密存 `system_settings`）被使用者否決：憑證回到只放 `.env`，介面不顯示也不需要手動填入（SYS-4 已改寫），程式碼與 `github.app` 這個設定鍵都已移除。
 6. **共用圖示登錄。** `components/app/glyphs.ts` 是唯一允許 import lucide-react 的地方；元件以語意名稱取用。對照表在 design.md 7.1。
 7. **「通知與 Google」更名「外部整合」**，內容是通知整合（Slack、Discord、Zulip）。

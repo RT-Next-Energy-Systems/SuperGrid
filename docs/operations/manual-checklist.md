@@ -4,7 +4,7 @@
 
 | # | 項目 | 為什麼無法自動驗證 | 怎麼做 |
 |---|---|---|---|
-| 1 | **Google 日曆授權（個人日曆，CAL-2）** | 需要真實的 Google 帳號與 OAuth client | ① 在 Google Cloud Console 的 OAuth 同意畫面加上 `https://www.googleapis.com/auth/calendar.events`，專案是「測試中」時把成員加進測試使用者；② 用 Google 登入（會要求日曆權限）；③ 到「設定 › 個人」的「Google 日曆」確認顯示「已連結」；④ 建立一個有到期日、負責人是自己的任務，確認自己的 Google 日曆出現事件、別人的沒有；⑤ 到 https://myaccount.google.com/permissions 撤銷授權後，任務同步應標示失敗，按「重新連結」恢復 |
+| 1 | **Google 日曆授權（個人日曆，CAL-2）** | 需要真實的 Google 帳號與 OAuth client | ① 在 Google Cloud Console 的 OAuth 同意畫面加上 `https://www.googleapis.com/auth/calendar.events`，專案是「測試中」時把成員加進測試使用者；② 用 Google 登入（只要求基本資料，ADR 0025）；③ 到「設定 › 個人」的「Google 日曆」按「連結」，同意日曆權限後確認顯示「已連結」（用另一個 Google 帳號連結應顯示錯誤）；④ 建立一個有到期日、負責人是自己的任務，確認自己的 Google 日曆出現事件、別人的沒有；⑤ 到 https://myaccount.google.com/permissions 撤銷授權後，任務同步應標示失敗，按「重新連結」恢復 |
 | 2 | **舊的共用 Google Calendar 殘留事件** | 遷移 0010 只刪除資料庫紀錄，不會呼叫 Google | 到原先管理員的 Google 日曆，手動刪除名為「SuperGrid」的共用日曆（或其中的事件） |
 | 3 | **GitHub App 端到端** | 需要真實的 GitHub App 與 repo | 憑證只放 `.env`（SYS-4，介面沒有設定入口）：在 Pi 的 `~/supergrid/.env` 填入 `GITHUB_APP_*`、`GITHUB_WEBHOOK_SECRET`，重建 api 與 worker；到「個人」連結 GitHub 帳號；在專案綁 repo 後按「重新同步」；確認 Issue、PR、提交記錄出現；啟用 webhook 後（Pi 部署，需要公開網址）確認即時更新 |
 | 4 | **Zulip 連線建立** | 建立時會連到真實的 Zulip 伺服器（只接受 https 與公開網址）驗證帳密與頻道 | 在「設定 › 組織 › 外部整合」按＋選 Zulip，填入伺服器網址、機器人 Email、API Key、頻道、主題；按「傳送測試訊息」確認頻道收到 |
@@ -18,6 +18,7 @@
 | 12 | ~~Cloudflare 的 Browser Cache TTL~~ **已完成 2026/11/15** | 它原本把 `sw.js` 的 `no-cache` 改成 `max-age=14400` | 已改成「採用現有標頭」，已驗證 `sw.js` 回應 `Cache-Control: no-cache` |
 | 13 | **風扇控制** | 要 sudo 安裝服務，且寫入 `/sys` 的行為只在假的目錄測過 | 見 [server-status.md](./server-status.md) 的「風扇控制」；裝好後在伺服器狀態頁切到手動、拉動拉桿，確認風扇實際改變、RPM 跟著變 |
 | 14 | ~~GitHub Actions 沒有啟用~~ **已完成 2026/11/15** | repo 的 Actions 頁面原本顯示未啟用，push 與 tag 都不會觸發 | 已在 repo › Actions 按「Enable Actions on this repository」。現在每次 push 會跑 CI，推 `v*` tag 會自動建映像並更新 `stable`（Pi 隔天 04:00 自動更新）；仍可手動執行 Image |
+| 15 | **iPad 實機：關閉操作與安全區（ADR 0026）** | 沒有 iPad 實機；本機只能模擬觸控 | ① 在 iPad Safari 開啟，點任一列表的狀態或優先級小圖示、資料庫的篩選或排序，再點畫面空白處：選單應該關閉；② 打開搜尋（指令面板）、刪除確認對話框、任務抽屜，點背景應該關閉；③ 加入主畫面後從圖示開啟：最上方不被狀態列遮住，時間電量在深色細條上看得見（淺色與深色主題都檢查）；橫放、直放各一次 |
 
 ## 部署前（Pi）
 

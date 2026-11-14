@@ -7,7 +7,7 @@ import { button, input } from "../../components/app/styles";
 import { Drawer, ErrorText, Field, Link, SectionCard, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
-import { authClient, type Me, signInWithGoogle } from "../../lib/auth-client";
+import { authClient, linkGoogleCalendar, type Me } from "../../lib/auth-client";
 import { type DisplayMode, setDisplayMode, useDevice } from "../../lib/device";
 import { formatFullDate, formatRelative } from "../../lib/format";
 import { clearAppData, promptInstall, usePwa } from "../../lib/pwa";
@@ -204,10 +204,30 @@ function Install() {
 
 function GoogleCalendar() {
   const { state } = useApi<{ hasGoogle: boolean; linked: boolean; email: string; failed: number }>("/me/calendar");
+  const search = useSearch();
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState(false);
   if (state.status !== "ready") return null;
   const c = state.data;
+  // 走 linkSocial 追加日曆權限（ADR 0025）；重新登入不會更新已存的授權範圍。
+  async function link() {
+    setStarting(true);
+    setStartError(false);
+    try {
+      const res = await linkGoogleCalendar(c.email);
+      if (res?.error) throw new Error(res.error.message);
+    } catch {
+      setStartError(true);
+      setStarting(false);
+    }
+  }
   return (
     <SectionCard title={t("account.calendar")}>
+      {(search.get("calendar") === "error" || startError) && (
+        <p role="alert" className="text-xs text-danger">
+          {t("account.calendar.error")}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {!c.hasGoogle ? (
           <span className="text-sm text-muted-foreground">{t("account.calendar.noGoogle")}</span>
@@ -217,7 +237,7 @@ function GoogleCalendar() {
               {c.linked ? t("account.calendar.linked", { email: c.email }) : t("account.calendar.notLinked")}
             </StatusDot>
             {c.failed > 0 && <span className="text-xs text-danger">{t("account.calendar.failed", { count: c.failed })}</span>}
-            <button type="button" className={c.linked && c.failed === 0 ? button.secondary : button.primary} onClick={() => void signInWithGoogle("/settings/account")}>
+            <button type="button" className={c.linked && c.failed === 0 ? button.secondary : button.primary} disabled={starting} onClick={() => void link()}>
               <G.sync size={16} aria-hidden />
               {c.linked ? t("account.calendar.relink") : t("account.calendar.link")}
             </button>

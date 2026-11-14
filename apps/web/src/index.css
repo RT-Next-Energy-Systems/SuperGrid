@@ -202,8 +202,36 @@
   stroke-width: 1.5;
 }
 
+/* 安裝成 PWA 後（iOS／iPadOS 的 black-translucent 狀態列）內容會畫到時間、電量底下：
+   外框用 env(safe-area-inset-*) 讓出空間，上方那一條固定深色，白色的狀態列文字在淺色與深色主題都看得見。
+   顏色與 manifest 的 theme_color 一致。瀏覽器分頁與桌面沒有安全區，高度為 0，不顯示（ADR 0026）。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top, 0px);
+  background: #18181b;
+  z-index: 60;
+  pointer-events: none;
+}
+html {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* 觸控裝置：點擊區域至少 40px（design.md 第 11 節）。 */
 @media (pointer: coarse) {
+  /* 點兩下不縮放、沒有等待雙擊的延遲，點擊立即生效。 */
+  a,
+  button,
+  select,
+  summary,
+  label,
+  [role="button"],
+  [role="option"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
   button:not(.prose-kb *),
   select,
   input:not([type="checkbox"]):not([type="radio"]) {

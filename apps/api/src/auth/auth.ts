@@ -3,7 +3,6 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
-import { CALENDAR_SCOPE } from "../calendar/google.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { accounts, sessions, users, verifications } from "../db/schema.js";
@@ -63,11 +62,12 @@ export function createAuth(db: Db, config: Config) {
       google: {
         clientId: config.GOOGLE_CLIENT_ID,
         clientSecret: config.GOOGLE_CLIENT_SECRET,
-        // CAL-2（ADR 0022）：個人日曆。要求日曆事件權限與離線存取（refresh token），
-        // token 由 better-auth 加密存在 accounts，日曆同步時以 getAccessToken 取用。
-        scope: [CALENDAR_SCOPE],
+        // 登入只要求基本資料（openid、email、profile，Google 不需要驗證、不顯示「未驗證應用程式」）。
+        // CAL-2（ADR 0025）：日曆權限（calendar.events，敏感範圍）改在成員於個人設定按「連結」時才以 linkSocial 追加要求，
+        // 並要求離線存取（refresh token）；token 由 better-auth 加密存在 accounts，日曆同步時以 getAccessToken 取用。
+        // better-auth 登入時不會更新既有帳號的 scope，所以不能靠重新登入取得日曆權限。
         accessType: "offline",
-        prompt: "select_account consent",
+        prompt: "select_account",
       },
     },
     databaseHooks: {

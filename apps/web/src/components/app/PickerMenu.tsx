@@ -1,7 +1,8 @@
 // 列表內的快速選單：點圖示直接改狀態或優先級，不必開抽屜（design.md 第 7 節）。
 // 鍵盤：Enter 或空白鍵開啟，上下鍵移動，Enter 選取，Esc 關閉並回到觸發按鈕。
 import { G } from "./glyphs";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
+import { useOutsidePress } from "../../lib/dismiss";
 
 export interface PickerOption<T extends string> {
   value: T;
@@ -30,14 +31,8 @@ export function PickerMenu<T extends string>({
   const trigger = useRef<HTMLButtonElement>(null);
   const listId = useId();
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  // 點外面關閉：pointer 事件，iPad 點空白處才收得到（lib/dismiss.ts、ADR 0026）。
+  useOutsidePress(open, (target) => Boolean(root.current?.contains(target)), () => setOpen(false));
 
   function choose(v: T) {
     setOpen(false);

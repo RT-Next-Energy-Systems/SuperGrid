@@ -29,7 +29,9 @@
 2. **Google OAuth**（登入與日曆共用一組 client）：在 Google Cloud Console 建立 OAuth client（網頁應用程式），已授權的重新導向 URI 加入：
    - `https://<網域>/api/auth/callback/google`（登入）
 
-   並啟用 Google Calendar API。日曆（個人日曆，ADR 0022）在登入時要求 `calendar.events` 權限與離線存取；OAuth 同意畫面要列出這個範圍，專案是「測試中」時要登入的人都要加進測試使用者。個人日曆不需要額外的重新導向 URI。
+   並啟用 Google Calendar API。登入只要求基本資料（`openid`、`email`、`profile`，非敏感範圍）；日曆（個人日曆，ADR 0025）在成員於個人設定按「連結」時才追加 `calendar.events` 權限與離線存取，OAuth 同意畫面要列出這個範圍。個人日曆不需要額外的重新導向 URI。
+
+   **發布為正式版（登入不再出現「測試中」提示）：** Google Cloud Console › Google 驗證平台（Google Auth Platform）› 目標對象（Audience）› 發布狀態（Publishing status）按「發布應用程式」（Publish app），狀態改為「正式版」（In production）。之後任何 Google 帳號都能登入（可由 `AUTH_ALLOWED_EMAIL_DOMAINS` 限制網域），refresh token 也不會 7 天過期。只用基本範圍登入不需要 Google 驗證；日曆範圍是敏感範圍，沒通過驗證時，成員按「連結」會看到「Google 尚未驗證這個應用程式」，選「進階」→「前往 SuperGrid（不安全）」即可繼續（未驗證上限 100 位使用者）。要完全拿掉這個警告需向 Google 申請驗證（網域、隱私權政策、示範影片）。
 
 3. **GitHub App**：見 [github-app.md](./github-app.md)。
 

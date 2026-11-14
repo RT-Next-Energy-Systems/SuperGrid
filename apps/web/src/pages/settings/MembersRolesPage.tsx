@@ -154,14 +154,14 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
               onClick={() => setEditing(editing !== "new" && editing?.id === role.id ? null : role)}
               className="flex h-12 w-full items-center gap-3 px-4 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <span className="flex-1 text-sm font-medium">{role.name}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{role.name}</span>
               {role.isSystem && (
-                <span className="text-xs text-muted-foreground">{t("role.system")}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{t("role.system")}</span>
               )}
-              <span className="w-20 text-right text-xs text-muted-foreground tabular-nums">
+              <span className="w-20 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                 {t("role.level")} {role.level}
               </span>
-              <span className="w-16 text-right text-xs text-muted-foreground tabular-nums">
+              <span className="w-16 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                 {t("role.memberCount", { count: role.memberCount })}
               </span>
             </button>
@@ -405,18 +405,20 @@ function MemberRow({
     <li className="border-b border-border px-4 py-2 last:border-b-0">
       <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1">
         <Avatar name={member.name} src={member.avatarUrl} />
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* 名字與信箱至少留 10rem，不被身分組或按鈕擠到只剩幾個字；放不下的往下一行換。 */}
+        <div className="flex min-w-0 flex-1 basis-40 flex-col">
           <span className="truncate text-sm">{member.name}</span>
           <span className="truncate text-xs text-muted-foreground">{member.email}</span>
         </div>
         {!member.isActive && <StatusDot tone="idle">{t("member.inactive")}</StatusDot>}
+        {/* 身分組可能有很多個：手機放到自己的一行（在頭像與名字下方、全寬換行），寬螢幕才與名字同一行並限制寬度。 */}
         {roles && (
-          <span className="flex flex-wrap items-center gap-1">
+          <span className="order-last flex min-w-0 basis-full flex-wrap items-center gap-1 sm:order-none sm:max-w-[45%] sm:basis-auto sm:justify-end">
             {roleList.length === 0 ? (
               <span className="text-xs text-muted-foreground">{t("member.noRoles")}</span>
             ) : (
               roleList.map((name) => (
-                <span key={name} className="rounded-full border bg-background px-2 py-0.5 text-xs text-muted-foreground">
+                <span key={name} className="max-w-full truncate rounded-full border bg-background px-2 py-0.5 text-xs text-muted-foreground">
                   {name}
                 </span>
               ))
@@ -424,12 +426,12 @@ function MemberRow({
           </span>
         )}
         {manageable && canManageRoles && (
-          <button type="button" className={button.sm.ghost} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
+          <button type="button" className={`${button.sm.ghost} shrink-0`} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
             {t("member.editRoles")}
           </button>
         )}
         {manageable && canManageMembers && !isMe && (
-          <button type="button" className={member.isActive ? `${button.sm.ghost} text-danger hover:bg-danger-soft hover:text-danger` : button.sm.secondary} onClick={() => (member.isActive ? setConfirmDeactivate(true) : void toggleActive())}>
+          <button type="button" className={member.isActive ? `${button.sm.ghost} shrink-0 text-danger hover:bg-danger-soft hover:text-danger` : button.sm.secondary} onClick={() => (member.isActive ? setConfirmDeactivate(true) : void toggleActive())}>
             {member.isActive ? t("member.deactivate") : t("member.activate")}
           </button>
         )}

@@ -54,6 +54,7 @@ export const r2Messages = {
   "account.calendar.relink": "重新連結",
   "account.calendar.link": "連結",
   "account.calendar.noGoogle": "這個帳號不是用 Google 登入",
+  "account.calendar.error": "連結失敗。請用登入 SuperGrid 的同一個 Google 帳號，並同意日曆權限。",
   // 設定：部門
   "settings.departments": "部門",
   "dept.delete": "刪除",

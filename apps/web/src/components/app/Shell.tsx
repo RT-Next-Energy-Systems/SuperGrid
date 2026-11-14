@@ -180,7 +180,11 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+    // 安裝成 PWA（iOS／iPadOS 狀態列透明）時，上方與左右、下方的安全區要讓出來，否則頂端會被狀態列遮住。
+    // 手機的底部分頁列自己處理下方的安全區。
+    <div
+      className={`flex h-dvh flex-col overflow-hidden bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${isPhone ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
+    >
       <a
         href="#main"
         onClick={(e) => {
@@ -237,14 +241,14 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {isPhone && drawerOpen && (
         <div className="fixed inset-0 z-40">
           <button type="button" aria-label={t("task.close")} className="absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] shadow-lg">{renderSidebar(false)}</aside>
+          <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] bg-sidebar pt-[env(safe-area-inset-top)] shadow-lg">{renderSidebar(false)}</aside>
         </div>
       )}
 
       <div className="min-w-0 flex-1">
         <div className="flex h-full flex-col overflow-hidden bg-container">
           {isPhone && (
-            <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]">
+            <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
               <button type="button" className={`${iconButton} inline-flex`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
                 <G.menu size={18} aria-hidden />
               </button>

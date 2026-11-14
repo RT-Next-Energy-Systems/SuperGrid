@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { t } from "../../i18n";
+import { closeOnBackdrop } from "../../lib/dismiss";
 import { button } from "./styles";
 
 /** 需確認的操作用對話框（design.md 第 7 節）。原生 <dialog> 提供焦點鎖定與 Esc 關閉。 */
@@ -29,6 +30,7 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       onClose={onCancel}
+      onClick={(e) => closeOnBackdrop(e, onCancel)}
       className="m-auto w-[min(400px,calc(100vw-32px))] rounded-lg border border-border bg-card p-5 text-foreground shadow-lg backdrop:bg-black/30"
     >
       <p className="text-sm">{message}</p>

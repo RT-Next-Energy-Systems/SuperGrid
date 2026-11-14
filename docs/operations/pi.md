@@ -12,7 +12,7 @@
 | 項目 | 做法 |
 |---|---|
 | 網域與 Cloudflare Tunnel | 在 Cloudflare Zero Trust 建一條 tunnel，公開主機名稱指向 `http://api:3000`，拿到 token（填進 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`） |
-| Google OAuth | Google Cloud Console 的 OAuth client，重新導向 URI 加上 `https://<網域>/api/auth/callback/google`；專案是「測試中」時，要登入的人都要加進測試使用者 |
+| Google OAuth | Google Cloud Console 的 OAuth client，重新導向 URI 加上 `https://<網域>/api/auth/callback/google`；專案是「測試中」時，要登入的人都要加進測試使用者（發布為正式版後不需要，見 deploy.md） |
 | GitHub App（選填） | 見 [github-app.md](./github-app.md)；webhook 網址用你的正式網域 |
 | GHCR 讀取 token | GitHub 設定 → Developer settings → Personal access tokens，勾 `read:packages`；repo 是私有的，Pi 才拉得到映像 |
 | 備份的雲端空間（建議） | Cloudflare R2 或其他 rclone 支援的空間，設定見 [backup.md](./backup.md) |

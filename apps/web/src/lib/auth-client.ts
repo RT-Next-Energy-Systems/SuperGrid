@@ -30,6 +30,27 @@ export function safeNext(value: string | null): string {
   return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/";
 }
 
+/** 日曆事件權限（敏感範圍）；後端 calendar/google.ts 的 CALENDAR_SCOPE 同一個值。 */
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+
+/**
+ * 連結 Google 日曆（CAL-2、ADR 0025）：以目前登入的帳號追加日曆權限。
+ * 一定要用 linkSocial：better-auth 的 signIn 不會更新既有帳號已存的 scope，重新登入拿不到日曆權限。
+ * prompt=consent 確保 Google 回傳 refresh token（背景同步需要）；loginHint 讓 Google 直接選到同一個帳號。
+ */
+export async function linkGoogleCalendar(email: string, next = "/settings/account") {
+  const dest = safeNext(next);
+  const sep = dest.includes("?") ? "&" : "?";
+  return authClient.linkSocial({
+    provider: "google",
+    scopes: [CALENDAR_SCOPE],
+    callbackURL: `${dest}${sep}calendar=linked`,
+    errorCallbackURL: `${dest}${sep}calendar=error`,
+    loginHint: email,
+    additionalParams: { prompt: "consent" },
+  });
+}
+
 export function signInWithGoogle(next = "/") {
   return authClient.signIn.social({
     provider: "google",

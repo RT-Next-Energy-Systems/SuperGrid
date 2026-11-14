@@ -28,7 +28,7 @@
 
 ## 目前這台電腦的設定（2026/11/13）
 
-- Google OAuth：Google Cloud 專案 SuperGrid（ID `supergrid-514523`）中的用戶端「SuperGrid」，同意畫面顯示「SuperGrid」。App 為「測試中」，只有測試使用者能登入，目前測試使用者為維護者本人；新增成員時要先在該專案的「目標對象」加入對方的 Email。已啟用 Google Calendar API。
+- Google OAuth：Google Cloud 專案 SuperGrid（ID `supergrid-514523`）中的用戶端「SuperGrid」，同意畫面顯示「SuperGrid」。App 原本為「測試中」（只有測試使用者能登入、登入會出現測試提示）；2026/11/15 起登入只要基本範圍，發布為「正式版」的步驟見 [deploy.md](./deploy.md) 第 2 點（需在 Google Cloud Console 手動操作，程式碼無法代勞）。已啟用 Google Calendar API。
 - GitHub App：SuperGrid RTnexen，見 [github-app.md](./github-app.md)。
 
 ## 日常操作

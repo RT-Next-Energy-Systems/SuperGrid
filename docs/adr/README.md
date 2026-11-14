@@ -30,6 +30,8 @@
 | [0022](./0022-departments-devices-personal-calendar.md) | 部門由系統設定管理、無資料夾、登入裝置、個人日曆 | 已採納 |
 | [0023](./0023-fan-control.md) | 風扇控制：api 寫控制檔，主機上的 root 服務套用 | 已採納 |
 | [0024](./0024-pi-update-polling.md) | Pi 的更新改成每 2 分鐘檢查：推 tag 後幾分鐘內上線 | 已採納 |
+| [0025](./0025-incremental-calendar-consent.md) | 登入只要基本資料，日曆權限改在個人設定追加授權 | 已採納 |
+| [0026](./0026-touch-dismiss-safe-area.md) | 觸控裝置的關閉操作與 PWA 安全區 | 已採納 |
 
 ## 新增 ADR
 

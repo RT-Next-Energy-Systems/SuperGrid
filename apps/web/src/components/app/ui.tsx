@@ -3,6 +3,7 @@ import { G } from "./glyphs";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
+import { closeOnBackdrop } from "../../lib/dismiss";
 import { linkClick } from "../../lib/router";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { button } from "./styles";
@@ -119,8 +120,9 @@ export function Drawer({ open, title, onClose, dirty = false, children }: { open
         e.preventDefault();
         setAsking(true);
       }}
+      onClick={(e) => closeOnBackdrop(e, requestClose)}
       aria-label={title}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 pt-[env(safe-area-inset-top)] text-foreground shadow-lg backdrop:bg-black/30"
     >
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
         <h2 className="truncate text-base font-medium">{title}</h2>
@@ -128,7 +130,7 @@ export function Drawer({ open, title, onClose, dirty = false, children }: { open
           <G.close size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
-      <div className="h-[calc(100dvh-48px)] overflow-y-auto p-4">{open ? children : null}</div>
+      <div className="h-[calc(100dvh-48px-env(safe-area-inset-top))] overflow-y-auto p-4">{open ? children : null}</div>
       <ConfirmDialog
         open={asking}
         message={t("drawer.discardConfirm")}

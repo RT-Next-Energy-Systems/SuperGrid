@@ -2,6 +2,7 @@
 // 用於資料庫的篩選、排序、儲存格編輯器等（不會被表格的捲動區域裁掉）。
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useOutsidePress } from "../../lib/dismiss";
 
 export function Popover({
   anchor,
@@ -45,15 +46,19 @@ export function Popover({
     };
   }, [open, anchor, width, children]);
 
+  // 點外面關閉：用 pointer 事件，iPad 點空白處才收得到（lib/dismiss.ts、ADR 0026）。
+  useOutsidePress(
+    open,
+    (target) => {
+      if (ref.current?.contains(target) || anchor?.contains(target)) return true;
+      // 點到另一個浮層（例如選單裡再開的浮層）時不關閉。
+      return Boolean((target as Element).closest?.("[data-popover]"));
+    },
+    onClose,
+  );
+
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (ref.current?.contains(target) || anchor?.contains(target)) return;
-      // 點到另一個浮層（例如選單裡再開的浮層）時不關閉。
-      if ((target as Element).closest?.("[data-popover]") && !ref.current?.contains(target)) return;
-      onClose();
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // 只有最上層的浮層處理 Esc。
@@ -63,12 +68,8 @@ export function Popover({
       onClose();
       anchor?.focus?.();
     };
-    document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey, true);
-    };
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [open, anchor, onClose]);
 
   if (!open || !anchor) return null;

@@ -22,7 +22,7 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
   const error = unavailable ? t("login.unavailable") : denied ? t("login.denied") : null;
 
   return (
-    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <div className="grid min-h-dvh bg-background pt-[env(safe-area-inset-top)] text-foreground lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <aside className="relative hidden items-center justify-center overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
         <div
           aria-hidden

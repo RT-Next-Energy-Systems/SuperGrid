@@ -3,6 +3,7 @@ import { G } from "./glyphs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
+import { closeOnBackdrop } from "../../lib/dismiss";
 import { navigate } from "../../lib/router";
 import { notifyTreeChanged } from "../../lib/tree-events";
 
@@ -103,6 +104,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     <dialog
       ref={ref}
       onClose={onClose}
+      onClick={(e) => closeOnBackdrop(e, onClose)}
       aria-label={t("nav.search")}
       className="mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-lg border border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
     >
