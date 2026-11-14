@@ -15,7 +15,7 @@
 
 1. **讀：api 直接讀。** 容器看得到主機的 `/sys/class/hwmon`，轉速與 PWM 是即時的，不經檔案，頁面每 2 秒更新。
 2. **寫：控制檔加主機服務。** api 把想要的狀態（`{mode, percent}`）寫進 `$DATA_ROOT/control/fan.json`（先寫暫存檔再改名）；主機上以 root 執行的 `supergrid-fan.service`（`scripts/pi/fan-control.sh`）每 2 秒讀它、套用、並把結果寫進 `$DATA_ROOT/status/fan.json`。api 不需要任何額外權限，也不掛載 Docker socket。
-3. **自動與手動。** 自動：thermal zone 的 policy 設回 `step_wise`（Pi 的預設）。手動：policy 設成 `user_space`，核心不再改風扇，腳本直接寫 `pwm1`。
+3. **自動與手動。** Pi OS 的核心只有 `step_wise` 一種 thermal governor（`available_policies` 沒有 `user_space`），所以不切換 policy：手動時腳本每 2 秒直接寫 `pwm1`，`step_wise` 只在溫度跨過門檻時才改風扇，下一個週期就會被蓋回來。切回自動時，腳本先依目前溫度與 `trip_point_N_temp` 算出核心本來會設的等級，寫回 `cooling_device`（`pwm-fan`）的 `cur_state`，否則風扇會停在手動的轉速直到溫度跨過下一個門檻（2026/11/15 在真實的 Pi 上發現），之後不再碰 `pwm1`。
 4. **安全。**
    - 控制檔由容器內的程序寫，當作不可信輸入：腳本只接受 `mode` 為 `auto`／`manual` 與 0 到 100 的整數，其餘一律當自動；不執行檔案內容。
    - SoC 溫度達 70°C（`SAFE_C`）強制回到自動，狀態檔標 `safety: true`，介面顯示「已自動切回自動模式」。

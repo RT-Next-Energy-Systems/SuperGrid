@@ -4,8 +4,10 @@
 # 用法：fan-control.sh <控制檔> <狀態檔>
 #
 # 套用方式（Pi 5）：
-#   自動：thermal zone 的 policy 設回 step_wise，交給核心依溫度調整（Pi 的預設）。
-#   手動：policy 設成 user_space，核心不再改風扇，直接寫 hwmon 的 pwm1（0 到 255）。
+#   手動：每個週期直接寫 hwmon 的 pwm1（0 到 255）。Pi OS 的核心只有 step_wise 一種 thermal governor（沒有 user_space），
+#         它只在溫度跨過門檻時才改風扇，所以每 2 秒重寫一次，就算被它改掉也會在下一個週期蓋回來。
+#   自動：停止寫 pwm1，並把風扇狀態（cooling_device 的 cur_state）設回「依目前溫度本來該有的等級」，
+#         否則風扇會停在手動的轉速，直到溫度跨過下一個門檻。之後交還給核心的 step_wise。
 # 安全：SoC 溫度達 SAFE_C（預設 70°C）就強制回到自動，不管要求什麼；服務停止時也會還原成自動。
 # 控制檔是別的程序寫的，當作不可信輸入：只接受 mode 為 auto／manual 與 0 到 100 的整數，其餘一律當自動。
 set -u
@@ -22,15 +24,34 @@ find_by_name() { # <glob> <名稱檔> <期望值>
   done
 }
 
+# 依目前溫度算出核心「本來」會設的風扇等級（trip_point_1..N 各一級），寫回 cooling_device 的 cur_state。
+sync_auto_state() {
+  local zone cool raw t level=0 n=1
+  zone=$(find_by_name "$SYS/class/thermal/thermal_zone*" type cpu-thermal)
+  cool=$(find_by_name "$SYS/class/thermal/cooling_device*" type pwm-fan)
+  [[ -n $zone && -n $cool ]] || return 0
+  raw=$(cat "$zone/temp" 2>/dev/null)
+  [[ $raw =~ ^[0-9]+$ ]] || return 0
+  while [[ -r $zone/trip_point_${n}_temp ]]; do
+    t=$(cat "$zone/trip_point_${n}_temp" 2>/dev/null)
+    [[ $t =~ ^[0-9]+$ ]] && ((raw >= t)) && level=$n
+    ((n++))
+  done
+  echo "$level" >"$cool/cur_state" 2>/dev/null
+  return 0
+}
+
 restore_auto() {
   local zone
   zone=$(find_by_name "$SYS/class/thermal/thermal_zone*" type cpu-thermal)
   [[ -n $zone ]] && echo step_wise >"$zone/policy" 2>/dev/null
+  sync_auto_state
   return 0
 }
 trap 'restore_auto; exit 0' TERM INT
 
 mkdir -p "$(dirname "$OUT")"
+applied=unknown
 while true; do
   fan=$(find_by_name "$SYS/class/hwmon/hwmon*" name pwmfan)
   zone=$(find_by_name "$SYS/class/thermal/thermal_zone*" type cpu-thermal)
@@ -62,12 +83,13 @@ while true; do
 
   if [[ -n $fan && -n $zone ]]; then
     if [[ $mode == manual ]]; then
-      [[ $(cat "$zone/policy" 2>/dev/null) == user_space ]] || echo user_space >"$zone/policy" 2>/dev/null
       echo $((pct * 255 / 100)) >"$fan/pwm1" 2>/dev/null
     else
-      [[ $(cat "$zone/policy" 2>/dev/null) == step_wise ]] || echo step_wise >"$zone/policy" 2>/dev/null
+      # 手動 → 自動（或剛啟動）：把風扇設回依溫度的等級；之後不再碰 pwm1。
+      [[ $applied == auto ]] || restore_auto
     fi
   fi
+  applied=$mode
 
   printf '{"updatedAt":%s,"mode":"%s","percent":%s,"safety":%s,"tempC":%s}\n' "$(date +%s)" "$mode" "$pct" "$safety" "$temp_c" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
   sleep "$INTERVAL"
