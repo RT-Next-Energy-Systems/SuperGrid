@@ -2,7 +2,7 @@
 // 1. 讓應用程式的外殼（HTML、帶雜湊的 JS／CSS／字型／圖示）離線也能開啟；
 // 2. 絕不快取 API、協作連線、上傳的檔案，資料一律走網路，避免看到過期內容。
 // 版本號變動時，舊快取會在 activate 清掉。
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = `sg-shell-${VERSION}`;
 const ASSETS = `sg-assets-${VERSION}`;
 
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
   // 頁面導覽：優先走網路（拿到最新版），離線時退回快取的外殼。
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-cache" })
         .then((res) => {
           const copy = res.clone();
           void caches.open(SHELL).then((c) => c.put("/", copy));

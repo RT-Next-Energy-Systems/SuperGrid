@@ -312,7 +312,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 |---|---|
 | 安裝條件 | 需要 HTTPS 或 `localhost`。用區網 IP 的 `http://` 連線不能安裝，也不會註冊 service worker；正式環境（Cloudflare Tunnel 的 HTTPS 網址）沒有這個限制 |
 | manifest | `display_override` 把 `window-controls-overlay` 排在 `standalone` 前面，瀏覽器不支援時自動退回 `standalone`。`id`、`scope`、`start_url` 都是 `/`；圖示有 192、512、maskable 512 與 SVG |
-| service worker | 只快取應用程式外殼（HTML、帶雜湊的 JS、CSS、字型、圖示），離線可開啟畫面；`/api/*`、`/collab` 一律不快取，資料永遠走網路。更新時改 `sw.js` 的 `VERSION`，舊快取會在 activate 清掉。`sw.js` 與 manifest 回應 `no-cache` |
+| service worker | 只快取應用程式外殼（HTML、帶雜湊的 JS、CSS、字型、圖示），離線可開啟畫面；`/api/*`、`/collab` 一律不快取，資料永遠走網路。更新時改 `sw.js` 的 `VERSION`，舊快取會在 activate 清掉。`sw.js`、manifest 與 `index.html`（`/` 和所有前端路由）回應 `no-cache`；`index.html` 沒帶快取標頭時，瀏覽器會依 Last-Modified 猜測可快取多久，重新整理仍看到舊版（2026/11/15 實際發生）。頁面導覽的 fetch 也明確用 `cache: "no-cache"` |
 | 新版本提示 | 頁面導覽雖是網路優先，但已開著的視窗不會自己換新。`lib/pwa.ts` 在視窗回到前景或每 5 分鐘（至少間隔 1 分鐘）重抓 `/`，比對主程式檔名（`assets/index-<雜湊>.js`）；不同就顯示不會自動消失的提示「有新版本」與「重新載入」按鈕。不依賴 `sw.js` 變動，只在正式建置執行 |
 | 安裝入口 | 個人設定的「安裝為應用程式」卡片**永遠顯示**：瀏覽器提供安裝事件（`canInstall`）時有安裝按鈕；已安裝或瀏覽器不支援時仍顯示各裝置（電腦 Chrome／Edge、iOS Safari、Android Chrome）的安裝說明，並顯示視窗控制列覆蓋是否啟用 |
 
