@@ -14,7 +14,7 @@
 
 ## 現況
 
-第一階段的功能已全部實作（第 5、6 節的需求），2026/11/14 又依 ADR 0022 完成一批調整（部門由系統設定管理、無資料夾、登入裝置、個人日曆、GitHub App 設定進資料庫、外部整合、總覽互動、三種裝置版面），已在本地 Docker 以 Playwright 在 1280×800、768×1024、375×812 驗證；需要真實外部憑證才能驗證的項目見 docs/operations/manual-checklist.md。尚未在 Pi 上部署，也尚未用真實的 Google、GitHub、Discord、Slack 帳號端到端驗證。上線前必須實測的項目見 docs/operations/deploy.md。整合的實作決策見 ADR 0013（提議中，待維護者確認）。
+第一階段的功能已全部實作（第 5、6 節的需求），2026/11/14 又依 ADR 0022 完成一批調整（部門由系統設定管理、無資料夾、登入裝置、個人日曆、外部整合、總覽互動、三種裝置版面），已在本地 Docker 以 Playwright 在 1280×800、768×1024、375×812 驗證；需要真實外部憑證才能驗證的項目見 docs/operations/manual-checklist.md。尚未在 Pi 上部署，也尚未用真實的 Google、GitHub、Discord、Slack 帳號端到端驗證。上線前必須實測的項目見 docs/operations/deploy.md。整合的實作決策見 ADR 0013（提議中，待維護者確認）。
 
 | 模組 | 後端 | 介面 |
 |---|---|---|
@@ -26,7 +26,7 @@
 | 通知、個人日曆（NTF、CAL，ADR 0022） | `events`、`notifications`、`calendar`、`integrations`；`worker.ts` | `/settings/integrations`（外部整合：通知整合、GitHub App）、`/settings/account`（Google 日曆）、專案設定 |
 | 部門（SYS-3，ADR 0022） | `kb/departments.ts` | `/settings/departments`；知識庫與任務的相關部門讀同一份 |
 | 登入裝置（AUTH-8） | `devices` | `/settings/account` 的「登入的裝置」 |
-| 伺服器狀態（SYS-2，ADR 0021 提議中） | `server-status`（Glances 客戶端與整理）、`scripts/pi/pi-metrics.sh` | `/settings/server` |
+| 伺服器狀態與風扇控制（SYS-2、SYS-5，ADR 0021 提議中、ADR 0023） | `server-status`（Glances 客戶端與整理、`fan.ts`）、`scripts/pi/pi-metrics.sh`、`scripts/pi/fan-control.sh` | `/settings/server` |
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 

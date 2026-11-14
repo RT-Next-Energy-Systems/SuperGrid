@@ -56,6 +56,8 @@ export const sessions = pgTable(
     deviceName: text("device_name"),
     // Client Hints（JSON）：補強 User-Agent 看不出的系統版本與手機型號。
     clientHints: text("client_hints"),
+    // 登入的裝置的所在地：Cloudflare 的 CF-IPCountry、CF-IPCity 標頭（JSON：{country, city}）。
+    geo: text("geo"),
     ...timestamps,
   },
   (t) => [index("sessions_user_id_idx").on(t.userId)],

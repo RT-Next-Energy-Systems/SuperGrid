@@ -44,6 +44,18 @@ describe("devices (AUTH-8)", () => {
     expect(res.json.devices.find((x: any) => x.type === "phone")).toMatchObject({ os: "iOS", browser: "Safari" });
   });
 
+  it("shows a location instead of a private ip; Cloudflare geo is stored and described in Chinese", async () => {
+    const lan = await addSession(me, "UA-lan", "192.168.0.99");
+    const geo = await addSession(me, "UA-geo", "203.0.113.7");
+    await db.update(sessions).set({ geo: JSON.stringify({ country: "TW", city: "Taipei" }) }).where(eq(sessions.id, geo.id));
+    const devices = (await call(me, "GET", "/me/devices")).json.devices;
+    expect(devices.find((x: any) => x.id === lan.id).location).toBe("內網");
+    expect(devices.find((x: any) => x.id === geo.id).location).toBe("臺灣 台北");
+    // 公網 IP 又沒有所在地：null（介面退回顯示 IP）。
+    const bare = await addSession(me, "UA-bare", "198.51.100.9");
+    expect((await call(me, "GET", "/me/devices")).json.devices.find((x: any) => x.id === bare.id).location).toBeNull();
+  });
+
   it("renames a device (custom name wins, raw name stays) and can clear the custom name", async () => {
     const s = await addSession(me, "Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36");
     expect((await call(me, "PATCH", `/me/devices/${s.id}`, { name: "我的筆電" })).status).toBe(200);

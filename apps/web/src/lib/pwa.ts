@@ -103,6 +103,13 @@ function watchForUpdates() {
   setInterval(maybe, FIVE_MIN);
 }
 
+/** 網頁沒有解除安裝應用程式的 API：這裡只能清掉這個網站的離線快取與 service worker，圖示本身要由瀏覽器移除。 */
+export async function clearAppData() {
+  const regs = await navigator.serviceWorker?.getRegistrations?.();
+  await Promise.all((regs ?? []).map((r) => r.unregister()));
+  await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+}
+
 export async function promptInstall() {
   const p = state.installPrompt;
   if (!p) return false;

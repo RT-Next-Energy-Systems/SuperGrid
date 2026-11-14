@@ -78,6 +78,13 @@
       "when": 1794670378634,
       "tag": "0010_personal_calendar_devices_no_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794697509172,
+      "tag": "0011_session_geo",
+      "breakpoints": true
     }
   ]
 }

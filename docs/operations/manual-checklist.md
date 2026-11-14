@@ -6,7 +6,7 @@
 |---|---|---|---|
 | 1 | **Google 日曆授權（個人日曆，CAL-2）** | 需要真實的 Google 帳號與 OAuth client | ① 在 Google Cloud Console 的 OAuth 同意畫面加上 `https://www.googleapis.com/auth/calendar.events`，專案是「測試中」時把成員加進測試使用者；② 用 Google 登入（會要求日曆權限）；③ 到「設定 › 個人」的「Google 日曆」確認顯示「已連結」；④ 建立一個有到期日、負責人是自己的任務，確認自己的 Google 日曆出現事件、別人的沒有；⑤ 到 https://myaccount.google.com/permissions 撤銷授權後，任務同步應標示失敗，按「重新連結」恢復 |
 | 2 | **舊的共用 Google Calendar 殘留事件** | 遷移 0010 只刪除資料庫紀錄，不會呼叫 Google | 到原先管理員的 Google 日曆，手動刪除名為「SuperGrid」的共用日曆（或其中的事件） |
-| 3 | **GitHub App 端到端** | 需要真實的 GitHub App 與 repo | 在「設定 › 組織 › 外部整合」的 GitHub App 區塊填入憑證；到「個人」連結 GitHub 帳號；在專案綁 repo 後按「重新同步」；確認 Issue、PR、提交記錄出現；啟用 webhook 後（Pi 部署，需要公開網址）確認即時更新 |
+| 3 | **GitHub App 端到端** | 需要真實的 GitHub App 與 repo | 憑證只放 `.env`（SYS-4，介面沒有設定入口）：在 Pi 的 `~/supergrid/.env` 填入 `GITHUB_APP_*`、`GITHUB_WEBHOOK_SECRET`，重建 api 與 worker；到「個人」連結 GitHub 帳號；在專案綁 repo 後按「重新同步」；確認 Issue、PR、提交記錄出現；啟用 webhook 後（Pi 部署，需要公開網址）確認即時更新 |
 | 4 | **Zulip 連線建立** | 建立時會連到真實的 Zulip 伺服器（只接受 https 與公開網址）驗證帳密與頻道 | 在「設定 › 組織 › 外部整合」按＋選 Zulip，填入伺服器網址、機器人 Email、API Key、頻道、主題；按「傳送測試訊息」確認頻道收到 |
 | 5 | **Slack、Discord 真實推送** | 需要真實的 webhook | 新增連線後按「傳送測試訊息」，並在專案通知規則選這個頻道，觸發事件確認收到 |
 | 6 | **登入裝置的 IP（Cloudflare Tunnel）** | 本機沒有 Cloudflare | 部署到 Pi 後，用手機在行動網路登入，到「設定 › 個人 › 登入的裝置」確認 IP 是手機的公網 IP，不是 Docker 的內部位址（程式依序採用 `CF-Connecting-IP`、`X-Forwarded-For`） |
@@ -14,6 +14,9 @@
 | 8 | **摺疊與雙螢幕裝置** | 沒有實機 | 見 design.md 6.2 最後一段 |
 | 9 | **Circle、Docmost、Notion、Linear、Plane、Kaneo 的逐頁對照** | 這次沒有重新 clone 這些專案（沒有網路下載授權），版型依既有的 Circle 規格（design.md）與對 Notion 的認識實作 | 需要時依 CLAUDE.md 規則 7 在專案目錄外 clone Circle 與 Docmost，逐頁對照差異，並把差異回寫 design.md |
 | 10 | **對比度驗證** | 需要工具量測 | 選項標籤與狀態色的對比度仍是 design.md 第 3、14 節的待辦 |
+| 11 | **登入裝置的所在地（城市）** | 城市要 Cloudflare 的 `CF-IPCity` 標頭，預設不送 | Cloudflare 儀表板 › Rules › Transform Rules › Managed Transforms 開啟「Add visitor location headers」。沒開時只顯示國家（「臺灣」），開了才顯示「臺灣 台北」 |
+| 12 | **Cloudflare 的 Browser Cache TTL** | 它會把 `sw.js` 的 `no-cache` 改成 `max-age=14400`，service worker 的更新可能延遲最多 4 小時 | Caching › Configuration › Browser Cache TTL 改成「Respect Existing Headers」 |
+| 13 | **風扇控制** | 要 sudo 安裝服務，且寫入 `/sys` 的行為只在假的目錄測過 | 見 [server-status.md](./server-status.md) 的「風扇控制」；裝好後在伺服器狀態頁切到手動、拉動拉桿，確認風扇實際改變、RPM 跟著變 |
 
 ## 部署前（Pi）
 

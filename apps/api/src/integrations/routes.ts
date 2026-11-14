@@ -19,7 +19,6 @@ import { emit, NOTIFIABLE_EVENTS } from "../events/emit.js";
 import { parseBody } from "../http.js";
 import { formatPayload, validWebhookUrl } from "../notifications/adapters.js";
 import { formatZulip, normalizeSite, sendZulip, verifyZulip, type ZulipCredentials } from "../notifications/zulip.js";
-import type { GitHubService } from "../github/service.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 
 const webhookInput = z.object({
@@ -37,19 +36,7 @@ const zulipInput = z.object({
   topic: z.string().trim().min(1).max(60).default("SuperGrid"),
 });
 
-const githubAppInput = z
-  .object({
-    appId: z.string().trim().max(40),
-    privateKey: z.string().trim().max(10_000),
-    webhookSecret: z.string().trim().max(200),
-    clientId: z.string().trim().max(100),
-    clientSecret: z.string().trim().max(200),
-    slug: z.string().trim().max(100),
-  })
-  .partial();
-
 export interface IntegrationDeps {
-  github?: GitHubService;
   db: Db;
   config: Config | undefined;
   cipher: Cipher | undefined;
@@ -58,7 +45,7 @@ export interface IntegrationDeps {
 
 const zulipTarget = (c: ZulipCredentials) => ({ siteUrl: c.siteUrl, stream: c.stream, topic: c.topic });
 
-export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch, github }: IntegrationDeps) {
+export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }: IntegrationDeps) {
   const app = new Hono<AuthEnv>();
   const manage = requirePermission("system.integrations.manage");
 
@@ -80,36 +67,6 @@ export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch, 
         channels: channels.filter((ch) => ch.connectionId === conn.id).map((ch) => ({ id: ch.id, name: ch.name })),
       })),
     });
-  });
-
-  // SYS-4：GitHub App 的憑證（存資料庫，.env 後備）。金鑰與密鑰永不回傳。
-  const githubInfo = async () => {
-    await github?.refresh();
-    const base = config?.BETTER_AUTH_URL ?? "";
-    return {
-      enabled: Boolean(github?.enabled),
-      fields: (await github?.settings.status()) ?? [],
-      webhookUrl: `${base}/api/github/webhook`,
-      callbackUrl: `${base}/api/me/github/callback`,
-      installUrl: github?.installUrl ?? null,
-    };
-  };
-
-  app.get("/integrations/github-app", manage, async (c) => c.json(await githubInfo()));
-
-  app.put("/integrations/github-app", manage, async (c) => {
-    if (!github) return c.json({ error: "github_unavailable" }, 503);
-    const input = await parseBody(c, githubAppInput);
-    if (!input) return c.json({ error: "invalid_input" }, 400);
-    if (input.appId && !/^\d+$/.test(input.appId)) return c.json({ error: "invalid_input", field: "appId" }, 400);
-    if (input.privateKey && !/BEGIN [A-Z ]*PRIVATE KEY/.test(input.privateKey)) return c.json({ error: "invalid_input", field: "privateKey" }, 400);
-    await github.settings.save(input);
-    return c.json(await githubInfo());
-  });
-
-  app.delete("/integrations/github-app", manage, async (c) => {
-    await github?.settings.clear();
-    return c.json(await githubInfo());
   });
 
   // NTF-3：Discord、Slack 以 incoming webhook 連線（一個連線一個頻道）。

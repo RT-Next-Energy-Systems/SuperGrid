@@ -5,6 +5,7 @@ import { permissionLabel, t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { type Device, useDevice } from "../../lib/device";
 import { useApi, useInterval } from "../../lib/use-api";
+import { FanControl } from "./FanControl";
 import { SettingsNav } from "./SettingsNav";
 
 interface Status {
@@ -238,7 +239,7 @@ function Body({ s, device }: { s: Status; device: Device }) {
 
         <div className="flex flex-col gap-4">
           <SectionCard title={t("server.temps")}>
-            {s.temperatures.length === 0 && s.fanRpm === null ? (
+            {s.temperatures.length === 0 ? (
               <Empty text={t("server.noTemps")} />
             ) : (
               <ul className="flex flex-col gap-2">
@@ -248,14 +249,9 @@ function Body({ s, device }: { s: Status; device: Device }) {
                     <span className={`font-medium tabular-nums ${tempTone(x.celsius, x.warning, x.critical)}`}>{x.celsius.toFixed(1)}°C</span>
                   </li>
                 ))}
-                {s.fanRpm !== null && (
-                  <li className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="text-muted-foreground">{t("server.fan")}</span>
-                    <span className="font-medium tabular-nums">{s.fanRpm} RPM</span>
-                  </li>
-                )}
               </ul>
             )}
+            <FanControl />
           </SectionCard>
 
           {s.throttle && (

@@ -8,7 +8,6 @@ import type { Db } from "../db/client.js";
 import { kicadFileCache } from "../db/schema-integrations.js";
 import { repos, users, workItemAssignees, workItems } from "../db/schema.js";
 import { GitHubClient, GitHubError } from "./client.js";
-import { createGithubSettings, type GithubAppSettings } from "./settings.js";
 import {
   deleteRelease,
   emitReviewRequested,
@@ -47,19 +46,8 @@ const MAX_KICAD_BYTES = 16 * 1024 * 1024;
 export type GitHubService = ReturnType<typeof createGitHubService>;
 
 export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetch = fetch) {
-  // SYS-4：憑證可在介面設定（存資料庫），.env 是後備；每次動作前 refresh() 重新取得，不必重啟。
-  const settings = createGithubSettings(db, config);
-  let current: GithubAppSettings = {};
-  let client: GitHubClient | null = null;
-  let clientKey = "";
-
-  async function refresh() {
-    current = await settings.resolve();
-    const key = `${current.appId ?? ""}|${current.privateKey ?? ""}`;
-    if (key === clientKey) return;
-    clientKey = key;
-    client = current.appId && current.privateKey ? new GitHubClient({ appId: current.appId, privateKey: current.privateKey }, fetchFn) : null;
-  }
+  const enabled = Boolean(config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY);
+  const client = enabled ? new GitHubClient({ appId: config.GITHUB_APP_ID!, privateKey: config.GITHUB_APP_PRIVATE_KEY! }, fetchFn) : null;
 
   function gh() {
     if (!client) throw new GitHubDisabledError();
@@ -75,7 +63,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   /** 取得 GitHub 的 repo id 與 installation（PRJ-7）；App 尚未安裝時保持未連結。 */
   async function linkRepo(repo: RepoRow): Promise<RepoRow> {
-    await refresh();
     const installationId = await gh().repoInstallation(repo.owner, repo.name);
     if (!installationId) return repo;
     const info = await gh().request<{ id: number; default_branch: string; name: string; owner: { login: string } }>(
@@ -137,7 +124,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   /** 完整同步一個 repo（初次綁定、定期校正、webhook 遺漏時）。 */
   async function syncRepo(repoId: string) {
-    await refresh();
     let [repo] = await db.select().from(repos).where(eq(repos.id, repoId));
     if (!repo) return false;
     if (!repo.installationId) repo = await linkRepo(repo);
@@ -181,8 +167,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
   }
 
   async function syncAll() {
-    await refresh();
-    if (!client) return;
+    if (!enabled) return;
     const all = await db.select({ id: repos.id }).from(repos).orderBy(sql`${repos.lastSyncedAt} asc nulls first`);
     for (const { id } of all) {
       try {
@@ -206,7 +191,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   /** webhook 事件 → 快取（ADR 0002）。payload 已通過簽章驗證。 */
   async function handleWebhook(event: string, payload: Record<string, any>) {
-    await refresh();
     const repo = await repoByGithub(payload.repository);
     if (!repo) return;
     const inst: number | undefined = payload.installation?.id;
@@ -278,7 +262,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   /** 在 GitHub 建立 SuperGrid 上新增的 Issue（GitHub adapter 呼叫）。冪等：已有編號則略過。 */
   async function createIssueFor(itemId: string) {
-    await refresh();
     const [row] = await db
       .select({ item: workItems, repo: repos, creator: users.name })
       .from(workItems)
@@ -303,7 +286,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   /** 把 SuperGrid 上的修改送到 GitHub（標題、內文、狀態、負責人、標籤）。 */
   async function updateIssueFor(itemId: string, changes: Record<string, unknown>) {
-    await refresh();
     const [row] = await db
       .select({ item: workItems, repo: repos })
       .from(workItems)
@@ -392,7 +374,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   /** 取得某個版本的 KiCad 檔案。sha 省略時使用預設分支的最新提交。 */
   async function kicadSources(repo: RepoRow, shaOrNull: string | null) {
-    await refresh();
     const inst = await installation(repo);
     const sha =
       shaOrNull ??
@@ -422,11 +403,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
   }
 
   return {
-    get enabled() {
-      return client !== null;
-    },
-    refresh,
-    settings,
+    enabled,
     linkRepo,
     syncRepo,
     syncAll,
@@ -434,9 +411,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     createIssueFor,
     updateIssueFor,
     kicadSources,
-    get installUrl() {
-      return current.slug ? `https://github.com/apps/${current.slug}/installations/new` : null;
-    },
+    installUrl: config.GITHUB_APP_SLUG ? `https://github.com/apps/${config.GITHUB_APP_SLUG}/installations/new` : null,
   };
 }
 

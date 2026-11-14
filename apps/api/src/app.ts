@@ -19,6 +19,7 @@ import { loadAccess } from "./permissions/access.js";
 import { permissionRoutes } from "./permissions/routes.js";
 import { projectRoutes } from "./projects/routes.js";
 import { serverStatusRoutes } from "./server-status/routes.js";
+import { createFanService, type FanService } from "./server-status/fan.js";
 import { createServerStatusService, type ServerStatusService } from "./server-status/service.js";
 import { workItemRoutes } from "./work-items/routes.js";
 
@@ -33,6 +34,8 @@ export interface AppDeps {
   kb?: KbService;
   /** 外部服務（Zulip 驗證與測試訊息）用的 fetch；測試時以假的取代。 */
   fetch?: typeof fetch;
+  /** 風扇（SYS-5）；測試時可替換。 */
+  fan?: FanService;
   /** 伺服器狀態（SYS-2）；測試時可替換。預設依 GLANCES_URL、PI_METRICS_FILE 建立。 */
   serverStatus?: ServerStatusService;
 }
@@ -72,14 +75,15 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
-  protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch, github }));
+  protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
   protectedRoutes.route("/", calendarAccountRoutes(db));
-  protectedRoutes.route("/", githubAccountRoutes(db, config, github));
+  protectedRoutes.route("/", githubAccountRoutes(db, config));
   protectedRoutes.route(
     "/",
     serverStatusRoutes(
       deps.serverStatus ??
         createServerStatusService({ glancesUrl: config?.GLANCES_URL, piMetricsFile: config?.PI_METRICS_FILE, fetch: deps.fetch }),
+      deps.fan ?? createFanService({ controlFile: config?.FAN_CONTROL_FILE, statusFile: config?.FAN_STATUS_FILE }),
     ),
   );
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));

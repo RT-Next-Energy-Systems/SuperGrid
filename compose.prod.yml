@@ -44,9 +44,13 @@ services:
       # 伺服器狀態（SYS-2、ADR 0021）。
       GLANCES_URL: http://glances:61208
       PI_METRICS_FILE: /status/pi.json
+      # 風扇控制（SYS-5、ADR 0023）：api 寫控制檔，主機的 supergrid-fan 服務套用並回報。
+      FAN_CONTROL_FILE: /control/fan.json
+      FAN_STATUS_FILE: /status/fan.json
     volumes:
       - ${DATA_ROOT:-/mnt/ssd/supergrid}/files:/data
       - ${DATA_ROOT:-/mnt/ssd/supergrid}/status:/status:ro
+      - ${DATA_ROOT:-/mnt/ssd/supergrid}/control:/control
     mem_limit: 768m
 
   worker:

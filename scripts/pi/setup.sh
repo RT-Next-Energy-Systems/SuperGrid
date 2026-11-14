@@ -7,6 +7,10 @@ set -euo pipefail
 
 BUNDLE=$(cd "$(dirname "$0")/../.." && pwd)
 DEPLOY=${DEPLOY_DIR:-$HOME/supergrid}
+# 資料資料夾：環境變數 > 已存在的 .env > 預設。重複執行時沿用 .env 的值，不會誤建新的空資料夾。
+if [ -z "${DATA_ROOT:-}" ] && [ -f "$DEPLOY/.env" ]; then
+  DATA_ROOT=$(sed -n 's/^DATA_ROOT=//p' "$DEPLOY/.env" | head -1)
+fi
 DATA_ROOT=${DATA_ROOT:-/mnt/ssd/supergrid}
 ME=$(id -un)
 
@@ -45,15 +49,19 @@ if [[ "$SRC" == /dev/mmcblk* ]]; then
   echo "如果一定要放 SD 卡：務必設定 .env 的 RCLONE_REMOTE，把備份傳到 Pi 以外；之後換 SSD 只要複製資料夾、改 DATA_ROOT。"
   ask "仍然使用 SD 卡？" || { echo "已取消。掛好 SSD 後用 DATA_ROOT=/mnt/ssd/supergrid bash scripts/pi/setup.sh 重新執行"; exit 1; }
 fi
-sudo mkdir -p "$DATA_ROOT"/{postgres,files,backups}
+sudo mkdir -p "$DATA_ROOT"/{postgres,files,backups,control}
 sudo chown -R 1000:1000 "$DATA_ROOT/files"   # 容器內的 node 使用者
 sudo chown "$ME" "$DATA_ROOT/backups"
+sudo chown 1000:1000 "$DATA_ROOT/control"   # 風扇控制檔：容器內的 node 使用者寫入
 mkdir -p "$DATA_ROOT/status" 2>/dev/null || { sudo mkdir -p "$DATA_ROOT/status" && sudo chown "$ME" "$DATA_ROOT/status"; }   # 伺服器狀態：pi-metrics.sh 寫入
 
 say "4. 部署資料夾：$DEPLOY"
 mkdir -p "$DEPLOY/scripts"
-cp "$BUNDLE/compose.prod.yml" "$DEPLOY/"
-cp -r "$BUNDLE/scripts/." "$DEPLOY/scripts/"
+# 在部署資料夾本身執行（例如要補裝服務）時，來源與目的相同，不必複製。
+if [ "$BUNDLE" != "$(cd "$DEPLOY" && pwd)" ]; then
+  cp "$BUNDLE/compose.prod.yml" "$DEPLOY/"
+  cp -r "$BUNDLE/scripts/." "$DEPLOY/scripts/"
+fi
 chmod +x "$DEPLOY"/scripts/*.sh "$DEPLOY"/scripts/pi/*.sh
 
 say "5. .env"
@@ -95,6 +103,14 @@ if ask "安裝 pi-metrics 常駐服務？"; then
   sudo systemctl daemon-reload
   sudo systemctl enable --now supergrid-metrics.service
   sleep 2; cat "$DATA_ROOT/status/pi.json" || echo "還沒有輸出，查看：journalctl -u supergrid-metrics"
+fi
+
+say "9. 風扇控制（設定 → 伺服器狀態頁，管理員可調整風扇轉速）"
+if ask "安裝風扇控制服務？（以 root 執行，只接受 auto／manual 與 0 到 100 的數字，見 ADR 0023）"; then
+  sed -e "s|@DIR@|$DEPLOY|g" -e "s|@DATA_ROOT@|$DATA_ROOT|g" "$DEPLOY/scripts/pi/supergrid-fan.service" | sudo tee /etc/systemd/system/supergrid-fan.service >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now supergrid-fan.service
+  sleep 3; cat "$DATA_ROOT/status/fan.json" || echo "還沒有輸出，查看：journalctl -u supergrid-fan"
 fi
 
 say "完成。接下來"

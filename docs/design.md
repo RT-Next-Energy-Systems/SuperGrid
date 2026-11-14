@@ -304,6 +304,8 @@
 4. 手機底部有分頁列，內容最後要留出空間（`#main` 已處理，不要自己加 `100vh`）；用 `dvh` 而不是 `vh`。
 5. 在瀏覽器用 375×812（手機）、768×1024（平板）、1280×800（電腦）各看一次。
 
+**切換器（`Segmented`）的觸控尺寸：** 觸控裝置上所有按鈕最低 40px（`index.css`），所以切換器的外框在觸控裝置同步加高到 44px（`pointer-coarse:h-11`、選項 `pointer-coarse:h-10`），選中的方塊才不會比外框大。電腦版維持 32px 外框、28px 選項。
+
 ### 6.3 PWA 與視窗控制列覆蓋
 
 SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`public/manifest.webmanifest`、`public/sw.js`、`lib/pwa.ts`、`public/icons/`。
@@ -314,7 +316,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | manifest | `display_override` 把 `window-controls-overlay` 排在 `standalone` 前面，瀏覽器不支援時自動退回 `standalone`。`id`、`scope`、`start_url` 都是 `/`；圖示有 192、512、maskable 512 與 SVG |
 | service worker | 只快取應用程式外殼（HTML、帶雜湊的 JS、CSS、字型、圖示），離線可開啟畫面；`/api/*`、`/collab` 一律不快取，資料永遠走網路。更新時改 `sw.js` 的 `VERSION`，舊快取會在 activate 清掉。`sw.js`、manifest 與 `index.html`（`/` 和所有前端路由）回應 `no-cache`；`index.html` 沒帶快取標頭時，瀏覽器會依 Last-Modified 猜測可快取多久，重新整理仍看到舊版（2026/11/15 實際發生）。頁面導覽的 fetch 也明確用 `cache: "no-cache"` |
 | 新版本提示 | 頁面導覽雖是網路優先，但已開著的視窗不會自己換新。`lib/pwa.ts` 在視窗回到前景或每 5 分鐘（至少間隔 1 分鐘）重抓 `/`，比對主程式檔名（`assets/index-<雜湊>.js`）；不同就顯示不會自動消失的提示「有新版本」與「重新載入」按鈕。不依賴 `sw.js` 變動，只在正式建置執行 |
-| 安裝入口 | 個人設定的「安裝為應用程式」卡片**永遠顯示**：瀏覽器提供安裝事件（`canInstall`）時有安裝按鈕；已安裝或瀏覽器不支援時仍顯示各裝置（電腦 Chrome／Edge、iOS Safari、Android Chrome）的安裝說明，並顯示視窗控制列覆蓋是否啟用 |
+| 安裝入口 | 個人設定的「安裝為應用程式」卡片：**未安裝**時，瀏覽器提供安裝事件（`canInstall`）有安裝按鈕，否則顯示各裝置（電腦 Chrome／Edge、iOS Safari、Android Chrome）的安裝說明；**已安裝**時只留「已安裝」狀態與「解除安裝」按鈕，不放說明文字。網頁沒有解除安裝應用程式的 API：按鈕會清掉這個網站的離線快取與 service worker，並提示最後一步由瀏覽器的選單（⋮ › 解除安裝）或手機長按圖示完成 |
 
 **視窗控制列覆蓋（Window Controls Overlay，WCO）：**
 

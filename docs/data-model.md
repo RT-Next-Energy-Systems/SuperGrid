@@ -579,7 +579,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `event_deliveries` | 新增 `id`、`next_attempt_at` | 指數退避重試 |
 | `check_results`（新增） | `repo_id`、`sha`、`kind`（drc、erc）、`passed`、`errors`、`warnings`、`url`；主鍵（repo、sha、kind） | CKT-4：由提交狀態 `supergrid/drc`、`supergrid/erc` 解析（ADR 0012、0013） |
 | `kb_spaces` | 團隊空間唯一 | 團隊空間只有一筆 |
-| `system_settings` | `kb.max_editors`、`permissions.seeded_keys`、`github.app`（SYS-4：GitHub App 的 App ID、私鑰、Webhook 密鑰、Client ID／Secret、slug，整包以 `crypto.ts` 加密後存成 `{ "v": "<base64>" }`，API 永不回傳明文；`.env` 為後備） | KB-3 的同時編輯上限；權限鍵預設授予的紀錄（ADR 0011） |
+| `system_settings` | `kb.max_editors`、`permissions.seeded_keys` | KB-3 的同時編輯上限；權限鍵預設授予的紀錄（ADR 0011） |
 
 ## 已確認事項
 

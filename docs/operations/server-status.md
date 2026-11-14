@@ -34,6 +34,30 @@
 5. 開著頁面用 `stress-ng --cpu 4 --timeout 60s`（或其他壓力工具）：CPU 使用率、溫度、時脈應該在 5 到 10 秒內跟著變。
 6. `docker stats`：`glances` 的記憶體穩定在 128MB 的上限以下。
 
+## 風扇控制（SYS-5、ADR 0023）
+
+「溫度與散熱」卡片顯示風扇的即時轉速（每 2 秒更新）。有「控制風扇」權限（預設只有管理員）的人可以切換自動／手動，手動時用拉桿調整 0 到 100%。
+
+```
+瀏覽器 ──PUT──▶ api ──寫──▶ $DATA_ROOT/control/fan.json ──讀──▶ supergrid-fan.service（root）──寫──▶ /sys 的 pwm1
+                  ▲                                                          └──寫──▶ $DATA_ROOT/status/fan.json
+                  └────────── 讀 /sys 的 fan1_input、pwm1（即時）與狀態檔 ◀──────────┘
+```
+
+安裝（需要 sudo，在 Pi 上）：`bash ~/supergrid/scripts/pi/setup.sh` 的第 9 步，或只裝這個服務：
+
+```bash
+DR=$(grep ^DATA_ROOT= ~/supergrid/.env | cut -d= -f2)
+sudo mkdir -p "$DR/control" && sudo chown 1000:1000 "$DR/control"
+sed -e "s|@DIR@|$HOME/supergrid|g" -e "s|@DATA_ROOT@|$DR|g" ~/supergrid/scripts/pi/supergrid-fan.service | sudo tee /etc/systemd/system/supergrid-fan.service >/dev/null
+sudo systemctl daemon-reload && sudo systemctl enable --now supergrid-fan.service
+cat "$DR/status/fan.json"
+```
+
+- 沒裝服務時，頁面仍顯示即時轉速，控制項停用並說明原因。
+- 溫度達 70°C 會強制切回自動；服務停止時還原成自動。
+- 第一次啟用要看風扇是否真的隨拉桿改變；這部分只用假的 `/sys` 測過，**沒在真實的 Pi 上驗證**。
+
 ## 這頁沒有的東西
 
 - **GPU 使用率**：Pi 的 GPU（VideoCore）沒有可以讀的使用率計數器；頁面顯示溫度、時脈、分配的記憶體、核心電壓。

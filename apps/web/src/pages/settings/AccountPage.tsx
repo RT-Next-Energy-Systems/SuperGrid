@@ -10,7 +10,7 @@ import { type ApiError, api } from "../../lib/api";
 import { authClient, type Me, signInWithGoogle } from "../../lib/auth-client";
 import { type DisplayMode, setDisplayMode, useDevice } from "../../lib/device";
 import { formatFullDate, formatRelative } from "../../lib/format";
-import { promptInstall, usePwa } from "../../lib/pwa";
+import { clearAppData, promptInstall, usePwa } from "../../lib/pwa";
 import { useSearch } from "../../lib/router";
 import { type Theme, useTheme } from "../../lib/theme";
 import { useApi } from "../../lib/use-api";
@@ -26,6 +26,7 @@ interface DeviceInfo {
   name: string;
   rawName: string;
   ip: string | null;
+  location: string | null;
   createdAt: string;
   lastActiveAt: string;
   current: boolean;
@@ -74,6 +75,8 @@ function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onCl
         <dd>{device.os}</dd>
         <dt className="text-muted-foreground">{t("account.device.browser")}</dt>
         <dd>{device.browser}</dd>
+        <dt className="text-muted-foreground">{t("account.device.location")}</dt>
+        <dd className="text-xs">{device.location ?? "–"}</dd>
         <dt className="text-muted-foreground">{t("account.device.ip")}</dt>
         <dd className="font-mono text-xs tabular-nums">{device.ip ?? "–"}</dd>
         <dt className="text-muted-foreground">{t("account.device.loggedInAt")}</dt>
@@ -134,7 +137,7 @@ function Devices() {
                   <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                     <span className="tabular-nums">{t("account.device.loggedIn", { date: formatFullDate(d.createdAt) })}</span>
                     <span className="tabular-nums">{d.current ? t("account.device.online") : t("account.device.lastActive", { time: formatRelative(d.lastActiveAt) })}</span>
-                    {d.ip && <span className="font-mono tabular-nums">{d.ip}</span>}
+                    {d.location ? <span>{d.location}</span> : d.ip ? <span className="font-mono tabular-nums">{d.ip}</span> : null}
                   </span>
                 </span>
                 <G.chevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
@@ -153,6 +156,22 @@ function Devices() {
 function Install() {
   const pwa = usePwa();
   const [error, setError] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  // 已安裝：只留狀態與解除安裝，說明文字都不需要。
+  if (pwa.installed) {
+    return (
+      <SectionCard title={t("account.install")}>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusDot tone="ok">{t("account.install.installed")}</StatusDot>
+          <button type="button" className={button.secondary} onClick={() => void clearAppData().then(() => setCleared(true))}>
+            <G.remove size={16} aria-hidden />
+            {t("account.install.uninstall")}
+          </button>
+        </div>
+        {cleared && <p role="status" className="text-xs text-muted-foreground">{t("account.install.uninstallHint")}</p>}
+      </SectionCard>
+    );
+  }
   return (
     <SectionCard title={t("account.install")}>
       <div className="flex flex-wrap items-center gap-2">
@@ -160,8 +179,6 @@ function Install() {
           <button type="button" className={button.primary} onClick={() => void promptInstall().catch(() => setError(true))}>
             {t("account.install.button")}
           </button>
-        ) : pwa.installed ? (
-          <StatusDot tone="ok">{t("account.install.installed")}</StatusDot>
         ) : (
           <span className="text-xs text-muted-foreground">{t("account.install.unsupported")}</span>
         )}
@@ -181,7 +198,6 @@ function Install() {
           {t("account.install.android")}
         </li>
       </ul>
-      {pwa.overlaySupported && <p className="text-xs text-muted-foreground">{t("account.install.overlay", { state: pwa.overlay ? t("account.install.on") : t("account.install.off") })}</p>}
     </SectionCard>
   );
 }
@@ -213,7 +229,7 @@ function GoogleCalendar() {
 }
 
 export function AccountPage({ me }: { me: Me }) {
-  const { state, reload } = useApi<{ githubLogin: string | null; githubAvailable: boolean; canConfigure: boolean; missing: string[] }>("/me/github");
+  const { state, reload } = useApi<{ githubLogin: string | null; githubAvailable: boolean }>("/me/github");
   const search = useSearch();
   const [error, setError] = useState<ApiError | null>(null);
   const [theme, setTheme] = useTheme();
@@ -266,17 +282,8 @@ export function AccountPage({ me }: { me: Me }) {
               <a href="/api/me/github/connect" className={button.primary}>
                 {t("account.githubConnect")}
               </a>
-            ) : state.data.canConfigure ? (
-              <>
-                <span className="text-xs text-muted-foreground">
-                  {state.data.missing.length > 0 ? t("account.githubMissing", { fields: state.data.missing.map((f) => t(`integrations.github.${f}` as "integrations.github.clientId")).join("、") }) : t("account.githubNeedAdmin")}
-                </span>
-                <Link href="/settings/integrations#github-app" className={button.secondary}>
-                  {t("account.githubSetup")}
-                </Link>
-              </>
             ) : (
-              <span className="text-xs text-muted-foreground">{t("account.githubNeedAdmin")}</span>
+              <span className="text-xs text-muted-foreground">{t("error.github_unavailable")}</span>
             )}
           </div>
         )}

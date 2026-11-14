@@ -7,7 +7,6 @@ export function githubAdapter(github: GitHubService): Adapter {
   return {
     name: "github",
     async targets(_ctx, event) {
-      await github.refresh();
       if (!github.enabled) return [];
       const payload = (event.payload ?? {}) as Record<string, unknown>;
       if (event.type === "work_item.created" && payload.source === "github" && !payload.fromGitHub) return ["issue"];

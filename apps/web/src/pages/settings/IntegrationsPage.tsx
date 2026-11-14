@@ -1,6 +1,6 @@
-// 設定 › 外部整合（SYS-1、SYS-4、NTF-3、NTF-6）：通知整合（Slack、Discord、Zulip）與 GitHub App。
+// 設定 › 外部整合（SYS-1、NTF-3、NTF-6）：通知整合（Slack、Discord、Zulip）。GitHub App 的憑證只放在伺服器的 .env，介面看不到也不能改。
 // 個人的 Google 日曆在個人設定；全組織共用的 Google Calendar 已移除（ADR 0022）。
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G, providerGlyph } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
@@ -30,17 +30,6 @@ const PROVIDERS: { value: Provider; label: string }[] = [
   { value: "zulip", label: "Zulip" },
 ];
 const providerName = (p: string) => PROVIDERS.find((x) => x.value === p)?.label ?? p;
-
-interface GithubInfo {
-  enabled: boolean;
-  fields: { field: "appId" | "privateKey" | "webhookSecret" | "clientId" | "clientSecret" | "slug"; configured: boolean; source: "database" | "env" | null; value: string | null }[];
-  webhookUrl: string;
-  callbackUrl: string;
-  installUrl: string | null;
-}
-
-const GITHUB_FIELDS = ["appId", "privateKey", "webhookSecret", "clientId", "clientSecret", "slug"] as const;
-const SECRET = new Set(["privateKey", "webhookSecret", "clientSecret"]);
 
 /** 統一的新增視窗：選系統後表單動態切換。 */
 function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () => Promise<void> }) {
@@ -111,101 +100,6 @@ function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   );
 }
 
-function GithubApp() {
-  const { state, reload, setState } = useApi<GithubInfo>("/integrations/github-app");
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [error, setError] = useState<(ApiError & { field?: string }) | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [clearing, setClearing] = useState(false);
-
-  const info = state.status === "ready" ? state.data : null;
-  const dirty = Object.values(values).some((v) => v !== "");
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSaved(false);
-    const body = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== ""));
-    const res = await api<GithubInfo>("PUT", "/integrations/github-app", body);
-    if (!res.ok) return setError(res.error);
-    setValues({});
-    setSaved(true);
-    setState({ status: "ready", data: res.data });
-  }
-
-  return (
-    <SectionCard
-      id="github-app"
-      title={t("integrations.github")}
-      actions={info ? <StatusDot tone={info.enabled ? "ok" : "idle"}>{info.enabled ? t("integrations.github.enabled") : t("integrations.github.disabled")}</StatusDot> : undefined}
-    >
-      {state.status === "loading" && <Skeleton rows={4} />}
-      {state.status === "error" && <LoadError error={state.error} />}
-      {info && (
-        <form onSubmit={save} className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {GITHUB_FIELDS.map((f) => {
-              const st = info.fields.find((x) => x.field === f);
-              const label = t(`integrations.github.${f}` as "integrations.github.appId");
-              return (
-                <Field key={f} label={label} htmlFor={`gh-${f}`}>
-                  <div className="flex flex-col gap-1">
-                    {f === "privateKey" ? (
-                      <textarea id={`gh-${f}`} className={`${textarea} min-h-20 font-mono text-xs`} value={values[f] ?? ""} placeholder={st?.configured ? t("integrations.github.placeholderKeep") : "-----BEGIN RSA PRIVATE KEY-----"} onChange={(e) => setValues({ ...values, [f]: e.target.value })} autoComplete="off" spellCheck={false} />
-                    ) : (
-                      <input
-                        id={`gh-${f}`}
-                        type={SECRET.has(f) ? "password" : "text"}
-                        autoComplete="off"
-                        className={`${input} font-mono`}
-                        value={values[f] ?? ""}
-                        placeholder={st?.configured ? (st.value ?? t("integrations.github.placeholderKeep")) : ""}
-                        onChange={(e) => setValues({ ...values, [f]: e.target.value })}
-                      />
-                    )}
-                    <span className="text-xs text-muted-foreground" data-testid={`gh-status-${f}`}>
-                      {st?.configured ? `${t("integrations.github.configured")}${st.source === "env" ? ` · ${t("integrations.github.env")}` : ""}` : t("integrations.github.notConfigured")}
-                    </span>
-                  </div>
-                </Field>
-              );
-            })}
-          </div>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-            <dt className="text-muted-foreground">{t("integrations.github.webhookUrl")}</dt>
-            <dd className="break-all font-mono">{info.webhookUrl}</dd>
-            <dt className="text-muted-foreground">{t("integrations.github.callbackUrl")}</dt>
-            <dd className="break-all font-mono">{info.callbackUrl}</dd>
-          </dl>
-          <ErrorText error={error} />
-          {saved && <p role="status" className="text-xs text-ok">{t("settings.saved")}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className={button.primary} disabled={!dirty}>
-              {t("integrations.github.save")}
-            </button>
-            {info.fields.some((f) => f.source === "database") && (
-              <button type="button" className={button.secondary} onClick={() => setClearing(true)}>
-                {t("integrations.github.clear")}
-              </button>
-            )}
-          </div>
-        </form>
-      )}
-      <ConfirmDialog
-        open={clearing}
-        message={t("integrations.github.clearConfirm")}
-        confirmLabel={t("integrations.github.clear")}
-        onCancel={() => setClearing(false)}
-        onConfirm={async () => {
-          setClearing(false);
-          await api("DELETE", "/integrations/github-app");
-          await reload();
-        }}
-      />
-    </SectionCard>
-  );
-}
-
 export function IntegrationsPage({ me }: { me: Me }) {
   const allowed = me.permissions.includes("system.integrations.manage");
   const { state, reload } = useApi<{ connections: Connection[] }>(allowed ? "/integrations" : null);
@@ -214,11 +108,6 @@ export function IntegrationsPage({ me }: { me: Me }) {
   const [testFailed, setTestFailed] = useState<{ id: string; error: ApiError } | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Connection | null>(null);
-
-  // 從個人設定的「前往外部整合設定 GitHub App」連過來（#github-app）。
-  useEffect(() => {
-    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
-  }, [state.status]);
 
   if (!allowed) {
     return (
@@ -291,8 +180,6 @@ export function IntegrationsPage({ me }: { me: Me }) {
           })}
         </ul>
       </SectionCard>
-
-      <GithubApp />
 
       <Drawer open={adding} title={t("integrations.addConnection")} onClose={() => setAdding(false)}>
         {adding && <AddConnection onClose={() => setAdding(false)} onSaved={reload} />}

@@ -1,0 +1,17 @@
+[Unit]
+Description=SuperGrid 風扇控制：依 api 的控制檔調整 Raspberry Pi 5 的風扇轉速
+After=local-fs.target
+
+[Service]
+Type=simple
+# 寫 /sys 需要 root。腳本只接受控制檔裡 auto／manual 與 0 到 100 的整數，見 ADR 0023。
+ExecStart=/usr/bin/env bash @DIR@/scripts/pi/fan-control.sh @DATA_ROOT@/control/fan.json @DATA_ROOT@/status/fan.json
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=@DATA_ROOT@/status
+
+[Install]
+WantedBy=multi-user.target

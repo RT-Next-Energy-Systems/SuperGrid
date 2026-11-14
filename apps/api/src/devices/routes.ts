@@ -8,6 +8,7 @@ import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { sessions } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
+import { describeLocation, parseGeo, readGeo } from "./geo.js";
 import { clientIp, parseHints, parseUserAgent, readClientHints } from "./ua.js";
 
 const TOUCH_INTERVAL_MS = 60_000;
@@ -32,6 +33,7 @@ export function touchSession(db: Db) {
         if (lastTouched.size > 5000) lastTouched.clear();
         const hints = readClientHints(c.req.raw.headers);
         const ip = clientIp(c.req.raw.headers, remoteAddress(c));
+        const geo = readGeo(c.req.raw.headers);
         // 失敗不影響請求本身。
         await db
           .update(sessions)
@@ -39,6 +41,7 @@ export function touchSession(db: Db) {
             lastActiveAt: new Date(now),
             ...(ip ? { ipAddress: ip } : {}),
             ...(hints ? { clientHints: JSON.stringify(hints) } : {}),
+            ...(geo ? { geo: JSON.stringify(geo) } : {}),
           })
           .where(eq(sessions.id, sessionId))
           .catch(() => undefined);
@@ -71,6 +74,8 @@ export function deviceRoutes(db: Db) {
           // 資料庫保留的原始名稱：只在詳情顯示。
           rawName: s.userAgent ?? "",
           ip: s.ipAddress,
+          // 例如「臺灣 台北」；內網顯示「內網」；查不到所在地時為 null（介面退回顯示 IP）。
+          location: describeLocation(parseGeo(s.geo), s.ipAddress),
           createdAt: s.createdAt,
           lastActiveAt: s.lastActiveAt ?? s.updatedAt,
           current: s.id === currentId,
