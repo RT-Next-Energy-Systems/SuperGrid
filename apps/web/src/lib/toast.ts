@@ -6,6 +6,8 @@ export interface Toast {
   message: string;
   tone: "info" | "error";
   action?: { label: string; run: () => void | Promise<void> };
+  /** 不自動消失（例如「有新版本」，要使用者自己決定何時重新載入）。 */
+  persist?: boolean;
 }
 
 let toasts: Toast[] = [];
@@ -22,7 +24,7 @@ export function showToast(input: Omit<Toast, "id" | "tone"> & { tone?: Toast["to
   const toast: Toast = { id: ++seq, tone: "info", ...input };
   toasts = [...toasts.slice(-2), toast];
   emit();
-  if (toast.tone === "info") setTimeout(() => dismissToast(toast.id), 6000);
+  if (toast.tone === "info" && !toast.persist) setTimeout(() => dismissToast(toast.id), 6000);
   return toast.id;
 }
 

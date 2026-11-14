@@ -3,6 +3,8 @@
 // 視窗按鈕（最小化、最大化、關閉）疊在右上角。瀏覽器不允許網頁在未安裝時強制啟用，所以「強制」是在 manifest 把它排第一，
 // 並在 App 內依 `navigator.windowControlsOverlay.visible` 即時調整版面。
 import { useSyncExternalStore } from "react";
+import { t } from "../i18n";
+import { showToast } from "./toast";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -61,6 +63,44 @@ export function initPwa() {
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => undefined));
   }
+  watchForUpdates();
+}
+
+// 新版本偵測：載入時記下目前主程式檔（檔名帶雜湊，內容變了名稱就變），回到視窗與定期重抓 index.html 比對。
+// 不靠 service worker 更新：sw.js 本身沒有變，瀏覽器不會觸發更新事件。
+const bundleOf = (html: string) => /assets\/index-[^"']+\.js/.exec(html)?.[0] ?? null;
+const currentBundle = () => bundleOf([...document.scripts].map((s) => s.src).join(" "));
+let updateShown = false;
+
+async function checkForUpdate() {
+  if (updateShown) return;
+  const mine = currentBundle();
+  if (!mine) return;
+  try {
+    const res = await fetch("/", { cache: "no-store", headers: { Accept: "text/html" } });
+    if (!res.ok) return;
+    const latest = bundleOf(await res.text());
+    if (latest && latest !== mine) {
+      updateShown = true;
+      showToast({ message: t("pwa.update"), persist: true, action: { label: t("pwa.update.reload"), run: () => window.location.reload() } });
+    }
+  } catch {
+    // 離線或暫時連不上：下次再檢查。
+  }
+}
+
+function watchForUpdates() {
+  if (!import.meta.env.PROD) return;
+  const FIVE_MIN = 5 * 60_000;
+  let last = Date.now();
+  const maybe = () => {
+    if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+    last = Date.now();
+    void checkForUpdate();
+  };
+  document.addEventListener("visibilitychange", maybe);
+  window.addEventListener("focus", maybe);
+  setInterval(maybe, FIVE_MIN);
 }
 
 export async function promptInstall() {

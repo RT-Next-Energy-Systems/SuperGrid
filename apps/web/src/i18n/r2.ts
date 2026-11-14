@@ -96,4 +96,7 @@ export const r2Messages = {
   "overview.clearFilter": "清除篩選",
   "overview.changeStatus": "改狀態",
   "overview.activityOpen": "開啟",
+  // 新版本提示（PWA）
+  "pwa.update": "有新版本",
+  "pwa.update.reload": "重新載入",
 } as const;
