@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# 在 Raspberry Pi 上執行一次，準備好 SuperGrid 需要的一切（docs/operations/pi.md）。
+# 用法：從電腦把 compose.prod.yml 與 scripts/ 複製到 Pi，然後在那個資料夾執行：
+#   bash scripts/pi/setup.sh
+# 可以重複執行：已存在的 .env 與資料夾不會被覆蓋。
+set -euo pipefail
+
+BUNDLE=$(cd "$(dirname "$0")/../.." && pwd)
+DEPLOY=${DEPLOY_DIR:-$HOME/supergrid}
+DATA_ROOT=${DATA_ROOT:-/mnt/ssd/supergrid}
+ME=$(id -un)
+
+say() { printf '\n== %s\n' "$*"; }
+ask() { local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy]$ ]]; }
+
+[ -f "$BUNDLE/compose.prod.yml" ] || { echo "找不到 compose.prod.yml：請在包含 compose.prod.yml 與 scripts/ 的資料夾執行"; exit 1; }
+[ "$(id -u)" -ne 0 ] || { echo "請用一般使用者執行（需要時會用 sudo），不要直接用 root"; exit 1; }
+
+say "1. 檢查系統"
+echo "CPU 架構：$(uname -m)（映像是 arm64，應顯示 aarch64）"
+echo "時區：$(timedatectl show -p Timezone --value 2>/dev/null || echo 未知)（備份與更新以本機時間排程，建議 Asia/Taipei）"
+if ask "把時區設成 Asia/Taipei？"; then sudo timedatectl set-timezone Asia/Taipei; fi
+
+say "2. Docker"
+if ! command -v docker >/dev/null; then
+  echo "還沒有安裝 Docker。"
+  if ask "用 Docker 官方的安裝腳本（get.docker.com）安裝？"; then
+    curl -fsSL https://get.docker.com | sudo sh
+  else
+    echo "請先安裝 Docker 再重新執行"; exit 1
+  fi
+fi
+if ! id -nG "$ME" | tr ' ' '\n' | grep -qx docker; then
+  sudo usermod -aG docker "$ME"
+  echo "已把 $ME 加入 docker 群組。請登出再登入（或重開機）後，重新執行這個腳本。"
+  exit 0
+fi
+docker compose version >/dev/null || { echo "缺少 docker compose 外掛，請依官方文件安裝"; exit 1; }
+sudo systemctl enable --now docker >/dev/null 2>&1 || true
+
+say "3. 資料資料夾：$DATA_ROOT"
+SRC=$(findmnt -n -o SOURCE --target "$(dirname "$DATA_ROOT")" 2>/dev/null || echo "")
+if [[ "$SRC" == /dev/mmcblk* ]]; then
+  echo "注意：這個位置在 SD 卡上（$SRC）。資料庫會持續寫入，SD 卡很容易損壞（ADR 0001 要求放 SSD）。"
+  echo "如果一定要放 SD 卡：務必設定 .env 的 RCLONE_REMOTE，把備份傳到 Pi 以外；之後換 SSD 只要複製資料夾、改 DATA_ROOT。"
+  ask "仍然使用 SD 卡？" || { echo "已取消。掛好 SSD 後用 DATA_ROOT=/mnt/ssd/supergrid bash scripts/pi/setup.sh 重新執行"; exit 1; }
+fi
+sudo mkdir -p "$DATA_ROOT"/{postgres,files,backups}
+sudo chown -R 1000:1000 "$DATA_ROOT/files"   # 容器內的 node 使用者
+sudo chown "$ME" "$DATA_ROOT/backups"
+
+say "4. 部署資料夾：$DEPLOY"
+mkdir -p "$DEPLOY/scripts"
+cp "$BUNDLE/compose.prod.yml" "$DEPLOY/"
+cp -r "$BUNDLE/scripts/." "$DEPLOY/scripts/"
+chmod +x "$DEPLOY"/scripts/*.sh "$DEPLOY"/scripts/pi/*.sh
+
+say "5. .env"
+if [ -f "$DEPLOY/.env" ]; then
+  echo ".env 已存在，不覆蓋。"
+else
+  rand() { openssl rand -base64 "$1" | tr -d '\n=/+' | cut -c1-"$2"; }
+  sed -e "s|@DATA_ROOT@|$DATA_ROOT|" \
+      -e "s|@POSTGRES_PASSWORD@|$(rand 32 32)|" \
+      -e "s|@AUTH_SECRET@|$(rand 48 48)|" \
+      "$DEPLOY/scripts/pi/env.template" > "$DEPLOY/.env"
+  chmod 600 "$DEPLOY/.env"
+  echo "已建立 $DEPLOY/.env，並產生資料庫密碼與登入密鑰。"
+  echo "請立刻把整份 .env 另存到密碼管理器：沒有原本的 BETTER_AUTH_SECRET，還原後所有人要重新登入、整合要重新連線。"
+fi
+
+say "6. 登入 GHCR（repo 是私有的，Pi 要有讀取映像的權限）"
+if ask "現在登入 ghcr.io？（需要有 read:packages 權限的 GitHub token）"; then
+  read -r -p "GitHub 使用者名稱：" GH_USER
+  read -r -s -p "Token（輸入時不會顯示）：" GH_TOKEN; echo
+  printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GH_USER" --password-stdin
+else
+  echo "稍後自行執行：docker login ghcr.io"
+fi
+
+say "7. 自動更新排程（每天 04:00 檢查 stable 映像）"
+if ask "安裝 systemd 排程？"; then
+  for u in service timer; do
+    sed -e "s|@USER@|$ME|g" -e "s|@DIR@|$DEPLOY|g" "$DEPLOY/scripts/pi/supergrid-update.$u" | sudo tee "/etc/systemd/system/supergrid-update.$u" >/dev/null
+  done
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now supergrid-update.timer
+  systemctl list-timers supergrid-update.timer --no-pager | head -3
+fi
+
+say "完成。接下來"
+cat <<NEXT
+1. 編輯 $DEPLOY/.env，填入所有 <…>（網域、Google、Cloudflare Tunnel token、你的 Email…）。
+2. 啟動：
+     cd $DEPLOY
+     docker compose -f compose.prod.yml pull
+     docker compose -f compose.prod.yml up -d
+     docker compose -f compose.prod.yml logs -f api
+3. 用 INITIAL_ADMIN_EMAILS 的帳號登入，就是管理員。
+之後推新的版本 tag（v*），隔天凌晨 Pi 會自動更新；想立刻更新：bash $DEPLOY/scripts/pi/update.sh
+NEXT

@@ -4,7 +4,7 @@
 # - 資料庫與附件放在 SSD（DATA_ROOT），不放 SD 卡。
 
 x-app: &app
-  image: ${SUPERGRID_IMAGE:-ghcr.io/OWNER/supergrid:latest}
+  image: ${SUPERGRID_IMAGE:-ghcr.io/rt-next-energy-systems/supergrid:stable}
   restart: unless-stopped
   env_file: .env
   environment:

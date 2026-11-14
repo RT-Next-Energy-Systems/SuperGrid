@@ -1,0 +1,9 @@
+[Unit]
+Description=SuperGrid 自動更新（拉 stable 映像、備份、重啟、失敗還原）
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=/usr/bin/env bash @DIR@/scripts/pi/update.sh

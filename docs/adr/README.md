@@ -25,6 +25,7 @@
 | [0017](./0017-foldable-devices.md) | 摺疊裝置：用網頁標準直接偵測，不引入現成程式庫 | 已採納 |
 | [0018](./0018-zulip-integration.md) | Zulip 整合：REST API 與機器人，不引入 zulip-js | 已採納 |
 | [0019](./0019-invitations.md) | 邀請連結：自動給角色，不改變登入限制 | 已採納 |
+| [0020](./0020-pi-auto-update.md) | Pi 的自動更新：stable 標籤加每日排程腳本，先備份、失敗換回 | 已採納 |
 
 ## 新增 ADR
 

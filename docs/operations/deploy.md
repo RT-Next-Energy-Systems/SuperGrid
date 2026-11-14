@@ -4,6 +4,8 @@
 |---|---|
 | 狀態 | 映像、compose 檔與流程已寫好；**尚未在 Pi 上實際部署**，記憶體用量與 Cloudflare Tunnel 的 WebSocket 行為待實測 |
 
+> **想直接照步驟做**：用 [pi.md](./pi.md) 的一鍵準備腳本與自動更新。這份文件保留架構與各項設定的背景。
+
 ## 架構
 
 | 服務 | 映像 | 用途 |
@@ -76,8 +78,10 @@
 
 ## 更新
 
+自動更新見 [pi.md](./pi.md)。手動更新：
+
 ```bash
-# 修改 .env 的 SUPERGRID_IMAGE 為新版本
+# 修改 .env 的 SUPERGRID_IMAGE 為新版本（預設追 stable，推 v* tag 後會更新）
 docker compose -f compose.prod.yml pull
 docker compose -f compose.prod.yml up -d
 ```

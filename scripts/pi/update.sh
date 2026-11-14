@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Pi 上的自動更新（docs/operations/pi.md）：拉 stable 映像 → 先備份 → 重啟 → 等健康檢查 → 失敗就換回舊版。
+# 由 systemd timer 每天執行；也可以手動執行。沒有新版本時什麼都不做。
+set -euo pipefail
+
+DIR=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$DIR"
+LOG="$DIR/update.log"
+COMPOSE=(docker compose -f compose.prod.yml)
+WAIT_SECONDS=${WAIT_SECONDS:-180}
+
+# 只讀需要的值，不 source .env（裡面有多行的 PEM 金鑰）。
+envval() { grep -E "^$1=" .env 2>/dev/null | head -n1 | cut -d= -f2- || true; }
+IMAGE=${SUPERGRID_IMAGE:-$(envval SUPERGRID_IMAGE)}
+IMAGE=${IMAGE:-ghcr.io/rt-next-energy-systems/supergrid:stable}
+WEBHOOK=${NOTIFY_WEBHOOK_URL:-$(envval NOTIFY_WEBHOOK_URL)}
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
+notify() {
+  log "$*"
+  [ -n "$WEBHOOK" ] || return 0
+  # Discord 讀 content，Slack 讀 text；兩個都送，各自忽略不認得的欄位。
+  curl -fsS -m 10 -H 'content-type: application/json' -d "$(printf '{"content":"%s","text":"%s"}' "SuperGrid：$*" "SuperGrid：$*")" "$WEBHOOK" >/dev/null || log "通知送出失敗"
+}
+
+exec 9>"$DIR/.update.lock"
+flock -n 9 || { log "另一個更新正在執行，略過"; exit 0; }
+
+image_id() { docker image inspect "$1" --format '{{.Id}}' 2>/dev/null || true; }
+
+OLD_ID=$(image_id "$IMAGE")
+log "檢查 $IMAGE"
+if ! SUPERGRID_IMAGE="$IMAGE" "${COMPOSE[@]}" pull api >>"$LOG" 2>&1; then
+  notify "更新失敗：拉不到映像（檢查網路與 GHCR 登入）"
+  exit 1
+fi
+NEW_ID=$(image_id "$IMAGE")
+if [ -n "$OLD_ID" ] && [ "$OLD_ID" = "$NEW_ID" ]; then
+  log "已是最新版本"
+  exit 0
+fi
+
+# 更新包含資料庫遷移，遷移不能自動換回，所以先備份；備份失敗就不更新。
+log "有新版本，先備份"
+if ! "${COMPOSE[@]}" exec -T backup sh /scripts/backup.sh >>"$LOG" 2>&1; then
+  notify "更新中止：備份失敗，沒有更動任何服務"
+  exit 1
+fi
+
+[ -n "$OLD_ID" ] && docker tag "$OLD_ID" supergrid-rollback:prev
+
+health() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$(${COMPOSE[@]} ps -q api)" 2>/dev/null || echo none; }
+wait_healthy() {
+  local waited=0
+  while [ "$waited" -lt "$WAIT_SECONDS" ]; do
+    [ "$(health)" = healthy ] && return 0
+    sleep 5
+    waited=$((waited + 5))
+  done
+  return 1
+}
+
+log "重啟 api 與 worker"
+SUPERGRID_IMAGE="$IMAGE" "${COMPOSE[@]}" up -d api worker >>"$LOG" 2>&1 || true
+if wait_healthy; then
+  docker image prune -f >>"$LOG" 2>&1 || true
+  notify "已更新到最新版本"
+  exit 0
+fi
+
+if [ -z "$OLD_ID" ]; then
+  notify "更新失敗：新版本沒有通過健康檢查，而且沒有舊版本可換回（第一次部署）。看 update.log 與 docker compose logs api"
+  exit 1
+fi
+log "新版本沒有通過健康檢查，換回舊版本"
+SUPERGRID_IMAGE=supergrid-rollback:prev "${COMPOSE[@]}" up -d api worker >>"$LOG" 2>&1 || true
+if wait_healthy; then
+  notify "更新失敗，已換回舊版本。新版本的資料庫遷移可能已套用；若舊版本行為異常，請用更新前的備份還原（docs/operations/backup.md）"
+else
+  notify "更新失敗，換回舊版本後仍不健康，需要人工處理（docker compose logs api）"
+fi
+exit 1

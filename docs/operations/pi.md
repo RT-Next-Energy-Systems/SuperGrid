@@ -1,0 +1,87 @@
+# Pi 的一鍵準備與自動更新
+
+這份文件是「怎麼用 `scripts/pi/` 把 Pi 準備好，並讓它自動更新」。架構與各項設定的背景見 [deploy.md](./deploy.md)，備份見 [backup.md](./backup.md)，決策見 [ADR 0020](../adr/0020-pi-auto-update.md)。
+
+| 項目 | 狀態 |
+|---|---|
+| `update.sh` 的流程 | 已用假的 docker 測過七種情況（沒新版本、拉不到映像、備份失敗、成功、新版不健康換回成功、換回仍不健康、第一次部署失敗） |
+| `setup.sh`、systemd 排程、真實的 Pi | **還沒在真實的 Pi 上跑過**。第一次執行時請看著輸出，有問題停下來 |
+
+## 你需要自己做的事（我無法代勞，因為都是你的帳號）
+
+| 項目 | 做法 |
+|---|---|
+| 網域與 Cloudflare Tunnel | 在 Cloudflare Zero Trust 建一條 tunnel，公開主機名稱指向 `http://api:3000`，拿到 token（填進 `.env` 的 `CLOUDFLARE_TUNNEL_TOKEN`） |
+| Google OAuth | Google Cloud Console 的 OAuth client，重新導向 URI 加上 `https://<網域>/api/auth/callback/google` 與 `https://<網域>/api/integrations/google/callback`；專案是「測試中」時，要登入的人都要加進測試使用者 |
+| GitHub App（選填） | 見 [github-app.md](./github-app.md)；webhook 網址用你的正式網域 |
+| GHCR 讀取 token | GitHub 設定 → Developer settings → Personal access tokens，勾 `read:packages`；repo 是私有的，Pi 才拉得到映像 |
+| 備份的雲端空間（建議） | Cloudflare R2 或其他 rclone 支援的空間，設定見 [backup.md](./backup.md) |
+
+## 一次性設定
+
+1. **在電腦上**，把需要的檔案複製到 Pi（只有這兩樣，不需要原始碼）：
+
+   ```bash
+   scp -r compose.prod.yml scripts <使用者>@<Pi 的位址>:~/supergrid-bundle/
+   ```
+
+2. **在 Pi 上**執行準備腳本：
+
+   ```bash
+   cd ~/supergrid-bundle
+   bash scripts/pi/setup.sh
+   ```
+
+   資料預設放在 `/mnt/ssd/supergrid`。要放在別處（例如 SD 卡）：`DATA_ROOT=/home/<你>/supergrid-data bash scripts/pi/setup.sh`。腳本偵測到路徑在 SD 卡上會警告並要求確認。
+
+   腳本會依序：檢查架構與時區 → 安裝 Docker（問過你才裝）→ 建立資料資料夾並設擁有者 → 在 `~/supergrid` 放好 compose 與腳本 → 產生 `.env`（資料庫密碼與登入密鑰自動產生）→ 登入 GHCR → 安裝每天 04:00 的自動更新排程。腳本可以重複執行，已存在的 `.env` 不會被覆蓋。
+
+   若腳本說已把你加入 docker 群組，登出再登入，重新執行一次。
+
+3. **編輯 `~/supergrid/.env`**，填入所有 `<…>`；整份另存到密碼管理器。
+
+4. **啟動**：
+
+   ```bash
+   cd ~/supergrid
+   docker compose -f compose.prod.yml pull
+   docker compose -f compose.prod.yml up -d
+   docker compose -f compose.prod.yml logs -f api
+   ```
+
+5. 用 `INITIAL_ADMIN_EMAILS` 的帳號登入。
+
+## 自動更新怎麼運作
+
+```
+你推 v* tag → GitHub Actions 建 arm64 映像，推到 GHCR，並更新 stable 標籤
+                          ↓
+Pi 每天 04:00（±10 分鐘）執行 scripts/pi/update.sh
+  ① 拉 stable，沒有新版本就結束
+  ② 先備份（失敗就中止，不更動任何服務）
+  ③ 重啟 api 與 worker，等健康檢查最多 3 分鐘
+  ④ 沒通過：換回上一個映像，通知你
+  ⑤ 結果寫進 ~/supergrid/update.log，並送到 NOTIFY_WEBHOOK_URL（Discord 或 Slack，可留空）
+```
+
+- 只有 `v*` tag 會更新 `stable`，推到 `main` 不會讓 Pi 更新。
+- 想立刻更新：`bash ~/supergrid/scripts/pi/update.sh`。
+- 想暫停自動更新：`sudo systemctl disable --now supergrid-update.timer`。
+- 要固定在某個版本：把 `.env` 的 `SUPERGRID_IMAGE` 改成 `...:v0.2.0` 並暫停排程。
+- 更新時 api 會重啟，約幾十秒中斷，編輯中的人會短暫斷線後自動重連。
+
+## 發新版本
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+建議先在電腦用 `docker compose -f compose.local.yml up -d --build` 看過再推 tag。
+
+## 限制與風險
+
+- **資料庫遷移不能自動換回。** 換回舊映像不代表資料庫也回到舊結構；新版若已套用遷移又出問題，要用更新前的備份還原。這也是更新前一定先備份的原因。
+- 備份若只放在同一台 Pi（沒設 `RCLONE_REMOTE`），那 Pi 或儲存空間壞掉時備份會一起消失。
+- 任何人能推 `v*` tag，隔天凌晨就會上線到全隊；請限制誰有推 tag 的權限。
+- 目前的映像在 Pi 上只保留「上一版」作為換回用。

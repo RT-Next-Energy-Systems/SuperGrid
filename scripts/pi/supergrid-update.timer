@@ -1,0 +1,11 @@
+[Unit]
+Description=每天自動更新 SuperGrid
+
+[Timer]
+# 本機時間（Pi 的時區要設成 Asia/Taipei：sudo timedatectl set-timezone Asia/Taipei）。備份在台北 03:00，更新排在其後。
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
