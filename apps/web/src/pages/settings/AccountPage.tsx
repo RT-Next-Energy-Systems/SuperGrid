@@ -1,31 +1,247 @@
-// 我的帳號：連結 GitHub 帳號（OVR-2、data-model 已確認事項 1）與主題。
+// 個人設定：顯示、安裝為應用程式、登入的裝置（AUTH-8）、Google 日曆（CAL-2）、GitHub 帳號（OVR-2）與主題。
 import { useState } from "react";
+import { ConfirmDialog } from "../../components/app/ConfirmDialog";
+import { deviceGlyph, G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
-import { button } from "../../components/app/styles";
-import { ErrorText, SectionCard } from "../../components/app/ui";
+import { button, input } from "../../components/app/styles";
+import { Drawer, ErrorText, Field, Link, SectionCard, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
-import { authClient, type Me } from "../../lib/auth-client";
-import { useSearch } from "../../lib/router";
+import { authClient, type Me, signInWithGoogle } from "../../lib/auth-client";
 import { type DisplayMode, setDisplayMode, useDevice } from "../../lib/device";
+import { formatFullDate, formatRelative } from "../../lib/format";
 import { promptInstall, usePwa } from "../../lib/pwa";
-import { useApi } from "../../lib/use-api";
+import { useSearch } from "../../lib/router";
 import { type Theme, useTheme } from "../../lib/theme";
+import { useApi } from "../../lib/use-api";
 import { SettingsNav } from "./SettingsNav";
 
+interface DeviceInfo {
+  id: string;
+  type: "phone" | "tablet" | "desktop";
+  os: string;
+  browser: string;
+  defaultName: string;
+  customName: string | null;
+  name: string;
+  rawName: string;
+  ip: string | null;
+  createdAt: string;
+  lastActiveAt: string;
+  current: boolean;
+}
+
+const time = (value: string) => {
+  const d = new Date(value);
+  return `${formatFullDate(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onClose: () => void; onChanged: () => Promise<void> }) {
+  const [name, setName] = useState(device.customName ?? "");
+  const [error, setError] = useState<ApiError | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const Icon = deviceGlyph(device.type);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <Icon size={20} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
+        <span className="min-w-0 truncate text-sm font-medium">{device.name}</span>
+        {device.current && <StatusDot tone="ok">{t("account.device.current")}</StatusDot>}
+      </div>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError(null);
+          const res = await api("PATCH", `/me/devices/${device.id}`, { name: name.trim() || null });
+          if (!res.ok) return setError(res.error);
+          await onChanged();
+        }}
+      >
+        <Field label={t("account.device.name")} htmlFor="device-name">
+          <input id="device-name" className={input} value={name} maxLength={60} placeholder={t("account.device.namePlaceholder", { name: device.defaultName })} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <div>
+          <button type="submit" className={button.secondary} disabled={(device.customName ?? "") === name.trim()}>
+            {t("account.device.rename")}
+          </button>
+        </div>
+      </form>
+      <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">{t("account.device.rawName")}</dt>
+        <dd className="break-all font-mono text-xs" data-testid="device-raw-name">{device.rawName || "–"}</dd>
+        <dt className="text-muted-foreground">{t("account.device.system")}</dt>
+        <dd>{device.os}</dd>
+        <dt className="text-muted-foreground">{t("account.device.browser")}</dt>
+        <dd>{device.browser}</dd>
+        <dt className="text-muted-foreground">{t("account.device.ip")}</dt>
+        <dd className="font-mono text-xs tabular-nums">{device.ip ?? "–"}</dd>
+        <dt className="text-muted-foreground">{t("account.device.loggedInAt")}</dt>
+        <dd className="tabular-nums">{time(device.createdAt)}</dd>
+        <dt className="text-muted-foreground">{t("account.device.lastActiveAt")}</dt>
+        <dd className="tabular-nums">{device.current ? t("account.device.online") : `${time(device.lastActiveAt)}（${formatRelative(device.lastActiveAt)}）`}</dd>
+      </dl>
+      <ErrorText error={error} />
+      <div>
+        <button type="button" className={button.danger} onClick={() => setConfirm(true)}>
+          <G.logout size={16} aria-hidden />
+          {t("account.device.revoke")}
+        </button>
+      </div>
+      <ConfirmDialog
+        open={confirm}
+        message={device.current ? t("account.device.revokeCurrent") : t("account.device.revokeConfirm", { name: device.name })}
+        confirmLabel={t("account.device.revoke")}
+        onCancel={() => setConfirm(false)}
+        onConfirm={async () => {
+          setConfirm(false);
+          const res = await api("DELETE", `/me/devices/${device.id}`);
+          if (!res.ok) return setError(res.error);
+          if (device.current) return void window.location.assign("/login");
+          onClose();
+          await onChanged();
+        }}
+      />
+    </div>
+  );
+}
+
+function Devices() {
+  const { state, reload } = useApi<{ devices: DeviceInfo[] }>("/me/devices");
+  const [open, setOpen] = useState<string | null>(null);
+  const devices = state.status === "ready" ? state.data.devices : [];
+  const selected = devices.find((d) => d.id === open) ?? null;
+  return (
+    <SectionCard title={t("account.devices")}>
+      {state.status === "ready" && devices.length === 0 && <p className="text-sm text-muted-foreground">{t("account.devices.empty")}</p>}
+      <ul className="flex flex-col">
+        {devices.map((d) => {
+          const Icon = deviceGlyph(d.type);
+          return (
+            <li key={d.id} className="border-b border-border last:border-b-0">
+              <button
+                type="button"
+                onClick={() => setOpen(d.id)}
+                aria-label={t("account.device.detail", { name: d.name })}
+                className="flex min-h-14 w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <Icon size={20} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-sm font-medium">{d.name}</span>
+                    {d.current && <StatusDot tone="ok">{t("account.device.current")}</StatusDot>}
+                  </span>
+                  <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    <span className="tabular-nums">{t("account.device.loggedIn", { date: formatFullDate(d.createdAt) })}</span>
+                    <span className="tabular-nums">{d.current ? t("account.device.online") : t("account.device.lastActive", { time: formatRelative(d.lastActiveAt) })}</span>
+                    {d.ip && <span className="font-mono tabular-nums">{d.ip}</span>}
+                  </span>
+                </span>
+                <G.chevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <Drawer open={Boolean(selected)} title={selected?.name ?? ""} onClose={() => setOpen(null)}>
+        {selected && <DeviceDetail key={selected.id} device={selected} onClose={() => setOpen(null)} onChanged={reload} />}
+      </Drawer>
+    </SectionCard>
+  );
+}
+
+function Install() {
+  const pwa = usePwa();
+  const [error, setError] = useState(false);
+  return (
+    <SectionCard title={t("account.install")}>
+      <div className="flex flex-wrap items-center gap-2">
+        {pwa.canInstall ? (
+          <button type="button" className={button.primary} onClick={() => void promptInstall().catch(() => setError(true))}>
+            {t("account.install.button")}
+          </button>
+        ) : pwa.installed ? (
+          <StatusDot tone="ok">{t("account.install.installed")}</StatusDot>
+        ) : (
+          <span className="text-xs text-muted-foreground">{t("account.install.unsupported")}</span>
+        )}
+        {error && <span role="alert" className="text-xs text-danger">{t("account.install.https")}</span>}
+      </div>
+      <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+        <li className="flex items-start gap-2">
+          <G.desktop size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0" />
+          {t("account.install.desktop")}
+        </li>
+        <li className="flex items-start gap-2">
+          <G.tablet size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0" />
+          {t("account.install.ios")}
+        </li>
+        <li className="flex items-start gap-2">
+          <G.phone size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0" />
+          {t("account.install.android")}
+        </li>
+      </ul>
+      {pwa.overlaySupported && <p className="text-xs text-muted-foreground">{t("account.install.overlay", { state: pwa.overlay ? t("account.install.on") : t("account.install.off") })}</p>}
+    </SectionCard>
+  );
+}
+
+function GoogleCalendar() {
+  const { state } = useApi<{ hasGoogle: boolean; linked: boolean; email: string; failed: number }>("/me/calendar");
+  if (state.status !== "ready") return null;
+  const c = state.data;
+  return (
+    <SectionCard title={t("account.calendar")}>
+      <div className="flex flex-wrap items-center gap-2">
+        {!c.hasGoogle ? (
+          <span className="text-sm text-muted-foreground">{t("account.calendar.noGoogle")}</span>
+        ) : (
+          <>
+            <StatusDot tone={c.linked && c.failed === 0 ? "ok" : c.linked ? "warn" : "danger"}>
+              {c.linked ? t("account.calendar.linked", { email: c.email }) : t("account.calendar.notLinked")}
+            </StatusDot>
+            {c.failed > 0 && <span className="text-xs text-danger">{t("account.calendar.failed", { count: c.failed })}</span>}
+            <button type="button" className={c.linked && c.failed === 0 ? button.secondary : button.primary} onClick={() => void signInWithGoogle("/settings/account")}>
+              <G.sync size={16} aria-hidden />
+              {c.linked ? t("account.calendar.relink") : t("account.calendar.link")}
+            </button>
+          </>
+        )}
+      </div>
+    </SectionCard>
+  );
+}
+
 export function AccountPage({ me }: { me: Me }) {
-  const { state, reload } = useApi<{ githubLogin: string | null; githubAvailable: boolean }>("/me/github");
+  const { state, reload } = useApi<{ githubLogin: string | null; githubAvailable: boolean; canConfigure: boolean; missing: string[] }>("/me/github");
   const search = useSearch();
   const [error, setError] = useState<ApiError | null>(null);
   const [theme, setTheme] = useTheme();
-  const { mode } = useDevice();
-  const pwa = usePwa();
-
+  const { mode, detected } = useDevice();
   const status = search.get("github");
+  const deviceName = { phone: t("display.phone"), tablet: t("display.tablet"), desktop: t("display.desktop") }[detected];
 
   return (
     <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
       <SettingsNav me={me} />
+      <SectionCard title={t("account.display")} actions={mode === "auto" ? <span className="text-xs text-muted-foreground" data-testid="auto-detected">{t("account.display.detected", { device: deviceName })}</span> : undefined}>
+        <div className="no-scrollbar max-w-full overflow-x-auto">
+          <Segmented
+            label={t("account.display")}
+            value={mode}
+            onChange={(v: DisplayMode) => setDisplayMode(v)}
+            options={[
+              { value: "auto", label: t("display.auto") },
+              { value: "phone", label: t("display.phone") },
+              { value: "tablet", label: t("display.tablet") },
+              { value: "desktop", label: t("display.desktop") },
+            ]}
+          />
+        </div>
+      </SectionCard>
+      <Install />
+      <Devices />
+      <GoogleCalendar />
       <SectionCard title={t("account.github")}>
         {status === "taken" && <p role="alert" className="text-xs text-danger">{t("account.githubTaken")}</p>}
         {status === "error" && <p role="alert" className="text-xs text-danger">{t("account.githubError")}</p>}
@@ -50,8 +266,17 @@ export function AccountPage({ me }: { me: Me }) {
               <a href="/api/me/github/connect" className={button.primary}>
                 {t("account.githubConnect")}
               </a>
+            ) : state.data.canConfigure ? (
+              <>
+                <span className="text-xs text-muted-foreground">
+                  {state.data.missing.length > 0 ? t("account.githubMissing", { fields: state.data.missing.map((f) => t(`integrations.github.${f}` as "integrations.github.clientId")).join("、") }) : t("account.githubNeedAdmin")}
+                </span>
+                <Link href="/settings/integrations#github-app" className={button.secondary}>
+                  {t("account.githubSetup")}
+                </Link>
+              </>
             ) : (
-              <span className="text-xs text-muted-foreground">{t("error.github_unavailable")}</span>
+              <span className="text-xs text-muted-foreground">{t("account.githubNeedAdmin")}</span>
             )}
           </div>
         )}
@@ -69,28 +294,6 @@ export function AccountPage({ me }: { me: Me }) {
           ]}
         />
       </SectionCard>
-      <SectionCard title={t("account.display")}>
-        <Segmented
-          label={t("account.display")}
-          value={mode}
-          onChange={(v: DisplayMode) => setDisplayMode(v)}
-          options={[
-            { value: "auto", label: t("display.auto") },
-            { value: "phone", label: t("display.phone") },
-            { value: "tablet", label: t("display.tablet") },
-            { value: "desktop", label: t("display.desktop") },
-          ]}
-        />
-      </SectionCard>
-      {pwa.canInstall && (
-        <SectionCard title={t("pwa.title")}>
-          <div>
-            <button type="button" className={button.primary} onClick={() => void promptInstall()}>
-              {t("pwa.install")}
-            </button>
-          </div>
-        </SectionCard>
-      )}
       <SectionCard title={me.name}>
         <div>
           <button
@@ -101,6 +304,7 @@ export function AccountPage({ me }: { me: Me }) {
               window.location.assign("/login");
             }}
           >
+            <G.logout size={16} aria-hidden />
             {t("account.signOut")}
           </button>
         </div>

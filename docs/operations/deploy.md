@@ -28,9 +28,8 @@
 
 2. **Google OAuth**（登入與日曆共用一組 client）：在 Google Cloud Console 建立 OAuth client（網頁應用程式），已授權的重新導向 URI 加入：
    - `https://<網域>/api/auth/callback/google`（登入）
-   - `https://<網域>/api/integrations/google/callback`（日曆）
 
-   並啟用 Google Calendar API。日曆只要求 `calendar.app.created` 權限。
+   並啟用 Google Calendar API。日曆（個人日曆，ADR 0022）在登入時要求 `calendar.events` 權限與離線存取；OAuth 同意畫面要列出這個範圍，專案是「測試中」時要登入的人都要加進測試使用者。個人日曆不需要額外的重新導向 URI。
 
 3. **GitHub App**：見 [github-app.md](./github-app.md)。
 

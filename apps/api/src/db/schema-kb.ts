@@ -33,8 +33,8 @@ export const kbPages = pgTable(
       .references(() => kbSpaces.id, { onDelete: "cascade" }),
     parentId: uuid("parent_id"),
     title: text("title").notNull().default(""),
-    // page：一般頁面；folder：只用來分類的資料夾；department：團隊知識的第一層部門（KB-35）；database：資料庫（KB-14）；row：資料庫的一列，parent_id 指向資料庫頁面。
-    kind: text("kind", { enum: ["page", "folder", "department", "database", "row"] }).notNull().default("page"),
+    // page：一般頁面（可有無限層子頁面，KB-36 已移除資料夾）；department：團隊知識的第一層部門（KB-35）；database：資料庫（KB-14）；row：資料庫的一列，parent_id 指向資料庫頁面。
+    kind: text("kind", { enum: ["page", "department", "database", "row"] }).notNull().default("page"),
     icon: text("icon"),
     // 資料庫列的屬性值，鍵為 kb_db_properties.id（標題存在 title 欄位）。
     cells: jsonb("cells").$type<Record<string, unknown>>().notNull().default({}),
@@ -52,7 +52,7 @@ export const kbPages = pgTable(
   (t) => [
     index("kb_pages_space_parent_idx").on(t.spaceId, t.parentId, t.position),
     index("kb_pages_search_idx").using("gin", t.searchVector),
-    check("kb_pages_kind", sql`${t.kind} in ('page', 'folder', 'department', 'database', 'row')`),
+    check("kb_pages_kind", sql`${t.kind} in ('page', 'department', 'database', 'row')`),
   ],
 );
 

@@ -325,7 +325,7 @@ export const dbMessages = {
   "side.linkCopied": "已複製連結",
   "side.copyLink": "複製連結",
   "side.rename": "重新命名",
-  "side.duplicate": "複製",
-  "side.moveToTrash": "移到垃圾桶",
+  "side.duplicate": "建立副本",
+  "side.moveToTrash": "移至垃圾桶",
   "kb.todoLabel": "完成「{text}」",
 } as const;

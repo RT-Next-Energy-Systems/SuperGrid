@@ -1,5 +1,5 @@
 // 資料庫工具列的選單：篩選、排序、分組、屬性顯示、檢視設定（KB-14）。
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { G } from "../../../components/app/glyphs";
 import { useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
 import { input, select } from "../../../components/app/styles";
@@ -131,7 +131,7 @@ function ConditionRow({ props, cond, onChange, onRemove }: { props: Property[]; 
       </select>
       {prop && <ValueInput prop={prop} cond={cond} onChange={(value) => onChange({ ...cond, value })} />}
       <button type="button" aria-label={t("db.remove")} onClick={onRemove} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
-        <X size={16} aria-hidden />
+        <G.close size={16} aria-hidden />
       </button>
     </div>
   );
@@ -162,16 +162,16 @@ function GroupEditor({ props, group, depth, onChange, onRemove }: { props: Prope
       ))}
       <div className="flex gap-1">
         <button type="button" className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => set([...group.children, defaultCondition(props[0]!)])}>
-          <Plus size={16} aria-hidden /> {t("db.filter.add")}
+          <G.add size={16} aria-hidden /> {t("db.filter.add")}
         </button>
         {depth < 2 && (
           <button type="button" className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => set([...group.children, { op: "or", children: [defaultCondition(props[0]!)] }])}>
-            <Plus size={16} aria-hidden /> {t("db.filter.addGroup")}
+            <G.add size={16} aria-hidden /> {t("db.filter.addGroup")}
           </button>
         )}
         {onRemove && (
           <button type="button" className="ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={onRemove}>
-            <Trash2 size={16} aria-hidden /> {t("db.remove")}
+            <G.remove size={16} aria-hidden /> {t("db.remove")}
           </button>
         )}
       </div>
@@ -193,7 +193,7 @@ export function FilterMenu({ anchor, props, value, onChange, onClose }: { anchor
         <GroupEditor props={props} group={group} depth={0} onChange={(g) => onChange(g.children.length ? g : undefined)} />
         {group.children.length > 0 && (
           <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={() => onChange(undefined)}>
-            <Trash2 size={16} aria-hidden /> {t("db.filter.clear")}
+            <G.remove size={16} aria-hidden /> {t("db.filter.clear")}
           </button>
         )}
       </div>
@@ -219,18 +219,18 @@ export function SortMenu({ anchor, props, value, onChange, onClose }: { anchor: 
               <option value="desc">{t("db.sort.desc")}</option>
             </select>
             <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
-              <X size={16} aria-hidden />
+              <G.close size={16} aria-hidden />
             </button>
           </div>
         ))}
         {unused.length > 0 && (
           <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => onChange([...value, { propertyId: unused[0]!.id, direction: "asc" }])}>
-            <Plus size={16} aria-hidden /> {t("db.sort.add")}
+            <G.add size={16} aria-hidden /> {t("db.sort.add")}
           </button>
         )}
         {value.length > 0 && (
           <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={() => onChange([])}>
-            <Trash2 size={16} aria-hidden /> {t("db.sort.clear")}
+            <G.remove size={16} aria-hidden /> {t("db.sort.clear")}
           </button>
         )}
       </div>
@@ -272,12 +272,12 @@ export function PropertiesMenu({ anchor, props, config, canEdit, onChange, onClo
               onDrop={() => { if (drag && p.type !== "title") move(drag, p.id); setDrag(null); }}
               className={`flex h-8 items-center gap-1 rounded-md px-1 hover:bg-accent ${drag === p.id ? "opacity-50" : ""}`}
             >
-              <GripVertical size={16} aria-hidden className={`shrink-0 text-muted-foreground ${p.type === "title" ? "opacity-0" : "cursor-grab"}`} />
+              <G.grip size={16} aria-hidden className={`shrink-0 text-muted-foreground ${p.type === "title" ? "opacity-0" : "cursor-grab"}`} />
               <span className="min-w-0 flex-1 truncate">{p.name}</span>
               <span className="text-xs text-muted-foreground">{typeLabel(p.type)}</span>
               {p.type !== "title" && (
                 <button type="button" aria-label={hidden.has(p.id) ? t("db.show", { name: p.name }) : t("db.hide", { name: p.name })} onClick={() => toggle(p.id)} className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-background">
-                  {hidden.has(p.id) ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+                  {hidden.has(p.id) ? <G.hide size={16} aria-hidden /> : <G.show size={16} aria-hidden />}
                 </button>
               )}
             </li>
@@ -465,4 +465,4 @@ export function useAnchor() {
   return { open, setOpen, el, ref: (node: HTMLButtonElement | null) => { ref.current = node; setEl(node); } };
 }
 
-export { ArrowDown, ArrowUp, OptionTag };
+export { OptionTag };

@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { G } from "./glyphs";
 import { t } from "../../i18n";
 import { dismissToast, useToasts } from "../../lib/toast";
 import { button } from "./styles";
@@ -28,7 +28,7 @@ export function Toaster() {
             </button>
           )}
           <button type="button" aria-label={t("task.close")} className={button.sm.ghost} onClick={() => dismissToast(toast.id)}>
-            <X size={16} aria-hidden />
+            <G.close size={16} aria-hidden />
           </button>
         </div>
       ))}

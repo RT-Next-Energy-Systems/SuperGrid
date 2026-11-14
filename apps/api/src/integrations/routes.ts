@@ -1,11 +1,9 @@
 // 系統設定的整合（SYS-1、NTF-3）、專案通知規則（NTF-2、PRJ-4）、日曆同步狀態（CAL-4）。
-import { randomBytes } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
-import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { z } from "zod";
 import { type AuthEnv, requirePermission } from "../auth/middleware.js";
-import { authorizationUrl, exchangeCode, GoogleCalendarClient } from "../calendar/google.js";
+import { calendarLinked } from "../calendar/adapter.js";
 import type { Config } from "../config.js";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
@@ -21,6 +19,7 @@ import { emit, NOTIFIABLE_EVENTS } from "../events/emit.js";
 import { parseBody } from "../http.js";
 import { formatPayload, validWebhookUrl } from "../notifications/adapters.js";
 import { formatZulip, normalizeSite, sendZulip, verifyZulip, type ZulipCredentials } from "../notifications/zulip.js";
+import type { GitHubService } from "../github/service.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 
 const webhookInput = z.object({
@@ -38,7 +37,19 @@ const zulipInput = z.object({
   topic: z.string().trim().min(1).max(60).default("SuperGrid"),
 });
 
+const githubAppInput = z
+  .object({
+    appId: z.string().trim().max(40),
+    privateKey: z.string().trim().max(10_000),
+    webhookSecret: z.string().trim().max(200),
+    clientId: z.string().trim().max(100),
+    clientSecret: z.string().trim().max(200),
+    slug: z.string().trim().max(100),
+  })
+  .partial();
+
 export interface IntegrationDeps {
+  github?: GitHubService;
   db: Db;
   config: Config | undefined;
   cipher: Cipher | undefined;
@@ -47,17 +58,17 @@ export interface IntegrationDeps {
 
 const zulipTarget = (c: ZulipCredentials) => ({ siteUrl: c.siteUrl, stream: c.stream, topic: c.topic });
 
-export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }: IntegrationDeps) {
+export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch, github }: IntegrationDeps) {
   const app = new Hono<AuthEnv>();
   const manage = requirePermission("system.integrations.manage");
 
   app.get("/integrations", manage, async (c) => {
     const connections = await db.select().from(integrationConnections);
     const channels = await db.select().from(notificationChannels);
-    const targets = await db.select().from(calendarTargets);
     return c.json({
-      googleConfigured: Boolean(config),
-      connections: connections.map((conn) => ({
+      connections: connections
+        .filter((conn) => conn.provider !== "google")
+        .map((conn) => ({
         id: conn.id,
         provider: conn.provider,
         name: conn.name,
@@ -67,9 +78,38 @@ export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }
         // Zulip 顯示「頻道 › 主題」；金鑰不會回傳。
         target: conn.provider === "zulip" && cipher ? zulipTarget(cipher.decrypt<ZulipCredentials>(conn.credentialsEncrypted)) : null,
         channels: channels.filter((ch) => ch.connectionId === conn.id).map((ch) => ({ id: ch.id, name: ch.name })),
-        calendar: targets.find((t) => t.connectionId === conn.id) ? { kind: "shared" } : null,
       })),
     });
+  });
+
+  // SYS-4：GitHub App 的憑證（存資料庫，.env 後備）。金鑰與密鑰永不回傳。
+  const githubInfo = async () => {
+    await github?.refresh();
+    const base = config?.BETTER_AUTH_URL ?? "";
+    return {
+      enabled: Boolean(github?.enabled),
+      fields: (await github?.settings.status()) ?? [],
+      webhookUrl: `${base}/api/github/webhook`,
+      callbackUrl: `${base}/api/me/github/callback`,
+      installUrl: github?.installUrl ?? null,
+    };
+  };
+
+  app.get("/integrations/github-app", manage, async (c) => c.json(await githubInfo()));
+
+  app.put("/integrations/github-app", manage, async (c) => {
+    if (!github) return c.json({ error: "github_unavailable" }, 503);
+    const input = await parseBody(c, githubAppInput);
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    if (input.appId && !/^\d+$/.test(input.appId)) return c.json({ error: "invalid_input", field: "appId" }, 400);
+    if (input.privateKey && !/BEGIN [A-Z ]*PRIVATE KEY/.test(input.privateKey)) return c.json({ error: "invalid_input", field: "privateKey" }, 400);
+    await github.settings.save(input);
+    return c.json(await githubInfo());
+  });
+
+  app.delete("/integrations/github-app", manage, async (c) => {
+    await github?.settings.clear();
+    return c.json(await githubInfo());
   });
 
   // NTF-3：Discord、Slack 以 incoming webhook 連線（一個連線一個頻道）。
@@ -142,63 +182,6 @@ export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }
     return c.json({ ok: true });
   });
 
-  // ---------- Google Calendar（CAL-2） ----------
-
-  const redirectUri = () => `${config!.BETTER_AUTH_URL}/api/integrations/google/callback`;
-
-  app.get("/integrations/google/connect", manage, async (c) => {
-    if (!config) return c.json({ error: "github_unavailable" }, 503);
-    const state = randomBytes(16).toString("hex");
-    await setSignedCookie(c, "sg_google_state", state, config.BETTER_AUTH_SECRET, {
-      httpOnly: true,
-      sameSite: "Lax",
-      path: "/api",
-      maxAge: 600,
-      secure: config.BETTER_AUTH_URL.startsWith("https"),
-    });
-    return c.redirect(
-      authorizationUrl({ clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET, redirectUri: redirectUri() }, state),
-    );
-  });
-
-  app.get("/integrations/google/callback", manage, async (c) => {
-    if (!config || !cipher) return c.json({ error: "github_unavailable" }, 503);
-    const expected = await getSignedCookie(c, config.BETTER_AUTH_SECRET, "sg_google_state");
-    deleteCookie(c, "sg_google_state", { path: "/api" });
-    const code = c.req.query("code");
-    if (!expected || !code || c.req.query("state") !== expected) return c.redirect("/settings/integrations?google=error");
-    const oauth = { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET, redirectUri: redirectUri() };
-    try {
-      const tokens = await exchangeCode(oauth, code);
-      const credentials = { refreshToken: tokens.refreshToken, email: tokens.email };
-      const [existingTarget] = await db.select().from(calendarTargets).where(eq(calendarTargets.kind, "shared"));
-      if (existingTarget) {
-        // 重新授權（CAL-4）：沿用原本的日曆。
-        await db
-          .update(integrationConnections)
-          .set({ credentialsEncrypted: cipher.encrypt(credentials), status: "connected", lastError: null, name: tokens.email ?? "Google" })
-          .where(eq(integrationConnections.id, existingTarget.connectionId));
-      } else {
-        const [conn] = await db
-          .insert(integrationConnections)
-          .values({
-            provider: "google",
-            name: tokens.email ?? "Google",
-            credentialsEncrypted: cipher.encrypt(credentials),
-            connectedBy: c.get("user").id,
-          })
-          .returning({ id: integrationConnections.id });
-        const client = new GoogleCalendarClient(conn!.id, credentials, oauth);
-        const calendarId = await client.createCalendar("SuperGrid", config.APP_TIMEZONE);
-        await db.insert(calendarTargets).values({ kind: "shared", connectionId: conn!.id, googleCalendarId: calendarId });
-      }
-      return c.redirect("/settings/integrations?google=connected");
-    } catch (err) {
-      console.error("[google] connect failed", err instanceof Error ? err.message : err);
-      return c.redirect("/settings/integrations?google=error");
-    }
-  });
-
   // 專案通知規則可選的頻道（所有登入者可讀，不含憑證）。
   app.get("/notification-channels", async (c) => {
     const rows = await db
@@ -266,6 +249,7 @@ export function projectIntegrationRoutes(db: Db) {
       subjects.length > 0
         ? await db
             .select({
+              targetId: calendarSync.calendarTargetId,
               subjectType: calendarSync.subjectType,
               subjectId: calendarSync.subjectId,
               status: calendarSync.status,
@@ -275,8 +259,13 @@ export function projectIntegrationRoutes(db: Db) {
             .from(calendarSync)
             .where(inArray(calendarSync.subjectId, subjects))
         : [];
-    const [target] = await db.select({ id: calendarTargets.id }).from(calendarTargets).where(eq(calendarTargets.kind, "shared"));
-    return c.json({ connected: Boolean(target), items: rows });
+    // 個人日曆（CAL-2）：只看得到自己的同步狀態。
+    const [target] = await db
+      .select({ id: calendarTargets.id })
+      .from(calendarTargets)
+      .where(and(eq(calendarTargets.kind, "personal"), eq(calendarTargets.userId, c.get("user").id)));
+    const mine = target ? rows.filter((r) => r.targetId === target.id) : [];
+    return c.json({ connected: await calendarLinked(db, c.get("user").id), items: mine });
   });
 
   app.post("/calendar-sync/retry", async (c) => {

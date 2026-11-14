@@ -79,9 +79,16 @@ export async function listPages(db: Db, spaceId: string) {
     .orderBy(asc(kbPages.position), asc(kbPages.createdAt));
 }
 
-export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null; kind?: "page" | "folder" }) {
+/** 團隊空間的最上層只能放部門（KB-35）；其餘頁面必須在某個部門或頁面底下，不產生孤兒頁。 */
+export async function isTeamSpaceId(db: Db, spaceId: string) {
+  const [s] = await db.select({ kind: kbSpaces.kind }).from(kbSpaces).where(eq(kbSpaces.id, spaceId));
+  return s?.kind === "team";
+}
+
+export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null; kind?: "page" }) {
+  if (space.kind === "team" && !input.parentId) return null;
   if (input.parentId) {
-    const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "folder", "department"]), isNull(kbPages.deletedAt)));
+    const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "department"]), isNull(kbPages.deletedAt)));
     if (!parent) return null;
   }
   const [{ next }] = (await db
@@ -111,6 +118,7 @@ export async function updatePage(db: Db, page: PageRow, input: { title?: string;
   if (page.kind === "row" && (input.parentId !== undefined || input.position !== undefined)) return false;
   // 部門只能在團隊空間最上層。
   if (page.kind === "department" && input.parentId) return false;
+  if (page.kind !== "department" && input.parentId === null && (await isTeamSpaceId(db, page.spaceId))) return false;
   if (input.parentId !== undefined && input.parentId !== null) {
     if (input.parentId === page.id) return false;
     let cursor: string | null = input.parentId;
@@ -119,7 +127,7 @@ export async function updatePage(db: Db, page: PageRow, input: { title?: string;
         .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId, kind: kbPages.kind })
         .from(kbPages)
         .where(eq(kbPages.id, cursor));
-      if (!p || p.spaceId !== page.spaceId || !["page", "folder", "department"].includes(p.kind)) return false;
+      if (!p || p.spaceId !== page.spaceId || !["page", "department"].includes(p.kind)) return false;
       if (p.id === page.id) return false;
       cursor = p.parentId;
     }

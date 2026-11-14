@@ -128,7 +128,7 @@ export function TimelineView(p: ViewProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span role="group" aria-label={t("db.timeline.zoom")} className="inline-flex overflow-hidden rounded-md border">
           {ZOOMS.map((z) => (
             <button key={z} type="button" aria-pressed={zoom === z} onClick={() => p.updateConfig({ timelineZoom: z })} className={`h-8 px-3 text-sm ${zoom === z ? "bg-accent font-medium" : "hover:bg-accent/60"}`}>
@@ -139,10 +139,10 @@ export function TimelineView(p: ViewProps) {
         <button type="button" className="h-8 rounded-md border px-3 text-sm hover:bg-accent" onClick={(e) => { const box = e.currentTarget.closest("[data-timeline]")?.querySelector<HTMLElement>("[data-scroll]"); box?.scrollTo({ left: (today - origin) * ppd - 120, behavior: "smooth" }); }}>
           {t("db.calendar.today")}
         </button>
-        <span className="ml-auto text-xs text-muted-foreground">{dateProp.name}</span>
+        <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">{dateProp.name}</span>
       </div>
       <div data-timeline className="flex overflow-hidden rounded-md border bg-background">
-        <div className="z-10 w-44 shrink-0 border-r border-border bg-background sm:w-56">
+        <div className="z-10 w-24 shrink-0 border-r border-border bg-background sm:w-44 lg:w-56">
           <div className="h-9 border-b border-border" />
           {dated.map(({ row }) => (
             <button key={row.id} type="button" onClick={() => openRow(row.id)} className="block h-9 w-full truncate border-b border-border px-2 text-left text-sm hover:bg-accent/50">

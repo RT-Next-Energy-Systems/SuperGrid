@@ -1,24 +1,66 @@
-// 專案的知識庫分頁（KB-5）：專案空間的頁面樹 + 編輯器。編輯器較大，延遲載入。
-import { useState } from "react";
+// 專案的知識庫分頁（KB-5、KB-38）：與團隊知識庫共用同一組元件與邏輯（PageTree、PageView）。
+import { useMemo, useState } from "react";
+import { AddMenu, GroupRow, PageTree, type TreeSpace, useKbData } from "../../components/app/PageTree";
+import { projectKbHref } from "../../components/app/PageSidebar";
+import { button } from "../../components/app/styles";
+import { G } from "../../components/app/glyphs";
 import { LoadError, Skeleton } from "../../components/app/ui";
+import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
-import { KbLayout, PageView, SpaceTree } from "../kb/KbWorkspace";
+import { KbLayout, PageView } from "../kb/KbWorkspace";
 import type { ProjectDetail } from "./types";
+
+function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; spaceId: string }) {
+  const { spaces, trees, favorites, loaded, reload } = useKbData();
+  const search = useSearch();
+  const pageId = search.get("page") || null;
+  const [mobileTree, setMobileTree] = useState(false);
+  const [addEl, setAddEl] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(true);
+  const favIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
+  const hrefFor = projectKbHref(project.id);
+  const tree = trees[spaceId];
+  const space: TreeSpace = spaces.find((s) => s.id === spaceId) ?? { id: spaceId, kind: "project", projectId: project.id, name: project.name };
+
+  if (!loaded || !tree) return <Skeleton rows={6} />;
+
+  const treeNode = (
+    <>
+      <GroupRow label={project.name} glyph="project" open={open} onToggle={() => setOpen((v) => !v)} onAdd={tree.canEdit ? (el) => setAddEl(el) : undefined} />
+      {open && (tree.pages.length === 0 ? <p className="px-2 py-2 text-sm text-muted-foreground">{t("side.empty")}</p> : <PageTree space={space} tree={tree} selectedId={pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />)}
+      {addEl && <AddMenu anchor={addEl} spaceId={spaceId} parentId={null} hrefFor={hrefFor} onClose={() => setAddEl(null)} />}
+    </>
+  );
+
+  return (
+    <KbLayout
+      tree={
+        <>
+          {/* 手機：選了頁面後把樹收起來，內容才有空間；按鈕可以再叫出來 */}
+          {pageId && (
+            <button type="button" className={`${button.sm.secondary} self-start md:hidden`} aria-expanded={mobileTree} onClick={() => setMobileTree((v) => !v)}>
+              <G.page size={16} aria-hidden />
+              {t("nav.kb")}
+            </button>
+          )}
+          <div className={pageId && !mobileTree ? "hidden md:block" : ""}>{treeNode}</div>
+        </>
+      }
+    >
+      {pageId ? (
+        <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={[{ id: spaceId, label: project.name, kind: "project", rootHref: `/projects/${project.id}?tab=kb` }]} onTreeChanged={() => void reload()} />
+      ) : (
+        <p className="px-2 py-6 text-sm text-muted-foreground">{t("kb.choosePage")}</p>
+      )}
+    </KbLayout>
+  );
+}
 
 export function ProjectKb({ project, me }: { project: ProjectDetail; me: Me }) {
   const { state } = useApi<{ id: string; canEdit: boolean }>(`/projects/${project.id}/kb-space`);
-  const search = useSearch();
-  const pageId = search.get("page") || null;
-  const [refresh, setRefresh] = useState(0);
-  const hrefFor = (id: string) => `/projects/${project.id}/kb?page=${id}`;
   if (state.status === "loading") return <Skeleton rows={6} />;
   if (state.status === "error") return <LoadError error={state.error} />;
-  const space = { id: state.data.id, label: project.name };
-  return (
-    <KbLayout tree={<SpaceTree space={space} selectedId={pageId} hrefFor={hrefFor} refreshKey={refresh} autoOpen />}>
-      {pageId ? <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={[space]} onTreeChanged={() => setRefresh((r) => r + 1)} /> : null}
-    </KbLayout>
-  );
+  return <Workspace project={project} me={me} spaceId={state.data.id} />;
 }

@@ -1,5 +1,5 @@
 // 工作項列表與編輯（TSK-1 至 TSK-4、CAL-4）。通用分頁為原生任務，電路與程式分頁為 GitHub Issue。
-import { CalendarCheck, CalendarClock, CalendarX, ExternalLink, Plus, RefreshCw } from "lucide-react";
+import { G } from "../../components/app/glyphs";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -8,6 +8,7 @@ import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Segmented } from "../../components/app/Segmented";
 import { PickerMenu } from "../../components/app/PickerMenu";
 import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
+import { MenuItem, Popover } from "../../components/app/Popover";
 import { errorMessage, t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { showToast } from "../../lib/toast";
@@ -28,12 +29,12 @@ interface SyncState {
 function CalendarStatus({ sync, projectId, itemId, onRetried }: { sync: SyncState | undefined; projectId: string; itemId: string; onRetried: () => void }) {
   if (!sync) return null;
   if (sync.status === "synced")
-    return <CalendarCheck size={16} strokeWidth={1.5} className="text-ok" aria-label={t("task.calendar.synced")} />;
+    return <G.syncOk size={16} strokeWidth={1.5} className="text-ok" aria-label={t("task.calendar.synced")} />;
   if (sync.status === "pending")
-    return <CalendarClock size={16} strokeWidth={1.5} className="text-muted-foreground" aria-label={t("task.calendar.pending")} />;
+    return <G.syncPending size={16} strokeWidth={1.5} className="text-muted-foreground" aria-label={t("task.calendar.pending")} />;
   return (
     <span className="inline-flex items-center gap-1 text-xs text-danger" title={sync.lastError ?? undefined}>
-      <CalendarX size={16} strokeWidth={1.5} aria-hidden />
+      <G.syncFailed size={16} strokeWidth={1.5} aria-hidden />
       {t("task.calendar.failed")}
       <button
         type="button"
@@ -50,12 +51,65 @@ function CalendarStatus({ sync, projectId, itemId, onRetried }: { sync: SyncStat
   );
 }
 
+interface Department {
+  id: string;
+  name: string;
+}
+
+/** 相關部門（TSK-1）：從「設定 › 部門」的清單多選，不能手打。 */
+function DepartmentPicker({ value, onChange, disabled }: { value: string[]; onChange: (v: string[]) => void; disabled?: boolean }) {
+  const { state } = useApi<{ departments: Department[] }>("/kb/departments");
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const all = state.status === "ready" ? state.data.departments : [];
+  // 已選但部門已被刪除的名稱仍顯示，才不會默默消失。
+  const known = new Set(all.map((d) => d.name));
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {value.map((name) => (
+        <span key={name} className="inline-flex h-7 items-center gap-1 rounded-full border bg-background pl-2.5 pr-1 text-xs">
+          <G.department size={12} aria-hidden className="text-muted-foreground" />
+          {name}
+          {!disabled && (
+            <button type="button" aria-label={t("task.removeDepartment", { name })} onClick={() => onChange(value.filter((v) => v !== name))} className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+              <G.close size={12} aria-hidden />
+            </button>
+          )}
+        </span>
+      ))}
+      {!disabled && (
+        <button ref={setEl} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed px-2.5 text-xs text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+          <G.add size={12} aria-hidden />
+          {t("task.addDepartment")}
+        </button>
+      )}
+      {open && el && (
+        <Popover anchor={el} open onClose={() => setOpen(false)} width={220} label={t("task.departments")}>
+          {all.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">{t("dept.empty")}</p>}
+          {all.map((d) => (
+            <MenuItem key={d.id} icon={value.includes(d.name) ? <G.check size={16} /> : undefined} active={value.includes(d.name)} onClick={() => onChange(value.includes(d.name) ? value.filter((v) => v !== d.name) : [...value, d.name])}>
+              {d.name}
+            </MenuItem>
+          ))}
+          {value.filter((v) => !known.has(v)).map((name) => (
+            <MenuItem key={name} icon={<G.check size={16} />} active onClick={() => onChange(value.filter((v) => v !== name))}>
+              {name}
+            </MenuItem>
+          ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail; tab: ListTab; repos: Repo[] }) {
   const search = useSearch();
   // 篩選放在網址：重新整理、上一頁、分享連結都會保留。
   const state = ((["open", "completed", "all"] as const).find((v) => v === search.get("state")) ?? "open");
   const mine = search.get("mine") === "1";
   const repoFilter = search.get("repo") ?? "";
+  const deptFilter = search.get("dept") ?? "";
+  const { state: deptList } = useApi<{ departments: Department[] }>(tab === "general" ? "/kb/departments" : null);
   function setParam(key: string, value: string | null) {
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
@@ -67,6 +121,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const query = new URLSearchParams({ tab, state });
   if (mine) query.set("assignee", "me");
   if (repoFilter) query.set("repoId", repoFilter);
+  if (deptFilter && tab === "general") query.set("label", deptFilter);
   const { state: list, reload } = useApi<{ items: WorkItem[] }>(`/projects/${project.id}/work-items?${query}`);
   const { state: sync, reload: reloadSync } = useApi<{ connected: boolean; items: SyncState[] }>(`/projects/${project.id}/calendar-sync`);
   const editable = project.access.editableTabs.includes(tab);
@@ -90,7 +145,10 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   }, waiting ? 4000 : null);
 
   const syncById = useMemo(() => new Map(sync.status === "ready" ? sync.data.items.map((s) => [s.subjectId, s]) : []), [sync]);
-  const open = items.find((i) => i.id === openId);
+  // 從總覽、指令面板用 ?item= 連過來：目標若被目前的篩選擋住（例如已完成），改用完整清單找。
+  const inList = items.some((i) => i.id === openId);
+  const { state: fallback } = useApi<{ items: WorkItem[] }>(openId && list.status === "ready" && !inList ? `/projects/${project.id}/work-items?tab=${tab}&state=all` : null);
+  const open = items.find((i) => i.id === openId) ?? (fallback.status === "ready" ? fallback.data.items.find((i) => i.id === openId) : undefined);
 
   function setOpen(id: string | null) {
     const next = new URLSearchParams(window.location.search);
@@ -172,6 +230,12 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         >
           {t("task.filter.mine")}
         </button>
+        {tab === "general" && (
+          <select aria-label={t("task.departments")} value={deptFilter} onChange={(e) => setParam("dept", e.target.value || null)} className={`${select} !h-8 max-w-40`}>
+            <option value="">{t("task.filter.allDepartments")}</option>
+            {deptList.status === "ready" && deptList.data.departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+          </select>
+        )}
         {!editable && <span className="ml-auto text-xs text-muted-foreground">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>}
       </div>
 
@@ -189,7 +253,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                   void quickAdd();
                 }}
               >
-                <Plus size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+                <G.add size={16} aria-hidden className="shrink-0 text-muted-foreground" />
                 <input
                   value={quickTitle}
                   onChange={(e) => setQuickTitle(e.target.value)}
@@ -362,6 +426,7 @@ function WorkItemForm({
   const [dueDate, setDueDate] = useState(item?.dueDate ?? "");
   const [assignees, setAssignees] = useState<string[]>(item?.assignees.map((a) => a.userId).filter((v): v is string => Boolean(v)) ?? []);
   const [labels, setLabels] = useState(item?.labels.map((l) => l.name).join(", ") ?? "");
+  const [depts, setDepts] = useState<string[]>(item?.labels.map((l) => l.name) ?? []);
   const [repoId, setRepoId] = useState(item?.repo?.id ?? (repos.length === 1 ? repos[0]!.id : ""));
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -375,7 +440,7 @@ function WorkItemForm({
       status !== item.status ||
       (priority || null) !== item.priority ||
       (dueDate || null) !== item.dueDate ||
-      labels !== item.labels.map((l) => l.name).join(", ") ||
+      (isNative ? [...depts].sort().join() !== item.labels.map((l) => l.name).sort().join() : labels !== item.labels.map((l) => l.name).join(", ")) ||
       [...assignees].sort().join() !== item.assignees.map((a) => a.userId).filter(Boolean).sort().join()
     : Boolean(title || body);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
@@ -383,11 +448,13 @@ function WorkItemForm({
   async function save() {
     setSaving(true);
     setError(null);
-    const labelList = labels
-      .split(/[,，]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((name) => ({ name }));
+    const labelList = isNative
+      ? depts.map((name) => ({ name }))
+      : labels
+          .split(/[,，]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((name) => ({ name }));
     const payload: Record<string, unknown> = {
       title,
       body,
@@ -408,7 +475,7 @@ function WorkItemForm({
       if ((dueDate || null) !== item.dueDate) changes.dueDate = dueDate || null;
       const before = item.assignees.map((a) => a.userId).filter(Boolean).sort().join();
       if ([...assignees].sort().join() !== before) changes.assigneeIds = assignees;
-      if (labelList.map((l) => l.name).join() !== item.labels.map((l) => l.name).join()) changes.labels = labelList;
+      if ([...labelList.map((l) => l.name)].sort().join() !== item.labels.map((l) => l.name).sort().join()) changes.labels = labelList;
       res = await api<{ queued: string[] }>("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
     } else {
       res = await api("POST", `/projects/${project.id}/work-items`, { ...payload, tab, ...(repoId ? { repoId } : {}) });
@@ -433,7 +500,7 @@ function WorkItemForm({
     >
       {item?.url && (
         <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-foreground hover:underline">
-          <ExternalLink size={16} strokeWidth={1.5} aria-hidden />
+          <G.external size={16} strokeWidth={1.5} aria-hidden />
           {t("task.openOnGithub")}
         </a>
       )}
@@ -505,9 +572,15 @@ function WorkItemForm({
             </span>
           ))}
       </fieldset>
-      <Field label={t("task.labels")} htmlFor="wi-labels" hint={t("task.labelsHint")}>
-        <input id="wi-labels" className={input} value={labels} onChange={(e) => setLabels(e.target.value)} disabled={disabled} />
-      </Field>
+      {isNative ? (
+        <Field label={t("task.departments")}>
+          <DepartmentPicker value={depts} onChange={setDepts} disabled={disabled} />
+        </Field>
+      ) : (
+        <Field label={t("task.labels")} htmlFor="wi-labels" hint={t("task.labelsHint")}>
+          <input id="wi-labels" className={input} value={labels} onChange={(e) => setLabels(e.target.value)} disabled={disabled} />
+        </Field>
+      )}
       <ErrorText error={error} />
       {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       {editable && (
@@ -517,7 +590,7 @@ function WorkItemForm({
           </button>
           {item?.pending && (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <RefreshCw size={16} strokeWidth={1.5} aria-hidden />
+              <G.sync size={16} strokeWidth={1.5} aria-hidden />
               {t("task.pending")}
             </span>
           )}

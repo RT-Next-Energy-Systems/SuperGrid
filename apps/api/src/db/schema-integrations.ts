@@ -73,13 +73,15 @@ export const calendarTargets = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     kind: text("kind", { enum: ["shared", "personal"] }).notNull(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
-    connectionId: uuid("connection_id")
-      .notNull()
-      .references(() => integrationConnections.id, { onDelete: "cascade" }),
+    // 個人日曆（CAL-2）不需要整合連線：憑證取自 accounts。只有舊的 shared 使用。
+    connectionId: uuid("connection_id").references(() => integrationConnections.id, { onDelete: "cascade" }),
     googleCalendarId: text("google_calendar_id").notNull(),
     ...timestamps,
   },
-  (t) => [check("calendar_targets_personal_user", sql`${t.kind} = 'shared' or ${t.userId} is not null`)],
+  (t) => [
+    check("calendar_targets_personal_user", sql`${t.kind} = 'shared' or ${t.userId} is not null`),
+    uniqueIndex("calendar_targets_personal_unique").on(t.userId).where(sql`${t.kind} = 'personal'`),
+  ],
 );
 
 export const calendarSync = pgTable(

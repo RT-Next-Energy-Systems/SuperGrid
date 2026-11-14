@@ -4,7 +4,7 @@ import { mergeAttributes, Node } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
-import { FileText, Lock } from "lucide-react";
+import { G } from "../../components/app/glyphs";
 import { useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { t } from "../../i18n";
@@ -57,7 +57,7 @@ function MentionView({ node }: ReactNodeViewProps) {
   if (state.status !== "ok") {
     return (
       <NodeViewWrapper as="span" className={`${base} bg-muted text-muted-foreground`}>
-        <Lock size={16} strokeWidth={1.5} aria-hidden />
+        <G.lock size={16} strokeWidth={1.5} aria-hidden />
         {state.status === "forbidden" ? t("kb.noPermission") : t("kb.missing")}
       </NodeViewWrapper>
     );
@@ -73,7 +73,7 @@ function MentionView({ node }: ReactNodeViewProps) {
         }}
         className={`${base} text-foreground underline decoration-1 underline-offset-2 hover:bg-muted`}
       >
-        <FileText size={16} strokeWidth={1.5} aria-hidden />
+        <G.page size={16} strokeWidth={1.5} aria-hidden />
         {state.title || t("kb.untitled")}
       </a>
     </NodeViewWrapper>
@@ -102,7 +102,7 @@ function SuggestionList({ items, active, onPick }: { items: SearchResult[]; acti
           }}
           className={`flex h-9 w-full items-center gap-2 px-3 text-left text-sm ${i === active ? "bg-muted" : ""}`}
         >
-          <FileText size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
+          <G.page size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
           <span className="truncate">{item.title || t("kb.untitled")}</span>
           <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.spaceName ?? t("kb.team")}</span>
         </button>

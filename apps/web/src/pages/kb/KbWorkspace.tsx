@@ -1,16 +1,21 @@
-// 知識庫的編輯頁範本（design.md 第 6 節）：頁面樹 + 編輯區。用於 /kb 與專案的知識庫分頁。
-import { ChevronDown, ChevronRight, Database, FileText, History, Plus, Star, Trash2 } from "lucide-react";
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+// 知識庫的頁面檢視（KB-37，對齊 Notion、參考 Docmost）。用於 /kb/:pageId 與專案的知識庫分頁，兩處完全相同。
+// 頂部列：左側可點擊的麵包屑（部門或專案／父頁面／目前頁面），右側是最後編輯、最愛、版本紀錄、「⋯」選單。
+// 標題區：大圖示、無邊框大標題；空白頁可一鍵轉成資料庫（七種檢視）或按 / 插入區塊。
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { EmojiPicker } from "../../components/app/EmojiPicker";
-import { notifyTreeChanged } from "../../lib/tree-events";
-import { button, select } from "../../components/app/styles";
+import { G, viewGlyph } from "../../components/app/glyphs";
+import { PageBar } from "../../components/app/PageBar";
+import { MoveToPopover, type PageNode, PageIcon, usePageActions } from "../../components/app/PageTree";
+import { MenuItem, MenuSeparator, Popover } from "../../components/app/Popover";
+import { button } from "../../components/app/styles";
 import { Drawer, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { formatRelative } from "../../lib/format";
 import { navigate } from "../../lib/router";
+import { onTreeChanged } from "../../lib/tree-events";
 import { useApi } from "../../lib/use-api";
 import { KbEditor } from "./Editor";
 
@@ -18,166 +23,32 @@ import { KbEditor } from "./Editor";
 const DatabaseView = lazy(() => import("./database/DatabaseView").then((m) => ({ default: m.DatabaseView })));
 const RowProperties = lazy(() => import("./database/RowPanel").then((m) => ({ default: m.RowProperties })));
 
-interface PageNode {
-  id: string;
-  title: string;
-  kind: "page" | "database";
-  icon: string | null;
-  parentId: string | null;
-  position: number;
-}
-
 interface PageDetail {
   id: string;
   title: string;
   spaceId: string;
   projectId: string | null;
   parentId: string | null;
-  kind: "page" | "database" | "row";
+  kind: "page" | "database" | "row" | "department";
   icon: string | null;
   databaseId: string | null;
   canEdit: boolean;
   favorite: boolean;
   updatedAt: string;
+  lastEditedByName: string | null;
   backlinks: { id: string; title: string | null; forbidden: boolean }[];
 }
 
 export interface SpaceRef {
   id: string;
   label: string;
+  kind: "team" | "project";
+  /** 專案空間的根（專案知識庫分頁）。團隊空間為 /kb。 */
+  rootHref: string;
 }
 
-function Tree({
-  pages,
-  parentId,
-  selectedId,
-  hrefFor,
-  onAddChild,
-  depth = 0,
-}: {
-  pages: PageNode[];
-  parentId: string | null;
-  selectedId: string | null;
-  hrefFor: (id: string) => string;
-  /** 有編輯權限時，游標移到列上會出現「在這頁底下新增頁面」。 */
-  onAddChild?: (id: string) => void;
-  depth?: number;
-}) {
-  const children = pages.filter((p) => p.parentId === parentId);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  if (children.length === 0) return null;
-  return (
-    <ul role={depth === 0 ? "tree" : "group"} className="flex flex-col">
-      {children.map((p) => {
-        const hasChildren = pages.some((c) => c.parentId === p.id);
-        const open = !collapsed.has(p.id);
-        return (
-          <li key={p.id} role="treeitem" aria-expanded={hasChildren ? open : undefined} aria-selected={selectedId === p.id}>
-            <div className={`group flex h-8 items-center rounded-md ${selectedId === p.id ? "bg-muted font-medium" : "hover:bg-muted"}`} style={{ paddingLeft: depth * 12 }}>
-              {hasChildren ? (
-                <button
-                  type="button"
-                  aria-label={open ? t("nav.collapse") : t("nav.expand")}
-                  className="inline-flex size-6 items-center justify-center text-muted-foreground"
-                  onClick={() =>
-                    setCollapsed((s) => {
-                      const n = new Set(s);
-                      if (n.has(p.id)) n.delete(p.id);
-                      else n.add(p.id);
-                      return n;
-                    })
-                  }
-                >
-                  {open ? <ChevronDown size={16} strokeWidth={1.5} aria-hidden /> : <ChevronRight size={16} strokeWidth={1.5} aria-hidden />}
-                </button>
-              ) : (
-                <span className="inline-flex size-6 items-center justify-center text-muted-foreground">
-                  {p.kind === "database" ? <Database size={16} strokeWidth={1.5} aria-hidden /> : <FileText size={16} strokeWidth={1.5} aria-hidden />}
-                </span>
-              )}
-              <Link href={hrefFor(p.id)} className="min-w-0 flex-1 truncate pr-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
-                {p.title || t("kb.untitled")}
-              </Link>
-              {onAddChild && p.kind === "page" && (
-                <button
-                  type="button"
-                  aria-label={t("kb.newSubpageIn", { title: p.title || t("kb.untitled") })}
-                  title={t("kb.newSubpage")}
-                  onClick={() => onAddChild(p.id)}
-                  className="mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-120 ease-out hover:bg-accent focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none group-hover:opacity-100 pointer-coarse:opacity-100"
-                >
-                  <Plus size={16} aria-hidden />
-                </button>
-              )}
-            </div>
-            {hasChildren && open && <Tree pages={pages} parentId={p.id} selectedId={selectedId} hrefFor={hrefFor} onAddChild={onAddChild} depth={depth + 1} />}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-export function SpaceTree({
-  space,
-  selectedId,
-  hrefFor,
-  refreshKey,
-  autoOpen = false,
-}: {
-  space: SpaceRef;
-  selectedId: string | null;
-  hrefFor: (id: string) => string;
-  refreshKey: number;
-  /** 沒有選取頁面時，自動開啟第一個頁面（避免右側一片空白）。 */
-  autoOpen?: boolean;
-}) {
-  const { state, reload } = useApi<{ canEdit: boolean; pages: PageNode[] }>(`/kb/spaces/${space.id}/pages`);
-  const [error, setError] = useState<ApiError | null>(null);
-  useEffect(() => {
-    if (refreshKey > 0) void reload();
-  }, [refreshKey, reload]);
-  useEffect(() => {
-    if (!autoOpen || selectedId || state.status !== "ready") return;
-    const first = state.data.pages.find((p) => p.parentId === null);
-    if (first) navigate(hrefFor(first.id), { replace: true });
-  }, [autoOpen, selectedId, state, hrefFor]);
-
-  async function createPage(parentId?: string) {
-    const res = await api<{ id: string }>("POST", `/kb/spaces/${space.id}/pages`, { title: "", ...(parentId ? { parentId } : {}) });
-    if (!res.ok) return setError(res.error);
-    await reload();
-    navigate(hrefFor(res.data.id));
-  }
-
-  return (
-    <section className="flex flex-col gap-1">
-      <div className="flex h-8 items-center gap-1">
-        <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{space.label}</h2>
-        {state.status === "ready" && state.data.canEdit && (
-          <button
-            type="button"
-            aria-label={t("kb.newPage")}
-            title={t("kb.newPage")}
-            className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-            onClick={() => void createPage()}
-          >
-            <Plus size={16} strokeWidth={1.5} aria-hidden />
-          </button>
-        )}
-      </div>
-      <ErrorText error={error} />
-      {state.status === "loading" && <Skeleton rows={3} height="h-7" />}
-      {state.status === "ready" && <Tree pages={state.data.pages} parentId={null} selectedId={selectedId} hrefFor={hrefFor} onAddChild={state.data.canEdit ? (id) => void createPage(id) : undefined} />}
-      {state.status === "ready" && state.data.canEdit && state.data.pages.length === 0 && (
-        <button type="button" className={button.secondary} onClick={() => void createPage()}>
-          <Plus size={16} aria-hidden />
-          {t("kb.newPage")}
-        </button>
-      )}
-    </section>
-  );
-}
+const DB_VIEWS = ["table", "board", "list", "calendar", "timeline", "gallery", "form"] as const;
+const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-pressed:text-foreground";
 
 function Versions({ pageId, canEdit, onRestored }: { pageId: string; canEdit: boolean; onRestored: () => void }) {
   const { state } = useApi<{ versions: { id: string; title: string; createdAt: string; createdBy: string | null }[] }>(`/kb/pages/${pageId}/versions`);
@@ -222,6 +93,48 @@ function Versions({ pageId, canEdit, onRestored }: { pageId: string; canEdit: bo
   );
 }
 
+/** 麵包屑：部門或專案／父頁面…／目前頁面；每一層都可點。窄螢幕只留最後兩層。 */
+function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: SpaceRef | undefined; pages: PageNode[]; hrefFor: (id: string) => string }) {
+  const crumbs = useMemo(() => {
+    const byId = new Map(pages.map((p) => [p.id, p]));
+    const chain: { id: string; title: string; icon: string | null; kind: string }[] = [];
+    for (let cur = page.parentId ? byId.get(page.parentId) : undefined; cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) {
+      chain.unshift({ id: cur.id, title: cur.title, icon: cur.icon, kind: cur.kind });
+    }
+    return chain;
+  }, [page.parentId, pages]);
+  const items: { key: string; label: string; href: string | null; icon: React.ReactNode }[] = [];
+  if (space?.kind === "project") items.push({ key: "space", label: space.label, href: space.rootHref, icon: <G.project size={14} aria-hidden /> });
+  for (const c of crumbs) items.push({ key: c.id, label: c.title || t("kb.untitled"), href: hrefFor(c.id), icon: <PageIcon page={c} /> });
+  items.push({ key: page.id, label: page.title || t("kb.untitled"), href: null, icon: <PageIcon page={page} /> });
+  return (
+    <nav aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto text-sm">
+      <ol className="flex min-w-0 items-center">
+        {items.map((it, i) => {
+          const last = i === items.length - 1;
+          const hide = i < items.length - 2 ? "hidden sm:flex" : "flex";
+          return (
+            <li key={it.key} className={`${hide} min-w-0 shrink-0 items-center ${last ? "shrink" : ""}`}>
+              {it.href ? (
+                <Link href={it.href} className="inline-flex h-7 max-w-40 items-center gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                  {it.icon}
+                  <span className="truncate">{it.label}</span>
+                </Link>
+              ) : (
+                <span aria-current="page" className="inline-flex h-7 min-w-0 max-w-56 items-center gap-1 px-1.5 font-medium">
+                  {it.icon}
+                  <span className="truncate">{it.label}</span>
+                </span>
+              )}
+              {!last && <G.chevronRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 export function PageView({
   pageId,
   me,
@@ -241,169 +154,204 @@ export function PageView({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
+  const [empty, setEmpty] = useState(false);
+  const [menuEl, setMenuEl] = useState<HTMLElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const page = state.status === "ready" ? state.data : null;
-  const changed = () => {
-    changed();
-    notifyTreeChanged();
-  };
-  const { state: tree } = useApi<{ pages: PageNode[] }>(page ? `/kb/spaces/${page.spaceId}/pages` : null);
+  const { state: tree, reload: reloadTree } = useApi<{ canEdit: boolean; pages: PageNode[] }>(page ? `/kb/spaces/${page.spaceId}/pages` : null);
+  const space = spaces.find((s) => s.id === page?.spaceId);
+
+  // 修改後：重新載入這頁與頁面樹，並通知側邊欄等其他樹。注意這裡不能呼叫自己（曾經的無限遞迴）。
+  const changed = useCallback(async () => {
+    await Promise.all([reload(), reloadTree()]);
+    onTreeChanged();
+  }, [reload, reloadTree, onTreeChanged]);
+  // 其他地方（側邊欄、總覽）改了樹時，這頁的麵包屑與標題跟著更新；只重新載入，不再通知，避免來回觸發。
+  useEffect(() => onTreeChanged_(() => void Promise.all([reload(), reloadTree()])), [reload, reloadTree]);
+  const actions = usePageActions(hrefFor, async () => {
+    await Promise.all([reload(), reloadTree()]);
+  });
 
   useEffect(() => {
     if (page) setTitle(page.title);
   }, [page?.id, page?.title]);
-
-  // 不能移到自己或自己的子頁面底下。
-  const moveTargets = useMemo(() => {
-    if (!page || tree.status !== "ready") return [];
-    const blocked = new Set([page.id]);
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const p of tree.data.pages) {
-        if (p.parentId && blocked.has(p.parentId) && !blocked.has(p.id)) {
-          blocked.add(p.id);
-          changed = true;
-        }
-      }
-    }
-    return tree.data.pages.filter((p) => !blocked.has(p.id));
-  }, [page, tree]);
+  useEffect(() => setEmpty(false), [pageId]);
 
   if (state.status === "loading") return <Skeleton rows={8} />;
   if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} />;
   const p = state.data;
+  const pages = tree.status === "ready" ? tree.data.pages : [];
+  const treeData = tree.status === "ready" ? tree.data : { canEdit: p.canEdit, pages: [] };
 
   async function saveTitle() {
     if (title === p.title) return;
     const res = await api("PATCH", `/kb/pages/${p.id}`, { title });
     if (!res.ok) return setError(res.error);
-    await reload();
-    changed();
+    await changed();
   }
 
+  async function toDatabase(type: (typeof DB_VIEWS)[number]) {
+    const res = await api("POST", `/kb/pages/${p.id}/to-database`, { type });
+    if (!res.ok) return setError(res.error);
+    setEmpty(false);
+    await changed();
+  }
+
+  const canConvert = p.kind === "page" && p.canEdit && empty && !pages.some((x) => x.parentId === p.id);
+  const home = space?.rootHref ?? "/kb";
+
   return (
-    <article className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <EmojiPicker
-          icon={p.icon}
-          canEdit={p.canEdit}
-          onPick={async (icon) => {
-            const res = await api("PATCH", `/kb/pages/${p.id}`, { icon });
-            if (!res.ok) return setError(res.error);
-            await reload();
-            changed();
-          }}
-        />
-        <input
-          aria-label={t("kb.titlePlaceholder")}
-          placeholder={t("kb.titlePlaceholder")}
-          value={title}
-          readOnly={!p.canEdit}
-          autoFocus={p.canEdit && !p.title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={() => void saveTitle()}
-          onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-          className="min-w-0 max-w-[760px] flex-1 bg-transparent text-3xl font-semibold outline-none placeholder:text-muted-foreground"
-          maxLength={200}
-        />
-        <button
-          type="button"
-          className={button.ghost}
-          aria-pressed={p.favorite}
-          aria-label={p.favorite ? t("side.unfavorite") : t("side.addFavorite")}
-          title={p.favorite ? t("side.unfavorite") : t("side.addFavorite")}
-          onClick={async () => {
-            await api(p.favorite ? "DELETE" : "POST", `/kb/pages/${p.id}/favorite`);
-            await reload();
-            notifyTreeChanged();
-          }}
-        >
-          <Star size={16} strokeWidth={1.5} aria-hidden className={p.favorite ? "fill-current" : ""} />
-        </button>
-        {p.kind !== "database" && (
-          <button type="button" className={button.ghost} onClick={() => setVersionsOpen(true)}>
-            <History size={16} strokeWidth={1.5} aria-hidden />
-            <span className="ml-1">{t("kb.versions")}</span>
+    <article className="flex min-w-0 flex-col">
+      <PageBar>
+        <Breadcrumb page={p} space={space} pages={pages} hrefFor={hrefFor} />
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {/* 最後編輯：窄螢幕隱藏；完整資訊在版本紀錄 */}
+          <span className="mr-1 hidden whitespace-nowrap text-xs text-muted-foreground lg:inline">
+            {p.lastEditedByName ? t("page.lastEditedBy", { time: formatRelative(p.updatedAt), name: p.lastEditedByName }) : t("page.lastEdited", { time: formatRelative(p.updatedAt) })}
+          </span>
+          <button
+            type="button"
+            className={iconBtn}
+            aria-pressed={p.favorite}
+            aria-label={p.favorite ? t("side.unfavorite") : t("side.addFavorite")}
+            title={p.favorite ? t("side.unfavorite") : t("side.addFavorite")}
+            onClick={() => void actions.toggleFavorite(p.id, p.favorite)}
+          >
+            <G.favorite size={16} strokeWidth={1.5} aria-hidden className={p.favorite ? "fill-current" : ""} />
           </button>
-        )}
-        {p.canEdit && (
-          <>
-            {p.kind !== "row" && <select
-              aria-label={t("kb.moveTo")}
-              className={select}
-              value={p.parentId ?? ""}
-              onChange={async (e) => {
-                const res = await api("PATCH", `/kb/pages/${p.id}`, { parentId: e.target.value || null });
-                if (!res.ok) return setError(res.error);
-                await reload();
-                changed();
-              }}
-            >
-              <option value="">
-                {t("kb.moveTo")}：{t("kb.moveRoot")}
-              </option>
-              {moveTargets.map((tp) => (
-                <option key={tp.id} value={tp.id}>
-                  {t("kb.moveTo")}：{tp.title || t("kb.untitled")}
-                </option>
-              ))}
-            </select>}
-            {p.kind === "page" && <button
-              type="button"
-              className={button.ghost}
-              aria-label={t("kb.newSubpage")}
-              title={t("kb.newSubpage")}
-              onClick={async () => {
-                const res = await api<{ id: string }>("POST", `/kb/spaces/${p.spaceId}/pages`, { title: "", parentId: p.id });
-                if (!res.ok) return setError(res.error);
-                changed();
-                navigate(hrefFor(res.data.id));
-              }}
-            >
-              <Plus size={16} strokeWidth={1.5} aria-hidden />
-            </button>}
-            <button type="button" className={button.ghost} aria-label={t("kb.delete")} title={t("kb.delete")} onClick={() => setConfirmDelete(true)}>
-              <Trash2 size={16} strokeWidth={1.5} aria-hidden />
+          {p.kind !== "database" && p.kind !== "row" && (
+            <button type="button" className={iconBtn} aria-label={t("kb.versions")} title={t("kb.versions")} onClick={() => setVersionsOpen(true)}>
+              <G.history size={16} strokeWidth={1.5} aria-hidden />
             </button>
+          )}
+          <button ref={setMenuEl} type="button" className={iconBtn} aria-haspopup="menu" aria-label={t("side.more")} title={t("side.more")} onClick={() => setMenuOpen((v) => !v)}>
+            <G.more size={16} aria-hidden />
+          </button>
+        </div>
+      </PageBar>
+
+      {menuOpen && menuEl && (
+        <Popover anchor={menuEl} open onClose={() => setMenuOpen(false)} width={220} label={t("side.more")}>
+          {p.canEdit && p.kind !== "row" && p.kind !== "department" && (
+            <MenuItem icon={<G.move size={16} />} onClick={() => (setMenuOpen(false), setMoveOpen(true))}>
+              {t("page.moveTo")}
+            </MenuItem>
+          )}
+          <MenuItem icon={<G.link size={16} />} onClick={() => (setMenuOpen(false), actions.copyLink(p.id))}>
+            {t("side.copyLink")}
+          </MenuItem>
+          {p.canEdit && p.kind === "page" && (
+            <MenuItem icon={<G.duplicate size={16} />} onClick={() => (setMenuOpen(false), void actions.duplicate(p.id))}>
+              {t("side.duplicate")}
+            </MenuItem>
+          )}
+          {p.canEdit && p.kind !== "department" && (
+            <>
+              <MenuSeparator />
+              <MenuItem danger icon={<G.remove size={16} />} onClick={() => (setMenuOpen(false), setConfirmDelete(true))}>
+                {t("side.moveToTrash")}
+              </MenuItem>
+            </>
+          )}
+        </Popover>
+      )}
+      {moveOpen && menuEl && space && (
+        <MoveToPopover anchor={menuEl} space={{ id: space.id, kind: space.kind, projectId: p.projectId, name: space.label }} tree={treeData} page={p} onClose={() => setMoveOpen(false)} onPick={(pid) => (setMoveOpen(false), void actions.moveTo(p.id, pid))} />
+      )}
+
+      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-1 pb-24 pt-8 sm:px-4">
+        <div className="group/title flex flex-col gap-1">
+          <EmojiPicker
+            large
+            icon={p.icon}
+            canEdit={p.canEdit}
+            onPick={async (icon) => {
+              const res = await api("PATCH", `/kb/pages/${p.id}`, { icon });
+              if (!res.ok) return setError(res.error);
+              await changed();
+            }}
+          />
+          <input
+            aria-label={t("kb.titlePlaceholder")}
+            placeholder={t("kb.titlePlaceholder")}
+            value={title}
+            readOnly={!p.canEdit || p.kind === "department"}
+            autoFocus={p.canEdit && !p.title && p.kind !== "department"}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => void saveTitle()}
+            onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+            className="w-full min-w-0 border-0 bg-transparent text-3xl font-bold leading-tight outline-none placeholder:text-muted-foreground/60 sm:text-4xl"
+            maxLength={200}
+          />
+        </div>
+        <ErrorText error={error} />
+
+        {p.kind === "row" && p.databaseId && (
+          <>
+            <Link href={hrefFor(p.databaseId)} className="self-start text-xs text-muted-foreground hover:text-foreground hover:underline">
+              {t("db.backToDatabase")}
+            </Link>
+            <Suspense fallback={<Skeleton rows={3} height="h-8" />}>
+              <RowProperties databaseId={p.databaseId} rowId={p.id} />
+            </Suspense>
           </>
         )}
-      </div>
-      <ErrorText error={error} />
-      {p.kind === "row" && p.databaseId && (
-        <>
-          <Link href={hrefFor(p.databaseId)} className="self-start text-xs text-muted-foreground hover:text-foreground hover:underline">
-            {t("db.backToDatabase")}
-          </Link>
-          <Suspense fallback={<Skeleton rows={3} height="h-8" />}>
-            <RowProperties databaseId={p.databaseId} rowId={p.id} />
+
+        {canConvert && (
+          <div className="flex flex-col gap-2 pb-1" aria-label={t("page.emptyHint")}>
+            <p className="text-sm text-muted-foreground">{t("page.emptyHint")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {DB_VIEWS.map((v) => {
+                const Icon = viewGlyph(v);
+                return (
+                  <button key={v} type="button" onClick={() => void toDatabase(v)} className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                    <Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
+                    {t(`db.view.${v}` as const)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {p.kind === "database" ? (
+          <Suspense fallback={<Skeleton rows={6} height="h-8" />}>
+            <DatabaseView databaseId={p.id} me={me} hrefFor={hrefFor} onTreeChanged={() => void changed()} />
           </Suspense>
-        </>
-      )}
-      {p.kind === "database" ? (
-        <Suspense fallback={<Skeleton rows={6} height="h-8" />}>
-          <DatabaseView databaseId={p.id} me={me} hrefFor={hrefFor} onTreeChanged={changed} />
-        </Suspense>
-      ) : (
-        <KbEditor key={`${p.id}:${editorKey}`} pageId={p.id} user={{ id: me.id, name: me.name }} canEdit={p.canEdit} spaceId={p.spaceId} canCreatePage={p.kind === "page"} />
-      )}
-      {p.backlinks.length > 0 && (
-        <section className="mt-8 flex max-w-[760px] flex-col gap-1 border-t border-border pt-4">
-          <h2 className="text-xs font-medium text-muted-foreground">{t("kb.backlinks")}</h2>
-          <ul className="flex flex-col">
-            {p.backlinks.map((b) => (
-              <li key={b.id} className="flex h-8 items-center">
-                {b.forbidden ? (
-                  <span className="text-sm text-muted-foreground">{t("kb.noPermission")}</span>
-                ) : (
-                  <Link href={hrefFor(b.id)} className="text-sm text-foreground hover:underline">
-                    {b.title || t("kb.untitled")}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        ) : (
+          <KbEditor
+            key={`${p.id}:${editorKey}`}
+            pageId={p.id}
+            user={{ id: me.id, name: me.name }}
+            canEdit={p.canEdit}
+            spaceId={p.spaceId}
+            canCreatePage={p.kind === "page" || p.kind === "department"}
+            hrefFor={hrefFor}
+            onEmptyChange={setEmpty}
+          />
+        )}
+
+        {p.backlinks.length > 0 && (
+          <section className="mt-8 flex max-w-[760px] flex-col gap-1 border-t border-border pt-4">
+            <h2 className="text-xs font-medium text-muted-foreground">{t("kb.backlinks")}</h2>
+            <ul className="flex flex-col">
+              {p.backlinks.map((b) => (
+                <li key={b.id} className="flex h-8 items-center">
+                  {b.forbidden ? (
+                    <span className="text-sm text-muted-foreground">{t("kb.noPermission")}</span>
+                  ) : (
+                    <Link href={hrefFor(b.id)} className="text-sm text-foreground hover:underline">
+                      {b.title || t("kb.untitled")}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
       <Drawer open={versionsOpen} title={t("kb.versions")} onClose={() => setVersionsOpen(false)}>
         <Versions
           pageId={p.id}
@@ -423,18 +371,23 @@ export function PageView({
           setConfirmDelete(false);
           const res = await api("DELETE", `/kb/pages/${p.id}`);
           if (!res.ok) return setError(res.error);
-          changed();
-          navigate(p.kind === "row" && p.databaseId ? hrefFor(p.databaseId) : spaces.length > 0 ? hrefFor("").replace(/\/$/, "") : "/kb");
+          onTreeChanged();
+          navigate(p.kind === "row" && p.databaseId ? hrefFor(p.databaseId) : home);
         }}
       />
     </article>
   );
 }
 
+// onTreeChanged 這個名稱已被 prop 使用，這裡以別名引入事件訂閱。
+function onTreeChanged_(fn: () => void) {
+  return onTreeChanged(fn);
+}
+
 export function KbLayout({ tree, children }: { tree: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid min-h-[60vh] gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-4 md:sticky md:top-0 md:max-h-[calc(100dvh-120px)] md:overflow-y-auto">{tree}</aside>
+    <div className="grid min-h-[60vh] gap-4 md:grid-cols-[260px_minmax(0,1fr)] md:gap-6">
+      <aside className="flex min-w-0 flex-col gap-2 md:sticky md:top-[calc(var(--pagebar-h,44px)+8px)] md:max-h-[calc(100dvh-120px)] md:self-start md:overflow-y-auto">{tree}</aside>
       <div className="min-w-0">{children}</div>
     </div>
   );

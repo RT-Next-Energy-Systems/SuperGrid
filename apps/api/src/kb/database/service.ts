@@ -97,11 +97,12 @@ export async function createDatabase(
   space: typeof kbSpaces.$inferSelect,
   input: { title: string; parentId: string | null },
 ): Promise<Result<{ id: string }>> {
+  if (space.kind === "team" && !input.parentId) return fail("invalid_input", { field: "parentId" });
   if (input.parentId) {
     const [parent] = await db
       .select()
       .from(kbPages)
-      .where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "folder", "department"]), isNull(kbPages.deletedAt)));
+      .where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "department"]), isNull(kbPages.deletedAt)));
     if (!parent) return fail("invalid_input", { field: "parentId" });
   }
   const [{ next }] = (await db
@@ -122,6 +123,40 @@ export async function createDatabase(
     return databaseId;
   });
   return ok({ id });
+}
+
+const VIEW_NAMES: Record<string, string> = { table: "表格", board: "看板", list: "清單", gallery: "圖庫", calendar: "日曆", timeline: "時間軸", form: "表單" };
+
+/**
+ * KB-37：把空白頁轉成資料庫（Notion 的「轉成資料庫」）。只有一般頁面、沒有內容、沒有子頁面才能轉；
+ * 頁面本身（id、標題、位置、連結）保留，改成 database 並建立預設屬性與一個指定類型的檢視。
+ */
+export async function convertPageToDatabase(db: Db, page: typeof kbPages.$inferSelect, type: string): Promise<Result<{ id: string }>> {
+  if (page.kind !== "page" || !VIEW_NAMES[type]) return fail("invalid_input", { field: "kind" });
+  if (page.textContent.trim() !== "") return fail("invalid_input", { field: "content" });
+  const [child] = await db.select({ id: kbPages.id }).from(kbPages).where(and(eq(kbPages.parentId, page.id), isNull(kbPages.deletedAt))).limit(1);
+  if (child) return fail("invalid_input", { field: "children" });
+  await db.transaction(async (tx) => {
+    await tx.update(kbPages).set({ kind: "database", ydoc: null, textContent: "" }).where(eq(kbPages.id, page.id));
+    const props = await tx
+      .insert(kbDbProperties)
+      .values([
+        { databaseId: page.id, name: "名稱", type: "title", config: {}, position: 0 },
+        { databaseId: page.id, name: "標籤", type: "multi_select", config: { options: [] }, position: 1 },
+        ...(type === "calendar" || type === "timeline" ? [{ databaseId: page.id, name: "日期", type: "date", config: {}, position: 2 }] : []),
+      ])
+      .returning({ id: kbDbProperties.id, type: kbDbProperties.type });
+    let config: Record<string, unknown> = {};
+    if (type === "board") {
+      const tags = props.find((p) => p.type === "multi_select");
+      if (tags) config = { group: { propertyId: tags.id, sort: "manual", hideEmpty: false, hiddenGroups: [] } };
+    } else if (type === "calendar" || type === "timeline") {
+      const date = props.find((p) => p.type === "date");
+      if (date) config = { dateProperty: date.id };
+    }
+    await tx.insert(kbDbViews).values({ databaseId: page.id, name: VIEW_NAMES[type]!, type, config, position: 0 });
+  });
+  return ok({ id: page.id });
 }
 
 // ---------- 屬性 ----------

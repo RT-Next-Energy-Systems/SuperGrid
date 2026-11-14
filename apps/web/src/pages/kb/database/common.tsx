@@ -1,8 +1,5 @@
 // 各種檢視共用的小元件與型別（KB-14）：屬性圖示、列選單、卡片、新增按鈕。
-import {
-  Pointer, ListTree, BookmarkPlus, AtSign, Calendar, CheckSquare, Paperclip, CircleDot, Clock, Copy, ExternalLink, Fingerprint, Hash, Link2, List, ListChecks,
-  MoreHorizontal, Phone, Plus, Sigma, SquareFunction, Trash2, Type, User, UserPen, Link as LinkIcon,
-} from "lucide-react";
+import { G } from "../../../components/app/glyphs";
 import { useState } from "react";
 import { MenuItem, Popover } from "../../../components/app/Popover";
 import { t } from "../../../i18n";
@@ -10,33 +7,33 @@ import { CellView } from "./cells";
 import { useDb } from "./context";
 import { type FileRef, type Property, type PropertyType, type Refs, type Row, type View, type ViewConfig, isEmptyCell, visibleProps } from "./types";
 
-const ICONS: Record<PropertyType, typeof Type> = {
-  title: Type,
-  text: Type,
-  number: Hash,
-  select: CircleDot,
-  multi_select: ListChecks,
-  status: CircleDot,
-  date: Calendar,
-  person: User,
-  checkbox: CheckSquare,
-  url: LinkIcon,
-  email: AtSign,
-  phone: Phone,
-  files: Paperclip,
-  unique_id: Hash,
-  button: Pointer,
-  relation: Link2,
-  rollup: Sigma,
-  formula: SquareFunction,
-  created_time: Clock,
-  last_edited_time: Clock,
-  created_by: UserPen,
-  last_edited_by: UserPen,
+const ICONS: Record<PropertyType, typeof G.text> = {
+  title: G.text,
+  text: G.text,
+  number: G.number,
+  select: G.status,
+  multi_select: G.multiSelect,
+  status: G.status,
+  date: G.calendar,
+  person: G.person,
+  checkbox: G.checkbox,
+  url: G.link,
+  email: G.mention,
+  phone: G.propPhone,
+  files: G.attachment,
+  unique_id: G.number,
+  button: G.button,
+  relation: G.link,
+  rollup: G.rollup,
+  formula: G.formula,
+  created_time: G.time,
+  last_edited_time: G.time,
+  created_by: G.editor,
+  last_edited_by: G.editor,
 };
 
 export function TypeIcon({ type, size = 16 }: { type: PropertyType; size?: number }) {
-  const Icon = ICONS[type] ?? Fingerprint;
+  const Icon = ICONS[type] ?? G.propId;
   return <Icon size={size} aria-hidden className="shrink-0 text-muted-foreground" />;
 }
 
@@ -67,11 +64,11 @@ export function RowMenu({ rowId, anchor, onClose, onDuplicate, onDelete, onAddSu
   const { openRow, canEdit } = useDb();
   return (
     <Popover anchor={anchor} open onClose={onClose} width={180} label={t("db.rowMenu")}>
-      <MenuItem icon={<ExternalLink size={16} />} onClick={() => { openRow(rowId); onClose(); }}>{t("db.openRow")}</MenuItem>
-      {canEdit && onAddSub && <MenuItem icon={<ListTree size={16} />} onClick={() => { onAddSub(); onClose(); }}>{t("db.addSubItem")}</MenuItem>}
-      {canEdit && onSaveTemplate && <MenuItem icon={<BookmarkPlus size={16} />} onClick={() => { onSaveTemplate(); onClose(); }}>{t("db.saveTemplate")}</MenuItem>}
-      {canEdit && <MenuItem icon={<Copy size={16} />} onClick={() => { onDuplicate(); onClose(); }}>{t("db.duplicateRow")}</MenuItem>}
-      {canEdit && <MenuItem danger icon={<Trash2 size={16} />} onClick={() => { onDelete(); onClose(); }}>{t("db.deleteRow")}</MenuItem>}
+      <MenuItem icon={<G.external size={16} />} onClick={() => { openRow(rowId); onClose(); }}>{t("db.openRow")}</MenuItem>
+      {canEdit && onAddSub && <MenuItem icon={<G.tree size={16} />} onClick={() => { onAddSub(); onClose(); }}>{t("db.addSubItem")}</MenuItem>}
+      {canEdit && onSaveTemplate && <MenuItem icon={<G.saveTemplate size={16} />} onClick={() => { onSaveTemplate(); onClose(); }}>{t("db.saveTemplate")}</MenuItem>}
+      {canEdit && <MenuItem icon={<G.copy size={16} />} onClick={() => { onDuplicate(); onClose(); }}>{t("db.duplicateRow")}</MenuItem>}
+      {canEdit && <MenuItem danger icon={<G.remove size={16} />} onClick={() => { onDelete(); onClose(); }}>{t("db.deleteRow")}</MenuItem>}
     </Popover>
   );
 }
@@ -90,7 +87,7 @@ export function RowMenuButton({ rowId, onDuplicate, onDelete, onAddSub, onSaveTe
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
         className={`inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${className}`}
       >
-        <MoreHorizontal size={16} aria-hidden />
+        <G.more size={16} aria-hidden />
       </button>
       {open && <RowMenu rowId={rowId} anchor={el} onClose={() => setOpen(false)} onDuplicate={onDuplicate} onDelete={onDelete} onAddSub={onAddSub} onSaveTemplate={onSaveTemplate} />}
     </>
@@ -100,7 +97,7 @@ export function RowMenuButton({ rowId, onDuplicate, onDelete, onAddSub, onSaveTe
 export function AddRowButton({ onClick, label, className = "" }: { onClick: () => void; label?: string; className?: string }) {
   return (
     <button type="button" onClick={onClick} className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${className}`}>
-      <Plus size={16} aria-hidden />
+      <G.add size={16} aria-hidden />
       {label ?? t("db.newRow")}
     </button>
   );

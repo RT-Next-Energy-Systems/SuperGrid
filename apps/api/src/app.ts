@@ -6,6 +6,8 @@ import type { Cipher } from "./crypto.js";
 import type { Db } from "./db/client.js";
 import { githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/routes.js";
 import type { GitHubService } from "./github/service.js";
+import { calendarAccountRoutes } from "./calendar/routes.js";
+import { deviceRoutes, touchSession } from "./devices/routes.js";
 import { invitationRoutes } from "./invitations/routes.js";
 import { integrationRoutes, projectIntegrationRoutes } from "./integrations/routes.js";
 import { databaseRoutes } from "./kb/database/routes.js";
@@ -40,6 +42,12 @@ export function createApp(deps: AppDeps) {
   const load = deps.loadAccess ?? ((userId: string) => loadAccess(db, userId));
   const app = new Hono().basePath("/api");
 
+  // 請瀏覽器附上裝置型號與系統版本（Client Hints），登入裝置清單才能顯示得更準確（AUTH-8）。
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("accept-ch", "Sec-CH-UA-Platform-Version, Sec-CH-UA-Model");
+  });
+
   // 公開的 route：健康檢查、登入流程、GitHub webhook（以簽章驗證）。
   app.get("/health", (c) => c.json({ status: "ok" }));
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
@@ -48,6 +56,7 @@ export function createApp(deps: AppDeps) {
   // 其餘 route 都需要登入（AUTH-1、ADR 0008）。
   const protectedRoutes = new Hono<AuthEnv>();
   protectedRoutes.use("*", requireUser(auth, load));
+  protectedRoutes.use("*", touchSession(db));
 
   protectedRoutes.get("/me", (c) => {
     const { id, name, email, image } = c.get("user");
@@ -55,6 +64,7 @@ export function createApp(deps: AppDeps) {
     return c.json({ id, name, email, avatarUrl: image ?? null, level, permissions: [...permissions].sort() });
   });
 
+  protectedRoutes.route("/", deviceRoutes(db));
   protectedRoutes.route("/", permissionRoutes(db));
   protectedRoutes.route("/", invitationRoutes({ db, config, cipher }));
   protectedRoutes.route("/", projectRoutes(db));
@@ -62,8 +72,9 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
-  protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
-  protectedRoutes.route("/", githubAccountRoutes(db, config));
+  protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch, github }));
+  protectedRoutes.route("/", calendarAccountRoutes(db));
+  protectedRoutes.route("/", githubAccountRoutes(db, config, github));
   protectedRoutes.route(
     "/",
     serverStatusRoutes(

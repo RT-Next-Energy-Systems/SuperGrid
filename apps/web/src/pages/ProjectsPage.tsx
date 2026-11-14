@@ -1,5 +1,5 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
-import { Lock } from "lucide-react";
+import { G } from "../components/app/glyphs";
 import { useEffect, useState } from "react";
 import { Avatar } from "../components/app/Avatar";
 import { PageBar, PageTitle } from "../components/app/PageBar";
@@ -33,7 +33,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
     >
       <div className="flex items-start gap-2">
         <h2 className="min-w-0 flex-1 truncate text-base font-medium">{project.name}</h2>
-        {project.visibility === "private" && <Lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="mt-1 shrink-0 text-muted-foreground" />}
+        {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="mt-1 shrink-0 text-muted-foreground" />}
       </div>
       {/* 沒有任何工作項的分類不顯示 0/0（design.md 2.1：數字沒有資訊就不放）。 */}
       <div className="flex flex-col gap-2">

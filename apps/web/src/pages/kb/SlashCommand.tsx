@@ -3,10 +3,7 @@
 import { type Editor, Extension, type Range } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
-import {
-  AtSign, Calendar, CalendarDays, Code, Columns3, Database, FileText, Heading1, Heading2, Heading3, Image as ImageIcon, LayoutGrid, Lightbulb,
-  Link2, List, ListChecks, ListOrdered, ListTodo, ListTree, Minus, Quote, Rows3, StretchHorizontal, Table, Type, ChevronRight,
-} from "lucide-react";
+import { G } from "../../components/app/glyphs";
 import { type ComponentType, useEffect, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { t } from "../../i18n";
@@ -58,44 +55,44 @@ const inlineDb = (type: ViewType, id: string, title: string, description: string
 
 // 順序與分組對照 Notion 的「/」選單。
 export const SLASH_ITEMS: SlashItem[] = [
-  { id: "text", group: "basic", title: "文字", description: "用純文字開始書寫。", keywords: ["text", "paragraph", "p", "段落", "plain"], icon: Type, run: (e) => void e.chain().focus().clearNodes().setParagraph().run() },
+  { id: "text", group: "basic", title: "文字", description: "用純文字開始書寫。", keywords: ["text", "paragraph", "p", "段落", "plain"], icon: G.text, run: (e) => void e.chain().focus().clearNodes().setParagraph().run() },
   {
-    id: "page", group: "basic", title: "頁面", description: "在這頁底下新增子頁面。", keywords: ["page", "subpage", "子頁面", "新頁面"], icon: FileText,
+    id: "page", group: "basic", title: "頁面", description: "在這頁底下新增子頁面。", keywords: ["page", "subpage", "子頁面", "新頁面"], icon: G.page,
     enabled: (c) => c.canCreatePage,
     async run(e, c) {
       const id = await c.createSubpage();
       if (id) e.chain().focus().insertContent([{ type: "pageMention", attrs: { pageId: id } }, { type: "text", text: " " }]).run();
     },
   },
-  { id: "todo", group: "basic", title: "待辦事項清單", description: "用待辦事項清單追蹤工作。", keywords: ["todo", "to-do", "task", "list", "checkbox", "check", "[]", "待辦", "核取"], icon: ListTodo, run: (e) => void e.chain().focus().toggleTaskList().run() },
-  { id: "h1", group: "basic", title: "標題 1", description: "大型章節標題。", keywords: ["1", "h1", "heading1", "heading 1", "#", "title", "big", "large", "標題"], icon: Heading1, run: (e) => void e.chain().focus().setHeading({ level: 1 }).run() },
-  { id: "h2", group: "basic", title: "標題 2", description: "中型章節標題。", keywords: ["2", "h2", "heading2", "heading 2", "##", "subtitle", "medium", "標題"], icon: Heading2, run: (e) => void e.chain().focus().setHeading({ level: 2 }).run() },
-  { id: "h3", group: "basic", title: "標題 3", description: "小型章節標題。", keywords: ["3", "h3", "heading3", "heading 3", "###", "subtitle", "small", "標題"], icon: Heading3, run: (e) => void e.chain().focus().setHeading({ level: 3 }).run() },
-  { id: "table", group: "basic", title: "表格", description: "新增簡單的表格。", keywords: ["table", "rows", "columns", "grid", "表格", "欄", "列"], icon: Table, run: (e) => void e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-  { id: "bullet", group: "basic", title: "項目符號清單", description: "建立簡單的項目符號清單。", keywords: ["bullet", "bulleted", "list", "ul", "unordered", "point", "-", "項目", "清單"], icon: List, run: (e) => void e.chain().focus().toggleBulletList().run() },
-  { id: "number", group: "basic", title: "編號清單", description: "建立附編號的清單。", keywords: ["number", "numbered", "ordered", "ol", "list", "1.", "編號", "清單"], icon: ListOrdered, run: (e) => void e.chain().focus().toggleOrderedList().run() },
-  { id: "toggle", group: "basic", title: "收合清單", description: "可展開與收合的內容。", keywords: ["toggle", "collapsible", "expand", "details", "收合", "摺疊", "展開"], icon: ChevronRight, run: (e) => void e.chain().focus().setDetails().updateAttributes("details", { open: true }).run() },
-  { id: "quote", group: "basic", title: "引用", description: "引述一段文字。", keywords: ["quote", "quotes", "blockquote", "citation", "\"", "引用", "引言"], icon: Quote, run: (e) => void e.chain().focus().toggleBlockquote().run() },
-  { id: "divider", group: "basic", title: "分隔線", description: "用一條線區隔內容。", keywords: ["divider", "separator", "hr", "horizontal rule", "horizontal", "line", "---", "分隔", "分隔線"], icon: Minus, run: (e) => void e.chain().focus().setHorizontalRule().run() },
-  { id: "link-page", group: "basic", title: "連結到頁面", description: "連結到知識庫中的頁面。", keywords: ["link", "page", "reference", "mention", "連結", "引用頁面"], icon: Link2, run: (e) => void e.chain().focus().insertContent("[[").run() },
-  { id: "callout", group: "basic", title: "標註", description: "讓文字更醒目。", keywords: ["callout", "note", "info", "highlight", "標註", "提示"], icon: Lightbulb, run: (e) => void e.chain().focus().insertContent({ type: "callout", attrs: { icon: "💡" }, content: [{ type: "paragraph" }] }).run() },
+  { id: "todo", group: "basic", title: "待辦事項清單", description: "用待辦事項清單追蹤工作。", keywords: ["todo", "to-do", "task", "list", "checkbox", "check", "[]", "待辦", "核取"], icon: G.task, run: (e) => void e.chain().focus().toggleTaskList().run() },
+  { id: "h1", group: "basic", title: "標題 1", description: "大型章節標題。", keywords: ["1", "h1", "heading1", "heading 1", "#", "title", "big", "large", "標題"], icon: G.h1, run: (e) => void e.chain().focus().setHeading({ level: 1 }).run() },
+  { id: "h2", group: "basic", title: "標題 2", description: "中型章節標題。", keywords: ["2", "h2", "heading2", "heading 2", "##", "subtitle", "medium", "標題"], icon: G.h2, run: (e) => void e.chain().focus().setHeading({ level: 2 }).run() },
+  { id: "h3", group: "basic", title: "標題 3", description: "小型章節標題。", keywords: ["3", "h3", "heading3", "heading 3", "###", "subtitle", "small", "標題"], icon: G.h3, run: (e) => void e.chain().focus().setHeading({ level: 3 }).run() },
+  { id: "table", group: "basic", title: "表格", description: "新增簡單的表格。", keywords: ["table", "rows", "columns", "grid", "表格", "欄", "列"], icon: G.tableBlock, run: (e) => void e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { id: "bullet", group: "basic", title: "項目符號清單", description: "建立簡單的項目符號清單。", keywords: ["bullet", "bulleted", "list", "ul", "unordered", "point", "-", "項目", "清單"], icon: G.bulletList, run: (e) => void e.chain().focus().toggleBulletList().run() },
+  { id: "number", group: "basic", title: "編號清單", description: "建立附編號的清單。", keywords: ["number", "numbered", "ordered", "ol", "list", "1.", "編號", "清單"], icon: G.orderedList, run: (e) => void e.chain().focus().toggleOrderedList().run() },
+  { id: "toggle", group: "basic", title: "收合清單", description: "可展開與收合的內容。", keywords: ["toggle", "collapsible", "expand", "details", "收合", "摺疊", "展開"], icon: G.chevronRight, run: (e) => void e.chain().focus().setDetails().updateAttributes("details", { open: true }).run() },
+  { id: "quote", group: "basic", title: "引用", description: "引述一段文字。", keywords: ["quote", "quotes", "blockquote", "citation", "\"", "引用", "引言"], icon: G.quote, run: (e) => void e.chain().focus().toggleBlockquote().run() },
+  { id: "divider", group: "basic", title: "分隔線", description: "用一條線區隔內容。", keywords: ["divider", "separator", "hr", "horizontal rule", "horizontal", "line", "---", "分隔", "分隔線"], icon: G.divider, run: (e) => void e.chain().focus().setHorizontalRule().run() },
+  { id: "link-page", group: "basic", title: "連結到頁面", description: "連結到知識庫中的頁面。", keywords: ["link", "page", "reference", "mention", "連結", "引用頁面"], icon: G.link, run: (e) => void e.chain().focus().insertContent("[[").run() },
+  { id: "callout", group: "basic", title: "標註", description: "讓文字更醒目。", keywords: ["callout", "note", "info", "highlight", "標註", "提示"], icon: G.callout, run: (e) => void e.chain().focus().insertContent({ type: "callout", attrs: { icon: "💡" }, content: [{ type: "paragraph" }] }).run() },
 
-  { id: "image", group: "media", title: "圖片", description: "上傳或內嵌圖片。", keywords: ["image", "photo", "picture", "img", "upload", "圖片", "相片", "照片"], icon: ImageIcon, run: (_e, c) => c.pickImage() },
-  { id: "code", group: "media", title: "程式碼", description: "記錄一段程式碼。", keywords: ["code", "codeblock", "```", "snippet", "程式碼", "程式"], icon: Code, run: (e) => void e.chain().focus().toggleCodeBlock().run() },
+  { id: "image", group: "media", title: "圖片", description: "上傳或內嵌圖片。", keywords: ["image", "photo", "picture", "img", "upload", "圖片", "相片", "照片"], icon: G.image, run: (_e, c) => c.pickImage() },
+  { id: "code", group: "media", title: "程式碼", description: "記錄一段程式碼。", keywords: ["code", "codeblock", "```", "snippet", "程式碼", "程式"], icon: G.code, run: (e) => void e.chain().focus().toggleCodeBlock().run() },
 
-  inlineDb("table", "db-table", "表格檢視", "在這頁新增資料庫，以表格顯示。", Rows3, ["table", "表格"]),
-  inlineDb("board", "db-board", "看板檢視", "在這頁新增資料庫，以看板顯示。", Columns3, ["board", "kanban", "看板"]),
-  inlineDb("gallery", "db-gallery", "圖庫檢視", "在這頁新增資料庫，以圖庫顯示。", LayoutGrid, ["gallery", "圖庫"]),
-  inlineDb("list", "db-list", "清單檢視", "在這頁新增資料庫，以清單顯示。", ListChecks, ["list", "清單"]),
-  inlineDb("calendar", "db-calendar", "日曆檢視", "在這頁新增資料庫，以日曆顯示。", CalendarDays, ["calendar", "日曆", "月曆"]),
-  inlineDb("timeline", "db-timeline", "時間軸檢視", "在這頁新增資料庫，以時間軸顯示。", StretchHorizontal, ["timeline", "gantt", "時間軸", "甘特"]),
-  { id: "db-link", group: "database", title: "連結資料庫檢視", description: "嵌入既有資料庫的檢視。", keywords: ["linked", "link", "database", "view", "連結資料庫", "嵌入"], icon: Database, run: (_e, c) => c.openDatabasePicker() },
+  inlineDb("table", "db-table", "表格檢視", "在這頁新增資料庫，以表格顯示。", G.viewTable, ["table", "表格"]),
+  inlineDb("board", "db-board", "看板檢視", "在這頁新增資料庫，以看板顯示。", G.viewBoard, ["board", "kanban", "看板"]),
+  inlineDb("gallery", "db-gallery", "圖庫檢視", "在這頁新增資料庫，以圖庫顯示。", G.viewGallery, ["gallery", "圖庫"]),
+  inlineDb("list", "db-list", "清單檢視", "在這頁新增資料庫，以清單顯示。", G.multiSelect, ["list", "清單"]),
+  inlineDb("calendar", "db-calendar", "日曆檢視", "在這頁新增資料庫，以日曆顯示。", G.calendar, ["calendar", "日曆", "月曆"]),
+  inlineDb("timeline", "db-timeline", "時間軸檢視", "在這頁新增資料庫，以時間軸顯示。", G.viewTimeline, ["timeline", "gantt", "時間軸", "甘特"]),
+  { id: "db-link", group: "database", title: "連結資料庫檢視", description: "嵌入既有資料庫的檢視。", keywords: ["linked", "link", "database", "view", "連結資料庫", "嵌入"], icon: G.database, run: (_e, c) => c.openDatabasePicker() },
 
-  { id: "mention", group: "inline", title: "提及頁面", description: "提及知識庫中的頁面。", keywords: ["mention", "@", "page", "提及", "引用"], icon: AtSign, run: (e) => void e.chain().focus().insertContent("@").run() },
-  { id: "date", group: "inline", title: "日期", description: "插入今天的日期。", keywords: ["date", "today", "time", "reminder", "日期", "今天"], icon: Calendar, run: (e) => void e.chain().focus().insertContent(today()).run() },
+  { id: "mention", group: "inline", title: "提及頁面", description: "提及知識庫中的頁面。", keywords: ["mention", "@", "page", "提及", "引用"], icon: G.mention, run: (e) => void e.chain().focus().insertContent("@").run() },
+  { id: "date", group: "inline", title: "日期", description: "插入今天的日期。", keywords: ["date", "today", "time", "reminder", "日期", "今天"], icon: G.calendar, run: (e) => void e.chain().focus().insertContent(today()).run() },
 
-  { id: "time", group: "inline", title: "時間", description: "插入目前的時間。", keywords: ["time", "now", "clock", "時間", "現在"], icon: Calendar, run: (e) => void e.chain().focus().insertContent(`${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`).run() },
-  { id: "toc", group: "advanced", title: "目錄", description: "顯示這頁所有標題。", keywords: ["toc", "table of contents", "contents", "outline", "目錄", "大綱"], icon: ListTree, run: (e) => void e.chain().focus().insertContent({ type: "tableOfContents" }).run() },
+  { id: "time", group: "inline", title: "時間", description: "插入目前的時間。", keywords: ["time", "now", "clock", "時間", "現在"], icon: G.calendar, run: (e) => void e.chain().focus().insertContent(`${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`).run() },
+  { id: "toc", group: "advanced", title: "目錄", description: "顯示這頁所有標題。", keywords: ["toc", "table of contents", "contents", "outline", "目錄", "大綱"], icon: G.tree, run: (e) => void e.chain().focus().insertContent({ type: "tableOfContents" }).run() },
 ];
 
 const GROUP_LABEL: Record<string, string> = { basic: "基本區塊", media: "媒體", database: "資料庫", inline: "行內", advanced: "進階區塊" };

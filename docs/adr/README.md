@@ -27,6 +27,7 @@
 | [0019](./0019-invitations.md) | 邀請連結：自動給角色，不改變登入限制 | 已採納 |
 | [0020](./0020-pi-auto-update.md) | Pi 的自動更新：stable 標籤加每日排程腳本，先備份、失敗換回 | 已採納 |
 | [0021](./0021-server-status-glances.md) | 伺服器狀態：以 Glances 為資料來源，加一支 Pi 腳本補 GPU 與降頻資料 | 提議中 |
+| [0022](./0022-departments-devices-personal-calendar.md) | 部門由系統設定管理、無資料夾、登入裝置、個人日曆、GitHub App 設定進資料庫 | 已採納 |
 
 ## 新增 ADR
 

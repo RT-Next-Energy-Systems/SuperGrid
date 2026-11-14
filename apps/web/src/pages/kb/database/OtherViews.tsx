@@ -1,5 +1,5 @@
 // 看板、清單、圖庫、日曆檢視（KB-14）。表格檢視在 TableView.tsx。
-import { ChevronLeft, ChevronRight, EyeOff, Plus } from "lucide-react";
+import { G } from "../../../components/app/glyphs";
 import { useMemo, useState } from "react";
 import { Popover, MenuItem } from "../../../components/app/Popover";
 import { input } from "../../../components/app/styles";
@@ -79,11 +79,11 @@ export function BoardView(p: ViewProps) {
             <span className="text-xs tabular-nums text-muted-foreground">{g.rows.length}</span>
             <span className="ml-auto flex">
               <button type="button" aria-label={t("db.board.hideColumn", { name: g.label })} title={t("db.board.hideColumn", { name: g.label })} onClick={() => updateConfig({ group: { ...config.group!, hiddenGroups: [...config.group!.hiddenGroups, g.key] } })} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
-                <EyeOff size={16} aria-hidden />
+                <G.hide size={16} aria-hidden />
               </button>
               {canEdit && (
                 <button type="button" aria-label={t("db.newRowIn", { name: g.label })} title={t("db.newRow")} onClick={() => void p.addRow(groupPrefill(groupProp, g))} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
-                  <Plus size={16} aria-hidden />
+                  <G.add size={16} aria-hidden />
                 </button>
               )}
             </span>
@@ -150,7 +150,7 @@ export function ListView(p: ViewProps) {
           <h3 className="flex items-center gap-2 border-b border-border bg-muted/40 px-2 py-1">
             {g.isNoValue ? <span className="text-sm text-muted-foreground">{g.label}</span> : <span className={`opt opt-${g.color ?? "default"}`}>{g.label}</span>}
             <span className="text-xs tabular-nums text-muted-foreground">{g.rows.length}</span>
-            {canEdit && groupProp && <button type="button" aria-label={t("db.newRowIn", { name: g.label })} onClick={() => void p.addRow(groupPrefill(groupProp, g))} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><Plus size={16} aria-hidden /></button>}
+            {canEdit && groupProp && <button type="button" aria-label={t("db.newRowIn", { name: g.label })} onClick={() => void p.addRow(groupPrefill(groupProp, g))} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><G.add size={16} aria-hidden /></button>}
           </h3>
           <ul>{g.rows.map(renderRow)}</ul>
         </section>
@@ -173,7 +173,7 @@ export function GalleryView(p: ViewProps) {
       {list.map((row) => <RowCard key={row.id} row={row} props={props} config={config} refs={refs} />)}
       {canEdit && (
         <button type="button" onClick={() => void p.addRow(prefill)} className="flex min-h-20 items-center justify-center gap-1 rounded-lg border border-dashed text-sm text-muted-foreground hover:bg-accent/50">
-          <Plus size={16} aria-hidden /> {t("db.newRow")}
+          <G.add size={16} aria-hidden /> {t("db.newRow")}
         </button>
       )}
     </div>
@@ -267,13 +267,13 @@ export function CalendarView(p: ViewProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <h3 className="min-w-28 text-base font-medium tabular-nums">{mode === "week" ? `${ymd(days[0]!).replace(/-/g, "/")} – ${ymd(days[6]!).slice(5).replace("-", "/")}` : `${cursor.getFullYear()}/${pad(cursor.getMonth() + 1)}`}</h3>
-        <button type="button" aria-label={t("db.calendar.prev")} onClick={() => step(-1)} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"><ChevronLeft size={16} aria-hidden /></button>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="min-w-28 whitespace-nowrap text-base font-medium tabular-nums">{mode === "week" ? `${ymd(days[0]!).replace(/-/g, "/")} – ${ymd(days[6]!).slice(5).replace("-", "/")}` : `${cursor.getFullYear()}/${pad(cursor.getMonth() + 1)}`}</h3>
+        <button type="button" aria-label={t("db.calendar.prev")} onClick={() => step(-1)} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"><G.chevronLeft size={16} aria-hidden /></button>
         <button type="button" onClick={() => setCursor(new Date())} className="h-8 rounded-md border px-3 text-sm hover:bg-accent">{t("db.calendar.today")}</button>
-        <button type="button" aria-label={t("db.calendar.next")} onClick={() => step(1)} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"><ChevronRight size={16} aria-hidden /></button>
-        <span className="ml-auto flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{dateProp.name}</span>
+        <button type="button" aria-label={t("db.calendar.next")} onClick={() => step(1)} className="inline-flex size-8 items-center justify-center rounded-md hover:bg-accent"><G.chevronRight size={16} aria-hidden /></button>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="hidden text-xs text-muted-foreground sm:inline">{dateProp.name}</span>
           <span role="group" aria-label={t("db.calendar.mode")} className="inline-flex overflow-hidden rounded-md border">
             {(["month", "week"] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => p.updateConfig({ calendarMode: m })} className={`h-8 px-3 text-sm ${mode === m ? "bg-accent font-medium" : "hover:bg-accent/60"}`}>{t(m === "month" ? "db.calendar.month" : "db.calendar.week")}</button>
@@ -303,7 +303,7 @@ export function CalendarView(p: ViewProps) {
                   <span className={`inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums ${k === today ? "bg-primary text-primary-foreground" : ""}`}>{d.getDate()}</span>
                   {canEdit && dateProp.type === "date" && (
                     <button type="button" aria-label={t("db.calendar.addOn", { date: k })} onClick={() => void p.addRow({ [dateProp.id]: { start: k } })} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-accent group-hover/day:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100">
-                      <Plus size={16} aria-hidden />
+                      <G.add size={16} aria-hidden />
                     </button>
                   )}
                 </div>

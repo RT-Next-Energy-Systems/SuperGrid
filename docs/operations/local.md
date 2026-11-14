@@ -15,7 +15,7 @@
 2. 在專案根目錄的 `.env` 填入：
    - `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`：Google Cloud Console 的 OAuth client，「已授權的重新導向 URI」加入
      `http://localhost:8080/api/auth/callback/google`
-     （要用日曆再加 `http://localhost:8080/api/integrations/google/callback`）。
+     （日曆走同一個登入流程，不需要另外的重新導向 URI）。
    - `INITIAL_ADMIN_EMAILS`：你的 Google Email，第一次登入就成為管理員。
    - GitHub App（選填）：見 [github-app.md](./github-app.md)。webhook 需要公開網址，本機只能靠每 10 分鐘的定期同步與「重新同步」按鈕。
 3. 啟動（第一次會建置映像，約數分鐘）：

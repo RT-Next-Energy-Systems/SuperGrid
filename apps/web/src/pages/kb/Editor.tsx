@@ -10,7 +10,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
-import { Bold, Code, Database, Heading2, ImagePlus, Italic, List, ListOrdered } from "lucide-react";
+import { G } from "../../components/app/glyphs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
@@ -40,12 +40,13 @@ function collabUrl() {
 
 type Status = "connecting" | "connected" | "disconnected";
 
-export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false }: { pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean }) {
+export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false, hrefFor = (id: string) => `/kb/${id}`, onEmptyChange }: { pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean; /** 新頁面的網址（專案知識庫與團隊知識庫不同）。 */ hrefFor?: (id: string) => string; /** 內容同步完成後，回報頁面是否是空的（空白頁可轉成資料庫，KB-37）。 */ onEmptyChange?: (empty: boolean) => void }) {
   const doc = useMemo(() => new Y.Doc(), [pageId]);
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
   const [readOnlyReason, setReadOnlyReason] = useState<string | null>(canEdit ? null : "no_permission");
   const [uploadError, setUploadError] = useState(false);
+  const [synced, setSynced] = useState(false);
   const [online, setOnline] = useState<{ name: string; color: string }[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [dbPickerAnchor, setDbPickerAnchor] = useState<HTMLElement | null>(null);
@@ -95,6 +96,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
       // 身分由 cookie 驗證；token 只用來觸發伺服器的驗證流程。
       token: "session",
       onStatus: ({ status: s }) => setStatus(s as Status),
+      onSynced: () => setSynced(true),
       onStateless: ({ payload }) => {
         try {
           const msg = JSON.parse(payload) as { type: string; readOnly: boolean; reason: string };
@@ -115,6 +117,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
       p.destroy();
       void local.destroy();
       setProvider(null);
+      setSynced(false);
     };
   }, [pageId, doc]);
 
@@ -138,7 +141,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
         Callout,
         TableOfContents,
         NotionKeys.configure({
-          onNewPage: () => void slashCtx.current.createSubpage().then((id) => id && navigate(`/kb/${id}`)),
+          onNewPage: () => void slashCtx.current.createSubpage().then((id) => id && navigate(hrefFor(id))),
         }),
         SlashCommand.configure({ getContext: () => slashCtx.current }),
         Collaboration.configure({ document: doc }),
@@ -172,6 +175,14 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
     editor?.setEditable(editable);
   }, [editor, editable]);
 
+  useEffect(() => {
+    if (!editor || !onEmptyChange || !synced) return;
+    const report = () => onEmptyChange(editor.isEmpty);
+    report();
+    editor.on("update", report);
+    return () => void editor.off("update", report);
+  }, [editor, onEmptyChange, synced]);
+
   async function insertImage(file: File) {
     setUploadError(false);
     try {
@@ -186,32 +197,32 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
 
   return (
     <div ref={wrapRef} className="flex flex-col gap-2">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-border bg-container py-1">
+      <div className="sticky top-[var(--pagebar-h,44px)] z-[9] flex flex-wrap items-center gap-1 border-b border-border bg-container py-1">
         {editable && editor && (
           <>
             <button type="button" className={tool} aria-label={t("kb.heading")} aria-pressed={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
-              <Heading2 size={16} strokeWidth={1.5} aria-hidden />
+              <G.h2 size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <button type="button" className={tool} aria-label={t("kb.bold")} aria-pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
-              <Bold size={16} strokeWidth={1.5} aria-hidden />
+              <G.bold size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <button type="button" className={tool} aria-label={t("kb.italic")} aria-pressed={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
-              <Italic size={16} strokeWidth={1.5} aria-hidden />
+              <G.italic size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <button type="button" className={tool} aria-label={t("kb.bulletList")} aria-pressed={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
-              <List size={16} strokeWidth={1.5} aria-hidden />
+              <G.bulletList size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <button type="button" className={tool} aria-label={t("kb.orderedList")} aria-pressed={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-              <ListOrdered size={16} strokeWidth={1.5} aria-hidden />
+              <G.orderedList size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <button type="button" className={tool} aria-label={t("kb.codeBlock")} aria-pressed={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
-              <Code size={16} strokeWidth={1.5} aria-hidden />
+              <G.code size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <button type="button" className={tool} aria-label={t("kb.uploadImage")} onClick={() => fileInput.current?.click()}>
-              <ImagePlus size={16} strokeWidth={1.5} aria-hidden />
+              <G.addImage size={16} strokeWidth={1.5} aria-hidden />
             </button>
             <button type="button" className={tool} aria-label={t("db.embed.insert")} title={t("db.embed.insert")} onClick={(e) => setDbPickerAnchor(dbPickerAnchor ? null : e.currentTarget)}>
-              <Database size={16} strokeWidth={1.5} aria-hidden />
+              <G.database size={16} strokeWidth={1.5} aria-hidden />
             </button>
             {dbPickerAnchor && (
               <DatabasePicker anchor={dbPickerAnchor} onClose={() => setDbPickerAnchor(null)} onPick={(databaseId) => editor.chain().focus().insertContent({ type: "databaseView", attrs: { databaseId } }).run()} />

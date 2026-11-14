@@ -14,7 +14,7 @@
 
 ## 現況
 
-第一階段的功能已全部實作（第 5、6 節的需求），尚未在 Pi 上部署，也尚未用真實的 Google、GitHub、Discord、Slack 帳號端到端驗證。上線前必須實測的項目見 docs/operations/deploy.md。整合的實作決策見 ADR 0013（提議中，待維護者確認）。
+第一階段的功能已全部實作（第 5、6 節的需求），2026/11/14 又依 ADR 0022 完成一批調整（部門由系統設定管理、無資料夾、登入裝置、個人日曆、GitHub App 設定進資料庫、外部整合、總覽互動、三種裝置版面），已在本地 Docker 以 Playwright 在 1280×800、768×1024、375×812 驗證；需要真實外部憑證才能驗證的項目見 docs/operations/manual-checklist.md。尚未在 Pi 上部署，也尚未用真實的 Google、GitHub、Discord、Slack 帳號端到端驗證。上線前必須實測的項目見 docs/operations/deploy.md。整合的實作決策見 ADR 0013（提議中，待維護者確認）。
 
 | 模組 | 後端 | 介面 |
 |---|---|---|
@@ -23,7 +23,9 @@
 | GitHub、樹狀圖、KiCad（GIT、COD、CKT） | `github`、`git` | 專案的電路、程式分頁 |
 | 知識庫（KB） | `kb`（協作在 `/collab`） | `/kb`、專案的知識庫分頁 |
 | 知識庫的資料庫（KB-14 至 KB-34，ADR 0015 提議中） | `kb/database`（公式、查詢、服務、routes） | `pages/kb/database`（表格、看板、清單、圖庫、日曆、時間軸、表單、屬性與篩選選單、列預覽、嵌入頁面的檢視），側邊欄的頁面樹在 `components/app/PageSidebar.tsx`，「/」指令在 `pages/kb/SlashCommand.tsx` |
-| 通知、日曆（NTF、CAL） | `events`、`notifications`、`calendar`、`integrations`；`worker.ts` | `/settings/integrations`、專案設定 |
+| 通知、個人日曆（NTF、CAL，ADR 0022） | `events`、`notifications`、`calendar`、`integrations`；`worker.ts` | `/settings/integrations`（外部整合：通知整合、GitHub App）、`/settings/account`（Google 日曆）、專案設定 |
+| 部門（SYS-3，ADR 0022） | `kb/departments.ts` | `/settings/departments`；知識庫與任務的相關部門讀同一份 |
+| 登入裝置（AUTH-8） | `devices` | `/settings/account` 的「登入的裝置」 |
 | 伺服器狀態（SYS-2，ADR 0021 提議中） | `server-status`（Glances 客戶端與整理）、`scripts/pi/pi-metrics.sh` | `/settings/server` |
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
@@ -65,6 +67,7 @@
 8. 頁面頂部只留一條 44px 的頂列（標題、分頁、篩選、動作併同一列），並依 docs/design.md 6.1 決定哪些固定在最上方、不受捲動影響；用 `components/app/PageBar.tsx`，不要自己堆多列標題。
 9. 介面要依裝置類型（手機、平板、電腦）各自優化，不是只縮小電腦版：用 `lib/device.ts` 的 `useDevice()` 判斷，規則見 docs/design.md 6.2 與 ADR 0016；新頁面交付前三種裝置都要在瀏覽器檢查。
 10. 介面文字不要重複：上層已出現的詞，分頁、欄位、按鈕不再說一次（例如「設定」頁底下的分頁是「個人」「組織」，不是「個人設定」「組織設定」），規則見 docs/design.md 2.2；新增字串前先看同一畫面已有哪些詞。
+11. 圖示一律從 `components/app/glyphs.ts` 以語意名稱取用，不直接 import lucide-react、不用文字符號當圖示；對照表在 docs/design.md 7.1。
 
 ## 參考專案：Grid
 

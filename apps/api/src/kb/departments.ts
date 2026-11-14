@@ -7,10 +7,10 @@ import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { kbDepartmentLinks, kbDepartments, kbPages } from "../db/schema-kb.js";
-import { users } from "../db/schema.js";
+import { users, workItemLabels } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { emit } from "../events/emit.js";
-import { ensureTeamSpace } from "./service.js";
+import { deletePage, ensureTeamSpace } from "./service.js";
 
 export const DEPARTMENT_PERMISSION = "kb.departments.manage";
 
@@ -113,9 +113,43 @@ export function registerDepartmentRoutes(app: Hono<AuthEnv>, db: Db) {
     if (!dept) return c.json({ error: "not_found" }, 404);
     if (!(await ownerExists(db, input.ownerId))) return c.json({ error: "invalid_input", field: "ownerId" }, 400);
     await db.transaction(async (tx) => {
+      // 任務的「相關部門」以名稱存放；部門改名時一併改名（SYS-3）。
+      const [before] = await tx.select({ title: kbPages.title }).from(kbPages).where(eq(kbPages.id, id.data));
+      if (before && before.title !== input.name) {
+        // 新名稱已存在於同一個任務時，舊標籤直接移除，避免主鍵衝突。
+        await tx.execute(sql`delete from work_item_labels o where o.name = ${before.title} and exists (select 1 from work_item_labels n where n.work_item_id = o.work_item_id and n.name = ${input.name})`);
+        await tx.update(workItemLabels).set({ name: input.name }).where(eq(workItemLabels.name, before.title));
+      }
       await tx.update(kbPages).set({ title: input.name }).where(eq(kbPages.id, id.data));
       await tx.update(kbDepartments).set({ ownerId: input.ownerId }).where(eq(kbDepartments.pageId, id.data));
       await writeLinks(tx as unknown as Db, id.data, await validRelated(tx as unknown as Db, id.data, input.relatedIds));
+    });
+    return c.json({ ok: true });
+  });
+
+  // SYS-3：刪除部門，底下的頁面一併進垃圾桶（KB-32）。
+  app.delete("/kb/departments/:id", async (c) => {
+    if (!c.get("access").permissions.has(DEPARTMENT_PERMISSION)) return forbidden(c);
+    const id = uuidParam.safeParse(c.req.param("id"));
+    if (!id.success) return c.json({ error: "not_found" }, 404);
+    const [dept] = await db
+      .select({ id: kbPages.id })
+      .from(kbPages)
+      .where(and(eq(kbPages.id, id.data), eq(kbPages.kind, "department"), isNull(kbPages.deletedAt)));
+    if (!dept) return c.json({ error: "not_found" }, 404);
+    await deletePage(db, dept.id);
+    return c.json({ ok: true });
+  });
+
+  // SYS-3：依傳入的順序重新排序（只需帶部門 id 的陣列）。
+  app.put("/kb/departments-order", async (c) => {
+    if (!c.get("access").permissions.has(DEPARTMENT_PERMISSION)) return forbidden(c);
+    const input = await parseBody(c, z.object({ ids: z.array(z.uuid()).max(500) }));
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    const live = new Set((await listDepartments(db)).map((d) => d.id));
+    const ids = [...new Set(input.ids)].filter((x) => live.has(x));
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < ids.length; i++) await tx.update(kbPages).set({ position: i }).where(eq(kbPages.id, ids[i]!));
     });
     return c.json({ ok: true });
   });

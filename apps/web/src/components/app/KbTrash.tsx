@@ -1,11 +1,11 @@
 // 垃圾桶：列出各空間已刪除的頁面，可還原或永久刪除。放在知識庫總覽頁（/kb）的頂列。
-import { Trash2, Undo2 } from "lucide-react";
+import { G } from "./glyphs";
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { notifyTreeChanged } from "../../lib/tree-events";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { PageIcon } from "./PageSidebar";
+import { PageIcon } from "./PageTree";
 import { Popover } from "./Popover";
 
 interface SpaceRef { id: string; kind: "team" | "project"; name: string | null }
@@ -43,10 +43,10 @@ export function TrashPopover({ anchor, spaces, onClose, onChanged }: { anchor: H
                 <span className="block truncate text-xs text-muted-foreground">{p.spaceName}</span>
               </span>
               <button type="button" aria-label={t("side.restore", { title: p.title || t("kb.untitled") })} title={t("side.restore", { title: p.title || t("kb.untitled") })} className={iconBtn} onClick={async () => { await api("POST", `/kb/pages/${p.id}/restore`); await load(); onChanged(); notifyTreeChanged(); }}>
-                <Undo2 size={16} aria-hidden />
+                <G.undo size={16} aria-hidden />
               </button>
               <button type="button" aria-label={t("side.deleteForever")} title={t("side.deleteForever")} className={iconBtn} onClick={() => setConfirm({ id: p.id, title: p.title })}>
-                <Trash2 size={16} aria-hidden />
+                <G.remove size={16} aria-hidden />
               </button>
             </li>
           ))}

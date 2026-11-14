@@ -8,7 +8,7 @@ import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { and } from "drizzle-orm";
 import { attachments, kbFavorites, kbSpaces } from "../db/schema-kb.js";
-import { systemSettings } from "../db/schema.js";
+import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadProjectContext } from "../projects/access.js";
 import { DEPARTMENT_PERMISSION, registerDepartmentRoutes } from "./departments.js";
@@ -34,7 +34,7 @@ import {
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
-const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null), kind: z.enum(["page", "folder"]).default("page") });
+const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null), kind: z.enum(["page"]).default("page") });
 const updatePageInput = z
   .object({ title: z.string().trim().max(200), parentId: z.uuid().nullable(), position: z.number().int().min(0).max(100_000), icon: z.string().max(16).nullable() })
   .partial();
@@ -94,8 +94,9 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
 
   // KB-3：同時編輯上限可由設定調整，不需改程式。
   app.put("/kb/settings", async (c) => {
-    if (!c.get("access").permissions.has("system.integrations.manage")) {
-      return c.json({ error: "forbidden", permissions: ["system.integrations.manage"] }, 403);
+    const perms = c.get("access").permissions;
+    if (!perms.has("system.integrations.manage") && !perms.has(DEPARTMENT_PERMISSION)) {
+      return c.json({ error: "forbidden", permissions: ["system.integrations.manage", DEPARTMENT_PERMISSION] }, 403);
     }
     const input = await parseBody(c, z.object({ maxEditors: z.number().int().min(1).max(100) }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
@@ -117,9 +118,11 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
     const [fav] = await db.select({ id: kbFavorites.pageId }).from(kbFavorites).where(and(eq(kbFavorites.userId, c.get("user").id), eq(kbFavorites.pageId, p.page.id)));
+    const [editor] = p.page.lastEditedBy ? await db.select({ name: users.name }).from(users).where(eq(users.id, p.page.lastEditedBy)) : [];
     return c.json({
       id: p.page.id,
       favorite: Boolean(fav),
+      lastEditedByName: editor?.name ?? null,
       title: p.page.title,
       spaceId: p.space.id,
       projectId: p.space.projectId,

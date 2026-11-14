@@ -1,0 +1,21 @@
+# 需人工手動操作清單（2026/11/14 這一批，ADR 0022）
+
+這份清單是在本地 Docker 驗證後，**因為需要外部憑證或真實環境而沒辦法自動驗證**的項目。其餘功能已用 Playwright 在 1280×800、768×1024、375×812 實際點擊驗證（見最後一節）。
+
+| # | 項目 | 為什麼無法自動驗證 | 怎麼做 |
+|---|---|---|---|
+| 1 | **Google 日曆授權（個人日曆，CAL-2）** | 需要真實的 Google 帳號與 OAuth client | ① 在 Google Cloud Console 的 OAuth 同意畫面加上 `https://www.googleapis.com/auth/calendar.events`，專案是「測試中」時把成員加進測試使用者；② 用 Google 登入（會要求日曆權限）；③ 到「設定 › 個人」的「Google 日曆」確認顯示「已連結」；④ 建立一個有到期日、負責人是自己的任務，確認自己的 Google 日曆出現事件、別人的沒有；⑤ 到 https://myaccount.google.com/permissions 撤銷授權後，任務同步應標示失敗，按「重新連結」恢復 |
+| 2 | **舊的共用 Google Calendar 殘留事件** | 遷移 0010 只刪除資料庫紀錄，不會呼叫 Google | 到原先管理員的 Google 日曆，手動刪除名為「SuperGrid」的共用日曆（或其中的事件） |
+| 3 | **GitHub App 端到端** | 需要真實的 GitHub App 與 repo | 在「設定 › 組織 › 外部整合」的 GitHub App 區塊填入憑證；到「個人」連結 GitHub 帳號；在專案綁 repo 後按「重新同步」；確認 Issue、PR、提交記錄出現；啟用 webhook 後（Pi 部署，需要公開網址）確認即時更新 |
+| 4 | **Zulip 連線建立** | 建立時會連到真實的 Zulip 伺服器（只接受 https 與公開網址）驗證帳密與頻道 | 在「設定 › 組織 › 外部整合」按＋選 Zulip，填入伺服器網址、機器人 Email、API Key、頻道、主題；按「傳送測試訊息」確認頻道收到 |
+| 5 | **Slack、Discord 真實推送** | 需要真實的 webhook | 新增連線後按「傳送測試訊息」，並在專案通知規則選這個頻道，觸發事件確認收到 |
+| 6 | **登入裝置的 IP（Cloudflare Tunnel）** | 本機沒有 Cloudflare | 部署到 Pi 後，用手機在行動網路登入，到「設定 › 個人 › 登入的裝置」確認 IP 是手機的公網 IP，不是 Docker 的內部位址（程式依序採用 `CF-Connecting-IP`、`X-Forwarded-For`） |
+| 7 | **PWA 安裝與視窗控制列覆蓋** | 需要 HTTPS 網址與實機瀏覽器 | 用 Cloudflare Tunnel 的 HTTPS 網址安裝，確認「個人 › 安裝為應用程式」的狀態；iOS Safari 與 Android Chrome 依畫面說明安裝 |
+| 8 | **摺疊與雙螢幕裝置** | 沒有實機 | 見 design.md 6.2 最後一段 |
+| 9 | **Circle、Docmost、Notion、Linear、Plane、Kaneo 的逐頁對照** | 這次沒有重新 clone 這些專案（沒有網路下載授權），版型依既有的 Circle 規格（design.md）與對 Notion 的認識實作 | 需要時依 CLAUDE.md 規則 7 在專案目錄外 clone Circle 與 Docmost，逐頁對照差異，並把差異回寫 design.md |
+| 10 | **對比度驗證** | 需要工具量測 | 選項標籤與狀態色的對比度仍是 design.md 第 3、14 節的待辦 |
+
+## 部署前（Pi）
+
+- 遷移 0010 會在 API 啟動時自動套用（`MIGRATE_ON_START`）：資料夾轉成頁面、團隊空間最上層的舊頁面移到第一個部門底下、刪除共用日曆與 Google 連線。**先照 docs/operations/backup.md 備份。**
+- worker 現在需要 `BETTER_AUTH_SECRET`（已有）與 `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`（已有）才能更新成員的 Google access token。

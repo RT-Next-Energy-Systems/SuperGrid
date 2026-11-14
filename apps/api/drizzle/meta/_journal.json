@@ -71,6 +71,13 @@
       "when": 1794621037555,
       "tag": "0009_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794670378634,
+      "tag": "0010_personal_calendar_devices_no_folders",
+      "breakpoints": true
     }
   ]
 }

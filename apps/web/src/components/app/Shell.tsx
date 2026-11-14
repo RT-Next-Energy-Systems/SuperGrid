@@ -1,7 +1,7 @@
 // 應用外框（design.md 第 6 節，沿用 Circle 的 MainLayout 與側邊欄結構）：
 // 依裝置類型（lib/device.ts）換版型（design.md 6.2）：
 // 電腦、平板：左側 52px 的 rail，展開時 244px 蓋在內容上；手機：頂端精簡列 + 底部分頁列 + 抽屜。
-import { BookOpen, ChevronRight, FolderKanban, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { G } from "./glyphs";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
@@ -94,14 +94,14 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 title={rail ? t("nav.expand") : t("nav.collapse")}
                 onClick={() => setCollapsed(!rail)}
               >
-                {rail ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
+                {rail ? <G.sidebarOpen size={16} aria-hidden /> : <G.sidebarClose size={16} aria-hidden />}
               </button>
             )}
           </div>
         )}
         <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1 ${rail ? "px-1.5" : "px-2"}`}>
           <Link href="/" aria-current={homeActive ? "page" : undefined} title={rail ? t("nav.home") : undefined} onClick={again(homeActive)} className={item(homeActive)}>
-            <LayoutDashboard size={16} aria-hidden className="shrink-0" />
+            <G.overview size={16} aria-hidden className="shrink-0" />
             {label(t("nav.home"))}
           </Link>
           <div className="flex items-center">
@@ -112,7 +112,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               onClick={again(projectsActive)}
               className={`${item(path === "/projects")} flex-1`}
             >
-              <FolderKanban size={16} aria-hidden className="shrink-0" />
+              <G.project size={16} aria-hidden className="shrink-0" />
               {label(t("nav.projects"))}
             </Link>
             {!rail && projectList.length > 0 && (
@@ -123,7 +123,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 aria-label={projectsOpen ? t("nav.collapseProjects") : t("nav.expandProjects")}
                 className={`ml-0.5 ${sideIcon}`}
               >
-                <ChevronRight size={16} aria-hidden className={`transition-transform duration-120 ease-out ${projectsOpen ? "rotate-90" : ""}`} />
+                <G.chevronRight size={16} aria-hidden className={`transition-transform duration-120 ease-out ${projectsOpen ? "rotate-90" : ""}`} />
               </button>
             )}
           </div>
@@ -150,7 +150,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             title={rail ? `${t("nav.search")} (Ctrl K)` : undefined}
             className={`flex w-full items-center gap-2 rounded-md text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${touch ? "h-11" : "h-8"} ${focus} ${rail ? "justify-center px-0" : "px-2"}`}
           >
-            <Search size={16} aria-hidden className="shrink-0" />
+            <G.search size={16} aria-hidden className="shrink-0" />
             {rail ? <span className="sr-only">{t("nav.search")}</span> : <span className="flex-1 text-left">{t("nav.search")}</span>}
             {!rail && !touch && <kbd className="font-mono text-xs text-muted-foreground">Ctrl K</kbd>}
           </button>
@@ -172,9 +172,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const iconButton = `size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
 
   const tabs = [
-    { href: "/", label: t("nav.home"), icon: LayoutDashboard, active: path === "/" },
-    { href: "/projects", label: t("nav.projects"), icon: FolderKanban, active: path.startsWith("/projects") },
-    { href: "/kb", label: t("nav.kb"), icon: BookOpen, active: path.startsWith("/kb") },
+    { href: "/", label: t("nav.home"), icon: G.overview, active: path === "/" },
+    { href: "/projects", label: t("nav.projects"), icon: G.project, active: path.startsWith("/projects") },
+    { href: "/kb", label: t("nav.kb"), icon: G.kb, active: path.startsWith("/kb") },
   ];
   const tabClass = (active: boolean) =>
     `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
@@ -209,7 +209,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             title={collapsed ? t("nav.expand") : t("nav.collapse")}
             onClick={() => setCollapsed((c) => !c)}
           >
-            {collapsed ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
+            {collapsed ? <G.sidebarOpen size={16} aria-hidden /> : <G.sidebarClose size={16} aria-hidden />}
           </button>
         </div>
       )}
@@ -246,7 +246,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           {isPhone && (
             <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2 pt-[env(safe-area-inset-top)]">
               <button type="button" className={`${iconButton} inline-flex`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
-                <Menu size={18} aria-hidden />
+                <G.menu size={18} aria-hidden />
               </button>
               <span className="font-brand text-base uppercase italic tracking-[0.22em]">{t("app.name")}</span>
             </header>
@@ -263,7 +263,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 </Link>
               ))}
               <button type="button" onClick={() => setPaletteOpen(true)} className={tabClass(false)}>
-                <Search size={20} aria-hidden />
+                <G.search size={20} aria-hidden />
                 {t("nav.search")}
               </button>
               <Link href="/settings/account" aria-current={settingsActive ? "page" : undefined} className={tabClass(settingsActive)}>

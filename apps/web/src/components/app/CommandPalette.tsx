@@ -1,9 +1,10 @@
 // 指令面板（Ctrl/Cmd+K，design.md 第 7 節）：跳轉專案、知識庫頁面與我的任務。
-import { BookOpen, FileText, FilePlus, FolderKanban, ListTodo } from "lucide-react";
+import { G } from "./glyphs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { navigate } from "../../lib/router";
+import { notifyTreeChanged } from "../../lib/tree-events";
 
 interface Item {
   id: string;
@@ -12,7 +13,7 @@ interface Item {
   href?: string;
   /** 動作項目：執行而不是跳轉。 */
   run?: () => Promise<void>;
-  icon: typeof FileText;
+  icon: typeof G.page;
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -23,23 +24,27 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [pages, setPages] = useState<Item[]>([]);
   const [active, setActive] = useState(0);
   const [teamSpace, setTeamSpace] = useState<string | null>(null);
-  // 常用動作（design.md 第 7 節）：新增知識庫頁面。
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  // 常用動作（design.md 第 7 節）：新增知識庫頁面。團隊空間最上層只能放部門（KB-35），
+  // 所以每個部門各一個「新增頁面」，頁面一定歸屬在明確的部門底下，不產生孤兒頁。
   const actions = useMemo<Item[]>(
     () =>
       teamSpace
-        ? [
-            {
-              id: "a-new-page",
-              label: t("nav.newPage"),
-              icon: FilePlus,
-              run: async () => {
-                const res = await api<{ id: string }>("POST", `/kb/spaces/${teamSpace}/pages`, { title: "" });
-                if (res.ok) navigate(`/kb/${res.data.id}`);
-              },
+        ? departments.map((d) => ({
+            id: `a-new-page-${d.id}`,
+            label: t("nav.newPage"),
+            hint: d.name,
+            icon: G.add,
+            run: async () => {
+              const res = await api<{ id: string }>("POST", `/kb/spaces/${teamSpace}/pages`, { title: "", parentId: d.id });
+              if (res.ok) {
+                notifyTreeChanged();
+                navigate(`/kb/${res.data.id}`);
+              }
             },
-          ]
+          }))
         : [],
-    [teamSpace],
+    [teamSpace, departments],
   );
 
   useEffect(() => {
@@ -52,13 +57,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       void api<{ spaces: { id: string; kind: string }[] }>("GET", "/kb/spaces").then((r) => {
         if (r.ok) setTeamSpace(r.data.spaces.find((s) => s.kind === "team")?.id ?? null);
       });
+      void api<{ departments: { id: string; name: string }[] }>("GET", "/kb/departments").then((r) => {
+        if (r.ok) setDepartments(r.data.departments);
+      });
       void api<{ projects: { id: string; name: string }[] }>("GET", "/projects").then((r) => {
-        if (r.ok) setProjects(r.data.projects.map((p) => ({ id: `p${p.id}`, label: p.name, href: `/projects/${p.id}`, icon: FolderKanban })));
+        if (r.ok) setProjects(r.data.projects.map((p) => ({ id: `p${p.id}`, label: p.name, href: `/projects/${p.id}`, icon: G.project })));
       });
       void api<{ myTasks: { id: string; title: string; projectId: string; projectName: string; tab: string }[] }>("GET", "/overview").then((r) => {
         if (r.ok)
           setTasks(
-            r.data.myTasks.map((w) => ({ id: `t${w.id}`, label: w.title, hint: w.projectName, href: `/projects/${w.projectId}/${w.tab}?item=${w.id}`, icon: ListTodo })),
+            r.data.myTasks.map((w) => ({ id: `t${w.id}`, label: w.title, hint: w.projectName, href: `/projects/${w.projectId}?tab=${w.tab}&item=${w.id}`, icon: G.task })),
           );
       });
     }
@@ -71,7 +79,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       void api<{ pages: { id: string; title: string; spaceName: string | null }[] }>("GET", `/kb/search?q=${encodeURIComponent(query)}`).then((r) => {
         if (r.ok)
           setPages(
-            r.data.pages.slice(0, 8).map((p) => ({ id: `k${p.id}`, label: p.title || t("kb.untitled"), hint: p.spaceName ?? t("kb.team"), href: `/kb/${p.id}`, icon: BookOpen })),
+            r.data.pages.slice(0, 8).map((p) => ({ id: `k${p.id}`, label: p.title || t("kb.untitled"), hint: p.spaceName ?? t("kb.team"), href: `/kb/${p.id}`, icon: G.kb })),
           );
       });
     }, 150);
@@ -80,7 +88,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filter = (list: Item[]) => (q ? list.filter((i) => i.label.toLowerCase().includes(q)) : list);
+    const filter = (list: Item[]) => (q ? list.filter((i) => `${i.label} ${i.hint ?? ""}`.toLowerCase().includes(q)) : list);
     return [...filter(actions), ...filter(projects).slice(0, 6), ...filter(tasks).slice(0, 6), ...pages];
   }, [actions, projects, tasks, pages, query]);
 

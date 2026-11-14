@@ -10,6 +10,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { AccountPage } from "./pages/settings/AccountPage";
+import { DepartmentsPage } from "./pages/settings/DepartmentsPage";
 import { IntegrationsPage } from "./pages/settings/IntegrationsPage";
 import { ServerStatusPage } from "./pages/settings/ServerStatusPage";
 import { InvitationsPage } from "./pages/settings/InvitationsPage";
@@ -74,6 +75,7 @@ export function App() {
   else if (path === "/kb") page = <KbPage me={me} pageId={null} />;
   else if ((params = match("/kb/:pageId", path))) page = <KbPage me={me} pageId={params.pageId!} />;
   else if (path === "/settings/members") page = <MembersRolesPage me={me} />;
+  else if (path === "/settings/departments") page = <DepartmentsPage me={me} />;
   else if (path === "/settings/integrations") page = <IntegrationsPage me={me} />;
   else if (path === "/settings/server") page = <ServerStatusPage me={me} />;
   else if (path === "/settings/invitations") page = <InvitationsPage me={me} />;

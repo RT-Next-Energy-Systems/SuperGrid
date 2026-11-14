@@ -28,7 +28,7 @@ ADR 0004 要求以事件表驅動整合，ADR 0010 把佇列列為「pg-boss，�
 
 ### Google Calendar
 
-- 管理員在系統設定以 OAuth 連線，只要求 `calendar.app.created` 權限：SuperGrid 只能管理自己建立的「SuperGrid」日曆，看不到使用者的其他日曆。
+- （**已被 ADR 0022 取代**：改為個人日曆，使用 `calendar.events`。）管理員在系統設定以 OAuth 連線，只要求 `calendar.app.created` 權限：SuperGrid 只能管理自己建立的「SuperGrid」日曆，看不到使用者的其他日曆。
 - adapter 每次依資料庫目前狀態重新計算應有的事件（冪等）。授權失效時標記失敗並顯示原因，重新連線後由使用者重試（CAL-4）。
 
 ### GitHub

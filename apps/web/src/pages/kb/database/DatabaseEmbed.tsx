@@ -2,7 +2,7 @@
 // 沒有權限或資料庫已刪除時只顯示錯誤，不洩漏任何內容（KB-9）。
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { Database, X } from "lucide-react";
+import { G } from "../../../components/app/glyphs";
 import { Suspense, lazy, useState } from "react";
 import { MenuItem, Popover } from "../../../components/app/Popover";
 import { Skeleton } from "../../../components/app/ui";
@@ -25,7 +25,7 @@ function Embed({ node, updateAttributes, deleteNode, editor, extension }: ReactN
       ) : null}
       {editor.isEditable && (
         <button type="button" aria-label={t("db.embed.remove")} title={t("db.embed.remove")} onClick={() => deleteNode()} className="mt-2 inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
-          <X size={14} aria-hidden /> {t("db.embed.remove")}
+          <G.close size={14} aria-hidden /> {t("db.embed.remove")}
         </button>
       )}
     </NodeViewWrapper>
@@ -69,7 +69,7 @@ export function DatabasePicker({ anchor, onPick, onClose }: { anchor: HTMLElemen
         {state.status === "loading" && <p className="px-2 py-1 text-xs text-muted-foreground">…</p>}
         {state.status === "ready" && list.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">{t("db.embed.none")}</p>}
         {list.map((d) => (
-          <MenuItem key={d.id} icon={<Database size={16} />} onClick={() => { onPick(d.id); onClose(); }}>
+          <MenuItem key={d.id} icon={<G.database size={16} />} onClick={() => { onPick(d.id); onClose(); }}>
             {d.title || t("kb.untitled")}
           </MenuItem>
         ))}

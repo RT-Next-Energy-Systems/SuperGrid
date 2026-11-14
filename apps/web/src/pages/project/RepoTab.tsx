@@ -1,5 +1,5 @@
 // 電路與程式分頁（CKT、COD、GIT、TSK-3）。同類別多個 repo 時才顯示切換器（PRJ-9）。
-import { CircleCheck, CircleDashed, CircleX, ExternalLink, RefreshCw } from "lucide-react";
+import { G } from "../../components/app/glyphs";
 import { useState } from "react";
 import { PageBar } from "../../components/app/PageBar";
 import { button, select } from "../../components/app/styles";
@@ -17,9 +17,9 @@ import { WorkItemsPanel } from "./WorkItems";
 type View = "issues" | "preview" | "graph" | "pulls" | "ci" | "releases";
 
 function CiIcon({ status, conclusion }: { status: string; conclusion: string | null }) {
-  if (status !== "completed") return <CircleDashed size={16} strokeWidth={1.5} className="text-muted-foreground" aria-label={t("pr.ciRunning")} />;
-  if (conclusion === "success") return <CircleCheck size={16} strokeWidth={1.5} className="text-ok" aria-label={t("pr.ciPassed")} />;
-  return <CircleX size={16} strokeWidth={1.5} className="text-danger" aria-label={t("pr.ciFailed")} />;
+  if (status !== "completed") return <G.idle size={16} strokeWidth={1.5} className="text-muted-foreground" aria-label={t("pr.ciRunning")} />;
+  if (conclusion === "success") return <G.ok size={16} strokeWidth={1.5} className="text-ok" aria-label={t("pr.ciPassed")} />;
+  return <G.fail size={16} strokeWidth={1.5} className="text-danger" aria-label={t("pr.ciFailed")} />;
 }
 
 interface Pull {
@@ -104,7 +104,7 @@ function Ci({ base }: { base: string }) {
             <span className="text-xs text-muted-foreground">{t("ci.failedJobs")}</span>
             {latest.failedJobs.map((j) => (
               <a key={j.url} href={j.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-danger hover:underline">
-                <CircleX size={16} strokeWidth={1.5} aria-hidden />
+                <G.fail size={16} strokeWidth={1.5} aria-hidden />
                 {j.name}
               </a>
             ))}
@@ -142,7 +142,7 @@ function Releases({ base }: { base: string }) {
               <span className="font-mono text-sm">{r.tag}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.name}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{formatFullDate(r.publishedAt)}</span>
-              <ExternalLink size={16} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
+              <G.external size={16} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
             </a>
           </li>
         ))}
@@ -197,7 +197,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
 
   return (
     <div className="flex flex-col gap-3">
-      <PageBar bare top={44}>
+      <PageBar bare secondary>
         <div role="tablist" className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto">
           {views.map((v) => (
             <button
@@ -227,7 +227,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
           )}
           <a href={repo.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 truncate font-mono text-xs text-muted-foreground hover:underline">
             {repo.owner}/{repo.name}
-            <ExternalLink size={14} strokeWidth={1.5} aria-hidden />
+            <G.external size={14} strokeWidth={1.5} aria-hidden />
           </a>
           {!repo.linked && <Badge tone="warn">{t("repo.unlinked")}</Badge>}
           {repo.lastSyncedAt && <span className="hidden whitespace-nowrap text-xs text-muted-foreground lg:inline">{t("repo.lastSynced", { time: formatRelative(repo.lastSyncedAt) })}</span>}
@@ -245,7 +245,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
                 else onChanged();
               }}
             >
-              <RefreshCw size={14} strokeWidth={1.5} aria-hidden className={syncing ? "motion-safe:animate-spin" : ""} />
+              <G.sync size={14} strokeWidth={1.5} aria-hidden className={syncing ? "motion-safe:animate-spin" : ""} />
               {t("repo.sync")}
             </button>
           )}

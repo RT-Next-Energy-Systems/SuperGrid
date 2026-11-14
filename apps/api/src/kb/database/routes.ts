@@ -9,11 +9,12 @@ import type { Db } from "../../db/client.js";
 import { attachments, kbSpaces } from "../../db/schema-kb.js";
 import { eq } from "drizzle-orm";
 import { parseBody, respond, uuidParam } from "../../http.js";
-import { spaceAccess } from "../service.js";
+import { pageWithAccess, spaceAccess } from "../service.js";
 import type { FilterNode } from "./query.js";
 import {
   addFileToRow,
   runButton,
+  convertPageToDatabase,
   createDatabase,
   createTemplate,
   deleteTemplate,
@@ -123,6 +124,17 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     const input = await parseBody(c, z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null) }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await createDatabase(db, actor(c), space, input), 201);
+  });
+
+  // KB-37：空白頁轉成資料庫。
+  app.post("/kb/pages/:pageId/to-database", async (c) => {
+    const id = uuidParam.safeParse(c.req.param("pageId"));
+    const p = id.success ? await pageWithAccess(db, id.data, actor(c)) : null;
+    if (!p?.access.canView) return notFound(c);
+    if (!p.access.canEdit) return forbidden(c);
+    const input = await parseBody(c, z.object({ type: z.enum(["table", "board", "list", "gallery", "calendar", "timeline", "form"]).default("table") }));
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    return respond(c, await convertPageToDatabase(db, p.page, input.type));
   });
 
   app.get("/kb/databases", async (c) => c.json({ databases: await listDatabases(db, actor(c)) }));

@@ -39,6 +39,8 @@ export const listQuery = z.object({
   repoId: z.uuid().optional(),
   state: z.enum(["open", "completed", "all"]).default("all"),
   assignee: z.enum(["me"]).optional(),
+  // 依相關部門（標籤名稱）篩選（TSK-1）。
+  label: z.string().trim().min(1).max(100).optional(),
 });
 
 export const createInput = z.object({
@@ -148,6 +150,11 @@ export async function listWorkItems(db: Db, actorId: string, ctx: ProjectContext
         workItems.id,
         db.select({ id: workItemAssignees.workItemId }).from(workItemAssignees).where(eq(workItemAssignees.userId, actorId)),
       ),
+    );
+  }
+  if (query.label) {
+    conditions.push(
+      inArray(workItems.id, db.select({ id: workItemLabels.workItemId }).from(workItemLabels).where(eq(workItemLabels.name, query.label))),
     );
   }
   const rows = await db

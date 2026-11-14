@@ -1,5 +1,5 @@
 // SuperGrid 共用的小元件（design.md 第 7、9 節）。顏色只用語意 token。
-import { X } from "lucide-react";
+import { G } from "./glyphs";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
@@ -125,7 +125,7 @@ export function Drawer({ open, title, onClose, dirty = false, children }: { open
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
         <h2 className="truncate text-base font-medium">{title}</h2>
         <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={requestClose}>
-          <X size={16} strokeWidth={1.5} aria-hidden />
+          <G.close size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
       <div className="h-[calc(100dvh-48px)] overflow-y-auto p-4">{open ? children : null}</div>

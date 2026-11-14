@@ -1,5 +1,11 @@
 // 總覽（OVR-1、OVR-2，版型參考 Linear、Plane、Jira）：問候與摘要數字、我的任務、專案進度、依日期分組的即將到期、近期活動。
 import { useState } from "react";
+import { G } from "../components/app/glyphs";
+import { PickerMenu } from "../components/app/PickerMenu";
+import { type ApiError, api } from "../lib/api";
+import { errorMessage } from "../i18n";
+import { navigate } from "../lib/router";
+import { showToast } from "../lib/toast";
 import { t, tx } from "../i18n";
 import { daysUntil, formatDate, formatRelative } from "../lib/format";
 import { useApi } from "../lib/use-api";
@@ -21,6 +27,9 @@ interface Activity {
   subjectUser: string | null;
   to: string | null;
   login: string | null;
+  /** 事件的目標頁面（任務開抽屜、PR 到 GitHub、知識庫頁面）。 */
+  href: string;
+  external: boolean;
   createdAt: string;
 }
 
@@ -32,7 +41,7 @@ interface Overview {
 }
 
 export function itemHref(item: { projectId: string; tab: string; id: string }) {
-  return `/projects/${item.projectId}/${item.tab}?item=${item.id}`;
+  return `/projects/${item.projectId}?tab=${item.tab}&item=${item.id}`;
 }
 
 export function DueBadge({ date }: { date: string | null }) {
@@ -56,33 +65,55 @@ function activityText(a: Activity) {
 export function ActivityList({ items }: { items: Activity[] }) {
   return (
     <ul className="flex flex-col">
-      {items.map((a) => (
-        <li key={a.id} className="flex min-h-12 items-start gap-3 border-b border-border px-4 py-2 last:border-b-0">
-          <span className="pt-0.5">
-            <Avatar name={a.actor?.name ?? "?"} src={a.actor?.avatarUrl ?? null} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm">
-              <span className="font-medium">{a.actor?.name ?? t("activity.someone")}</span> {activityText(a)}
+      {items.map((a) => {
+        const body = (
+          <>
+            <span className="pt-0.5">
+              <Avatar name={a.actor?.name ?? "?"} src={a.actor?.avatarUrl ?? null} />
             </span>
-            <span className="text-xs text-muted-foreground">
-              {a.projectName && <Link href={`/projects/${a.projectId}`} className="hover:underline">{a.projectName}</Link>}
-              <span className="text-muted-foreground"> {formatRelative(a.createdAt)}</span>
-            </span>
-          </div>
-        </li>
-      ))}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm">
+                <span className="font-medium">{a.actor?.name ?? t("activity.someone")}</span> {activityText(a)}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {a.projectName}
+                <span> {formatRelative(a.createdAt)}</span>
+              </span>
+            </div>
+            {a.external && <G.external size={14} aria-hidden className="mt-1 shrink-0 text-muted-foreground" />}
+          </>
+        );
+        const cls = "flex min-h-12 items-start gap-3 px-4 py-2 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+        return (
+          <li key={a.id} className="border-b border-border last:border-b-0">
+            {a.external ? (
+              <a href={a.href} target="_blank" rel="noreferrer" className={cls}>
+                {body}
+              </a>
+            ) : (
+              <Link href={a.href} className={cls}>
+                {body}
+              </Link>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function Stat({ label, value, tone = "default" }: { label: string; value: number; tone?: "default" | "danger" | "warn" }) {
+function Stat({ label, value, tone = "default", active = false, onClick }: { label: string; value: number; tone?: "default" | "danger" | "warn"; active?: boolean; onClick: () => void }) {
   const color = tone === "danger" && value > 0 ? "text-danger" : tone === "warn" && value > 0 ? "text-warn" : "text-foreground";
   return (
-    <div className="flex flex-col gap-1 rounded-md border bg-card px-4 py-3">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex flex-col gap-1 rounded-md border bg-card px-4 py-3 text-left transition-colors duration-120 ease-out hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "border-foreground/60 bg-accent/40" : ""}`}
+    >
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className={`text-2xl font-medium leading-none tabular-nums ${color}`}>{value}</span>
-    </div>
+    </button>
   );
 }
 
@@ -101,16 +132,40 @@ function Panel({ id, title, count, action, children }: { id: string; title: stri
   );
 }
 
-function TaskRow({ item, today }: { item: WorkItem & { projectName: string }; today: string }) {
+const NATIVE_STATUSES = ["todo", "in_progress", "done"] as const;
+const GITHUB_STATUSES = ["open", "closed"] as const;
+const PRIORITIES = [null, "low", "medium", "high", "urgent"] as const;
+
+function TaskRow({ item, today, onChanged }: { item: WorkItem & { projectName: string }; today: string; onChanged: () => void }) {
   const overdue = item.dueDate !== null && item.dueDate < today;
+  const statuses = item.source === "native" ? NATIVE_STATUSES : GITHUB_STATUSES;
+  async function patch(changes: Record<string, unknown>) {
+    const res = await api("PATCH", `/projects/${item.projectId}/work-items/${item.id}`, changes);
+    if (!res.ok) return void showToast({ tone: "error", message: errorMessage(res.error as ApiError) });
+    onChanged();
+  }
   return (
-    <li className="border-b border-border last:border-b-0">
-      <Link
-        href={itemHref(item)}
-        className="flex h-10 items-center gap-3 px-4 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+    <li className="flex h-10 items-center gap-1 border-b border-border px-3 last:border-b-0 hover:bg-muted">
+      <PickerMenu
+        label={t("task.priority")}
+        value={item.priority ?? "none"}
+        options={PRIORITIES.map((p) => ({ value: (p ?? "none") as string, label: t(`task.priority.${p ?? "none"}`), icon: <PriorityIcon priority={p} /> }))}
+        onSelect={(v) => void patch({ priority: v === "none" ? null : v })}
       >
         <PriorityIcon priority={item.priority} />
+      </PickerMenu>
+      <PickerMenu
+        label={t("task.status")}
+        value={item.status}
+        options={statuses.map((st) => ({ value: st as WorkItem["status"], label: t(`task.status.${st}`), icon: <StatusIcon status={st} /> }))}
+        onSelect={(v) => void patch({ status: v })}
+      >
         <StatusIcon status={item.status} />
+      </PickerMenu>
+      <Link
+        href={itemHref(item)}
+        className="flex h-10 min-w-0 flex-1 items-center gap-3 pl-1 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
         <span className="hidden max-w-[160px] shrink-0 truncate text-xs text-muted-foreground @lg:inline">
           {item.projectName}
@@ -128,9 +183,10 @@ function projectProgress(p: ProjectSummary) {
 }
 
 export function OverviewPage() {
-  const { state } = useApi<Overview>("/overview");
+  const { state, reload } = useApi<Overview>("/overview");
   const { state: projectState } = useApi<{ projects: ProjectSummary[] }>("/projects");
-  const [filter, setFilter] = useState<"all" | "in_progress" | "todo">("all");
+  type TaskFilter = "all" | "in_progress" | "todo" | "today" | "overdue";
+  const [filter, setFilter] = useState<TaskFilter>("all");
   const [showAll, setShowAll] = useState(false);
   const today = state.status === "ready" ? state.data.today : "";
   const projects = (projectState.status === "ready" ? projectState.data.projects : []).filter((p) => !p.archivedAt);
@@ -152,8 +208,11 @@ export function OverviewPage() {
           const { myTasks, upcoming, activity } = state.data;
           const overdue = myTasks.filter((i) => i.dueDate && i.dueDate < today).length;
           const dueToday = new Set([...myTasks, ...upcoming].filter((i) => i.dueDate === today).map((i) => i.id)).size;
-          const active = projects.filter((p) => p.status === "active").length;
-          const shown = myTasks.filter((i) => filter === "all" || i.status === filter);
+          const activeProjects = projects.filter((p) => p.status === "active");
+          const active = activeProjects.length;
+          const shown = myTasks.filter((i) =>
+            filter === "all" ? true : filter === "today" ? i.dueDate === today : filter === "overdue" ? Boolean(i.dueDate && i.dueDate < today) : i.status === filter,
+          );
           const list = showAll ? shown : shown.slice(0, 8);
           const empty = myTasks.length === 0 && upcoming.length === 0 && activity.length === 0 && projects.length === 0;
           const days = new Map<string, typeof upcoming>();
@@ -162,10 +221,10 @@ export function OverviewPage() {
           return (
             <>
               <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
-                <Stat label={t("overview.stat.open")} value={myTasks.length} />
-                <Stat label={t("overview.stat.today")} value={dueToday} tone="warn" />
-                <Stat label={t("overview.stat.overdue")} value={overdue} tone="danger" />
-                <Stat label={t("overview.stat.projects")} value={active} />
+                <Stat label={t("overview.stat.open")} value={myTasks.length} active={filter === "all"} onClick={() => (setFilter("all"), setShowAll(false))} />
+                <Stat label={t("overview.stat.today")} value={dueToday} tone="warn" active={filter === "today"} onClick={() => (setFilter(filter === "today" ? "all" : "today"), setShowAll(false))} />
+                <Stat label={t("overview.stat.overdue")} value={overdue} tone="danger" active={filter === "overdue"} onClick={() => (setFilter(filter === "overdue" ? "all" : "overdue"), setShowAll(false))} />
+                <Stat label={t("overview.stat.projects")} value={active} onClick={() => navigate("/projects")} />
               </div>
 
               {empty && (
@@ -183,9 +242,16 @@ export function OverviewPage() {
                     title={t("overview.myTasks")}
                     count={myTasks.length}
                     action={
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(filter === "today" || filter === "overdue") && (
+                          <button type="button" onClick={() => setFilter("all")} className="inline-flex h-7 items-center gap-1 rounded-full border bg-background pl-2.5 pr-1.5 text-xs hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" aria-label={t("overview.clearFilter")}>
+                            {t("overview.filterActive", { name: filter === "today" ? t("overview.stat.today") : t("overview.stat.overdue") })}
+                            <G.close size={12} aria-hidden />
+                          </button>
+                        )}
                       <Segmented
                         label={t("overview.myTasks")}
-                        value={filter}
+                        value={(filter === "in_progress" || filter === "todo" ? filter : "all") as "all" | "in_progress" | "todo"}
                         onChange={(v) => {
                           setFilter(v);
                           setShowAll(false);
@@ -196,6 +262,7 @@ export function OverviewPage() {
                           { value: "todo", label: t("task.status.todo") },
                         ]}
                       />
+                      </div>
                     }
                   >
                     {list.length === 0 ? (
@@ -203,7 +270,7 @@ export function OverviewPage() {
                     ) : (
                       <ul>
                         {list.map((item) => (
-                          <TaskRow key={item.id} item={item} today={today} />
+                          <TaskRow key={item.id} item={item} today={today} onChanged={() => void reload()} />
                         ))}
                       </ul>
                     )}
@@ -214,12 +281,12 @@ export function OverviewPage() {
                     )}
                   </Panel>
 
-                  <Panel id="projects" title={t("nav.projects")} count={projects.length} action={<Link href="/projects" className="text-xs text-muted-foreground hover:text-foreground">{t("overview.viewAll")}</Link>}>
-                    {projects.length === 0 ? (
+                  <Panel id="projects" title={t("overview.myProjects")} count={activeProjects.length} action={<Link href="/projects" className="text-xs text-muted-foreground hover:text-foreground">{t("overview.viewAll")}</Link>}>
+                    {activeProjects.length === 0 ? (
                       <p className="px-4 py-6 text-sm text-muted-foreground">{t("overview.noProjects")}</p>
                     ) : (
                       <ul>
-                        {projects.slice(0, 6).map((p) => {
+                        {activeProjects.slice(0, 6).map((p) => {
                           const pr = projectProgress(p);
                           const late = p.dueDate !== null && p.dueDate < today && p.status !== "done";
                           return (

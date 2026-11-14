@@ -103,7 +103,7 @@ Google 帳號識別碼（`sub`）存在 `accounts`，不在本表重複儲存。
 |---|---|---|---|
 | `system.roles.manage` | 管理角色、指派成員的角色 | 管理員 | AUTH-2 |
 | `system.members.manage` | 停用與啟用成員帳號 | 管理員 | AUTH-6 |
-| `system.integrations.manage` | 管理通知連線與 Google 整合 | 管理員 | SYS-1 |
+| `system.integrations.manage` | 管理外部整合（通知與 GitHub App） | 管理員 | SYS-1 |
 | `project.create` | 建立專案 | 管理員、部長、副部長 | PRJ-3 |
 | `project.manage` | 修改任何專案的設定 | 管理員、部長、副部長 | PRJ-3 |
 | `project.members.manage` | 管理任何專案的成員與分組 | 管理員、部長、副部長 | PRJ-3 |
@@ -339,7 +339,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `space_id` | FK → kb_spaces | |
 | `parent_id` | FK → kb_pages，可空 | 頁面樹 |
 | `title` | text | |
-| `kind` | text | `page`、`folder`（只用來分類，無內容）、`department`（團隊知識的第一層，KB-35）、`database`、`row`（KB-14）。`row` 的 `parent_id` 是所屬資料庫，不出現在頁面樹。`department` 只能在團隊空間的最上層 |
+| `kind` | text | `page`（可有無限層子頁面；舊的 `folder` 已於遷移 0010 轉成 `page`，KB-36）、`department`（團隊知識的第一層，KB-35）、`database`、`row`（KB-14）。`row` 的 `parent_id` 是所屬資料庫，不出現在頁面樹。`department` 只能在團隊空間的最上層 |
 | `icon` | text，可空 | |
 | `cells` | jsonb | 資料庫列的屬性值，鍵為 `kb_db_properties.id`（標題在 `title`）；計算型屬性不儲存（自動編號例外，存編號）。`kind = 'database'` 的頁面用它存設定，目前只有 `subItems`（父項目與子項目屬性 id，KB-24） |
 | `last_edited_by` | FK → users，可空 | |
@@ -389,7 +389,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 ### kb_departments、kb_department_links
 
-對應 KB-35。部門本身是 `kb_pages` 中 `kind = 'department'` 的一列（標題即部門名稱），這兩張表存它的額外資訊。
+對應 KB-35、SYS-3。部門本身是 `kb_pages` 中 `kind = 'department'` 的一列（標題即部門名稱、`position` 即排序），這兩張表存它的額外資訊。**部門只能由系統設定的「部門」管理**（`/api/kb/departments`，需 `kb.departments.manage`）；知識庫團隊空間的頂層與任務的「相關部門」（`work_item_labels.name` 存部門名稱，改名時同步更新）都讀同一份。
 
 | 表 | 欄位 | 型別 | 說明 |
 |---|---|---|---|
@@ -486,7 +486,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|
-| `provider` | text | 值：`discord`、`slack`、`zulip`、`google`。Zulip 的加密憑證含網址、機器人 Email、API key、頻道、主題（一個連線一個頻道加主題） |
+| `provider` | text | 值：`discord`、`slack`、`zulip`（`google` 為舊值，已不使用）。Zulip 的加密憑證含網址、機器人 Email、API key、頻道、主題（一個連線一個頻道加主題） |
 | `name` | text | |
 | `credentials_encrypted` | bytea | 加密後的 token |
 | `status` | text | 值：`connected`、`error` |
@@ -517,14 +517,14 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 ### calendar_targets
 
-對應 CAL-2。第一階段只有一筆 `shared`；日後個人日曆新增 `personal` 的資料列即可，不需改結構。
+對應 CAL-2。只使用 `personal`：每位成員一列，`user_id` 為本人，`google_calendar_id` 為 `primary`（登入用的 Google 帳號的主要日曆）；Google 憑證不另存，取自 `accounts`（`provider_id = 'google'`，OAuth token 由 better-auth 加密，scope 含 `calendar.events`）。`connection_id` 改為可空（個人日曆不需要整合連線）；遷移 0010 刪除舊的 `shared` 資料列與其 Google 連線。`shared` 值保留在列舉中但不再寫入。
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `kind` | text | 值：`shared`、`personal` |
 | `user_id` | FK → users，可空 | `personal` 必填 |
-| `connection_id` | FK → integration_connections | |
-| `google_calendar_id` | text | |
+| `connection_id` | FK → integration_connections，可空 | 只有舊的 `shared` 使用 |
+| `google_calendar_id` | text | `personal` 固定為 `primary` |
 
 ### calendar_sync
 
@@ -559,7 +559,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 | 資料表 | 主要欄位 | 說明 |
 |---|---|---|
-| `sessions` | `user_id`、`token` 唯一、`expires_at`、`ip_address`、`user_agent` | 登入工作階段。使用者刪除時一併刪除 |
+| `sessions` | `user_id`、`token` 唯一、`expires_at`、`ip_address`、`user_agent`、`last_active_at`、`device_name` | 登入工作階段（AUTH-8）。`created_at` 即登入日期；`last_active_at` 在使用中更新（至多每分鐘一次）；`device_name` 是使用者自訂的裝置名稱，空值時顯示由 `user_agent` 解析出的預設名稱，原始 `user_agent` 在詳情顯示。使用者刪除時一併刪除 |
 | `accounts` | `user_id`、`provider_id`、`account_id`、`access_token`、`refresh_token`、`id_token`、到期時間、`scope` | 唯一（`provider_id`、`account_id`）。Google 的 `sub` 存在 `account_id`；OAuth token 加密儲存（NFR-4） |
 | `verifications` | `identifier`、`value`、`expires_at` | OAuth 流程的暫存狀態 |
 
@@ -579,7 +579,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `event_deliveries` | 新增 `id`、`next_attempt_at` | 指數退避重試 |
 | `check_results`（新增） | `repo_id`、`sha`、`kind`（drc、erc）、`passed`、`errors`、`warnings`、`url`；主鍵（repo、sha、kind） | CKT-4：由提交狀態 `supergrid/drc`、`supergrid/erc` 解析（ADR 0012、0013） |
 | `kb_spaces` | 團隊空間唯一 | 團隊空間只有一筆 |
-| `system_settings` | `kb.max_editors`、`permissions.seeded_keys` | KB-3 的同時編輯上限；權限鍵預設授予的紀錄（ADR 0011） |
+| `system_settings` | `kb.max_editors`、`permissions.seeded_keys`、`github.app`（SYS-4：GitHub App 的 App ID、私鑰、Webhook 密鑰、Client ID／Secret、slug，整包以 `crypto.ts` 加密後存成 `{ "v": "<base64>" }`，API 永不回傳明文；`.env` 為後備） | KB-3 的同時編輯上限；權限鍵預設授予的紀錄（ADR 0011） |
 
 ## 已確認事項
 

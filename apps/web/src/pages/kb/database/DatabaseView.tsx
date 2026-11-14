@@ -1,8 +1,5 @@
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
-import {
-  ArrowDownUp, Calendar, Columns3, Copy, Download, Filter, GalleryVerticalEnd, LayoutGrid, List, MoreHorizontal,
-  ChevronDown, ClipboardList, Pencil, Plus, Rows3, Search, Settings2, SlidersHorizontal, StretchHorizontal, Trash2, Upload, X,
-} from "lucide-react";
+import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../../components/app/ConfirmDialog";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
@@ -40,10 +37,10 @@ import {
   toCsv,
 } from "./types";
 
-const VIEW_ICONS: Record<ViewType, typeof Rows3> = { table: Rows3, board: Columns3, list: List, gallery: LayoutGrid, calendar: Calendar, timeline: StretchHorizontal, form: ClipboardList };
+const VIEW_ICONS: Record<ViewType, Glyph> = { table: viewGlyph("table"), board: viewGlyph("board"), list: viewGlyph("list"), gallery: viewGlyph("gallery"), calendar: viewGlyph("calendar"), timeline: viewGlyph("timeline"), form: viewGlyph("form") };
 const EMPTY_FILTER: FilterGroup = { op: "and", children: [] };
 
-function ToolbarButton({ label, active = false, count, icon: Icon, onClick, innerRef }: { label: string; active?: boolean; count?: number; icon: typeof Filter; onClick: () => void; innerRef?: (el: HTMLButtonElement | null) => void }) {
+function ToolbarButton({ label, active = false, count, icon: Icon, onClick, innerRef }: { label: string; active?: boolean; count?: number; icon: typeof G.filter; onClick: () => void; innerRef?: (el: HTMLButtonElement | null) => void }) {
   return (
     <button
       ref={innerRef}
@@ -336,30 +333,30 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           })}
           {canEdit && (
             <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
-              <Plus size={16} aria-hidden />
+              <G.add size={16} aria-hidden />
             </button>
           )}
         </div>
 
         {/* 工具列 */}
         <div className="flex flex-wrap items-center gap-0.5">
-          {view.type !== "form" && <ToolbarButton label={t("db.filter")} icon={Filter} count={filterCount} active={filterCount > 0} innerRef={setAnchor("filter")} onClick={() => setPanel(panel === "filter" ? null : "filter")} />}
-          {view.type !== "form" && <ToolbarButton label={t("db.sort")} icon={ArrowDownUp} count={sorts.length} active={sorts.length > 0} innerRef={setAnchor("sort")} onClick={() => setPanel(panel === "sort" ? null : "sort")} />}
-          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.group")} icon={GalleryVerticalEnd} active={Boolean(config.group)} innerRef={setAnchor("group")} onClick={() => setPanel(panel === "group" ? null : "group")} />}
-          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={SlidersHorizontal} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => setPanel(panel === "props" ? null : "props")} />}
-          <ToolbarButton label={t("db.layout")} icon={Settings2} innerRef={setAnchor("layout")} onClick={() => setPanel(panel === "layout" ? null : "layout")} />
+          {view.type !== "form" && <ToolbarButton label={t("db.filter")} icon={G.filter} count={filterCount} active={filterCount > 0} innerRef={setAnchor("filter")} onClick={() => setPanel(panel === "filter" ? null : "filter")} />}
+          {view.type !== "form" && <ToolbarButton label={t("db.sort")} icon={G.sort} count={sorts.length} active={sorts.length > 0} innerRef={setAnchor("sort")} onClick={() => setPanel(panel === "sort" ? null : "sort")} />}
+          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.group")} icon={G.group} active={Boolean(config.group)} innerRef={setAnchor("group")} onClick={() => setPanel(panel === "group" ? null : "group")} />}
+          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={G.properties} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => setPanel(panel === "props" ? null : "props")} />}
+          <ToolbarButton label={t("db.layout")} icon={G.layout} innerRef={setAnchor("layout")} onClick={() => setPanel(panel === "layout" ? null : "layout")} />
           {searching || search ? (
             <span className="flex h-8 items-center gap-1 rounded-md border border-input px-2">
-              <Search size={16} aria-hidden className="text-muted-foreground" />
+              <G.search size={16} aria-hidden className="text-muted-foreground" />
               <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => !search && setSearching(false)} onKeyDown={(e) => { if (e.key === "Escape") { setSearch(""); setSearching(false); } }} placeholder={t("db.search")} aria-label={t("db.search")} className="w-32 bg-transparent text-sm outline-none" />
-              <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="text-muted-foreground hover:text-foreground"><X size={16} aria-hidden /></button>
+              <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="text-muted-foreground hover:text-foreground"><G.close size={16} aria-hidden /></button>
             </span>
-          ) : <ToolbarButton label={t("db.search")} icon={Search} onClick={() => setSearching(true)} />}
-          <ToolbarButton label={t("db.more")} icon={MoreHorizontal} innerRef={setAnchor("more")} onClick={() => setPanel(panel === "more" ? null : "more")} />
+          ) : <ToolbarButton label={t("db.search")} icon={G.search} onClick={() => setSearching(true)} />}
+          <ToolbarButton label={t("db.more")} icon={G.more} innerRef={setAnchor("more")} onClick={() => setPanel(panel === "more" ? null : "more")} />
           {canEdit && view.type !== "form" && (
             <span className="inline-flex">
-              <button type="button" className={`${button.sm.primary} rounded-r-none`} onClick={() => void addRow().then((id) => id && setPeek(view.type === "table" ? null : id))}><Plus size={16} aria-hidden />{t("db.newRow")}</button>
-              <button type="button" ref={setAnchor("template")} aria-label={t("db.template.new")} title={t("db.template.new")} aria-haspopup="dialog" onClick={() => setPanel(panel === "template" ? null : "template")} className={`${button.sm.primary} rounded-l-none border-l border-primary-foreground/30 px-2`}><ChevronDown size={16} aria-hidden /></button>
+              <button type="button" className={`${button.sm.primary} rounded-r-none`} onClick={() => void addRow().then((id) => id && setPeek(view.type === "table" ? null : id))}><G.add size={16} aria-hidden />{t("db.newRow")}</button>
+              <button type="button" ref={setAnchor("template")} aria-label={t("db.template.new")} title={t("db.template.new")} aria-haspopup="dialog" onClick={() => setPanel(panel === "template" ? null : "template")} className={`${button.sm.primary} rounded-l-none border-l border-primary-foreground/30 px-2`}><G.chevronDown size={16} aria-hidden /></button>
             </span>
           )}
         </div>
@@ -372,7 +369,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
       {selected.size > 0 && (
         <div role="status" className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
           <span>{t("db.selectedCount", { n: selected.size })}</span>
-          <button type="button" className={button.sm.danger} onClick={() => void deleteRows([...selected])}><Trash2 size={16} aria-hidden />{t("db.deleteRow")}</button>
+          <button type="button" className={button.sm.danger} onClick={() => void deleteRows([...selected])}><G.remove size={16} aria-hidden />{t("db.deleteRow")}</button>
           <button type="button" className={button.sm.ghost} onClick={() => setSelected(new Set())}>{t("db.cancelSelection")}</button>
         </div>
       )}
@@ -402,15 +399,15 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               {meta.templates.map((tpl) => (
                 <div key={tpl.id} className="group/tpl flex items-center rounded-md hover:bg-accent">
                   <button type="button" className="h-8 min-w-0 flex-1 truncate px-2 text-left text-sm" onClick={() => { setPanel(null); void addFromTemplate(tpl.id); }}>{tpl.name}</button>
-                  <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => void deleteTemplate(tpl.id)} className="mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><Trash2 size={14} aria-hidden /></button>
+                  <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => void deleteTemplate(tpl.id)} className="mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><G.remove size={14} aria-hidden /></button>
                 </div>
               ))}
             </Popover>
           )}
           {panel === "more" && (
             <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={220} label={t("db.more")}>
-              <MenuItem icon={<Download size={16} />} onClick={() => { setPanel(null); void exportCsv(); }}>{t("db.export")}</MenuItem>
-              {canEdit && <MenuItem icon={<Upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
+              <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportCsv(); }}>{t("db.export")}</MenuItem>
+              {canEdit && <MenuItem icon={<G.upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
             </Popover>
           )}
           {panel === "newView" && (
@@ -430,8 +427,8 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
                 </label>
               </div>
               <MenuSeparator />
-              <MenuItem icon={<Copy size={16} />} onClick={async () => { setPanel(null); const res = await api<View>("POST", `/kb/databases/${databaseId}/views/${view.id}/duplicate`); if (!res.ok) return report(res.error); await metaState.reload(); setViewId(res.data.id); }}>{t("db.duplicateView")}</MenuItem>
-              {meta.views.length > 1 && <MenuItem danger icon={<Trash2 size={16} />} onClick={() => { setPanel(null); setConfirmDeleteView(true); }}>{t("db.deleteView")}</MenuItem>}
+              <MenuItem icon={<G.copy size={16} />} onClick={async () => { setPanel(null); const res = await api<View>("POST", `/kb/databases/${databaseId}/views/${view.id}/duplicate`); if (!res.ok) return report(res.error); await metaState.reload(); setViewId(res.data.id); }}>{t("db.duplicateView")}</MenuItem>
+              {meta.views.length > 1 && <MenuItem danger icon={<G.remove size={16} />} onClick={() => { setPanel(null); setConfirmDeleteView(true); }}>{t("db.deleteView")}</MenuItem>}
             </Popover>
           )}
         </DbContext.Provider>
@@ -488,4 +485,4 @@ function RowTitle({ databaseId, rowId, canEdit, onSaved }: { databaseId: string;
   );
 }
 
-export { COMPUTED, Pencil, type Row };
+export { COMPUTED, type Row };

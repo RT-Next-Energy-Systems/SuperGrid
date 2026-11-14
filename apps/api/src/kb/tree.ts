@@ -6,7 +6,7 @@ import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { kbFavorites, kbPages, kbSpaces } from "../db/schema-kb.js";
 import { parseBody, uuidParam } from "../http.js";
-import { type KbActor, pageWithAccess, spaceAccess } from "./service.js";
+import { isTeamSpaceId, type KbActor, pageWithAccess, spaceAccess } from "./service.js";
 
 type PageRow = typeof kbPages.$inferSelect;
 
@@ -15,6 +15,7 @@ export async function movePage(db: Db, page: PageRow, parentId: string | null, b
   if (page.kind === "row") return false;
   // 部門只能留在團隊空間的最上層，彼此之間可排序。
   if (page.kind === "department" && parentId !== null) return false;
+  if (page.kind !== "department" && parentId === null && (await isTeamSpaceId(db, page.spaceId))) return false;
   if (parentId) {
     if (parentId === page.id) return false;
     // 目標必須是同空間的一般頁面，且不能是自己的後代。
@@ -24,7 +25,7 @@ export async function movePage(db: Db, page: PageRow, parentId: string | null, b
         .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId, kind: kbPages.kind })
         .from(kbPages)
         .where(and(eq(kbPages.id, cursor), isNull(kbPages.deletedAt)));
-      if (!p || p.spaceId !== page.spaceId || (n === 0 && !["page", "folder", "department"].includes(p.kind)) || p.id === page.id) return false;
+      if (!p || p.spaceId !== page.spaceId || (n === 0 && !["page", "department"].includes(p.kind)) || p.id === page.id) return false;
       cursor = p.parentId;
     }
   }
@@ -206,7 +207,20 @@ export function kbTreeRoutes(db: Db) {
     `);
     if (row.page.parentId) {
       const [parent] = await db.select({ deletedAt: kbPages.deletedAt }).from(kbPages).where(eq(kbPages.id, row.page.parentId));
-      if (!parent || parent.deletedAt) await db.update(kbPages).set({ parentId: null }).where(eq(kbPages.id, row.page.id));
+      if (!parent || parent.deletedAt) {
+        // 團隊空間的最上層只能放部門：改放到第一個部門底下，不產生孤兒頁。
+        let fallback: string | null = null;
+        if (row.page.kind !== "department" && row.space.kind === "team") {
+          const [dept] = await db
+            .select({ id: kbPages.id })
+            .from(kbPages)
+            .where(and(eq(kbPages.spaceId, row.space.id), eq(kbPages.kind, "department"), isNull(kbPages.deletedAt)))
+            .orderBy(asc(kbPages.position))
+            .limit(1);
+          fallback = dept?.id ?? null;
+        }
+        await db.update(kbPages).set({ parentId: fallback }).where(eq(kbPages.id, row.page.id));
+      }
     }
     return c.json({ ok: true });
   });

@@ -1,6 +1,6 @@
 // 列表內的快速選單：點圖示直接改狀態或優先級，不必開抽屜（design.md 第 7 節）。
 // 鍵盤：Enter 或空白鍵開啟，上下鍵移動，Enter 選取，Esc 關閉並回到觸發按鈕。
-import { Check } from "lucide-react";
+import { G } from "./glyphs";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 export interface PickerOption<T extends string> {
@@ -100,7 +100,7 @@ export function PickerMenu<T extends string>({
             >
               {o.icon}
               <span className="flex-1 whitespace-nowrap">{o.label}</span>
-              {o.value === value && <Check size={16} aria-hidden className="text-muted-foreground" />}
+              {o.value === value && <G.check size={16} aria-hidden className="text-muted-foreground" />}
             </li>
           ))}
         </ul>

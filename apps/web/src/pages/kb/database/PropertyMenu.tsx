@@ -1,5 +1,5 @@
 // 屬性的建立與編輯浮層（KB-14）：名稱、型別、各型別的設定（選項、數字格式、關聯、彙整、公式）。
-import { ArrowDownAZ, ArrowUpZA, EyeOff, Filter, Plus, Trash2, X } from "lucide-react";
+import { G } from "../../../components/app/glyphs";
 import { useEffect, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
 import { button, input, select, textarea } from "../../../components/app/styles";
@@ -54,14 +54,14 @@ function OptionsEditor({ status, value, onChange }: { status: boolean; value: Op
               </select>
             )}
             <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
-              <X size={16} aria-hidden />
+              <G.close size={16} aria-hidden />
             </button>
           </li>
         ))}
       </ul>
       <div className="flex gap-1">
         <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} placeholder={t("db.addOption")} aria-label={t("db.addOption")} className={`${input} h-8 min-w-0 flex-1`} />
-        <button type="button" aria-label={t("db.addOption")} className={button.sm.secondary} onClick={add}><Plus size={16} aria-hidden /></button>
+        <button type="button" aria-label={t("db.addOption")} className={button.sm.secondary} onClick={add}><G.add size={16} aria-hidden /></button>
       </div>
     </div>
   );
@@ -97,12 +97,12 @@ function ButtonConfig({ meta, config, selfId, onChange }: { meta: DbMeta; config
             {targets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           {valueInput(a, i)}
-          <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange({ actions: actions.filter((_, j) => j !== i) })}><X size={16} aria-hidden /></button>
+          <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange({ actions: actions.filter((_, j) => j !== i) })}><G.close size={16} aria-hidden /></button>
         </div>
       ))}
       {targets.length > 0 && actions.length < 10 && (
         <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => { const p = targets[0]!; onChange({ actions: [...actions, { propertyId: p.id, value: p.type === "date" ? "__today" : p.type === "checkbox" ? true : null }] }); }}>
-          <Plus size={16} aria-hidden /> {t("db.button.addAction")}
+          <G.add size={16} aria-hidden /> {t("db.button.addAction")}
         </button>
       )}
     </div>
@@ -309,11 +309,11 @@ export function PropertyHeaderMenu({
           )}
           <div>
             {!COMPUTED.has("created_time") && null}
-            <MenuItem icon={<ArrowDownAZ size={16} />} onClick={() => { onSort("asc"); onClose(); }}>{t("db.sort.asc")}</MenuItem>
-            <MenuItem icon={<ArrowUpZA size={16} />} onClick={() => { onSort("desc"); onClose(); }}>{t("db.sort.desc")}</MenuItem>
-            <MenuItem icon={<Filter size={16} />} onClick={() => { onFilter(); onClose(); }}>{t("db.filterBy")}</MenuItem>
-            {!isTitle && <MenuItem icon={<EyeOff size={16} />} onClick={() => { onHide(); onClose(); }}>{t("db.hide", { name: "" }).trim()}</MenuItem>}
-            {canEdit && !isTitle && <MenuItem danger icon={<Trash2 size={16} />} onClick={() => setConfirmDelete(true)}>{t("db.deleteProperty")}</MenuItem>}
+            <MenuItem icon={<G.sortAsc size={16} />} onClick={() => { onSort("asc"); onClose(); }}>{t("db.sort.asc")}</MenuItem>
+            <MenuItem icon={<G.sortDesc size={16} />} onClick={() => { onSort("desc"); onClose(); }}>{t("db.sort.desc")}</MenuItem>
+            <MenuItem icon={<G.filter size={16} />} onClick={() => { onFilter(); onClose(); }}>{t("db.filterBy")}</MenuItem>
+            {!isTitle && <MenuItem icon={<G.hide size={16} />} onClick={() => { onHide(); onClose(); }}>{t("db.hide", { name: "" }).trim()}</MenuItem>}
+            {canEdit && !isTitle && <MenuItem danger icon={<G.remove size={16} />} onClick={() => setConfirmDelete(true)}>{t("db.deleteProperty")}</MenuItem>}
           </div>
         </div>
       </Popover>

@@ -2,6 +2,8 @@
 
 SuperGrid 以 GitHub App 存取 repo。權限採最小範圍（NFR-4）。
 
+**憑證在介面設定（SYS-4、ADR 0022）：** 有「管理外部整合」權限的人到「設定 › 組織 › 外部整合」的 GitHub App 區塊填入 App ID、私鑰（PEM）、Webhook 密鑰、Client ID、Client secret、App slug，加密存在資料庫，API 與 worker 都不必重啟就會生效；金鑰不會再顯示。`.env` 的 `GITHUB_APP_*`、`GITHUB_WEBHOOK_SECRET` 仍可當後備（資料庫的值優先）。該區塊也會顯示 Webhook 網址與授權回呼網址，貼到 GitHub App 設定即可。
+
 ## 目前的 App（2026/11/13）
 
 | 項目 | 值 |

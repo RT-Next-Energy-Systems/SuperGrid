@@ -2,6 +2,7 @@
 // 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
 import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
+import { providerGlyph } from "../../components/app/glyphs";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, select, textarea } from "../../components/app/styles";
 import { SettingRow, Switch } from "../../components/app/Switch";
@@ -337,9 +338,15 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th className="py-2 font-normal" />
                 {list.map((c) => (
-                  <th key={c.id} className="px-2 py-2 text-center font-normal">
+                  <th key={c.id} className="whitespace-nowrap px-2 py-2 text-center font-normal">
                     {c.name}
-                    <span className="block text-xs text-muted-foreground">{c.provider === "discord" ? "Discord" : c.provider === "zulip" ? "Zulip" : "Slack"}</span>
+                    <span className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+                      {(() => {
+                        const Icon = providerGlyph(c.provider);
+                        return <Icon size={12} aria-hidden />;
+                      })()}
+                      {c.provider === "discord" ? "Discord" : c.provider === "zulip" ? "Zulip" : "Slack"}
+                    </span>
                   </th>
                 ))}
               </tr>
@@ -347,7 +354,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
             <tbody>
               {events.map((e) => (
                 <tr key={e} className="border-b border-border last:border-b-0">
-                  <td className="py-2">{tx(`event.${e}`, e)}</td>
+                  <td className="whitespace-nowrap py-2 pr-3">{tx(`event.${e}`, e)}</td>
                   {list.map((c) => (
                     <td key={c.id} className="text-center">
                       <input

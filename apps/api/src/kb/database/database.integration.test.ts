@@ -10,6 +10,7 @@ const { app, call, createUser, giveRole } = createHarness(db);
 let user: string;
 let other: string;
 let spaceId: string;
+let dept: string;
 
 beforeEach(async () => {
   await resetDatabase(db);
@@ -20,11 +21,15 @@ beforeEach(async () => {
   await giveRole(other, "member");
   const spaces = await call(user, "GET", "/kb/spaces");
   spaceId = spaces.json.spaces[0].id;
+  // 團隊空間最上層只能放部門（KB-35）：資料庫放在這個部門底下。
+  const boss = await createUser("Root");
+  await giveRole(boss, "director");
+  dept = (await call(boss, "POST", "/kb/departments", { name: "D" })).json.id;
 });
 afterAll(() => pool.end());
 
 async function newDatabase(title = "任務") {
-  const res = await call(user, "POST", `/kb/spaces/${spaceId}/databases`, { title });
+  const res = await call(user, "POST", `/kb/spaces/${spaceId}/databases`, { title, parentId: dept });
   expect(res.status).toBe(201);
   const meta = await call(user, "GET", `/kb/databases/${res.json.id}`);
   return { id: res.json.id as string, meta: meta.json };
@@ -52,7 +57,7 @@ describe("databases (KB-14)", () => {
     const { id } = await newDatabase();
     const row = await call(user, "POST", `/kb/databases/${id}/rows`, { title: "第一列" });
     const tree = await call(user, "GET", `/kb/spaces/${spaceId}/pages`);
-    expect(tree.json.pages.map((p: any) => p.id)).toEqual([id]);
+    expect(tree.json.pages.map((p: any) => p.id).sort()).toEqual([dept, id].sort());
     const page = await call(user, "GET", `/kb/pages/${row.json.id}`);
     expect(page.json).toMatchObject({ kind: "row", databaseId: id, title: "第一列" });
     // 列不能移動到頁面樹。

@@ -51,6 +51,11 @@ export const sessions = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    // AUTH-8：登入的裝置。上次上線在使用中更新（至多每分鐘一次）；deviceName 是使用者自訂的名稱。
+    lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
+    deviceName: text("device_name"),
+    // Client Hints（JSON）：補強 User-Agent 看不出的系統版本與手機型號。
+    clientHints: text("client_hints"),
     ...timestamps,
   },
   (t) => [index("sessions_user_id_idx").on(t.userId)],

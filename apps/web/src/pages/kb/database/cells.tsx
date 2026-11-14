@@ -1,5 +1,5 @@
 // 資料庫儲存格（KB-14）：唯讀顯示與各型別的編輯器。
-import { Check, ExternalLink, FileText, Paperclip, Plus, X } from "lucide-react";
+import { G } from "../../../components/app/glyphs";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "../../../components/app/Avatar";
 import { Popover } from "../../../components/app/Popover";
@@ -25,7 +25,7 @@ export function OptionTag({ option, onRemove }: { option: Pick<Option, "name" | 
       {option.name}
       {onRemove && (
         <button type="button" aria-label={t("db.remove")} className="-mr-1 ml-1 inline-flex size-4 items-center justify-center rounded-sm hover:bg-black/10" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
-          <X size={12} aria-hidden />
+          <G.close size={12} aria-hidden />
         </button>
       )}
     </span>
@@ -101,7 +101,7 @@ export function CellView({ prop, value, refs, wrap = false, rowId }: { prop: Pro
         <span className={flex}>
           {(value as FileRef[]).map((f) => (
             <a key={f.id} href={`/api/kb/attachments/${f.id}`} download={f.name} onClick={(e) => e.stopPropagation()} title={f.name} className="opt opt-default gap-1 hover:underline">
-              <FileText size={12} aria-hidden />
+              <G.page size={12} aria-hidden />
               {f.name}
             </a>
           ))}
@@ -230,7 +230,7 @@ function ChoiceList<T extends { id: string }>({
           <li key={item.id} role="option" aria-selected={selected.includes(item.id)}>
             <button type="button" onMouseEnter={() => setActive(i)} onClick={() => onToggle(item)} className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left ${i === active ? "bg-accent" : ""}`}>
               <span className="min-w-0 flex-1 truncate">{render(item)}</span>
-              {selected.includes(item.id) && <Check size={16} aria-hidden className="shrink-0 text-muted-foreground" />}
+              {selected.includes(item.id) && <G.check size={16} aria-hidden className="shrink-0 text-muted-foreground" />}
             </button>
           </li>
         ))}
@@ -280,7 +280,7 @@ export function SelectEditor({ prop, value, multi, anchor, onChange, onClose }: 
                 if (o) { setQ(""); toggle(o); }
               }}
             >
-              <Plus size={16} aria-hidden className="text-muted-foreground" />
+              <G.add size={16} aria-hidden className="text-muted-foreground" />
               <span className="truncate">{t("db.createOption", { name: q.trim() })}</span>
             </button>
           ) : undefined
@@ -436,11 +436,11 @@ export function FilesEditor({ prop, value, rowId, anchor, onChange, onClose }: {
         <ul className="flex flex-col">
           {files.map((f) => (
             <li key={f.id} className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-accent">
-              <FileText size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+              <G.page size={16} aria-hidden className="shrink-0 text-muted-foreground" />
               <a href={`/api/kb/attachments/${f.id}`} download={f.name} className="min-w-0 flex-1 truncate hover:underline" title={f.name}>{f.name}</a>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatSize(f.size)}</span>
               <button type="button" aria-label={t("db.remove")} onClick={() => { const next = files.filter((x) => x.id !== f.id); onChange(next.length ? next : null); }} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background">
-                <X size={16} aria-hidden />
+                <G.close size={16} aria-hidden />
               </button>
             </li>
           ))}
@@ -448,7 +448,7 @@ export function FilesEditor({ prop, value, rowId, anchor, onChange, onClose }: {
         {tooBig && <p role="alert" className="px-2 text-xs text-danger">{t("db.files.tooBig")}</p>}
         <input ref={input} type="file" multiple hidden aria-label={t("db.files.upload")} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
         <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex h-8 items-center gap-2 rounded-md px-2 text-left hover:bg-accent disabled:opacity-60">
-          <Paperclip size={16} aria-hidden className="text-muted-foreground" />
+          <G.attachment size={16} aria-hidden className="text-muted-foreground" />
           {busy ? t("db.files.uploading") : t("db.files.upload")}
         </button>
       </div>
@@ -481,4 +481,3 @@ export function PropertyEditorPopover({
   }
 }
 
-export { ExternalLink };

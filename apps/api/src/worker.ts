@@ -1,5 +1,7 @@
 // 背景工作（ADR 0004、ADR 0013）：事件分發、到期提醒、GitHub 定期同步、資料清理。
 // 與 API 分開執行：npm run worker -w @supergrid/api。
+import { createAuth } from "./auth/auth.js";
+import { authTokenProvider } from "./calendar/tokens.js";
 import { createAdapters } from "./adapters.js";
 import { loadConfig } from "./config.js";
 import { createCipher } from "./crypto.js";
@@ -12,7 +14,7 @@ const config = loadConfig();
 const { db, pool } = createDb(config.DATABASE_URL);
 const cipher = createCipher(config.BETTER_AUTH_SECRET);
 const github = createGitHubService(db, config);
-const adapters = createAdapters(config, github);
+const adapters = createAdapters(config, github, authTokenProvider(createAuth(db, config), db));
 const ctx: AdapterContext = { db, cipher, config, fetch, now: () => new Date() };
 
 let stopping = false;

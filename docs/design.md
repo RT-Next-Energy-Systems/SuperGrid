@@ -240,7 +240,8 @@
 |---|---|
 | 單列 | 標題、狀態、分頁、篩選、主要動作併在同一列，高度 44px（內容多時才換行）。不要把標題、分頁、說明、篩選各自佔一列 |
 | 不重複 | 說明文字、日期等次要資訊放在同列的右側，窄螢幕（< 1280px）隱藏；完整內容放進該頁的設定或詳情，不放在頂列 |
-| 次要工具列 | 專案的電路、程式分頁再多一條工具列（檢視分頁 + repo 連結 + 同步），高度同樣 44px，黏在專案頂列下方（`top: 44px`），不另外再疊第三條 |
+| 次要工具列 | 專案的電路、程式分頁再多一條工具列（檢視分頁 + repo 連結 + 同步）。它的黏頂位置不寫死 44px：第一層頂列在窄螢幕會換行、高度不固定，所以第一層以 `ResizeObserver` 量出實際高度，寫入 CSS 變數 `--pagebar-h`，次要工具列用 `top: var(--pagebar-h, 44px)`；窄螢幕（手機）次要工具列不黏頂，隨內容捲動，避免兩條疊在一起。不另外再疊第三條 |
+| 窄螢幕的工具列 | 手機與平板（< 768px）放不下的控制項：分頁、篩選以橫向捲動（`overflow-x-auto`，隱藏捲軸）或收進「篩選」按鈕開啟的浮層；文字一律 `whitespace-nowrap`，不允許直立擠壓；按鈕不可超出視窗（`min-w-0`、`flex-wrap`） |
 | 控制項尺寸 | 頂列內的按鈕、下拉選單、切換器一律 32px（`button.sm`、`!h-8`），分頁鈕 28px |
 
 **什麼時候固定在最上方（不受捲動影響）：**
@@ -261,7 +262,7 @@
 
 - 實作在 `lib/device.ts`，結果寫在 `<html data-device="phone|tablet|desktop">`；元件用 `useDevice()` 取得，不要各處自己寫 `window.innerWidth` 或猜 user agent。
 - 自動偵測：觸控為主（`pointer: coarse`）而且短邊小於 600px 是手機（手機橫放仍是手機）；寬度小於 640px 是手機；640–1023px 是平板；觸控為主而且寬度不超過 1366px 也是平板（橫放的 iPad 不算電腦）；其餘是電腦。
-- 個人設定的「顯示模式」可以改成自動／手機／平板／電腦，存在這台裝置的瀏覽器（`localStorage` 的 `sg:display`）。手動指定改變側邊欄、導覽與元件密度；頁面內容的欄數仍由視窗寬度的 Tailwind 斷點決定，所以手動指定主要用於預覽或固定版面，不能拿它取代真的在小螢幕上檢查。
+- 個人設定的「顯示模式」可以改成自動／手機／平板／電腦，存在這台裝置的瀏覽器（`localStorage` 的 `sg:display`）。模式為「自動」時，區塊標題旁以 `useDevice().detected` 顯示「自動偵測：電腦／平板／手機」；手動指定時不顯示這段文字。手動指定改變側邊欄、導覽與元件密度；頁面內容的欄數仍由視窗寬度的 Tailwind 斷點決定，所以手動指定主要用於預覽或固定版面，不能拿它取代真的在小螢幕上檢查。
 
 **三種裝置的版型：**
 
@@ -312,7 +313,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 安裝條件 | 需要 HTTPS 或 `localhost`。用區網 IP 的 `http://` 連線不能安裝，也不會註冊 service worker；正式環境（Cloudflare Tunnel 的 HTTPS 網址）沒有這個限制 |
 | manifest | `display_override` 把 `window-controls-overlay` 排在 `standalone` 前面，瀏覽器不支援時自動退回 `standalone`。`id`、`scope`、`start_url` 都是 `/`；圖示有 192、512、maskable 512 與 SVG |
 | service worker | 只快取應用程式外殼（HTML、帶雜湊的 JS、CSS、字型、圖示），離線可開啟畫面；`/api/*`、`/collab` 一律不快取，資料永遠走網路。更新時改 `sw.js` 的 `VERSION`，舊快取會在 activate 清掉。`sw.js` 與 manifest 回應 `no-cache` |
-| 安裝入口 | 個人設定的「安裝為應用程式」：瀏覽器提供安裝事件時顯示按鈕，否則顯示手動安裝說明，並顯示視窗控制列覆蓋是否啟用 |
+| 安裝入口 | 個人設定的「安裝為應用程式」卡片**永遠顯示**：瀏覽器提供安裝事件（`canInstall`）時有安裝按鈕；已安裝或瀏覽器不支援時仍顯示各裝置（電腦 Chrome／Edge、iOS Safari、Android Chrome）的安裝說明，並顯示視窗控制列覆蓋是否啟用 |
 
 **視窗控制列覆蓋（Window Controls Overlay，WCO）：**
 
@@ -359,7 +360,34 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 指令面板 | `Ctrl/Cmd+K`，用 cmdk 與 shadcn `command`。可跳轉專案、頁面、任務，並執行常用動作（新增任務、改狀態、改指派） | `components/ui/command.tsx`、`components/layout/command-palette.tsx`（只參考功能分組，內容自寫） |
 | 主題切換 | 淺色、深色、跟隨系統三選項的下拉選單；不含 Circle 的主題變體與自訂主題 | `components/layout/theme-toggle.tsx` |
 | 提示（Toast） | 右下角（sonner），只用於失敗與可復原的操作（例如已刪除加「復原」）。成功不顯示提示。失敗類提示不自動消失，直到使用者關閉 | `components/ui/sonner.tsx` |
-| 圖示 | lucide-react（Circle 的主要圖示庫），使用預設線寬；行內 16px、導覽 20px。圖示必須搭配文字，或有 `aria-label`。不引入 `@remixicon/react` | — |
+| 圖示 | lucide-react（Circle 的主要圖示庫），使用預設線寬；行內 16px、導覽 20px。圖示必須搭配文字，或有 `aria-label`。不引入 `@remixicon/react`。**所有圖示一律從 `components/app/glyphs.ts` 以語意名稱取用（`G.add`、`G.delete`…），元件內不得直接 `import ... from "lucide-react"`，也不得用 `＋`、`⋯`、`×` 這類文字符號當圖示**。對照表見 7.1 | — |
+
+### 7.1 語意 → 圖示對照表
+
+同一個語意在全站只用一個圖示，圖文並用時也不換圖示。新增語意時先加到 `glyphs.ts` 與本表，再使用。
+
+| 語意 | 圖示（lucide） | 語意 | 圖示（lucide） |
+|---|---|---|---|
+| 新增（頁面、任務、項目） | `Plus` | 刪除、移至垃圾桶 | `Trash2` |
+| 編輯、改名 | `Pencil` | 復原、還原 | `Undo2` |
+| 更多動作 | `Ellipsis`（水平） | 關閉、移除標籤 | `X` |
+| 展開／收合（樹、區塊） | `ChevronRight`（收合）、`ChevronDown`（展開） | 確認、已選 | `Check` |
+| 外部連結 | `ExternalLink` | 搜尋 | `Search` |
+| 複製（連結、文字） | `Copy` | 建立副本 | `CopyPlus` |
+| 設定 | `Settings` | 篩選 | `ListFilter` |
+| 部門 | `Building2` | 專案 | `FolderKanban` |
+| 知識庫 | `BookOpen` | 知識庫頁面 | `FileText` |
+| 資料庫 | `Database` | 我的最愛 | `Star` |
+| 檢視：表格 | `Table2` | 檢視：看板 | `Columns3` |
+| 檢視：清單 | `List` | 檢視：圖庫 | `LayoutGrid` |
+| 檢視：日曆 | `Calendar` | 檢視：時間軸 | `ChartGantt` |
+| 檢視：表單 | `ClipboardList` | 版本紀錄 | `History` |
+| 裝置：手機 | `Smartphone` | 裝置：平板 | `Tablet` |
+| 裝置：電腦 | `Monitor` | 移動至 | `CornerUpRight` |
+| 連結（網址、頁面連結） | `Link2` | 鎖定、無權限 | `Lock` |
+| 拖曳把手 | `GripVertical` | 重新整理、同步 | `RefreshCw` |
+| 狀態、優先級 | 自繪的 `StatusIcon`、`PriorityIcon`（`components/app/icons.tsx`），全站只用這兩個 | 成功、失敗 | `CircleCheck`、`CircleX` |
+| 登出、撤銷裝置 | `LogOut` | 外部整合：Slack、Discord、Zulip | `Webhook`、`MessageSquare`、`Send`（以 `components/app/glyphs.ts` 的 `providerGlyph` 取得，不再自行判斷） |
 
 ## 8. 專屬元件規格
 
@@ -409,8 +437,17 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 ### 8.6 日曆同步狀態
 
-- 有到期日的任務，列尾顯示日曆狀態燈：同步中、同步失敗。
+- 有到期日的任務，列尾顯示日曆狀態燈：同步中、同步失敗。狀態只反映「我的日曆」（個人日曆，CAL-2）。
 - 沒有到期日的任務，到期日欄位留空。
+- 個人設定的「Google 日曆」卡片顯示連結狀態（已連結的帳號或需要重新連結）與「重新連結」。
+
+### 8.8 知識庫頁面頭部（KB-37，對齊 Notion、參考 Docmost）
+
+- **頂部列**（`PageBar`，44px 黏頂）：左側是麵包屑（部門或專案／父頁面…／目前頁面），每一層都是連結，窄螢幕只留最後兩層並可橫向捲動；右側依序是最後編輯狀態（「X 分鐘前由 王小明編輯」，儲存中、離線才加狀態燈）、我的最愛星號、版本紀錄、「⋯」選單。
+- **「⋯」選單**：移動至（開啟頁面選擇器）、複製連結、建立副本、移至垃圾桶。工具列與側邊欄不再重複放同樣的動作，也不放獨立的「移到」下拉。
+- **標題區**：大圖示（頁面圖示，沒有時游標移上去出現「新增圖示」）、無邊框的大標題（`text-3xl`）；標題與正文之間不加分隔線。
+- **空白頁**：正文為空時，標題下方顯示「按 / 插入區塊，或轉成資料庫」，並列出七個資料庫檢視（表格、看板、清單、日曆、時間軸、圖庫、表單）的快速按鈕，點了就把這一頁轉成該檢視的資料庫；一開始輸入就消失。
+- **樹**：團隊知識庫、專案知識庫、總覽頁共用 `components/app/PageTree.tsx`；專案名與部門同為可摺疊列（箭頭、游標移上去出現新增頁面與新增資料庫），含子頁的頁面都可展開摺疊。沒有資料夾。
 
 ### 8.7 通知規則列
 
@@ -492,7 +529,7 @@ Circle 沒有「具有型別化屬性的資料表」這類版型（它的列表�
 
 - Logo 與品牌（原本的 navy、cream、coral 與 IBM Plex 已停用）。
 - 機構分頁（暫為空白佔位，之後與 Onshape 整合時再設計）。
-- 系統設定頁（成員與角色權限、通知連線、Google 整合）。權限頁依 ADR 0011 的模型設計；版型先參考 Circle 的設定頁（`components/common/settings/shared.tsx`）。
+- 系統設定頁（成員與角色權限、部門、外部整合、邀請、伺服器狀態；已實作）。權限頁依 ADR 0011 的模型設計；版型先參考 Circle 的設定頁（`components/common/settings/shared.tsx`）。
 - 手機版各頁面的細部排版（導覽已定，見 6.2；篩選抽屜、表格轉列表等逐頁套用）。
 - 狀態色、分支色的對比度驗證。
 

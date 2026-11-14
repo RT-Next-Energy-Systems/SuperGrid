@@ -1,5 +1,5 @@
 // 表格檢視（KB-14）：行內編輯、鍵盤導覽、欄寬與欄位順序、凍結欄、分組、計算列、手動排序。
-import { ChevronDown, ChevronRight, ExternalLink, GripVertical, Plus } from "lucide-react";
+import { G } from "../../../components/app/glyphs";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { CellView, InlineInput, PropertyEditorPopover, editMode } from "./cells";
@@ -139,7 +139,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
         <div role="gridcell" style={{ left: 0 }} className="sticky z-20 flex items-center gap-0.5 bg-inherit pl-1 text-xs text-muted-foreground">
           {canEdit && manualOrder ? (
             <span draggable aria-label={t("db.dragRow")} title={t("db.dragRow")} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDragRow(row.id); }} onDragEnd={() => { setDragRow(null); setDropAt(null); }} className="inline-flex size-5 cursor-grab items-center justify-center opacity-0 group-hover/row:opacity-100 pointer-coarse:opacity-100">
-              <GripVertical size={16} aria-hidden />
+              <G.grip size={16} aria-hidden />
             </span>
           ) : <span className="size-5" />}
           {canEdit ? (
@@ -195,7 +195,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                   <span aria-hidden style={{ width: depth * 20 }} className="shrink-0" />
                   {kidCount.get(row.id) ? (
                     <button type="button" aria-label={collapsedRows.has(row.id) ? t("nav.expand") : t("nav.collapse")} aria-expanded={!collapsedRows.has(row.id)} onClick={(e) => { e.stopPropagation(); setCollapsedRows((s) => { const x = new Set(s); x.has(row.id) ? x.delete(row.id) : x.add(row.id); return x; }); }} className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
-                      {collapsedRows.has(row.id) ? <ChevronRight size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+                      {collapsedRows.has(row.id) ? <G.chevronRight size={16} aria-hidden /> : <G.chevronDown size={16} aria-hidden />}
                     </button>
                   ) : <span aria-hidden className="mr-1 size-5 shrink-0" />}
                 </>
@@ -215,7 +215,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
               {c.type === "title" && (
                 <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-inherit opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
                   <button type="button" aria-label={t("db.openRow")} title={t("db.openRow")} onClick={(e) => { e.stopPropagation(); openRow(row.id); }} className="inline-flex h-6 items-center gap-1 rounded-md border bg-background px-1.5 text-xs text-muted-foreground hover:bg-accent">
-                    <ExternalLink size={12} aria-hidden /> {t("db.open")}
+                    <G.external size={12} aria-hidden /> {t("db.open")}
                   </button>
                   <RowMenuButton rowId={row.id} onDuplicate={() => p.duplicateRow(row.id)} onDelete={() => p.deleteRows([row.id])} onSaveTemplate={() => p.saveTemplate(row.id)} onAddSub={p.subItems ? () => void p.addRow({ [p.subItems!.parentPropertyId]: [row.id] }) : undefined} />
                 </span>
@@ -264,7 +264,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
       <div role="columnheader" className="flex items-center justify-center">
         {canEdit && (
           <button type="button" aria-label={t("db.newProperty")} title={t("db.newProperty")} onClick={(e) => setCreating(e.currentTarget)} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
-            <Plus size={16} aria-hidden />
+            <G.add size={16} aria-hidden />
           </button>
         )}
       </div>
@@ -314,11 +314,11 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
             <Fragment key={g.key}>
               <div className="sticky left-0 flex min-w-max items-center gap-1 border-b border-border bg-muted/40 px-1 py-1">
                 <button type="button" aria-expanded={!isCollapsed} aria-label={g.label} onClick={() => setCollapsed((s) => { const x = new Set(s); isCollapsed ? x.delete(g.key) : x.add(g.key); return x; })} className="inline-flex size-6 items-center justify-center rounded-md hover:bg-accent">
-                  {isCollapsed ? <ChevronRight size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+                  {isCollapsed ? <G.chevronRight size={16} aria-hidden /> : <G.chevronDown size={16} aria-hidden />}
                 </button>
                 {g.isNoValue ? <span className="text-sm text-muted-foreground">{g.label}</span> : <span className={`opt opt-${g.color ?? "default"}`}>{g.label}</span>}
                 <span className="text-xs tabular-nums text-muted-foreground">{g.rows.length}</span>
-                {canEdit && groupProp && <button type="button" aria-label={t("db.newRow")} onClick={() => void p.addRow(groupPrefill(groupProp, g))} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><Plus size={16} aria-hidden /></button>}
+                {canEdit && groupProp && <button type="button" aria-label={t("db.newRow")} onClick={() => void p.addRow(groupPrefill(groupProp, g))} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"><G.add size={16} aria-hidden /></button>}
               </div>
               {!isCollapsed && g.rows.map((row) => renderRow(row, ++counter))}
             </Fragment>

@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
-import { events, projectGroupMembers, projectGroups, projectMembers, projects, users } from "../db/schema.js";
+import { events, projectGroupMembers, projectGroups, projectMembers, projects, repos, users, workItems } from "../db/schema.js";
 import { localDate } from "../events/scheduler.js";
 import { evaluateProjectAccess } from "../projects/access.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
@@ -72,6 +72,28 @@ async function activity(db: Db, projectIds: string[], limit: number) {
   const names = subjectUserIds.length
     ? new Map((await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, subjectUserIds))).map((u) => [u.id, u.name]))
     : new Map<string, string>();
+  // OVR-3：每個事件都帶目標頁面的連結。任務要知道所在分頁（通用為 native，其餘取 repo 類別）。
+  const itemIds = rows.filter((r) => r.subjectType === "work_item").map((r) => r.subjectId);
+  const itemTabs = new Map<string, string>();
+  if (itemIds.length) {
+    const found = await db
+      .select({ id: workItems.id, source: workItems.source, category: repos.category })
+      .from(workItems)
+      .leftJoin(repos, eq(repos.id, workItems.repoId))
+      .where(inArray(workItems.id, itemIds));
+    for (const w of found) itemTabs.set(w.id, w.source === "native" ? "general" : (w.category ?? "code"));
+  }
+  const hrefOf = (r: (typeof rows)[number]) => {
+    const payload = r.payload as Record<string, unknown>;
+    if (r.subjectType === "work_item" && itemTabs.has(r.subjectId)) return { href: `/projects/${r.projectId}?tab=${itemTabs.get(r.subjectId)}&item=${r.subjectId}`, external: false };
+    if (r.type === "pr.review_requested") {
+      return typeof payload.url === "string" && /^https:\/\//.test(payload.url)
+        ? { href: payload.url, external: true }
+        : { href: `/projects/${r.projectId}?tab=code&view=pulls`, external: false };
+    }
+    if (r.type === "kb.page_created" && r.subjectType === "kb_page") return { href: `/kb/${r.subjectId}`, external: false };
+    return { href: `/projects/${r.projectId}`, external: false };
+  };
   return rows.map((r) => {
     const payload = r.payload as Record<string, unknown>;
     const subjectUserId = r.type === "project.member_added" ? r.subjectId : (payload.userId as string | undefined);
@@ -85,6 +107,7 @@ async function activity(db: Db, projectIds: string[], limit: number) {
       subjectUser: subjectUserId ? (names.get(subjectUserId) ?? null) : null,
       to: typeof payload.to === "string" ? payload.to : null,
       login: typeof payload.login === "string" ? payload.login : null,
+      ...hrefOf(r),
       createdAt: r.createdAt,
     };
   });

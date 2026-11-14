@@ -1,127 +1,36 @@
-// Google OAuth 與 Calendar API 的最小客戶端（CAL）。只要求 calendar.app.created 權限：
-// 只能管理 SuperGrid 自己建立的日曆，看不到使用者的其他日曆（NFR-4 最小權限）。
-import { eq } from "drizzle-orm";
-import type { Cipher } from "../crypto.js";
-import type { Db } from "../db/client.js";
-import { integrationConnections } from "../db/schema-integrations.js";
-
-export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
+// Google Calendar API 的最小客戶端（CAL）。個人日曆（ADR 0022）：憑證是成員登入用的 Google 帳號，
+// access token 由 better-auth 保管與更新（accounts 表），這裡只在呼叫時取用。
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const API = "https://www.googleapis.com/calendar/v3";
-
-export interface GoogleCredentials {
-  refreshToken: string;
-  email?: string;
-}
-
-export interface GoogleOAuthConfig {
-  clientId: string;
-  clientSecret: string;
-  redirectUri: string;
-}
 
 export class GoogleAuthError extends Error {}
 
-export function authorizationUrl(cfg: GoogleOAuthConfig, state: string) {
-  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  url.search = new URLSearchParams({
-    client_id: cfg.clientId,
-    redirect_uri: cfg.redirectUri,
-    response_type: "code",
-    scope: `${CALENDAR_SCOPE} openid email`,
-    access_type: "offline",
-    prompt: "consent",
-    include_granted_scopes: "false",
-    state,
-  }).toString();
-  return url.toString();
-}
-
-export async function exchangeCode(cfg: GoogleOAuthConfig, code: string, fetchFn: typeof fetch = fetch) {
-  const res = await fetchFn(TOKEN_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      code,
-      client_id: cfg.clientId,
-      client_secret: cfg.clientSecret,
-      redirect_uri: cfg.redirectUri,
-      grant_type: "authorization_code",
-    }),
-  });
-  if (!res.ok) throw new GoogleAuthError(`Token exchange failed (${res.status})`);
-  const body = (await res.json()) as { refresh_token?: string; access_token: string; id_token?: string };
-  if (!body.refresh_token) throw new GoogleAuthError("Google did not return a refresh token");
-  let email: string | undefined;
-  if (body.id_token) {
-    try {
-      const payload = JSON.parse(Buffer.from(body.id_token.split(".")[1] ?? "", "base64url").toString("utf8"));
-      email = payload.email;
-    } catch {
-      // email 只用於顯示
-    }
-  }
-  return { refreshToken: body.refresh_token, accessToken: body.access_token, email };
-}
-
-const tokenCache = new Map<string, { token: string; expiresAt: number }>();
+/** 取得某位成員目前可用的 Google access token；授權失效時丟 GoogleAuthError。 */
+export type TokenProvider = (userId: string) => Promise<string>;
 
 export class GoogleCalendarClient {
   constructor(
-    private readonly connectionId: string,
-    private readonly credentials: GoogleCredentials,
-    private readonly oauth: Pick<GoogleOAuthConfig, "clientId" | "clientSecret">,
+    private readonly userId: string,
+    private readonly tokenFor: TokenProvider,
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
 
-  static async forConnection(db: Db, cipher: Cipher, connectionId: string, oauth: Pick<GoogleOAuthConfig, "clientId" | "clientSecret">, fetchFn: typeof fetch = fetch) {
-    const [conn] = await db.select().from(integrationConnections).where(eq(integrationConnections.id, connectionId));
-    if (!conn) throw new GoogleAuthError("Google connection not found");
-    return new GoogleCalendarClient(conn.id, cipher.decrypt<GoogleCredentials>(conn.credentialsEncrypted), oauth, fetchFn);
-  }
-
-  private async accessToken() {
-    const cached = tokenCache.get(this.connectionId);
-    if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
-    const res = await this.fetchFn(TOKEN_URL, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: this.oauth.clientId,
-        client_secret: this.oauth.clientSecret,
-        refresh_token: this.credentials.refreshToken,
-        grant_type: "refresh_token",
-      }),
-    });
-    if (!res.ok) {
-      tokenCache.delete(this.connectionId);
-      // invalid_grant：授權被撤銷或過期，需要管理員重新連線（CAL-4）。
-      throw new GoogleAuthError(`Google authorization expired (${res.status})`);
-    }
-    const body = (await res.json()) as { access_token: string; expires_in: number };
-    tokenCache.set(this.connectionId, { token: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 });
-    return body.access_token;
-  }
-
   async request<T>(method: string, path: string, body?: unknown): Promise<{ status: number; data: T | null }> {
+    const token = await this.tokenFor(this.userId);
     const res = await this.fetchFn(`${API}${path}`, {
       method,
-      headers: { authorization: `Bearer ${await this.accessToken()}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
-    if (res.status === 401) {
-      tokenCache.delete(this.connectionId);
-      throw new GoogleAuthError("Google rejected the access token");
+    if (res.status === 401 || res.status === 403) {
+      const text = await res.text();
+      // 403 可能是權限不足（沒有授予日曆權限）或配額；只有授權類才視為需要重新連結。
+      if (res.status === 401 || /insufficient|forbidden|scope/i.test(text)) throw new GoogleAuthError(`Google rejected the access token (${res.status})`);
+      return { status: res.status, data: null };
     }
     const text = await res.text();
     return { status: res.status, data: text ? (JSON.parse(text) as T) : null };
-  }
-
-  async createCalendar(summary: string, timeZone: string) {
-    const res = await this.request<{ id: string }>("POST", "/calendars", { summary, timeZone });
-    if (res.status >= 300 || !res.data) throw new Error(`Create calendar failed (${res.status})`);
-    return res.data.id;
   }
 }
 

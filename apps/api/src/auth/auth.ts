@@ -3,6 +3,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
+import { CALENDAR_SCOPE } from "../calendar/google.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { accounts, sessions, users, verifications } from "../db/schema.js";
@@ -17,6 +18,8 @@ export interface CurrentUser {
   email: string;
   image?: string | null;
   isActive: boolean;
+  /** 目前的登入工作階段（AUTH-8）；測試用的假驗證可以省略。 */
+  sessionId?: string;
 }
 
 export interface AuthService {
@@ -38,11 +41,15 @@ export function createAuth(db: Db, config: Config) {
     baseURL: config.BETTER_AUTH_URL,
     secret: config.BETTER_AUTH_SECRET,
     trustedOrigins: [config.BETTER_AUTH_URL],
+    // AUTH-8：Docker 與 Cloudflare Tunnel 後面，連線位址是代理的位址；依序採用這些標頭取得真實 IP。
+    advanced: {
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },
+      database: { generateId: "uuid" },
+    },
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: { user: users, session: sessions, account: accounts, verification: verifications },
     }),
-    advanced: { database: { generateId: "uuid" } },
     user: {
       additionalFields: {
         isActive: { type: "boolean", required: false, defaultValue: true, input: false },
@@ -56,7 +63,11 @@ export function createAuth(db: Db, config: Config) {
       google: {
         clientId: config.GOOGLE_CLIENT_ID,
         clientSecret: config.GOOGLE_CLIENT_SECRET,
-        prompt: "select_account",
+        // CAL-2（ADR 0022）：個人日曆。要求日曆事件權限與離線存取（refresh token），
+        // token 由 better-auth 加密存在 accounts，日曆同步時以 getAccessToken 取用。
+        scope: [CALENDAR_SCOPE],
+        accessType: "offline",
+        prompt: "select_account consent",
       },
     },
     databaseHooks: {
@@ -103,7 +114,7 @@ export function toAuthService(auth: ReturnType<typeof createAuth>): AuthService 
       const result = await auth.api.getSession({ headers });
       if (!result) return null;
       const { id, name, email, image, isActive } = result.user;
-      return { id, name, email, image, isActive: isActive !== false };
+      return { id, name, email, image, isActive: isActive !== false, sessionId: result.session.id };
     },
   };
 }

@@ -9,7 +9,8 @@ import { loadConfig } from "../config.js";
 import { createCipher } from "../crypto.js";
 import { calendarSync, calendarTargets, checkResults, commits, gitRefs, integrationConnections, notificationChannels, pullRequests } from "../db/schema-integrations.js";
 import { kbPageLinks, kbPages } from "../db/schema-kb.js";
-import { eventDeliveries, events, repos, users, workItems } from "../db/schema.js";
+import { accounts, eventDeliveries, events, repos, users, workItems } from "../db/schema.js";
+import { GoogleAuthError } from "../calendar/google.js";
 import { githubAdapter } from "../github/adapter.js";
 import { createGitHubService } from "../github/service.js";
 import { discordAdapter, slackAdapter, zulipAdapter } from "../notifications/adapters.js";
@@ -38,6 +39,7 @@ const cipher = createCipher(config.BETTER_AUTH_SECRET);
 
 type Call = { url: string; method: string; body: any; headers: Record<string, string> };
 let calls: Call[] = [];
+let tokenExpired = false;
 let respond: (call: Call) => Response | Promise<Response> = () => new Response("{}", { status: 200 });
 const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input);
@@ -55,7 +57,7 @@ const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch;
 
 const github = createGitHubService(db, config, fakeFetch);
-const adapters: Adapter[] = [discordAdapter, slackAdapter, zulipAdapter, calendarAdapter({ clientId: "gid", clientSecret: "gsecret" }), githubAdapter(github)];
+const adapters: Adapter[] = [discordAdapter, slackAdapter, zulipAdapter, calendarAdapter({ tokenFor: async () => { if (tokenExpired) throw new GoogleAuthError("expired"); return "at"; } }), githubAdapter(github)];
 let now = new Date("2026-11-12T02:00:00Z");
 const ctx: AdapterContext = { db, cipher, config, fetch: fakeFetch, now: () => now };
 const app = createApp({ auth: testAuth(db), db, config, cipher, github, fetch: fakeFetch });
@@ -251,32 +253,54 @@ describe("due date reminders (NTF-4)", () => {
   });
 });
 
-describe("Google Calendar (CAL)", () => {
+describe("Google Calendar（個人日曆，CAL）", () => {
   let targetId: string;
+  async function linkGoogle(userId: string) {
+    await db.insert(accounts).values({
+      userId,
+      providerId: "google",
+      accountId: `g-${userId}`,
+      refreshToken: "rt",
+      scope: "openid email https://www.googleapis.com/auth/calendar.events",
+    });
+  }
+  const mine = { assigneeIds: [] as string[] };
   beforeEach(async () => {
-    const [conn] = await db
-      .insert(integrationConnections)
-      .values({ provider: "google", name: "g", credentialsEncrypted: cipher.encrypt({ refreshToken: "rt" }) })
-      .returning();
-    const [target] = await db.insert(calendarTargets).values({ kind: "shared", connectionId: conn!.id, googleCalendarId: "cal1" }).returning();
-    targetId = target!.id;
+    tokenExpired = false;
+    await linkGoogle(admin);
+    mine.assigneeIds = [admin];
     respond = (c) => {
-      if (c.url.includes("oauth2.googleapis.com")) return Response.json({ access_token: "at", expires_in: 3600 });
       if (c.method === "POST") return Response.json({ id: "gev1" });
       if (c.method === "PUT") return Response.json({ id: "gev1" });
       return new Response(null, { status: 204 });
     };
   });
 
-  it("pushes due dates as all-day events and tracks sync status (CAL-2, CAL-4)", async () => {
-    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "交貨", dueDate: "2026-11-20" });
+  it("pushes due dates to the assignee's own calendar and tracks sync status (CAL-2, CAL-4)", async () => {
+    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "交貨", dueDate: "2026-11-20", assigneeIds: mine.assigneeIds });
     await dispatchAll();
-    const insert = calls.find((c) => c.url.endsWith("/calendars/cal1/events") && c.method === "POST");
+    const insert = calls.find((c) => c.url.endsWith("/calendars/primary/events") && c.method === "POST");
     expect(insert?.body).toMatchObject({ summary: "[主控板] 交貨", start: { date: "2026-11-20" }, end: { date: "2026-11-21" } });
     const status = await call(admin, "GET", `/projects/${projectId}/calendar-sync`);
+    expect(status.json.connected).toBe(true);
     expect(status.json.items.find((i: any) => i.subjectId === created.json.id)).toMatchObject({ status: "synced" });
 
     await call(admin, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { dueDate: null });
+    await dispatchAll();
+    expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/events/gev1"))).toBe(true);
+  });
+
+  it("does not push tasks to people who are not assigned (CAL-2)", async () => {
+    await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "沒人負責", dueDate: "2026-11-20" });
+    await dispatchAll();
+    expect(calls.some((c) => c.method === "POST" && c.url.includes("/calendars/"))).toBe(false);
+  });
+
+  it("removes the event when the assignee is taken off", async () => {
+    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "交貨", dueDate: "2026-11-20", assigneeIds: mine.assigneeIds });
+    await dispatchAll();
+    calls = [];
+    await call(admin, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { assigneeIds: [] });
     await dispatchAll();
     expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/events/gev1"))).toBe(true);
   });
@@ -292,18 +316,27 @@ describe("Google Calendar (CAL)", () => {
   });
 
   it("shows expired authorization as failed with a reason and retries after reconnecting (CAL-4)", async () => {
-    respond = (c) => (c.url.includes("oauth2") ? new Response('{"error":"invalid_grant"}', { status: 400 }) : Response.json({ id: "x" }));
-    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "交貨", dueDate: "2026-11-20" });
+    tokenExpired = true;
+    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "交貨", dueDate: "2026-11-20", assigneeIds: mine.assigneeIds });
     await dispatchAll();
     const [state] = await db.select().from(calendarSync).where(eq(calendarSync.subjectId, created.json.id));
     expect(state).toMatchObject({ status: "failed" });
-    expect(state!.lastError).toContain("重新連線");
+    expect(state!.lastError).toContain("重新連結");
+    const [target] = await db.select().from(calendarTargets);
+    targetId = target!.id;
+    expect(target).toMatchObject({ kind: "personal", userId: admin, googleCalendarId: "primary" });
 
-    respond = (c) => (c.url.includes("oauth2") ? Response.json({ access_token: "at2", expires_in: 3600 }) : Response.json({ id: "gev2" }));
+    tokenExpired = false;
+    respond = () => Response.json({ id: "gev2" });
     expect((await call(admin, "POST", `/projects/${projectId}/calendar-sync/retry`, { subjectType: "work_item", subjectId: created.json.id })).status).toBe(202);
     await dispatchAll();
     const [after] = await db.select().from(calendarSync).where(and(eq(calendarSync.subjectId, created.json.id), eq(calendarSync.calendarTargetId, targetId)));
     expect(after).toMatchObject({ status: "synced", googleEventId: "gev2" });
+  });
+
+  it("reports the personal link status (CAL-2)", async () => {
+    const res = await call(admin, "GET", "/me/calendar");
+    expect(res.json).toMatchObject({ hasGoogle: true, linked: true });
   });
 });
 
@@ -428,10 +461,18 @@ describe("overview (OVR)", () => {
   });
 });
 
+/** 團隊空間最上層只能放部門（KB-35）：測試的頁面都放在一個部門底下。 */
+async function dept() {
+  const spaces = (await call(admin, "GET", "/kb/spaces")).json.spaces;
+  const existing = (await call(admin, "GET", "/kb/departments")).json.departments[0];
+  void spaces;
+  return (existing?.id ?? (await call(admin, "POST", "/kb/departments", { name: "D" })).json.id) as string;
+}
+
 describe("knowledge base (KB)", () => {
   it("creates pages, tracks backlinks and hides titles of forbidden pages (KB-5, KB-8, KB-9)", async () => {
     const team = (await call(admin, "GET", "/kb/spaces")).json.spaces.find((s: any) => s.kind === "team");
-    const a = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "A" })).json.id;
+    const a = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "A", parentId: await dept() })).json.id;
     await call(admin, "PATCH", `/projects/${projectId}`, { visibility: "private" });
     const space = (await call(admin, "GET", `/projects/${projectId}/kb-space`)).json;
     const secret = (await call(admin, "POST", `/kb/spaces/${space.id}/pages`, { title: "機密" })).json.id;
@@ -458,10 +499,10 @@ describe("knowledge base (KB)", () => {
 
   it("keeps links working after rename and move (KB-7) and refuses cycles", async () => {
     const team = (await call(admin, "GET", "/kb/spaces")).json.spaces[0];
-    const parent = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "P" })).json.id;
+    const parent = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "P", parentId: await dept() })).json.id;
     const child = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "C", parentId: parent })).json.id;
     expect((await call(admin, "PATCH", `/kb/pages/${parent}`, { parentId: child })).status).toBe(400);
-    await call(admin, "PATCH", `/kb/pages/${child}`, { title: "C2", parentId: null });
+    await call(admin, "PATCH", `/kb/pages/${child}`, { title: "C2", parentId: await dept() });
     expect((await call(admin, "GET", `/kb/resolve?ids=${child}`)).json.pages[0]).toMatchObject({ status: "ok", title: "C2" });
     await call(admin, "DELETE", `/kb/pages/${parent}`);
     const [deleted] = await db.select().from(kbPages).where(eq(kbPages.id, parent));
@@ -470,7 +511,7 @@ describe("knowledge base (KB)", () => {
 
   it("searches the plain-text copy", async () => {
     const team = (await call(admin, "GET", "/kb/spaces")).json.spaces[0];
-    const id = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "電源" })).json.id;
+    const id = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "電源", parentId: await dept() })).json.id;
     const doc = new Y.Doc();
     const p = new Y.XmlElement("paragraph");
     p.insert(0, [new Y.XmlText("LDO 散熱 計算")]);
@@ -494,7 +535,7 @@ describe("member mentions (NTF-4)", () => {
     expect(rows.map((r) => (r.payload as any).userId)).toEqual([bob!.id]);
 
     const team = (await call(admin, "GET", "/kb/spaces")).json.spaces[0];
-    const pageId = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "筆記" })).json.id;
+    const pageId = (await call(admin, "POST", `/kb/spaces/${team.id}/pages`, { title: "筆記", parentId: await dept() })).json.id;
     const doc = new Y.Doc();
     const p = new Y.XmlElement("paragraph");
     p.insert(0, [new Y.XmlText("交給 @bobgh")]);

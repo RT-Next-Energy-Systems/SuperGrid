@@ -1,5 +1,6 @@
 // 繁體中文字串表（NFR-3）。新增語言時複製本檔並翻譯，元件不需修改。
 import { dbMessages } from "./db";
+import { r2Messages } from "./r2";
 
 export const zhTW = {
   "app.name": "SuperGrid",
@@ -45,7 +46,7 @@ export const zhTW = {
 
   "perm.system.roles.manage": "管理角色與成員的角色",
   "perm.system.members.manage": "停用與啟用成員帳號",
-  "perm.system.integrations.manage": "管理通知連線與 Google 整合",
+  "perm.system.integrations.manage": "管理外部整合（通知與 GitHub App）",
   "perm.system.server.view": "查看伺服器狀態",
   "perm.system.invitations.manage": "管理邀請連結",
   "perm.project.create": "建立專案",
@@ -101,7 +102,7 @@ export const zhTW = {
   "nav.theme": "主題：{theme}",
   "nav.collapseProjects": "收合專案清單",
   "nav.expandProjects": "展開專案清單",
-  "settings.integrations": "通知與 Google",
+  "settings.integrations": "外部整合",
   "settings.account": "我的帳號",
 
   "overview.title": "總覽",
@@ -181,7 +182,7 @@ export const zhTW = {
   "task.status": "狀態",
   "task.priority": "優先級",
   "task.dueDate": "到期日",
-  "task.labels": "相關部門標籤",
+  "task.labels": "GitHub 標籤",
   "task.labelsHint": "以逗號分隔",
   "task.repo": "Repo",
   "task.status.todo": "待辦",
@@ -269,7 +270,7 @@ export const zhTW = {
   "settings.notifications": "通知規則",
   "settings.noChannels": "連線頻道",
   "settings.calendar": "日曆",
-  "settings.calendarPush": "推送專案開始與截止日期到共用日曆",
+  "settings.calendarPush": "推送專案開始與截止日期到負責人的日曆",
   "settings.archive": "封存專案",
   "settings.unarchive": "取消封存",
   "settings.deleteProject": "刪除專案",
@@ -334,10 +335,8 @@ export const zhTW = {
   "kb.title": "知識庫",
   "kb.team": "團隊空間",
   "kb.teamKnowledge": "團隊知識",
-  "kb.newFolder": "新增資料夾",
   "kb.all": "全部",
   "kb.typePage": "頁面",
-  "kb.typeFolder": "資料夾",
   "kb.typeDatabase": "資料庫",
   "kb.filterType": "類型",
   "kb.filterScope": "範圍",
@@ -426,7 +425,7 @@ export const zhTW = {
   "kb.untitled": "未命名",
   "kb.titlePlaceholder": "頁面標題",
   "kb.bodyPlaceholder": "輸入文字，或輸入 [[ 引用其他頁面",
-  "kb.delete": "移到垃圾桶",
+  "kb.delete": "移至垃圾桶",
   "kb.deleteConfirm": "將「{title}」與所有子頁面移到垃圾桶？可以在側邊欄的垃圾桶還原。",
   "kb.backlinks": "引用此頁的頁面",
   "kb.noPermission": "無權限",
@@ -452,6 +451,7 @@ export const zhTW = {
   "kb.orderedList": "編號清單",
   "kb.codeBlock": "程式碼",
   ...dbMessages,
+  ...r2Messages,
 } as const;
 
 export type MessageKey = keyof typeof zhTW;

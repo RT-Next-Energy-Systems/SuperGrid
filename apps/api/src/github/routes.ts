@@ -25,7 +25,8 @@ export function verifySignature(secret: string, body: string, signature: string 
 export function webhookRoutes(db: Db, config: Config | undefined, github: GitHubService | undefined) {
   const app = new Hono();
   app.post("/github/webhook", async (c) => {
-    const secret = config?.GITHUB_WEBHOOK_SECRET;
+    await github?.refresh?.();
+    const secret = (await github?.settings?.resolve())?.webhookSecret;
     if (!secret || !github?.enabled) return c.json({ error: "github_unavailable" }, 503);
     const body = await c.req.text();
     if (!verifySignature(secret, body, c.req.header("x-hub-signature-256"))) return c.json({ error: "invalid_signature" }, 401);
@@ -175,6 +176,7 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
     const shaRaw = c.req.query("sha");
     const sha = shaRaw ? shaParam.safeParse(shaRaw) : null;
     if (sha && !sha.success) return c.json({ error: "invalid_input" }, 400);
+    await github?.refresh?.();
     if (!github?.enabled) return c.json({ error: "github_unavailable" }, 503);
     try {
       return c.json(await github.kicadSources(repo, sha?.data ?? null));
@@ -190,6 +192,7 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
     if (!c.get("project").canManage) return c.json({ error: "forbidden", permissions: ["project.manage"] }, 403);
     const repo = await repoOf(c.get("project").project.id, c.req.param("repoId"));
     if (!repo) return c.json({ error: "not_found" }, 404);
+    await github?.refresh?.();
     if (!github?.enabled) return c.json({ error: "github_unavailable" }, 503);
     try {
       const synced = await github.syncRepo(repo.id);
@@ -204,13 +207,20 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
   return app;
 }
 
-/** 成員自行以 GitHub 授權連結帳號（data-model 已確認事項 1）。 */
-export function githubAccountRoutes(db: Db, config: Config | undefined) {
+/** 成員自行以 GitHub 授權連結帳號（data-model 已確認事項 1）。憑證取自介面設定或 .env（SYS-4）。 */
+export function githubAccountRoutes(db: Db, config: Config | undefined, github?: GitHubService) {
   const app = new Hono<AuthEnv>();
-  const configured = () => Boolean(config?.GITHUB_APP_CLIENT_ID && config.GITHUB_APP_CLIENT_SECRET);
+  const creds = async () => {
+    const s = (await github?.settings.resolve()) ?? {
+      clientId: config?.GITHUB_APP_CLIENT_ID,
+      clientSecret: config?.GITHUB_APP_CLIENT_SECRET,
+    };
+    return s.clientId && s.clientSecret ? { clientId: s.clientId, clientSecret: s.clientSecret } : null;
+  };
 
   app.get("/me/github/connect", async (c) => {
-    if (!configured()) return c.json({ error: "github_unavailable" }, 503);
+    const cred = await creds();
+    if (!cred) return c.json({ error: "github_unavailable" }, 503);
     const state = randomBytes(16).toString("hex");
     await setSignedCookie(c, "sg_github_state", state, config!.BETTER_AUTH_SECRET, {
       httpOnly: true,
@@ -221,7 +231,7 @@ export function githubAccountRoutes(db: Db, config: Config | undefined) {
     });
     const url = new URL("https://github.com/login/oauth/authorize");
     url.search = new URLSearchParams({
-      client_id: config!.GITHUB_APP_CLIENT_ID!,
+      client_id: cred.clientId,
       redirect_uri: `${config!.BETTER_AUTH_URL}/api/me/github/callback`,
       state,
     }).toString();
@@ -229,7 +239,8 @@ export function githubAccountRoutes(db: Db, config: Config | undefined) {
   });
 
   app.get("/me/github/callback", async (c) => {
-    if (!configured()) return c.json({ error: "github_unavailable" }, 503);
+    const cred = await creds();
+    if (!cred) return c.json({ error: "github_unavailable" }, 503);
     const expected = await getSignedCookie(c, config!.BETTER_AUTH_SECRET, "sg_github_state");
     deleteCookie(c, "sg_github_state", { path: "/api" });
     const code = c.req.query("code");
@@ -237,7 +248,7 @@ export function githubAccountRoutes(db: Db, config: Config | undefined) {
     const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify({ client_id: config!.GITHUB_APP_CLIENT_ID, client_secret: config!.GITHUB_APP_CLIENT_SECRET, code }),
+      body: JSON.stringify({ client_id: cred.clientId, client_secret: cred.clientSecret, code }),
     });
     const token = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
     if (!token.access_token) return c.redirect("/settings/account?github=error");
@@ -255,7 +266,15 @@ export function githubAccountRoutes(db: Db, config: Config | undefined) {
 
   app.get("/me/github", async (c) => {
     const [row] = await db.select({ login: users.githubLogin }).from(users).where(eq(users.id, c.get("user").id));
-    return c.json({ githubLogin: row?.login ?? null, githubAvailable: configured() });
+    const available = Boolean(await creds());
+    // 沒設定時，有權限的人看到具體缺少哪些憑證（SYS-4），其他人只看到需要管理員設定。
+    const canConfigure = c.get("access").permissions.has("system.integrations.manage");
+    let missing: string[] = [];
+    if (!available && canConfigure) {
+      const status = (await github?.settings.status()) ?? [];
+      missing = status.filter((s) => (s.field === "clientId" || s.field === "clientSecret") && !s.configured).map((s) => s.field);
+    }
+    return c.json({ githubLogin: row?.login ?? null, githubAvailable: available, canConfigure, missing });
   });
 
   app.delete("/me/github", async (c) => {

@@ -1,6 +1,6 @@
 // KiCanvas 預覽（CKT-1、CKT-2、CKT-4、ADR 0006）。KiCad 檔案由後端向 GitHub 取得並快取，瀏覽器不直連 GitHub。
 // KiCanvas 沒有 npm 套件；script 位址可用 VITE_KICANVAS_SRC 改為自行託管的檔案。
-import { AlertTriangle, CircleCheck, CircleX } from "lucide-react";
+import { G } from "../../components/app/glyphs";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ErrorText, Skeleton } from "../../components/app/ui";
@@ -92,7 +92,7 @@ function Checks({ results }: { results: CheckResult[] | null }) {
       {(["erc", "drc"] as const).map((kind) => {
         const r = results.find((x) => x.kind === kind);
         if (!r) return null;
-        const Icon = r.passed ? CircleCheck : CircleX;
+        const Icon = r.passed ? G.ok : G.fail;
         const body = (
           <span className={`inline-flex items-center gap-1 text-xs ${r.passed ? "text-ok" : "text-danger"}`}>
             <Icon size={16} strokeWidth={1.5} aria-hidden />
@@ -162,7 +162,7 @@ export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { p
       {data?.truncated && <p className="text-xs text-warn">{t("kicad.truncated")}</p>}
       {nonLatin && (
         <p className="inline-flex items-center gap-1 text-xs text-warn">
-          <AlertTriangle size={16} strokeWidth={1.5} aria-hidden />
+          <G.warning size={16} strokeWidth={1.5} aria-hidden />
           {t("kicad.unsupportedText")}
         </p>
       )}
