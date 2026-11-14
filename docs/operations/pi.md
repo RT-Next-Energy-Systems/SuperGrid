@@ -85,3 +85,4 @@ git push origin v0.2.0
 - 備份若只放在同一台 Pi（沒設 `RCLONE_REMOTE`），那 Pi 或儲存空間壞掉時備份會一起消失。
 - 任何人能推 `v*` tag，隔天凌晨就會上線到全隊；請限制誰有推 tag 的權限。
 - 目前的映像在 Pi 上只保留「上一版」作為換回用。
+- **自動更新只換映像，不更新 `compose.prod.yml` 與 `scripts/`。** 新版若新增服務或環境變數（例如 2026/11/15 的 `glances`），要把這兩樣重新複製到 Pi（見上面「一次性設定」第 1 步，`scp` 後在 Pi 執行 `docker compose -f compose.prod.yml up -d`），否則新功能在 Pi 上沒有資料來源。
