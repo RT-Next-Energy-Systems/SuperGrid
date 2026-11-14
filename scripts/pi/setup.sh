@@ -48,6 +48,7 @@ fi
 sudo mkdir -p "$DATA_ROOT"/{postgres,files,backups}
 sudo chown -R 1000:1000 "$DATA_ROOT/files"   # 容器內的 node 使用者
 sudo chown "$ME" "$DATA_ROOT/backups"
+mkdir -p "$DATA_ROOT/status" 2>/dev/null || { sudo mkdir -p "$DATA_ROOT/status" && sudo chown "$ME" "$DATA_ROOT/status"; }   # 伺服器狀態：pi-metrics.sh 寫入
 
 say "4. 部署資料夾：$DEPLOY"
 mkdir -p "$DEPLOY/scripts"
@@ -86,6 +87,14 @@ if ask "安裝 systemd 排程？"; then
   sudo systemctl daemon-reload
   sudo systemctl enable --now supergrid-update.timer
   systemctl list-timers supergrid-update.timer --no-pager | head -3
+fi
+
+say "8. 伺服器狀態（設定 → 伺服器狀態頁的 GPU 與降頻數據）"
+if ask "安裝 pi-metrics 常駐服務？"; then
+  sed -e "s|@USER@|$ME|g" -e "s|@DIR@|$DEPLOY|g" -e "s|@DATA_ROOT@|$DATA_ROOT|g" "$DEPLOY/scripts/pi/supergrid-metrics.service" | sudo tee /etc/systemd/system/supergrid-metrics.service >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now supergrid-metrics.service
+  sleep 2; cat "$DATA_ROOT/status/pi.json" || echo "還沒有輸出，查看：journalctl -u supergrid-metrics"
 fi
 
 say "完成。接下來"

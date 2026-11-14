@@ -12,6 +12,7 @@ export function orgSettingsHref(me: Me): string | null {
   if (has("system.roles.manage") || has("system.members.manage")) return "/settings/members";
   if (has("system.integrations.manage")) return "/settings/integrations";
   if (has("system.invitations.manage")) return "/settings/invitations";
+  if (has("system.server.view")) return "/settings/server";
   return null;
 }
 
@@ -25,6 +26,7 @@ export function SettingsNav({ me }: { me: Me }) {
     ...(has("system.roles.manage") || has("system.members.manage") ? [{ href: "/settings/members", label: t("settings.membersRoles") }] : []),
     ...(has("system.integrations.manage") ? [{ href: "/settings/integrations", label: t("settings.integrations") }] : []),
     ...(has("system.invitations.manage") ? [{ href: "/settings/invitations", label: t("settings.invitations") }] : []),
+    ...(has("system.server.view") ? [{ href: "/settings/server", label: t("settings.server") }] : []),
   ];
   const tab = (active: boolean) =>
     `inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out ${ring} ${

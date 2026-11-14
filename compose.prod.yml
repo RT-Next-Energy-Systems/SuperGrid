@@ -41,6 +41,12 @@ services:
       DATABASE_URL: postgres://supergrid:${POSTGRES_PASSWORD}@postgres:5432/supergrid
       DATA_DIR: /data
       MIGRATE_ON_START: "true"
+      # 伺服器狀態（SYS-2、ADR 0021）。
+      GLANCES_URL: http://glances:61208
+      PI_METRICS_FILE: /status/pi.json
+    volumes:
+      - ${DATA_ROOT:-/mnt/ssd/supergrid}/files:/data
+      - ${DATA_ROOT:-/mnt/ssd/supergrid}/status:/status:ro
     mem_limit: 768m
 
   worker:
@@ -91,3 +97,17 @@ services:
       postgres:
         condition: service_healthy
     mem_limit: 256m
+
+  # SYS-2：Glances（LGPL-3.0）只提供 REST API 給 api 讀，不開放對外連接埠，見 ADR 0021。
+  # 掛載主機根目錄（唯讀）才看得到主機的磁碟；pid: host 才看得到主機的 CPU 與記憶體。
+  glances:
+    # 上線前把 latest 換成實際測試過的版本號。
+    image: nicolargo/glances:latest
+    restart: unless-stopped
+    pid: host
+    environment:
+      GLANCES_OPT: "-w --disable-webui"
+    volumes:
+      - /:/rootfs:ro
+      - /etc/os-release:/etc/os-release:ro
+    mem_limit: 128m

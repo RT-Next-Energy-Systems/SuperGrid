@@ -40,6 +40,7 @@ services:
       BETTER_AUTH_URL: http://localhost:8080
       DATA_DIR: /data
       MIGRATE_ON_START: "true"
+      GLANCES_URL: http://glances:61208
     volumes:
       - files:/data
 
@@ -59,6 +60,16 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+  # 伺服器狀態（SYS-2）：在這台電腦上看到的是 Docker 的虛擬機，不是 Windows 本身；沒有 Pi 專有數據。
+  glances:
+    image: nicolargo/glances:latest
+    restart: unless-stopped
+    pid: host
+    environment:
+      GLANCES_OPT: "-w --disable-webui"
+    volumes:
+      - /:/rootfs:ro
 
 volumes:
   pgdata:

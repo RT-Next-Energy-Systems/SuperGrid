@@ -26,6 +26,7 @@
 | [0018](./0018-zulip-integration.md) | Zulip 整合：REST API 與機器人，不引入 zulip-js | 已採納 |
 | [0019](./0019-invitations.md) | 邀請連結：自動給角色，不改變登入限制 | 已採納 |
 | [0020](./0020-pi-auto-update.md) | Pi 的自動更新：stable 標籤加每日排程腳本，先備份、失敗換回 | 已採納 |
+| [0021](./0021-server-status-glances.md) | 伺服器狀態：以 Glances 為資料來源，加一支 Pi 腳本補 GPU 與降頻資料 | 提議中 |
 
 ## 新增 ADR
 

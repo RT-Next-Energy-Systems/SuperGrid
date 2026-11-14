@@ -44,6 +44,9 @@ const schema = z.object({
     .default("false")
     .transform((v) => v === "true"),
   WEB_DIST: z.string().optional(),
+  // 伺服器狀態（SYS-2、ADR 0021）：Glances 的位址，以及 Pi 主機腳本寫的 JSON 路徑。都沒設定時頁面顯示未設定。
+  GLANCES_URL: z.url().optional(),
+  PI_METRICS_FILE: z.string().optional(),
   // KiCad 檔案快取上限（MB）。
   KICAD_CACHE_MAX_MB: z.coerce.number().int().positive().default(500),
 });

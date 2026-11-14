@@ -1,0 +1,13 @@
+[Unit]
+Description=SuperGrid 伺服器狀態：寫出 Raspberry Pi 的 GPU 與降頻數據
+After=local-fs.target
+
+[Service]
+Type=simple
+User=@USER@
+ExecStart=/usr/bin/env bash @DIR@/scripts/pi/pi-metrics.sh @DATA_ROOT@/status/pi.json
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

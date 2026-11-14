@@ -11,6 +11,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { AccountPage } from "./pages/settings/AccountPage";
 import { IntegrationsPage } from "./pages/settings/IntegrationsPage";
+import { ServerStatusPage } from "./pages/settings/ServerStatusPage";
 import { InvitationsPage } from "./pages/settings/InvitationsPage";
 import { InvitePage } from "./pages/InvitePage";
 import { MembersRolesPage } from "./pages/settings/MembersRolesPage";
@@ -74,6 +75,7 @@ export function App() {
   else if ((params = match("/kb/:pageId", path))) page = <KbPage me={me} pageId={params.pageId!} />;
   else if (path === "/settings/members") page = <MembersRolesPage me={me} />;
   else if (path === "/settings/integrations") page = <IntegrationsPage me={me} />;
+  else if (path === "/settings/server") page = <ServerStatusPage me={me} />;
   else if (path === "/settings/invitations") page = <InvitationsPage me={me} />;
   else if ((params = match("/invite/:token", path))) page = <InvitePage key={params.token} token={params.token!} />;
   else if (path === "/settings/account") page = <AccountPage me={me} />;

@@ -37,6 +37,10 @@ SOFTWARE.
 
 上列授權文字依 Circle 的 `LICENSE.md` 前段摘錄；完整原文以來源 repo 為準。
 
+## Glances
+
+「設定 → 伺服器狀態」的資料來源（ADR 0021）。SuperGrid **沒有複製或修改** Glances 的程式碼：它以官方映像 `nicolargo/glances` 在獨立容器執行，SuperGrid 只透過它的 REST API（HTTP）讀取 JSON。授權為 LGPL-3.0（來源 https://github.com/nicolargo/glances）；因為沒有連結或修改，不影響 SuperGrid 的授權。
+
 ## 字型
 
 - Geist Sans、Geist Mono，經由 npm 套件 `@fontsource-variable/geist`、`@fontsource-variable/geist-mono`（5.3.0）自行託管。npm 登錄的授權欄位為 OFL-1.1。

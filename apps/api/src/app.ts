@@ -16,6 +16,8 @@ import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
 import { loadAccess } from "./permissions/access.js";
 import { permissionRoutes } from "./permissions/routes.js";
 import { projectRoutes } from "./projects/routes.js";
+import { serverStatusRoutes } from "./server-status/routes.js";
+import { createServerStatusService, type ServerStatusService } from "./server-status/service.js";
 import { workItemRoutes } from "./work-items/routes.js";
 
 export interface AppDeps {
@@ -29,6 +31,8 @@ export interface AppDeps {
   kb?: KbService;
   /** 外部服務（Zulip 驗證與測試訊息）用的 fetch；測試時以假的取代。 */
   fetch?: typeof fetch;
+  /** 伺服器狀態（SYS-2）；測試時可替換。預設依 GLANCES_URL、PI_METRICS_FILE 建立。 */
+  serverStatus?: ServerStatusService;
 }
 
 export function createApp(deps: AppDeps) {
@@ -60,6 +64,13 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
   protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
   protectedRoutes.route("/", githubAccountRoutes(db, config));
+  protectedRoutes.route(
+    "/",
+    serverStatusRoutes(
+      deps.serverStatus ??
+        createServerStatusService({ glancesUrl: config?.GLANCES_URL, piMetricsFile: config?.PI_METRICS_FILE, fetch: deps.fetch }),
+    ),
+  );
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
   protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR));
   protectedRoutes.route("/", kbTreeRoutes(db));
