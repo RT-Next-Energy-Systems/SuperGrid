@@ -72,7 +72,8 @@ export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }
   // NTF-3：Discord、Slack 以 incoming webhook 連線（一個連線一個頻道）。
   app.post("/integrations/webhooks", manage, async (c) => {
     const input = await parseBody(c, webhookInput);
-    if (!input || !validWebhookUrl(input.provider, input.webhookUrl)) return c.json({ error: "invalid_input", field: "webhookUrl" }, 400);
+    if (!input) return c.json({ error: "invalid_input", field: "name" }, 400);
+    if (!validWebhookUrl(input.provider, input.webhookUrl)) return c.json({ error: "invalid_input", field: "webhookUrl" }, 400);
     if (!cipher) return c.json({ error: "github_unavailable" }, 503);
     const id = await db.transaction(async (tx) => {
       const [conn] = await tx

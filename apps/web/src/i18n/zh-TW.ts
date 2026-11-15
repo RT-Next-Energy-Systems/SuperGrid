@@ -73,6 +73,8 @@ export const zhTW = {
   "error.github_error": "GitHub 暫時無法回應。稍後再試。",
   "error.github_app_not_installed": "SuperGrid GitHub App 尚未安裝在這個 repo 的帳號或組織。到該組織安裝 App 並勾選此 repo 後，再按重新同步。",
   "error.network": "無法連線到伺服器。檢查網路後再試。",
+  "error.invalid_input.webhookUrl": "Webhook 網址格式不正確。",
+  "error.invalid_input.name": "名稱不能空白。",
   "error.invalid_input.repoId": "這個分類有多個 repo，需要選擇一個。",
   "error.repo_required": "先選擇一個 repo。",
   "error.invalid_input.dates": "開始日期不能晚於截止日期。",

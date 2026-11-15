@@ -41,7 +41,7 @@ export function validWebhookUrl(provider: WebhookProvider, url: string) {
   try {
     const u = new URL(url);
     if (u.protocol !== "https:") return false;
-    if (provider === "discord") return ["discord.com", "discordapp.com"].includes(u.hostname) && u.pathname.startsWith("/api/webhooks/");
+    if (provider === "discord") return ["discord.com", "canary.discord.com", "ptb.discord.com", "discordapp.com"].includes(u.hostname) && u.pathname.startsWith("/api/webhooks/");
     return u.hostname === "hooks.slack.com" && u.pathname.startsWith("/services/");
   } catch {
     return false;
