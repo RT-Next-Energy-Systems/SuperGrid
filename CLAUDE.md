@@ -30,6 +30,8 @@
 | 部門（SYS-3，ADR 0022） | `kb/departments.ts` | `/settings/departments`；知識庫與任務的相關部門讀同一份 |
 | 登入裝置（AUTH-8） | `devices`（只列在線裝置、同一裝置只留最新一列，ADR 0027 補充） | `/settings/account` 的「登入的裝置」 |
 | 伺服器狀態與風扇控制（SYS-2、SYS-5，ADR 0021 提議中、ADR 0023、ADR 0029） | `server-status`（Glances 客戶端與整理、`fan.ts` 風扇曲線、`build.ts` 版本與建置狀態）、`scripts/pi/pi-metrics.sh`、`scripts/pi/fan-control.sh`、`scripts/pi/update.sh`（寫更新狀態） | `/settings/server`（分類頁籤、`components/app/LineChart.tsx` 即時折線圖、`FanControl.tsx` 在「散熱」分頁） |
+| 站內收件匣、全站搜尋（NTF-7、OVR-5，ADR 0034） | `inbox`（`inboxAdapter`、`/me/notifications`）、`search`（`pg_trgm`） | `/inbox`、指令面板（Ctrl/Cmd+K） |
+| 知識庫進階（KB-41 至 KB-53、TSK-8，ADR 0032、0033） | `kb/page-access.ts`（鎖定與單頁權限）、`kb/synced.ts`、`kb/templates.ts`、`kb/task-links.ts`、`kb/bookmark.ts`（SSRF 防護） | `pages/kb`：`technical.tsx`、`layout.ts`、`media.tsx`、`syncedBlock.tsx`、`taskChip.tsx`、`Templates.tsx`、`VersionDiff.tsx` |
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 
