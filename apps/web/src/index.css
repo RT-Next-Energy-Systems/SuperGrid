@@ -340,6 +340,91 @@ button:not(:disabled),
 .prose-kb pre .hljs-deletion { color: var(--danger); }
 .prose-kb pre .hljs-emphasis { font-style: italic; }
 .prose-kb pre .hljs-strong { font-weight: 600; }
+/* 文字色與背景色（KB-49）：具名色票，淺色與深色主題各自調過對比；不存任意色碼。 */
+:root {
+  --tc-gray: oklch(0.5 0.01 286); --bg-gray: oklch(0.94 0.01 286);
+  --tc-brown: oklch(0.48 0.07 55); --bg-brown: oklch(0.94 0.035 55);
+  --tc-orange: oklch(0.58 0.15 60); --bg-orange: oklch(0.94 0.035 60);
+  --tc-yellow: oklch(0.52 0.12 95); --bg-yellow: oklch(0.94 0.035 95);
+  --tc-green: oklch(0.5 0.12 155); --bg-green: oklch(0.94 0.035 155);
+  --tc-blue: oklch(0.5 0.17 255); --bg-blue: oklch(0.94 0.035 255);
+  --tc-purple: oklch(0.5 0.17 300); --bg-purple: oklch(0.94 0.035 300);
+  --tc-pink: oklch(0.55 0.18 350); --bg-pink: oklch(0.94 0.035 350);
+  --tc-red: oklch(0.52 0.2 25); --bg-red: oklch(0.94 0.035 25);
+}
+.dark {
+  --tc-gray: oklch(0.72 0.01 286); --bg-gray: oklch(0.32 0.01 286);
+  --tc-brown: oklch(0.72 0.07 55); --bg-brown: oklch(0.32 0.06 55);
+  --tc-orange: oklch(0.76 0.14 60); --bg-orange: oklch(0.32 0.06 60);
+  --tc-yellow: oklch(0.82 0.13 95); --bg-yellow: oklch(0.32 0.06 95);
+  --tc-green: oklch(0.76 0.14 155); --bg-green: oklch(0.32 0.06 155);
+  --tc-blue: oklch(0.74 0.13 255); --bg-blue: oklch(0.32 0.06 255);
+  --tc-purple: oklch(0.75 0.14 300); --bg-purple: oklch(0.32 0.06 300);
+  --tc-pink: oklch(0.78 0.14 350); --bg-pink: oklch(0.32 0.06 350);
+  --tc-red: oklch(0.74 0.15 25); --bg-red: oklch(0.32 0.06 25);
+}
+.prose-kb [data-color="gray"] { color: var(--tc-gray); }
+.prose-kb [data-bg="gray"] { background: var(--bg-gray); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="gray"] { color: var(--tc-gray); }
+[role="menu"] button[data-bg="gray"] { background: var(--bg-gray); }
+.prose-kb [data-color="brown"] { color: var(--tc-brown); }
+.prose-kb [data-bg="brown"] { background: var(--bg-brown); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="brown"] { color: var(--tc-brown); }
+[role="menu"] button[data-bg="brown"] { background: var(--bg-brown); }
+.prose-kb [data-color="orange"] { color: var(--tc-orange); }
+.prose-kb [data-bg="orange"] { background: var(--bg-orange); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="orange"] { color: var(--tc-orange); }
+[role="menu"] button[data-bg="orange"] { background: var(--bg-orange); }
+.prose-kb [data-color="yellow"] { color: var(--tc-yellow); }
+.prose-kb [data-bg="yellow"] { background: var(--bg-yellow); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="yellow"] { color: var(--tc-yellow); }
+[role="menu"] button[data-bg="yellow"] { background: var(--bg-yellow); }
+.prose-kb [data-color="green"] { color: var(--tc-green); }
+.prose-kb [data-bg="green"] { background: var(--bg-green); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="green"] { color: var(--tc-green); }
+[role="menu"] button[data-bg="green"] { background: var(--bg-green); }
+.prose-kb [data-color="blue"] { color: var(--tc-blue); }
+.prose-kb [data-bg="blue"] { background: var(--bg-blue); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="blue"] { color: var(--tc-blue); }
+[role="menu"] button[data-bg="blue"] { background: var(--bg-blue); }
+.prose-kb [data-color="purple"] { color: var(--tc-purple); }
+.prose-kb [data-bg="purple"] { background: var(--bg-purple); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="purple"] { color: var(--tc-purple); }
+[role="menu"] button[data-bg="purple"] { background: var(--bg-purple); }
+.prose-kb [data-color="pink"] { color: var(--tc-pink); }
+.prose-kb [data-bg="pink"] { background: var(--bg-pink); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="pink"] { color: var(--tc-pink); }
+[role="menu"] button[data-bg="pink"] { background: var(--bg-pink); }
+.prose-kb [data-color="red"] { color: var(--tc-red); }
+.prose-kb [data-bg="red"] { background: var(--bg-red); border-radius: 3px; padding: 0 2px; }
+[role="menu"] button[data-color="red"] { color: var(--tc-red); }
+[role="menu"] button[data-bg="red"] { background: var(--bg-red); }
+/* 摺疊標題 1–3（KB-48）。 */
+.prose-kb summary[data-level="1"] { font-size: 22px; line-height: 30px; font-weight: 700; }
+.prose-kb summary[data-level="2"] { font-size: 18px; line-height: 26px; font-weight: 600; }
+.prose-kb summary[data-level="3"] { font-size: 16px; line-height: 24px; font-weight: 600; }
+/* 多欄（KB-47）：2 至 3 欄並排；窄螢幕堆疊。拖曳時左右邊緣顯示落點線。 */
+.prose-kb [data-columns] { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 24px; margin: 8px 0; }
+.prose-kb [data-column] { min-width: 0; }
+@media (max-width: 640px) { .prose-kb [data-columns] { grid-auto-flow: row; gap: 8px; } }
+.prose-kb .drop-cue-left { box-shadow: -4px 0 0 0 var(--ring); }
+.prose-kb .drop-cue-right { box-shadow: 4px 0 0 0 var(--ring); }
+/* 頁面封面的內建漸層（KB-46）；裝飾用，不隨主題變。 */
+.cover-gradient-sunset { background: linear-gradient(135deg, oklch(0.8 0.14 50), oklch(0.7 0.2 10)); }
+.cover-gradient-ocean { background: linear-gradient(135deg, oklch(0.75 0.1 220), oklch(0.55 0.15 260)); }
+.cover-gradient-forest { background: linear-gradient(135deg, oklch(0.7 0.13 160), oklch(0.5 0.1 190)); }
+.cover-gradient-lavender { background: linear-gradient(135deg, oklch(0.8 0.1 300), oklch(0.65 0.15 280)); }
+.cover-gradient-rose { background: linear-gradient(135deg, oklch(0.85 0.1 10), oklch(0.7 0.17 350)); }
+.cover-gradient-amber { background: linear-gradient(135deg, oklch(0.88 0.13 90), oklch(0.75 0.15 60)); }
+.cover-gradient-mint { background: linear-gradient(135deg, oklch(0.88 0.1 170), oklch(0.75 0.12 200)); }
+.cover-gradient-slate { background: linear-gradient(135deg, oklch(0.6 0.03 260), oklch(0.4 0.03 280)); }
+/* 縮小字體（KB-46）。 */
+.kb-small .prose-kb { font-size: 13px; line-height: 21px; }
+.kb-small .prose-kb h1 { font-size: 19px; line-height: 26px; }
+.kb-small .prose-kb h2 { font-size: 16px; line-height: 23px; }
+.kb-small .prose-kb h3 { font-size: 14px; line-height: 21px; }
+.kb-small .prose-kb pre { font-size: 12px; line-height: 18px; }
+
 /* 列印（KB-42）：只印頁面內容——側邊欄、頂列、把手、目錄軌在元件上以 print:hidden 隱藏；這裡處理內容本身。 */
 @media print {
   html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }

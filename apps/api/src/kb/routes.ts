@@ -8,6 +8,8 @@ import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { and } from "drizzle-orm";
 import { attachments, kbFavorites, kbPageGrants, kbPages, kbSpaces } from "../db/schema-kb.js";
+import { type BookmarkDeps, type BookmarkInfo, fetchBookmark, parseBookmarkUrl } from "./bookmark.js";
+import { embedHosts } from "./embed.js";
 import { PAGE_OVERRIDE_PERMISSION, canOverride } from "./page-access.js";
 import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
@@ -37,11 +39,27 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
 const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null), kind: z.enum(["page"]).default("page") });
+/** 封面（KB-46）：內建漸層（名稱只允許小寫英數與連字號）或本頁上傳的圖片附件。 */
+export const COVER_PATTERN = /^(gradient:[a-z0-9-]{1,30}|attachment:[0-9a-f-]{36})$/;
+
 const updatePageInput = z
-  .object({ title: z.string().trim().max(200), parentId: z.uuid().nullable(), position: z.number().int().min(0).max(100_000), icon: z.string().max(16).nullable() })
+  .object({
+    title: z.string().trim().max(200),
+    parentId: z.uuid().nullable(),
+    position: z.number().int().min(0).max(100_000),
+    icon: z.string().max(16).nullable(),
+    cover: z.string().regex(COVER_PATTERN).nullable(),
+    fullWidth: z.boolean(),
+    smallText: z.boolean(),
+  })
   .partial();
 
-export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") {
+/** 書籤抓取的頻率限制：每位使用者每分鐘 20 次（避免被拿來掃描）；結果快取 10 分鐘。 */
+const BOOKMARK_PER_MINUTE = 20;
+const BOOKMARK_CACHE_MS = 10 * 60_000;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", options: { embedHosts?: readonly string[]; bookmark?: BookmarkDeps } = {}) {
   const app = new Hono<AuthEnv>();
   registerDepartmentRoutes(app, db);
   const actor = (c: { get: (k: "user" | "access") => any }) => ({ id: c.get("user").id as string, access: c.get("access") });
@@ -92,7 +110,27 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     return c.json({ pages: await resolvePages(db, ids, actor(c)) });
   });
 
-  app.get("/kb/settings", async (c) => c.json({ maxEditors: await maxEditors(db) }));
+  app.get("/kb/settings", async (c) => c.json({ maxEditors: await maxEditors(db), embedHosts: embedHosts(options.embedHosts) }));
+
+  // KB-50：書籤卡片。由 API 代抓網頁標題與描述（SSRF 防護見 bookmark.ts）；失敗退回網址卡片。
+  const bookmarkHits = new Map<string, number[]>();
+  const bookmarkCache = new Map<string, { at: number; info: BookmarkInfo }>();
+  app.get("/kb/bookmark", async (c) => {
+    const url = c.req.query("url") ?? "";
+    if (url.length > 2048 || !parseBookmarkUrl(url)) return c.json({ error: "invalid_input", field: "url" }, 400);
+    const now = Date.now();
+    const user = c.get("user").id as string;
+    const recent = (bookmarkHits.get(user) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= BOOKMARK_PER_MINUTE) return c.json({ error: "rate_limited" }, 429);
+    bookmarkHits.set(user, [...recent, now]);
+    const cached = bookmarkCache.get(url);
+    if (cached && now - cached.at < BOOKMARK_CACHE_MS) return c.json(cached.info);
+    const info = await fetchBookmark(url, options.bookmark);
+    if (!info) return c.json({ error: "invalid_input", field: "url" }, 400);
+    if (bookmarkCache.size > 500) bookmarkCache.delete(bookmarkCache.keys().next().value!);
+    bookmarkCache.set(url, { at: now, info });
+    return c.json(info);
+  });
 
   // KB-3：同時編輯上限可由設定調整，不需改程式。
   app.put("/kb/settings", async (c) => {
@@ -138,6 +176,9 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
       icon: p.page.icon,
       databaseId: p.page.kind === "row" ? p.page.parentId : null,
       canEdit: p.access.canEdit,
+      cover: p.page.cover,
+      fullWidth: p.page.fullWidth,
+      smallText: p.page.smallText,
       locked: p.page.locked,
       // 解鎖需要的是「不計鎖定」的編輯權限。
       canToggleLock: Boolean(p.access.canEditUnlocked),
@@ -156,6 +197,11 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     if (p.page.kind === "department" && !c.get("access").permissions.has(DEPARTMENT_PERMISSION)) return c.json({ error: "forbidden", permissions: [DEPARTMENT_PERMISSION] }, 403);
     const input = await parseBody(c, updatePageInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
+    // 封面圖片必須是這一頁自己上傳的附件，不能引用別頁的（KB-46、KB-25 的精神）。
+    if (input.cover?.startsWith("attachment:")) {
+      const [file] = await db.select({ id: attachments.id }).from(attachments).where(and(eq(attachments.id, input.cover.slice("attachment:".length)), eq(attachments.pageId, p.page.id)));
+      if (!file) return c.json({ error: "invalid_input", field: "cover" }, 400);
+    }
     if (!(await updatePage(db, p.page, input))) return c.json({ error: "invalid_input", field: "parentId" }, 400);
     return c.json({ ok: true });
   });
@@ -293,6 +339,26 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
       height,
     });
     return c.json({ id, url: `/api/kb/attachments/${id}`, thumbnailUrl: thumbnailPath ? `/api/kb/attachments/${id}?thumb=1` : null }, 201);
+  });
+
+  // KB-50：一般檔案附件。單檔 10 MB；一律以附件下載（不在站內執行，沿用 KB-25 的規則）。
+  app.post("/kb/pages/:pageId/files", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEdit) return editDenied(c, p);
+    const form = await c.req.parseBody().catch(() => null);
+    const file = form?.file;
+    if (!(file instanceof File) || file.size === 0 || file.size > MAX_FILE_BYTES) return c.json({ error: "invalid_input", field: "file" }, 400);
+    const id = randomUUID();
+    const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+    const safeExt = /^[a-z0-9]{1,8}$/.test(ext) ? ext : "bin";
+    const name = file.name.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 255) || "file";
+    await mkdir(attachmentDir, { recursive: true });
+    const storagePath = join(attachmentDir, `${id}.${safeExt}`);
+    await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
+    const mime = file.type && file.type.length <= 100 ? file.type : "application/octet-stream";
+    await db.insert(attachments).values({ id, pageId: p.page.id, uploadedBy: c.get("user").id, storagePath, mimeType: mime, sizeBytes: file.size, fileName: name });
+    return c.json({ id, url: `/api/kb/attachments/${id}`, name, size: file.size, mime }, 201);
   });
 
   app.get("/kb/attachments/:id", async (c) => {

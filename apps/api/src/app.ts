@@ -35,6 +35,8 @@ export interface AppDeps {
   cipher?: Cipher;
   github?: GitHubService;
   kb?: KbService;
+  /** 知識庫選項（測試用：假的書籤連線層、嵌入網域）。 */
+  kbOptions?: { embedHosts?: readonly string[]; bookmark?: import("./kb/bookmark.js").BookmarkDeps };
   /** 外部服務（Zulip 驗證與測試訊息）用的 fetch；測試時以假的取代。 */
   fetch?: typeof fetch;
   /** 風扇（SYS-5）；測試時可替換。 */
@@ -104,7 +106,7 @@ export function createApp(deps: AppDeps) {
     ),
   );
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
-  protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR));
+  protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR, { embedHosts: deps.kbOptions?.embedHosts ?? config?.EMBED_ALLOWED_HOSTS, bookmark: deps.kbOptions?.bookmark }));
   protectedRoutes.route("/", kbTreeRoutes(db));
   protectedRoutes.route("/", databaseRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", config?.DATA_DIR));
 

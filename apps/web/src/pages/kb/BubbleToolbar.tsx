@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { G, type Glyph } from "../../components/app/glyphs";
 import { MenuItem } from "../../components/app/Popover";
 import { t } from "../../i18n";
+import { type ColorName, TEXT_COLORS, activeColor, setColor } from "./layout";
 import { TURN_INTO, currentTurnLabel } from "./turnInto";
 
 const btn =
@@ -48,8 +49,52 @@ function Mark({ editor, mark, label, icon: Icon }: { editor: Editor; mark: MarkN
   );
 }
 
+/** 文字色與背景色（KB-49）：兩排具名色票；再按一次目前的顏色或「預設」清除。 */
+function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; setOpen: (v: boolean) => void }) {
+  const text = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "textColor") });
+  const bg = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "bgColor") });
+  const row = (kind: "textColor" | "bgColor", current: ColorName | null, label: string) => (
+    <div role="group" aria-label={label} className="flex flex-col gap-1">
+      <div className="px-1 text-xs text-muted-foreground">{label}</div>
+      <div className="flex flex-wrap gap-1">
+        <button type="button" aria-label={t("kb.color.default")} aria-pressed={current === null} onMouseDown={(e) => e.preventDefault()} onClick={() => setColor(editor, kind, null)} className="inline-flex size-7 items-center justify-center rounded-md border border-border text-xs hover:bg-accent pointer-coarse:size-10">
+          A
+        </button>
+        {TEXT_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-label={t(`kb.color.${c}`)}
+            aria-pressed={current === c}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setColor(editor, kind, current === c ? null : c)}
+            {...(kind === "textColor" ? { "data-color": c } : { "data-bg": c })}
+            className={`inline-flex size-7 items-center justify-center rounded-md border border-border text-sm font-medium pointer-coarse:size-10 ${current === c ? "ring-2 ring-ring" : ""}`}
+          >
+            A
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className="relative">
+      <button type="button" className={btn} aria-haspopup="menu" aria-expanded={open} aria-label={t("kb.color")} title={t("kb.color")} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
+        <G.palette size={16} strokeWidth={1.5} aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" aria-label={t("kb.color")} className="absolute left-0 top-full z-40 mt-1 flex w-[272px] max-w-[calc(100vw-24px)] flex-col gap-2 rounded-lg border border-border bg-popover p-2 shadow-lg">
+          {row("textColor", text, t("kb.color.text"))}
+          {row("bgColor", bg, t("kb.color.background"))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Editor; linkOpen: boolean; setLinkOpen: (open: boolean) => void }) {
   const [turnOpen, setTurnOpen] = useState(false);
+  const [colorOpen, setColorOpen] = useState(false);
   const [url, setUrl] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const label = useEditorState({ editor, selector: ({ editor: e }) => currentTurnLabel(e) });
@@ -181,6 +226,7 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
           <Mark editor={editor} mark="strike" label={t("kb.strike")} icon={G.strike} />
           <Mark editor={editor} mark="code" label={t("kb.inlineCode")} icon={G.code} />
           <Mark editor={editor} mark="highlight" label={t("kb.highlight")} icon={G.highlight} />
+          <ColorMenu editor={editor} open={colorOpen} setOpen={(v) => (setColorOpen(v), v && setTurnOpen(false))} />
           <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
           <button type="button" className={btn} aria-label={t("kb.link")} title={`${t("kb.link")}（Ctrl+K）`} aria-pressed={hasLink} onMouseDown={(e) => e.preventDefault()} onClick={() => setLinkOpen(true)}>
             <G.link size={16} strokeWidth={1.5} aria-hidden />

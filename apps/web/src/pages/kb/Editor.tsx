@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/core";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
-import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
+import { Details, DetailsContent } from "@tiptap/extension-details";
 import { Highlight } from "@tiptap/extension-highlight";
 import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
@@ -22,6 +22,7 @@ import { notifyTreeChanged } from "../../lib/tree-events";
 import { BlockHandle } from "./BlockHandle";
 import { Callout, NotionBlockquote, NotionCodeBlock, NotionKeys, TableOfContents } from "./blocks";
 import { MathBlock, MathInline } from "./technical";
+import { BgColor, Column, Columns, TextColor, ToggleSummary } from "./layout";
 import { BubbleToolbar } from "./BubbleToolbar";
 import { DatabaseEmbed, DatabasePicker } from "./database/DatabaseEmbed";
 import type { ViewType } from "./database/types";
@@ -143,11 +144,15 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
         MathInline,
         MathBlock,
         Highlight,
+        TextColor,
+        BgColor,
+        Columns,
+        Column,
         NotionBlockquote,
         TaskList,
         TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => t("kb.todoLabel", { text: node.textContent || t("kb.untitled") }) } }),
         Details.configure({ persist: true }),
-        DetailsSummary,
+        ToggleSummary,
         DetailsContent,
         Table.configure({ resizable: false }),
         TableRow,

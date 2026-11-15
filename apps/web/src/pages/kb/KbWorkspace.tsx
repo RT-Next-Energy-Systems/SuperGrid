@@ -21,7 +21,9 @@ import { useApi } from "../../lib/use-api";
 import type { Editor } from "@tiptap/core";
 import { copyText } from "../../lib/clipboard";
 import { type EditorPresence, KbEditor } from "./Editor";
+import { CoverBanner, CoverPicker } from "./Cover";
 import { PageAccessPanel } from "./PageAccessPanel";
+import { countWords } from "../../lib/wordCount";
 import { VersionDiff } from "./VersionDiff";
 import { EmptyState } from "../../components/app/StateView";
 import { exportFileName, toMarkdown } from "./exportMarkdown";
@@ -41,6 +43,10 @@ interface PageDetail {
   icon: string | null;
   databaseId: string | null;
   canEdit: boolean;
+  /** KB-46：頁面外觀，每頁各自記住。 */
+  cover: string | null;
+  fullWidth: boolean;
+  smallText: boolean;
   /** KB-43：頁面已鎖定；有編輯權限者可解鎖（canToggleLock）。 */
   locked: boolean;
   canToggleLock: boolean;
@@ -172,6 +178,19 @@ export function PageView({
   useEffect(() => onTreeChanged_(() => void Promise.all([reload(), reloadTree()])), [reload, reloadTree]);
   const editorRef = useRef<Editor | null>(null);
   const [accessOpen, setAccessOpen] = useState(false);
+  const [coverAnchor, setCoverAnchor] = useState<HTMLElement | null>(null);
+  const [coverOpen, setCoverOpen] = useState(false);
+
+  /** 封面與版面設定（KB-46）：存在頁面上，所有人看到的一樣。 */
+  async function patchAppearance(patch: { cover?: string | null; fullWidth?: boolean; smallText?: boolean }) {
+    const res = await api("PATCH", `/kb/pages/${p.id}`, patch);
+    if (!res.ok) {
+      setError(res.error);
+      return res.error;
+    }
+    await changed();
+    return null;
+  }
 
   // KB-43：鎖定與解鎖。鎖定期間內容、標題、位置與刪除都被拒絕，直到解鎖。
   async function toggleLock() {
@@ -306,6 +325,17 @@ export function PageView({
           )}
           {p.kind === "page" && (
             <>
+              <MenuSeparator />
+              <MenuItem icon={<G.columns size={16} />} disabled={!p.canEdit} trailing={p.fullWidth ? <G.check size={16} aria-hidden /> : undefined} onClick={() => (setMenuOpen(false), void patchAppearance({ fullWidth: !p.fullWidth }))}>
+                {t("kb.layout.fullWidth")}
+              </MenuItem>
+              <MenuItem icon={<G.text size={16} />} disabled={!p.canEdit} trailing={p.smallText ? <G.check size={16} aria-hidden /> : undefined} onClick={() => (setMenuOpen(false), void patchAppearance({ smallText: !p.smallText }))}>
+                {t("kb.layout.smallText")}
+              </MenuItem>
+              <p className="px-2 py-1 text-xs text-muted-foreground" data-testid="word-count">
+                {t("kb.layout.wordCount", { n: countWords(editorRef.current?.getText() ?? "") })}
+              </p>
+              <MenuSeparator />
               <MenuItem icon={<G.download size={16} />} onClick={() => (setMenuOpen(false), exportMarkdown())}>
                 {t("kb.export.markdown")}
               </MenuItem>
@@ -334,9 +364,26 @@ export function PageView({
         <MoveToPopover anchor={menuEl} space={{ id: space.id, kind: space.kind, projectId: p.projectId, name: space.label }} tree={treeData} page={p} onClose={() => setMoveOpen(false)} onPick={(pid) => (setMoveOpen(false), void actions.moveTo(p.id, pid))} />
       )}
 
-      <div className="relative">
-      <div ref={setContentEl} className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10">
+      <div className={`relative ${p.smallText ? "kb-small" : ""}`}>
+      <div ref={setContentEl} className={`mx-auto flex w-full ${p.fullWidth ? "max-w-none" : "max-w-[860px]"} flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
+        {p.cover && p.kind === "page" && (
+          <div className="-mt-8">
+            <CoverBanner cover={p.cover} canEdit={p.canEdit} onChange={(cover) => patchAppearance({ cover })} />
+          </div>
+        )}
         <div className="group/title flex flex-col gap-1">
+          {!p.cover && p.canEdit && p.kind === "page" && (
+            <button
+              ref={setCoverAnchor}
+              type="button"
+              onClick={() => setCoverOpen(true)}
+              className="inline-flex h-7 w-fit items-center gap-1 rounded-md px-2 text-xs text-muted-foreground opacity-0 transition-opacity duration-120 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/title:opacity-100 pointer-coarse:opacity-100"
+            >
+              <G.image size={14} aria-hidden />
+              {t("kb.cover.add")}
+            </button>
+          )}
+          {coverOpen && coverAnchor && <CoverPicker pageId={p.id} anchor={coverAnchor} current={p.cover} onClose={() => setCoverOpen(false)} onPick={(cover) => patchAppearance({ cover })} />}
           <EmojiPicker
             large
             icon={p.icon}

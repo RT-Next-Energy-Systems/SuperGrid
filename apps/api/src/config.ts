@@ -24,6 +24,8 @@ const schema = z.object({
   INITIAL_ADMIN_EMAILS: csv,
   // 日期計算（到期提醒、日曆）使用的時區。
   APP_TIMEZONE: z.string().default("Asia/Taipei"),
+  // 知識庫「嵌入」區塊允許的網域，以逗號分隔（含子網域）；留空使用內建清單（KB-50）。
+  EMBED_ALLOWED_HOSTS: csv,
   // 附件、KiCad 快取等本機資料的根目錄。
   DATA_DIR: z.string().default("./data"),
   // GitHub App（ADR 0002）。未設定時 GitHub 功能停用，其餘功能照常。

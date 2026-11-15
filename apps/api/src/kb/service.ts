@@ -133,7 +133,7 @@ export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input:
 }
 
 /** 移動或改名（KB-7：連結以 id 記錄，不受影響）。不允許移到自己的子頁面底下。 */
-export async function updatePage(db: Db, page: PageRow, input: { title?: string; parentId?: string | null; position?: number; icon?: string | null }) {
+export async function updatePage(db: Db, page: PageRow, input: { title?: string; parentId?: string | null; position?: number; icon?: string | null; cover?: string | null; fullWidth?: boolean; smallText?: boolean }) {
   // 資料庫的列固定掛在資料庫底下，不能移動或排序到頁面樹。
   if (page.kind === "row" && (input.parentId !== undefined || input.position !== undefined)) return false;
   // 部門只能在團隊空間最上層。
@@ -157,6 +157,9 @@ export async function updatePage(db: Db, page: PageRow, input: { title?: string;
   if (input.parentId !== undefined) set.parentId = input.parentId;
   if (input.position !== undefined) set.position = input.position;
   if (input.icon !== undefined) set.icon = input.icon;
+  if (input.cover !== undefined) set.cover = input.cover;
+  if (input.fullWidth !== undefined) set.fullWidth = input.fullWidth;
+  if (input.smallText !== undefined) set.smallText = input.smallText;
   if (Object.keys(set).length > 0) await db.update(kbPages).set(set).where(eq(kbPages.id, page.id));
   return true;
 }
