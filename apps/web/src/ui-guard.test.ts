@@ -37,6 +37,16 @@ describe("同一種能力只有一套 UI", () => {
     expect(offenders((t) => /role="(menu|listbox)"/.test(t), allow)).toEqual([]);
   });
 
+  it("分頁切換只有 Tabs 一套（頁面不自刻 role=tablist／tab）", () => {
+    // 例外：資料庫的檢視分頁是 Notion 式底線分頁，帶拖曳排序與重新命名，是另一種能力。
+    expect(offenders((t) => /role="(tablist|tab)"/.test(t), ["components/app/Tabs.tsx", "pages/kb/database/DatabaseView.tsx"])).toEqual([]);
+  });
+
+  it("專案頁的清單／看板用 layout 參數，不佔用分頁的 view 參數", () => {
+    // 程式、電路分頁的 ?view= 是 Issue／預覽／圖等分頁；WorkItems 若也用 view，選看板時會被當成不存在的分頁而跳走。
+    expect(readFileSync(join(SRC, "pages/project/WorkItems.tsx"), "utf8")).not.toMatch(/(get|setParam)\(\s*"view"/);
+  });
+
   it("複製文字一律走 copyText，不直接呼叫 navigator.clipboard", () => {
     expect(offenders((t) => /navigator\.clipboard/.test(t), ["lib/clipboard.ts"])).toEqual([]);
   });

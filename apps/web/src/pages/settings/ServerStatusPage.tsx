@@ -5,7 +5,7 @@ import { Forbidden } from "../../components/app/StateView";
 import { type ChartSeries, LineChart } from "../../components/app/LineChart";
 import { PageBar } from "../../components/app/PageBar";
 import { LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
-import { useIndicator } from "../../components/app/useIndicator";
+import { Tabs } from "../../components/app/Tabs";
 import { t, tx } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useDevice } from "../../lib/device";
@@ -156,29 +156,7 @@ function Chart({ history, label, series, format, max }: { history: Sample[]; lab
 }
 
 function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
-  const { ref, indicator } = useIndicator(tab, { underline: true, className: "bg-foreground" });
-  return (
-    <div ref={ref} role="tablist" aria-label={t("server.tabs")} className="no-scrollbar relative flex min-w-0 max-w-full gap-1 overflow-x-auto">
-      {indicator}
-      {TABS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          role="tab"
-          id={`server-tab-${k}`}
-          aria-selected={tab === k}
-          aria-controls="server-panel"
-          data-active={tab === k}
-          onClick={() => onChange(k)}
-          className={`relative h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
-            tab === k ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {tx(`server.tab.${k}`)}
-        </button>
-      ))}
-    </div>
-  );
+  return <Tabs label={t("server.tabs")} value={tab} onChange={onChange} items={TABS.map((k) => ({ value: k, label: tx(`server.tab.${k}`), id: `server-tab-${k}`, controls: "server-panel" }))} />;
 }
 
 export function ServerStatusPage({ me }: { me: Me }) {

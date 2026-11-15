@@ -1,6 +1,6 @@
 // 登入的裝置（AUTH-8、ADR 0027）：以瀏覽器的長效 cookie 辨識同一個裝置；列出、改名、登出、移除，並在使用中更新「上次上線」與 IP。
 // 只列在線的裝置；登出的裝置不留列；同一個裝置重登（同 cookie，或同使用者同 User-Agent）只留最新一列。
-import { and, eq, gt, inArray, isNull, ne, notInArray } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
@@ -15,6 +15,22 @@ import { clientIp, parseHints, parseUserAgent, readClientHints } from "./ua.js";
 
 const TOUCH_INTERVAL_MS = 60_000;
 const lastTouched = new Map<string, number>();
+/**
+ * 剛登入的頁面會同時送出好幾個請求，那時瀏覽器還沒有裝置 cookie：每個請求各自產生一個新的值，瀏覽器最後留下的
+ * 不一定是工作階段綁定的那一個，下次登入就多出一列。所以同一個工作階段在拿到 cookie 之前，所有請求共用同一個值。
+ */
+const pendingKeys = new Map<string, { key: string; at: number }>();
+const PENDING_KEY_MS = 10 * 60_000;
+
+function pendingKey(sessionId: string, now: number) {
+  for (const [id, v] of pendingKeys) if (now - v.at > PENDING_KEY_MS) pendingKeys.delete(id);
+  let hit = pendingKeys.get(sessionId);
+  if (!hit) {
+    hit = { key: crypto.randomUUID(), at: now };
+    pendingKeys.set(sessionId, hit);
+  }
+  return hit.key;
+}
 
 /** 瀏覽器端識別「同一個裝置」的 cookie：隨機值，沒有任何權限，只在該使用者名下用來對應裝置列。 */
 export const DEVICE_COOKIE = "sg_device";
@@ -44,7 +60,12 @@ export async function bindDevice(
     (await db.select().from(userDevices).where(and(eq(userDevices.userId, s.userId), eq(userDevices.deviceKey, p.key))))[0];
   let target = await findByKey();
   if (!target) {
-    if (cur?.deviceKey.startsWith("legacy:")) {
+    // 這個工作階段已經有裝置列、而且只有它自己在用：瀏覽器的 cookie 才是這個裝置的身分（例如 cookie 被清掉重發），
+    // 把那一列改用新的 cookie 值，不要另開一列。
+    const [others] = cur
+      ? await db.select({ n: count() }).from(sessions).where(and(eq(sessions.deviceId, cur.id), ne(sessions.id, p.sessionId), gt(sessions.expiresAt, new Date())))
+      : [];
+    if (cur && (cur.deviceKey.startsWith("legacy:") || (others?.n ?? 0) === 0)) {
       [target] = await db.update(userDevices).set({ deviceKey: p.key }).where(eq(userDevices.id, cur.id)).returning();
     } else {
       await db
@@ -134,7 +155,7 @@ export function touchSession(db: Db) {
       const now = Date.now();
       let key = getCookie(c, DEVICE_COOKIE);
       if (!key || !KEY_RE.test(key)) {
-        key = crypto.randomUUID();
+        key = pendingKey(sessionId, now);
         const secure = c.req.header("x-forwarded-proto") === "https" || c.req.url.startsWith("https:");
         setCookie(c, DEVICE_COOKIE, key, { httpOnly: true, sameSite: "Lax", path: "/", maxAge: COOKIE_MAX_AGE, secure });
       }
@@ -169,6 +190,21 @@ export function touchSession(db: Db) {
   });
 }
 
+type DeviceRow = typeof userDevices.$inferSelect;
+
+/**
+ * 同一個裝置換了 cookie（清除瀏覽器資料、換瀏覽器設定）重新登入後，舊的工作階段沒人用，卻還沒過期，會多出一列。
+ * 顯示時把「已被取代」的列收起來：同一個使用者、同樣的 User-Agent、Client Hints 與 IP，而且它最後一次上線早於較新那列的登入時間。
+ * 只是不顯示、不刪除任何工作階段：如果那其實是另一台一模一樣的機器，它一有動作就會回到列表。「目前裝置」一定顯示。
+ */
+export function hideSuperseded(rows: DeviceRow[], currentId: string | null): DeviceRow[] {
+  const sameSpot = (a: DeviceRow, b: DeviceRow) => !!a.userAgent && a.userAgent === b.userAgent && (a.clientHints ?? "") === (b.clientHints ?? "") && (a.ipAddress ?? "") === (b.ipAddress ?? "");
+  return rows.filter((d) => {
+    if (d.id === currentId) return true;
+    return !rows.some((n) => n.id !== d.id && sameSpot(n, d) && +n.lastLoginAt > +d.lastActiveAt && (n.id === currentId || +n.lastActiveAt >= +d.lastActiveAt));
+  });
+}
+
 export function deviceRoutes(db: Db) {
   const app = new Hono<AuthEnv>();
 
@@ -178,7 +214,7 @@ export function deviceRoutes(db: Db) {
     // 已登出的裝置不留列。
     const gone = await signedOutDeviceIds(db, userId);
     if (gone.length) await db.delete(userDevices).where(inArray(userDevices.id, gone.map((d) => d.id)));
-    const rows = await db.select().from(userDevices).where(eq(userDevices.userId, userId));
+    const all = await db.select().from(userDevices).where(eq(userDevices.userId, userId));
     const active = await db
       .select({ id: sessions.id, deviceId: sessions.deviceId })
       .from(sessions)
@@ -186,6 +222,7 @@ export function deviceRoutes(db: Db) {
     const signedIn = new Set(active.map((s) => s.deviceId));
     const currentSession = c.get("user").sessionId;
     const currentDevice = active.find((s) => s.id === currentSession)?.deviceId ?? null;
+    const rows = hideSuperseded(all, currentDevice);
     const devices = rows
       .map((d) => {
         const parsed = parseUserAgent(d.userAgent, parseHints(d.clientHints));

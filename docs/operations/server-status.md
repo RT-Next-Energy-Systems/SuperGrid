@@ -89,3 +89,7 @@ cat "$DR/status/fan.json"
 ## 在這台電腦上看
 
 `compose.local.yml` 也有 `glances`，頁面可以開，但看到的是 Docker Desktop 的虛擬機（CPU、記憶體、虛擬磁碟），不是 Windows 本身，也沒有 GPU、降頻等 Pi 數據。
+
+### 自訂曲線
+
+「自訂」模式自己設定 4 檔：溫度逐檔升高（30 到 69°C，整數），轉速逐檔不減（0 到 100%）。可從省電、標準、性能複製當起點。存下來的曲線放在控制檔 `$DATA_ROOT/control/fan.json` 的 `custom` 欄位，由 `fan-control.sh` 讀取並再驗一次；格式不合就回退自動。70°C 一律全速與 3°C 降檔遲滯照舊。

@@ -114,8 +114,8 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const state = ((["open", "completed", "all"] as const).find((v) => v === search.get("state")) ?? "open");
   const mine = search.get("mine") === "1";
   const repoFilter = search.get("repo") ?? "";
-  // TSK-7：清單／看板；GitHub Issue 的看板可依狀態或優先級分欄（通用任務固定依狀態）。選擇放網址，重新整理仍保留。
-  const view = search.get("view") === "board" ? "board" : "list";
+  // TSK-7：清單／看板（參數叫 layout，不能叫 view：程式、電路分頁的 view 是 Issue／預覽等分頁）；GitHub Issue 的看板可依狀態或優先級分欄（通用任務固定依狀態）。選擇放網址，重新整理仍保留。
+  const view = search.get("layout") === "board" ? "board" : "list";
   const group: BoardGroup = tab !== "general" && search.get("group") === "priority" ? "priority" : "status";
   const deptFilter = search.get("dept") ?? "";
   const { state: deptList } = useApi<{ departments: Department[] }>(tab === "general" ? "/kb/departments" : null);
@@ -300,7 +300,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           <Segmented
             label={t("task.view")}
             value={view}
-            onChange={(v) => setParam("view", v === "list" ? null : v)}
+            onChange={(v) => setParam("layout", v === "list" ? null : v)}
             options={[
               { value: "list", label: t("task.view.list") },
               { value: "board", label: t("task.view.board") },

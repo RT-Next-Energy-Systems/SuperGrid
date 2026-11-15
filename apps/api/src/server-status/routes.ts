@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AuthEnv, requirePermission } from "../auth/middleware.js";
 import { parseBody } from "../http.js";
-import { FAN_CURVE_NAMES, type FanService, FanUnavailableError } from "./fan.js";
+import { FAN_CURVE_NAMES, type FanService, FanUnavailableError, InvalidCurveError, validCustomCurve } from "./fan.js";
 import type { BuildService } from "./build.js";
 import type { ServerStatusService } from "./service.js";
 
@@ -11,6 +11,7 @@ const fanInput = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("auto") }),
   z.object({ mode: z.literal("manual"), percent: z.number().int().min(0).max(100) }),
   z.object({ mode: z.enum(FAN_CURVE_NAMES) }),
+  z.object({ mode: z.literal("custom"), points: z.array(z.object({ celsius: z.number().int(), percent: z.number().int() })).refine(validCustomCurve) }),
 ]);
 
 export function serverStatusRoutes(service: ServerStatusService, fan?: FanService, build?: BuildService) {
@@ -36,6 +37,7 @@ export function serverStatusRoutes(service: ServerStatusService, fan?: FanServic
       await fan.request(input);
     } catch (err) {
       if (err instanceof FanUnavailableError) return c.json({ error: "fan_unavailable" }, 503);
+      if (err instanceof InvalidCurveError) return c.json({ error: "invalid_input", field: "points" }, 400);
       throw err;
     }
     return c.json({ ...(await fan.state()), canControl: true });

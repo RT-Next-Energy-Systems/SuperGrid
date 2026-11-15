@@ -2,6 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sessions, userDevices } from "../db/schema.js";
+import { bindDevice } from "./routes.js";
 import { seedPermissions } from "../permissions/seed.js";
 import { createTestDb, resetDatabase } from "../test/db.js";
 import { createHarness } from "../test/harness.js";
@@ -124,6 +125,52 @@ describe("devices (AUTH-8)", () => {
     expect(devices).toHaveLength(1);
     expect(devices[0]).toMatchObject({ name: "公司筆電", signedIn: true, current: true });
     expect(await db.select().from(userDevices)).toHaveLength(1);
+  });
+
+  it("parallel first requests without a cookie all get the same key, so one login is one device", async () => {
+    const s = await addSession(me, "UA-race");
+    const keys = new Set<string>();
+    const results = await Promise.all(
+      [1, 2, 3, 4].map(() => call(me, "GET", "/me/devices", undefined, { "x-test-session": s.id })),
+    );
+    for (const r of results) keys.add(/sg_device=([0-9a-f-]{36})/.exec(r.headers.get("set-cookie") ?? "")?.[1] ?? "none");
+    expect(keys.size).toBe(1);
+    expect(keys.has("none")).toBe(false);
+    // 瀏覽器留下其中一個 cookie 後再來：還是同一列。
+    const key = [...keys][0]!;
+    const res = await call(me, "GET", "/me/devices", undefined, { "x-test-session": s.id, cookie: `sg_device=${key}` });
+    expect(res.json.devices).toHaveLength(1);
+    expect(await db.select().from(userDevices)).toHaveLength(1);
+  });
+
+  it("a session alone on its device follows the browser's cookie instead of opening a second row", async () => {
+    const s = await addSession(me, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36");
+    const bind = (key: string) => bindDevice(db, { sessionId: s.id, key, now: new Date(), ip: null, hints: null, geo: null });
+    await bind(crypto.randomUUID());
+    const keep = crypto.randomUUID();
+    // 瀏覽器留下的是另一個值（先前的競態留下的）。
+    await bind(keep);
+    const rows = await db.select().from(userDevices);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.deviceKey).toBe(keep);
+  });
+
+  it("hides a superseded row: same fingerprint, signed in again later, the old session is idle", async () => {
+    const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36";
+    const a = await addSession(me, ua);
+    const b = await addSession(me, ua);
+    const bind = (id: string) => bindDevice(db, { sessionId: id, key: crypto.randomUUID(), now: new Date(), ip: "1.2.3.4", hints: null, geo: null });
+    await bind(a.id);
+    await bind(b.id);
+    const [da] = await db.select().from(userDevices).where(eq(userDevices.id, (await db.select().from(sessions).where(eq(sessions.id, a.id)))[0]!.deviceId!));
+    const [dbb] = await db.select().from(userDevices).where(eq(userDevices.id, (await db.select().from(sessions).where(eq(sessions.id, b.id)))[0]!.deviceId!));
+    expect((await call(me, "GET", "/me/devices", undefined, { "x-test-session": b.id })).json.devices.length).toBe(2);
+    // 舊的最後上線在新的登入之前。
+    await db.update(userDevices).set({ lastActiveAt: new Date(Date.now() - 3_600_000), lastLoginAt: new Date(Date.now() - 7_200_000) }).where(eq(userDevices.id, da!.id));
+    await db.update(userDevices).set({ lastLoginAt: new Date(Date.now() - 600_000) }).where(eq(userDevices.id, dbb!.id));
+    const list = (await call(me, "GET", "/me/devices", undefined, { "x-test-session": b.id })).json.devices;
+    expect(list).toHaveLength(1);
+    expect(list[0].current).toBe(true);
   });
 
   it("different browsers are different devices; a new browser gets a cookie", async () => {

@@ -6,6 +6,11 @@ describe("parseUserAgent", () => {
     const d = parseUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36");
     expect(d).toMatchObject({ type: "desktop", os: "Windows", browser: "Chrome", name: "Windows · Chrome" });
   });
+  it("桌面應用程式與同一台電腦的 Chrome 不同名", () => {
+    const app = parseUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Claude/5.11492.5 Chrome/156.0.8078.75 Safari/537.36 MSIX");
+    expect(app).toMatchObject({ type: "desktop", browser: "Claude 桌面版", name: "Windows · Claude 桌面版" });
+    expect(parseUserAgent("Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Electron/28.0 Safari/537.36").browser).toBe("桌面應用程式");
+  });
   it("Edge 優先於 Chrome", () => {
     expect(parseUserAgent("Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36 Edg/130.0").browser).toBe("Edge");
   });

@@ -11,7 +11,8 @@
 #   自動：停止寫 pwm1，並把風扇狀態（cooling_device 的 cur_state）設回「依目前溫度本來該有的等級」，
 #         否則風扇會停在手動的轉速，直到溫度跨過下一個門檻。之後交還給核心的 step_wise。
 # 安全：SoC 溫度達 SAFE_C（預設 70°C）就全速（100%），並回報 safety、模式顯示為自動，不管要求什麼；降回門檻以下交還核心的自動；溫度讀不到或服務停止時也還原成自動。
-# 控制檔是別的程序寫的，當作不可信輸入：只接受 mode 為 auto／manual／eco／standard／performance 與 0 到 100 的整數，其餘一律當自動。
+#   自訂（custom）：控制檔的 custom 欄位是 4 個 {celsius, percent}，溫度嚴格遞增（30 到 69）、PWM% 不減，通過檢查才採用，否則當自動。
+# 控制檔是別的程序寫的，當作不可信輸入：只接受 mode 為 auto／manual／eco／standard／performance／custom 與 0 到 100 的整數，其餘一律當自動。
 set -u
 CTRL=${1:?用法：fan-control.sh <控制檔> <狀態檔>}
 OUT=${2:?用法：fan-control.sh <控制檔> <狀態檔>}
@@ -22,6 +23,7 @@ HYST=${HYST:-3}
 CURVE_eco="55:25 60:45 65:70 70:100"
 CURVE_standard="50:30 58:50 65:75 70:100"
 CURVE_performance="40:35 50:55 60:80 70:100"
+CURVE_custom=""   # 由控制檔的 custom 欄位填入（parse_custom）
 SYS=${SYS_ROOT:-/sys}   # 測試時可指向假的目錄
 
 find_by_name() { # <glob> <名稱檔> <期望值>
@@ -67,6 +69,22 @@ curve_percent() {
   if ((level < prev)) && ((temp > temps[prev] - HYST)); then level=$prev; fi
   echo "${pcts[level]} $level"
 }
+# parse_custom <控制檔>：從 "custom":[{"celsius":55,"percent":25},...] 取出 4 組並驗證，成功印出 "55:25 60:45 ..."，失敗不印。
+parse_custom() {
+  local blob c p cs ps i prevc=29 prevp=0 out=()
+  blob=$(tr -d '\n' <"$1" 2>/dev/null | sed -nE 's/.*"custom"[[:space:]]*:[[:space:]]*\[([^]]*)\].*/\1/p' | head -1)
+  [[ -n $blob ]] || return 0
+  mapfile -t cs < <(printf '%s' "$blob" | grep -oE '"celsius"[[:space:]]*:[[:space:]]*[0-9]{1,3}' | grep -oE '[0-9]+$')
+  mapfile -t ps < <(printf '%s' "$blob" | grep -oE '"percent"[[:space:]]*:[[:space:]]*[0-9]{1,3}' | grep -oE '[0-9]+$')
+  ((${#cs[@]} == 4 && ${#ps[@]} == 4)) || return 0
+  for i in 0 1 2 3; do
+    c=$((10#${cs[i]})); p=$((10#${ps[i]}))
+    ((c > prevc && c <= SAFE_C - 1 && p >= prevp && p <= 100)) || return 0
+    prevc=$c; prevp=$p
+    out+=("$c:$p")
+  done
+  echo "${out[*]}"
+}
 trap 'restore_auto; exit 0' TERM INT
 
 mkdir -p "$(dirname "$OUT")"
@@ -79,7 +97,7 @@ while true; do
   mode=auto
   pct=0
   if [[ -r $CTRL ]]; then
-    m=$(sed -nE 's/.*"mode"[[:space:]]*:[[:space:]]*"(auto|manual|eco|standard|performance)".*/\1/p' "$CTRL" | head -1)
+    m=$(sed -nE 's/.*"mode"[[:space:]]*:[[:space:]]*"(auto|manual|eco|standard|performance|custom)".*/\1/p' "$CTRL" | head -1)
     p=$(sed -nE 's/.*"percent"[[:space:]]*:[[:space:]]*([0-9]{1,3}).*/\1/p' "$CTRL" | head -1)
     if [[ $m == manual && $p =~ ^[0-9]{1,3}$ ]]; then
       mode=manual
@@ -87,6 +105,9 @@ while true; do
       ((pct > 100)) && pct=100
     elif [[ $m == eco || $m == standard || $m == performance ]]; then
       mode=$m
+    elif [[ $m == custom ]]; then
+      CURVE_custom=$(parse_custom "$CTRL")
+      [[ -n $CURVE_custom ]] && mode=custom # 自訂曲線沒通過檢查就維持自動
     fi
   fi
 
@@ -110,7 +131,7 @@ while true; do
     pct=100 # 達 SAFE_C：全速（核心的 step_wise 在 70°C 還沒到最高檔）；降到門檻以下再交還自動
     level=0
     pwm_mode=full
-  elif [[ $mode == eco || $mode == standard || $mode == performance ]]; then
+  elif [[ $mode == eco || $mode == standard || $mode == performance || $mode == custom ]]; then
     read -r pct level <<<"$(curve_percent "$mode" "$temp_c" "$level")"
     pwm_mode=curve
   else

@@ -1,5 +1,5 @@
 // 電路與程式分頁（CKT、COD、GIT、TSK-3）。同類別多個 repo 時才顯示切換器（PRJ-9）。
-import { useIndicator } from "../../components/app/useIndicator";
+import { Tabs } from "../../components/app/Tabs";
 import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
 import { G } from "../../components/app/glyphs";
@@ -171,7 +171,6 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
   const repo = repos.find((r) => r.id === search.get("repo")) ?? repos[0];
   const views: View[] = category === "circuit" ? ["preview", "issues", "graph"] : ["issues", "graph", "pulls", "ci", "releases"];
   const view = (views.includes(search.get("view") as View) ? search.get("view") : search.get("item") ? "issues" : views[0]) as View;
-  const { ref: viewTabsRef, indicator: viewIndicator } = useIndicator(view, { className: "rounded-md bg-accent" });
   const [sha, setSha] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null);
@@ -202,24 +201,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
   return (
     <div className="flex flex-col gap-3">
       <PageBar bare secondary>
-        <div ref={viewTabsRef} role="tablist" className="no-scrollbar relative flex min-w-0 gap-1 overflow-x-auto">
-          {viewIndicator}
-          {views.map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              data-active={view === v}
-              onClick={() => setParam("view", v)}
-              className={`relative inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
-                view === v ? "font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-              }`}
-            >
-              {t(`repo.${v === "preview" ? "preview" : v}`)}
-            </button>
-          ))}
-        </div>
+        <Tabs label={t("repo.views")} value={view} onChange={(v) => setParam("view", v)} items={views.map((v) => ({ value: v, label: t(`repo.${v}`) }))} />
         <div ref={setPreviewSlot} className="flex min-w-0 items-center gap-2" />
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {repos.length > 1 && (

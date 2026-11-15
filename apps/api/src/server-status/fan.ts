@@ -40,8 +40,29 @@ export const FAN_CURVES: Record<FanCurveName, FanCurve> = {
 };
 export const FAN_HYSTERESIS_CELSIUS = 3;
 
-export type FanRequest = { mode: "auto" } | { mode: "manual"; percent: number } | { mode: FanCurveName };
-export type FanMode = "auto" | "manual" | FanCurveName;
+/** 自訂曲線（SYS-5）：固定 4 檔；溫度須嚴格遞增、在 30 到 69°C（70°C 起一律全速）；PWM% 須單調不減。 */
+export const CUSTOM_CURVE_POINTS = 4;
+export const CUSTOM_MIN_CELSIUS = 30;
+export const CUSTOM_MAX_CELSIUS = 69;
+
+export function validCustomCurve(points: unknown): points is { celsius: number; percent: number }[] {
+  if (!Array.isArray(points) || points.length !== CUSTOM_CURVE_POINTS) return false;
+  let prevC = CUSTOM_MIN_CELSIUS - 1;
+  let prevP = 0;
+  for (const p of points) {
+    const c = (p as { celsius?: unknown })?.celsius;
+    const pct = (p as { percent?: unknown })?.percent;
+    if (!Number.isInteger(c) || !Number.isInteger(pct)) return false;
+    if ((c as number) <= prevC || (c as number) > CUSTOM_MAX_CELSIUS) return false;
+    if ((pct as number) < prevP || (pct as number) > 100) return false;
+    prevC = c as number;
+    prevP = pct as number;
+  }
+  return true;
+}
+
+export type FanRequest = { mode: "auto" } | { mode: "manual"; percent: number } | { mode: FanCurveName } | { mode: "custom"; points: { celsius: number; percent: number }[] };
+export type FanMode = "auto" | "manual" | "custom" | FanCurveName;
 const isCurve = (m: unknown): m is FanCurveName => FAN_CURVE_NAMES.includes(m as FanCurveName);
 
 export interface FanState {
@@ -58,6 +79,8 @@ export interface FanState {
   tempC: number | null;
   /** 可選的曲線，介面畫圖用。 */
   curves: typeof FAN_CURVES;
+  /** 最後一次儲存的自訂曲線（沒存過為 null）；介面用它當自訂模式的起點。 */
+  customCurve: { celsius: number; percent: number }[] | null;
   hysteresisCelsius: number;
   /** 使用者最後一次要求的狀態。 */
   requested: FanRequest;
@@ -99,6 +122,7 @@ async function findFan(sysRoot: string): Promise<string | null> {
 }
 
 export class FanUnavailableError extends Error {}
+export class InvalidCurveError extends Error {}
 
 export function createFanService(opts: FanOptions) {
   const sysRoot = opts.sysRoot ?? "/sys";
@@ -110,10 +134,13 @@ export function createFanService(opts: FanOptions) {
     const pwm = fan ? num(await readText(join(fan, "pwm1"))) : null;
 
     let requested: FanRequest = { mode: "auto" };
+    let customCurve: { celsius: number; percent: number }[] | null = null;
     if (opts.controlFile) {
       try {
-        const c = JSON.parse((await readText(opts.controlFile)) ?? "null") as { mode?: string; percent?: number } | null;
-        if (isCurve(c?.mode)) requested = { mode: c.mode };
+        const c = JSON.parse((await readText(opts.controlFile)) ?? "null") as { mode?: string; percent?: number; custom?: unknown } | null;
+        if (validCustomCurve(c?.custom)) customCurve = c.custom;
+        if (c?.mode === "custom" && customCurve) requested = { mode: "custom", points: customCurve };
+        else if (isCurve(c?.mode)) requested = { mode: c.mode };
         else if (c?.mode === "manual" && typeof c.percent === "number") requested = { mode: "manual", percent: Math.min(100, Math.max(0, Math.round(c.percent))) };
       } catch {
         // 控制檔壞掉就當作自動。
@@ -129,7 +156,7 @@ export function createFanService(opts: FanOptions) {
         const s = JSON.parse((await readText(opts.statusFile)) ?? "null") as { updatedAt?: number; mode?: string; safety?: boolean; tempC?: number | null } | null;
         if (s && typeof s.updatedAt === "number" && now().getTime() / 1000 - s.updatedAt <= STATUS_STALE_S) {
           running = true;
-          mode = s.mode === "manual" ? "manual" : isCurve(s.mode) ? s.mode : "auto";
+          mode = s.mode === "manual" ? "manual" : s.mode === "custom" ? "custom" : isCurve(s.mode) ? s.mode : "auto";
           safety = s.safety === true;
           tempC = typeof s.tempC === "number" ? s.tempC : null;
         }
@@ -146,6 +173,7 @@ export function createFanService(opts: FanOptions) {
       mode,
       tempC,
       curves: FAN_CURVES,
+      customCurve,
       hysteresisCelsius: FAN_HYSTERESIS_CELSIUS,
       requested,
       safety,
@@ -156,7 +184,20 @@ export function createFanService(opts: FanOptions) {
   /** 寫入控制檔（先寫暫存檔再改名，腳本不會讀到一半的內容）。 */
   async function request(req: FanRequest) {
     if (!opts.controlFile) throw new FanUnavailableError();
-    const body = JSON.stringify({ ...req, updatedAt: Math.floor(now().getTime() / 1000) });
+    // 自訂曲線永遠留在檔案的 custom 欄位：切到別的模式再切回來，不必重新輸入。
+    let custom: unknown = null;
+    try {
+      const prev = JSON.parse((await readText(opts.controlFile)) ?? "null") as { custom?: unknown } | null;
+      if (validCustomCurve(prev?.custom)) custom = prev.custom;
+    } catch {
+      // 舊檔壞了就當作沒有。
+    }
+    if (req.mode === "custom") {
+      if (!validCustomCurve(req.points)) throw new InvalidCurveError();
+      custom = req.points;
+    }
+    const { points: _points, ...rest } = req as FanRequest & { points?: unknown };
+    const body = JSON.stringify({ ...rest, ...(custom ? { custom } : {}), updatedAt: Math.floor(now().getTime() / 1000) });
     const tmp = `${opts.controlFile}.tmp`;
     await writeFile(tmp, body, { mode: 0o644 });
     await rename(tmp, opts.controlFile);

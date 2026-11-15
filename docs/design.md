@@ -408,6 +408,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`，包原生 `<select>`） | 一種外觀、兩種尺寸（預設 36px、緊湊 32px）；觸控裝置自動 ≥40px；不自刻下拉 |
 | 編輯器內的建議選單（「/」指令、「@」提及頁面與任務） | `SuggestionPanel`＋`SuggestionOption`（`components/app/SuggestionPanel.tsx`） | 焦點留在編輯器；選項 onMouseDown 取值；上下鍵、Enter、Esc 由 Tiptap suggestion 處理 |
 | 浮層選單與多選（⋯、部門、篩選面板） | `Popover` + `MenuItem` + `MenuSeparator`（`components/app/Popover.tsx`） | 錨點定位、點外面或 Esc 關閉並還焦點；同時最多一層；沒有動畫 |
+| 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，灰底方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控 40px；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
 | 互斥切換（列表狀態、檢視、原理圖／PCB） | `Segmented` | 灰底軌道、選中白底；表單內不用下拉做三選一 |
 | 側邊詳情與編輯 | `Drawer`（`components/app/ui.tsx`） | 有未儲存修改時 Esc 與關閉鈕先確認；標題列 48px；寬度 ≤560px |
 | 需確認的破壞性操作 | `ConfirmDialog` | 只用於**不可復原**的操作（UX-2）：永久刪除、撤銷裝置、刪除角色、刪除邀請連結、停用成員、放棄未儲存的修改 |
@@ -435,6 +436,8 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 空狀態約 15 處各寫各的、禁止狀態只是一行字 | `EmptyState`、`Forbidden`（`StateView`） |
 | 刪除有的確認、有的可復原 | 可復原的（頁面、資料庫列與檢視）直接刪並給「復原」；不可復原的才確認 |
 | `window.prompt` 當複製的備援 | `copyText()`，失敗以錯誤提示顯示 |
+| 伺服器狀態頁有兩套分頁（設定導覽是方塊、頁內是底線），專案分頁、電路與程式檢視各自手刻 | 全部改用 `Tabs`；`ui-guard.test.ts` 檢查頁面不自刻 `role=tablist` |
+| 專案的清單／看板用 `?view=`，與電路、程式分頁的 `?view=`（預覽、Issue、圖）同名：在電路分頁選看板會被當成不存在的分頁而跳到預覽 | 清單／看板改用 `?layout=`；`ui-guard.test.ts` 檢查 |
 | 編輯器「/」與「@」兩套建議選單樣式 | `SuggestionPanel` |
 | 目錄與浮動工具列的下拉自刻項目樣式、無觸控高度 | 項目改用 `MenuItem`（加觸控高度） |
 

@@ -61,6 +61,9 @@ function detectOs(ua: string, hints: ClientHints | null): string {
 }
 
 function detectBrowser(ua: string): string {
+  // 桌面應用程式（內嵌 Chromium）的 UA 也含 Chrome/：先認出來，不然會跟同一台電腦的 Chrome 同名，列表看起來像重複。
+  if (/ Claude\/\d/.test(ua)) return "Claude 桌面版";
+  if (/Electron\//.test(ua)) return "桌面應用程式";
   if (/Edg(e|A|iOS)?\//.test(ua)) return "Edge";
   if (/OPR\/|Opera/.test(ua)) return "Opera";
   if (/SamsungBrowser/.test(ua)) return "Samsung Internet";

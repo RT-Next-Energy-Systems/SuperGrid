@@ -2,7 +2,11 @@
 // 自動／省電／標準／性能（4 檔位溫控曲線，由主機的 fan-control.sh 執行）或手動（0–100%）。
 // 轉速每 2 秒更新（api 直接讀主機的 /sys）；拉桿放開約 0.4 秒後才送出，避免拖動時一直寫入。
 import { useEffect, useRef, useState } from "react";
+import { G } from "../../components/app/glyphs";
 import { LineChart } from "../../components/app/LineChart";
+import { Select } from "../../components/app/Select";
+import { button } from "../../components/app/styles";
+import { type CurvePoint, CURVE_MAX_C, CURVE_MIN_C, curveProblem, sameCurve } from "../../lib/fanCurve";
 import { ErrorText, StatusDot } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -10,8 +14,8 @@ import { useApi, useInterval } from "../../lib/use-api";
 
 type Curve = { celsius: number; percent: number }[];
 type CurveName = "eco" | "standard" | "performance";
-type Mode = "auto" | "manual" | CurveName;
-type Request = { mode: "auto" } | { mode: "manual"; percent: number } | { mode: CurveName };
+type Mode = "auto" | "manual" | "custom" | CurveName;
+type Request = { mode: "auto" } | { mode: "manual"; percent: number } | { mode: CurveName } | { mode: "custom"; points: Curve };
 
 interface FanInfo {
   supported: boolean;
@@ -22,6 +26,7 @@ interface FanInfo {
   mode?: Mode;
   tempC?: number | null;
   curves?: Record<CurveName, Curve>;
+  customCurve?: Curve | null;
   hysteresisCelsius?: number;
   requested?: Request;
   safety?: boolean;
@@ -31,7 +36,7 @@ interface FanInfo {
 const REFRESH_MS = 2000;
 const SEND_DELAY_MS = 400;
 const CAPACITY = 60;
-const MODES: Mode[] = ["auto", "eco", "standard", "performance", "manual"];
+const MODES: Mode[] = ["auto", "eco", "standard", "performance", "custom", "manual"];
 
 /** 曲線圖：X 為溫度，Y 為 PWM%；階梯線，目前溫度畫一條直線。 */
 function CurveGraph({ curve, tempC, safety }: { curve: Curve; tempC: number | null; safety: number }) {
@@ -65,6 +70,79 @@ function CurveGraph({ curve, tempC, safety }: { curve: Curve; tempC: number | nu
           <span>{lo}°C</span>
           <span>{hi}°C</span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** 自訂曲線編輯（SYS-5）：4 檔，每檔「達到幾°C 用幾 % 轉速」；可從三種預設複製當起點。通過檢查才能儲存。 */
+function CurveEditor({ saved, presets, tempC, safety, enabled, onSave }: { saved: Curve; presets: Record<CurveName, Curve> | undefined; tempC: number | null; safety: number; enabled: boolean; onSave: (c: Curve) => Promise<void> }) {
+  const [draft, setDraft] = useState<Curve>(saved);
+  const [saving, setSaving] = useState(false);
+  // 伺服器上的曲線變了（別人改、或剛儲存）就跟著更新草稿。
+  const savedKey = saved.map((p) => `${p.celsius}:${p.percent}`).join(" ");
+  useEffect(() => setDraft(saved), [savedKey]);
+  const problem = curveProblem(draft as CurvePoint[]);
+  const changed = !sameCurve(draft, saved);
+  const set = (row: number, field: "celsius" | "percent", raw: string) => setDraft(draft.map((p, i) => (i === row ? { ...p, [field]: raw === "" ? Number.NaN : Number(raw) } : p)));
+  const cell = "h-9 w-20 rounded-md border bg-background px-2 text-right text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 pointer-coarse:h-10";
+  return (
+    <div className="flex flex-col gap-3" data-testid="fan-curve-editor">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm">{t("server.cooling.curve")}</span>
+        {presets && (
+          <Select aria-label={t("server.fan.copyFrom")} size="sm" value="" disabled={!enabled} onChange={(e) => e.target.value && setDraft(presets[e.target.value as CurveName].map((p) => ({ ...p })))}>
+            <option value="">{t("server.fan.copyFrom")}</option>
+            {(["eco", "standard", "performance"] as const).map((n) => (
+              <option key={n} value={n}>
+                {tx(`server.fan.mode.${n}`)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+      <CurveGraph curve={Number.isNaN(draft.reduce((a, p) => a + p.celsius + p.percent, 0)) ? saved : draft} tempC={tempC} safety={safety} />
+      <ol className="flex flex-col gap-2" aria-label={t("server.cooling.curve")}>
+        {draft.map((p, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="w-14 shrink-0 text-muted-foreground">{t("server.fan.step", { n: i + 1 })}</span>
+            <label className="flex items-center gap-1">
+              <span className="sr-only">{t("server.fan.stepTemp", { n: i + 1 })}</span>
+              <input type="number" inputMode="numeric" min={CURVE_MIN_C} max={CURVE_MAX_C} step={1} value={Number.isNaN(p.celsius) ? "" : p.celsius} disabled={!enabled} aria-invalid={problem?.row === i && problem.field === "celsius"} data-testid={`fan-point-temp-${i}`} onChange={(e) => set(i, "celsius", e.target.value)} className={`${cell} ${problem?.row === i && problem.field === "celsius" ? "border-danger" : "border-input"}`} />
+              <span aria-hidden>°C</span>
+            </label>
+            <G.chevronRight size={14} aria-hidden className="text-muted-foreground" />
+            <label className="flex items-center gap-1">
+              <span className="sr-only">{t("server.fan.stepSpeed", { n: i + 1 })}</span>
+              <input type="number" inputMode="numeric" min={0} max={100} step={5} value={Number.isNaN(p.percent) ? "" : p.percent} disabled={!enabled} aria-invalid={problem?.row === i && problem.field === "percent"} data-testid={`fan-point-percent-${i}`} onChange={(e) => set(i, "percent", e.target.value)} className={`${cell} ${problem?.row === i && problem.field === "percent" ? "border-danger" : "border-input"}`} />
+              <span aria-hidden>%</span>
+            </label>
+          </li>
+        ))}
+      </ol>
+      {problem && (
+        <p role="alert" className="text-xs text-danger" data-testid="fan-curve-problem">
+          {t(`server.fan.problem.${problem.reason}`, { n: problem.row + 1, min: CURVE_MIN_C, max: CURVE_MAX_C })}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">{t("server.fan.customNote", { min: CURVE_MIN_C, max: CURVE_MAX_C, celsius: safety })}</p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={button.sm.primary}
+          disabled={!enabled || Boolean(problem) || !changed || saving}
+          data-testid="fan-curve-save"
+          onClick={async () => {
+            setSaving(true);
+            await onSave(draft);
+            setSaving(false);
+          }}
+        >
+          {t("task.save")}
+        </button>
+        <button type="button" className={button.sm.ghost} disabled={!changed || saving} onClick={() => setDraft(saved)}>
+          {t("role.cancel")}
+        </button>
       </div>
     </div>
   );
@@ -126,7 +204,7 @@ export function FanControl() {
 
       {f.canControl && (
         <>
-          <div role="radiogroup" aria-label={t("server.fan.mode")} className="grid grid-cols-2 gap-2 @md:grid-cols-5">
+          <div role="radiogroup" aria-label={t("server.fan.mode")} className="grid grid-cols-2 gap-2 @md:grid-cols-6">
             {MODES.map((m) => (
               <button
                 key={m}
@@ -138,7 +216,7 @@ export function FanControl() {
                 onClick={() => {
                   if (timer.current) clearTimeout(timer.current);
                   setDraft(null);
-                  void send(m === "manual" ? { mode: "manual", percent: f.percent ?? 50 } : { mode: m });
+                  void send(m === "manual" ? { mode: "manual", percent: f.percent ?? 50 } : m === "custom" ? { mode: "custom", points: f.customCurve ?? f.curves?.standard ?? [] } : { mode: m });
                 }}
                 className={`flex min-h-11 cursor-pointer items-center rounded-md border px-3 py-2 text-left text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                   requested === m ? "border-primary bg-accent font-medium" : "border-border hover:bg-accent/50"
@@ -174,6 +252,9 @@ export function FanControl() {
               />
               <span className="w-10 text-right text-sm tabular-nums">{shown}%</span>
             </div>
+          )}
+          {requested === "custom" && f.requested?.mode === "custom" && (
+            <CurveEditor saved={f.requested.points} presets={f.curves} tempC={f.tempC ?? null} safety={safetyC} enabled={enabled} onSave={(points) => send({ mode: "custom", points })} />
           )}
           {curve && (
             <div className="flex flex-col gap-2">
