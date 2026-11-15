@@ -6,7 +6,7 @@ import { G } from "../../components/app/glyphs";
 import { LineChart } from "../../components/app/LineChart";
 import { Select } from "../../components/app/Select";
 import { button } from "../../components/app/styles";
-import { type CurvePoint, CURVE_MAX_C, CURVE_MIN_C, curveProblem, sameCurve } from "../../lib/fanCurve";
+import { type CurvePoint, CURVE_MAX_C, CURVE_MIN_C, curveProblem, fromPreset, sameCurve } from "../../lib/fanCurve";
 import { ErrorText, StatusDot } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -91,7 +91,7 @@ function CurveEditor({ saved, presets, tempC, safety, enabled, onSave }: { saved
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm">{t("server.cooling.curve")}</span>
         {presets && (
-          <Select aria-label={t("server.fan.copyFrom")} size="sm" value="" disabled={!enabled} onChange={(e) => e.target.value && setDraft(presets[e.target.value as CurveName].map((p) => ({ ...p })))}>
+          <Select aria-label={t("server.fan.copyFrom")} size="sm" value="" disabled={!enabled} onChange={(e) => e.target.value && setDraft(fromPreset(presets[e.target.value as CurveName]))}>
             <option value="">{t("server.fan.copyFrom")}</option>
             {(["eco", "standard", "performance"] as const).map((n) => (
               <option key={n} value={n}>
@@ -216,7 +216,7 @@ export function FanControl() {
                 onClick={() => {
                   if (timer.current) clearTimeout(timer.current);
                   setDraft(null);
-                  void send(m === "manual" ? { mode: "manual", percent: f.percent ?? 50 } : m === "custom" ? { mode: "custom", points: f.customCurve ?? f.curves?.standard ?? [] } : { mode: m });
+                  void send(m === "manual" ? { mode: "manual", percent: f.percent ?? 50 } : m === "custom" ? { mode: "custom", points: f.customCurve ?? fromPreset(f.curves?.standard ?? []) } : { mode: m });
                 }}
                 className={`flex min-h-11 cursor-pointer items-center rounded-md border px-3 py-2 text-left text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                   requested === m ? "border-primary bg-accent font-medium" : "border-border hover:bg-accent/50"

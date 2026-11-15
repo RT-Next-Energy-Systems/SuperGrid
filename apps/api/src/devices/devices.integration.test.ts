@@ -173,6 +173,18 @@ describe("devices (AUTH-8)", () => {
     expect(list[0].current).toBe(true);
   });
 
+  it("logging in twice in the same browser (first session still alive) stays one device", async () => {
+    const key = crypto.randomUUID();
+    const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36";
+    const first = await addSession(me, ua);
+    const second = await addSession(me, ua);
+    const as = (sessionId: string) => ({ "x-test-session": sessionId, cookie: `sg_device=${key}` });
+    await call(me, "GET", "/me/devices", undefined, as(first.id));
+    const devices = (await call(me, "GET", "/me/devices", undefined, as(second.id))).json.devices;
+    expect(devices).toHaveLength(1);
+    expect(await db.select().from(userDevices)).toHaveLength(1);
+  });
+
   it("different browsers are different devices; a new browser gets a cookie", async () => {
     const a = await addSession(me, "UA-a");
     const b = await addSession(me, "UA-b");

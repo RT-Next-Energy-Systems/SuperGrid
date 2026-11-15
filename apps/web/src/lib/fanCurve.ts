@@ -28,4 +28,7 @@ export function curveProblem(points: readonly CurvePoint[]): CurveProblem | null
   return points.length === 4 ? null : { row: points.length, field: "celsius", reason: "range" };
 }
 
+/** 預設曲線的最後一檔是 70°C（全速保護點），自訂曲線最高 69°C：複製成自訂起點時把溫度夾在範圍內。 */
+export const fromPreset = (curve: readonly CurvePoint[]): CurvePoint[] => curve.map((p) => ({ celsius: Math.min(CURVE_MAX_C, p.celsius), percent: p.percent }));
+
 export const sameCurve = (a: readonly CurvePoint[], b: readonly CurvePoint[]) => a.length === b.length && a.every((p, i) => p.celsius === b[i]!.celsius && p.percent === b[i]!.percent);

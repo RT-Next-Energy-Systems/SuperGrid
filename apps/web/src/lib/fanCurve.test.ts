@@ -1,6 +1,6 @@
 // SYS-5：自訂風扇曲線的前端檢查，規則與 API 一致。
 import { describe, expect, it } from "vitest";
-import { type CurvePoint, curveProblem, sameCurve } from "./fanCurve";
+import { type CurvePoint, curveProblem, fromPreset, sameCurve } from "./fanCurve";
 
 const ok: CurvePoint[] = [{ celsius: 40, percent: 10 }, { celsius: 50, percent: 30 }, { celsius: 60, percent: 60 }, { celsius: 65, percent: 90 }];
 
@@ -21,6 +21,19 @@ describe("curveProblem", () => {
   it("needs exactly four points", () => {
     expect(curveProblem(ok.slice(0, 3))).not.toBeNull();
     expect(curveProblem([])).not.toBeNull();
+  });
+});
+
+describe("fromPreset", () => {
+  it("turns each built-in curve (last step 70°C) into a valid custom curve", () => {
+    const presets: CurvePoint[][] = [
+      [{ celsius: 55, percent: 25 }, { celsius: 60, percent: 45 }, { celsius: 65, percent: 70 }, { celsius: 70, percent: 100 }],
+      [{ celsius: 40, percent: 35 }, { celsius: 50, percent: 55 }, { celsius: 60, percent: 80 }, { celsius: 70, percent: 100 }],
+    ];
+    for (const p of presets) {
+      expect(curveProblem(p)).not.toBeNull();
+      expect(curveProblem(fromPreset(p))).toBeNull();
+    }
   });
 });
 
