@@ -63,7 +63,25 @@ export function initPwa() {
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => undefined));
   }
+  watchAppHeight();
   watchForUpdates();
+}
+
+// iOS 主畫面 App：版面視窗（innerHeight、dvh、fixed inset-0）比實際螢幕矮，底部分頁列停在螢幕底部上方，下面露出一條底色（約一個狀態列高）。
+// 在 iOS 主畫面模式下，把外框高度（--app-height）撐到實際螢幕高度；其他環境不設定，外框仍是 100%（ADR 0027）。
+const isIosStandalone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && (("standalone" in navigator && (navigator as unknown as { standalone?: boolean }).standalone === true) || window.matchMedia("(display-mode: standalone)").matches);
+function syncAppHeight() {
+  const root = document.documentElement;
+  if (!isIosStandalone()) return void root.style.removeProperty("--app-height");
+  // iOS 的 screen 尺寸不隨轉向交換：直向取較大值，橫向取較小值。
+  const portrait = window.innerHeight >= window.innerWidth;
+  const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  root.style.setProperty("--app-height", `${Math.max(window.innerHeight, full)}px`);
+}
+function watchAppHeight() {
+  syncAppHeight();
+  window.addEventListener("resize", syncAppHeight);
+  window.addEventListener("orientationchange", () => setTimeout(syncAppHeight, 200));
 }
 
 // 新版本偵測：載入時記下目前主程式檔（檔名帶雜湊，內容變了名稱就變），回到視窗與定期重抓 index.html 比對。

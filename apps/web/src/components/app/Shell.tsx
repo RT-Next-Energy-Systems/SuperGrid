@@ -184,7 +184,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     // 手機的底部分頁列自己處理下方的安全區。
     // 用 fixed inset-0 而不是 h-dvh：iOS 主畫面 App 的 dvh 會比實際螢幕矮，底部分頁列下方露出一截（ADR 0027）。
     <div
-      className={`fixed inset-0 flex flex-col overflow-hidden bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${isPhone ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
+      style={{ height: "var(--app-height, 100%)" }}
+      className={`fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${isPhone ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
     >
       <a
         href="#main"

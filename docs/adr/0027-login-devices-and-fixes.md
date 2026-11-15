@@ -24,7 +24,7 @@
    - 登出的裝置保留在列表，標示「已登出」；再按一次「移除」才刪除（連同自訂名稱）。
    - 舊版沒有裝置列的 session：列表請求時轉成 `legacy:` 裝置（名稱一併帶過來）；該瀏覽器第一次帶 cookie 時改成它的 cookie，或併進已存在的那一列，所以不會重複。
    - 不同瀏覽器、清掉 cookie、iOS 主畫面 App 與 Safari（儲存空間各自獨立）仍是不同裝置，這是 cookie 辨識的界線；用 User-Agent 猜會把兩支同型號手機併成一列，比重複更糟，所以不猜。
-2. **iPhone 底部：** 外框從 `h-dvh` 改成 `fixed inset-0`（iOS 主畫面 App 的 `dvh` 會比實際螢幕矮），`html` 的底色用側欄色，萬一仍有縫也是同色。實機仍要看（docs/operations/manual-checklist.md）。
+2. **iPhone 底部（2026/11/15 實機截圖後補強）：** 實機顯示底部列下方還有約 47px 底色，代表 iOS 主畫面 App 的版面視窗比螢幕矮一個狀態列高度；`pwa.ts` 在 iOS 主畫面模式把 `--app-height` 設成實際螢幕高度，外框用它；`body` 底色改為側欄色，萬一仍露出也與底部列同色。原本：外框從 `h-dvh` 改成 `fixed inset-0`（iOS 主畫面 App 的 `dvh` 會比實際螢幕矮），`html` 的底色用側欄色，萬一仍有縫也是同色。實機仍要看（docs/operations/manual-checklist.md）。
 3. **深色按鈕：** 次要、ghost、危險按鈕在深色加一層白色透明度（邊框 25%、底 7%、hover 14%）；`--input` 的深色值由 L 0.274 提高到 0.36。淺色不變。
 4. **主題選項欄位過寬：** `Segmented` 加 `w-fit`，在 flex 欄容器裡不再被拉滿。
 5. **誤報「有新版本」：** 原因不在 Pi 的 `update.sh`（Pi 的 `update.log` 與 journal 顯示它只在真的有新映像時才更新，沒有每 2 分鐘重啟）。是網頁 `pwa.ts` 的 `bundleOf` 用了貪婪的 `[^"']+`：Cloudflare Web Analytics 載入後會在頁面插入 `beacon.min.js`，`document.scripts` 串起來比對成「index-xxx.js https://static.cloudflareinsights.com/beacon.min.js」，永遠不等於 `/` 回傳的檔名，每次檢查都誤報。改成 `[\w-]+`，並逐一比對每個 script 的網址。
