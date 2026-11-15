@@ -69,6 +69,8 @@
 10. 介面文字不要重複：上層已出現的詞，分頁、欄位、按鈕不再說一次（例如「設定」頁底下的分頁是「個人」「組織」，不是「個人設定」「組織設定」），規則見 docs/design.md 2.2；新增字串前先看同一畫面已有哪些詞。
 11. 圖示一律從 `components/app/glyphs.ts` 以語意名稱取用，不直接 import lucide-react、不用文字符號當圖示；對照表在 docs/design.md 7.1。
 
+12. 貼著視窗頂端的最上層元素（`<dialog>`、抽屜、浮層）頂端要讓出 `var(--titlebar-h)`，否則桌面 PWA 的視窗按鈕會壓住標題與按鈕；規則見 docs/design.md 6.3，`apps/web/src/overlay-guard.test.ts` 會檢查。
+
 ## 參考專案：Grid
 
 - 文件與對話中提到的「Grid」，一律指 https://github.com/RT-Next-Energy-Systems/grid。

@@ -324,6 +324,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 - 啟用時（`navigator.windowControlsOverlay.visible`），`Shell` 畫一條自己的標題列：高度 `max(40px, env(titlebar-area-height))`，左邊是側邊欄的展開／收合鈕和品牌「SUPERGRID」，右邊用 `env(titlebar-area-x / width)` 留給視窗按鈕。搜尋只保留一個入口（側邊欄底部），標題列不再放搜尋。整條標題列是拖曳區（`.wco-drag`），裡面可以點的元素要加 `.wco-nodrag`，否則點不到。
 - 啟用時側邊欄不再有自己的頂端列（品牌與收合鈕都移到標題列），導覽從最上方開始，不留空白；頁面頂列（PageBar）在標題列下方，不受影響。
 - 瀏覽器自己畫的標題列、分頁樣式的 App 名稱、擴充功能與「⋮」按鈕，網站無法隱藏；啟用 WCO 是能做到的上限。
+- 視窗按鈕是疊在畫面右上角的，**最上層的元素會蓋過 Shell 的標題列**：原生 `<dialog>`（抽屜）若貼著視窗頂端，標題與關閉鈕就會被視窗按鈕壓住（2026/11/15 實際發生）。規則：貼著視窗頂端的最上層元素，頂端一律讓出 `var(--titlebar-h)`（`index.css` 定義；啟用 WCO 時為 `max(40px, env(titlebar-area-height))`，否則 0）；用 JS 定位的浮層用 `lib/pwa.ts` 的 `titlebarHeight()`。`Drawer`、`Popover` 已處理；新增貼頂的 dialog 或浮層照做，`src/overlay-guard.test.ts` 會在漏掉時失敗。
 - 手機不使用 WCO。新增放在標題列的元件，都要考慮不啟用 WCO 時的樣子。
 - 不啟用 WCO 的一般瀏覽器與手機，版面與原本相同。
 

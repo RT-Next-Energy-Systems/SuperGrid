@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useOutsidePress } from "../../lib/dismiss";
+import { titlebarHeight } from "../../lib/pwa";
 import { usePresence } from "../../lib/presence";
 
 export function Popover({
@@ -33,7 +34,9 @@ export function Popover({
       const h = ref.current?.offsetHeight ?? 0;
       const w = ref.current?.offsetWidth ?? width ?? 240;
       const below = a.bottom + 4;
-      const top = below + h > window.innerHeight - 8 && a.top - 4 - h > 8 ? a.top - 4 - h : Math.max(8, Math.min(below, window.innerHeight - h - 8));
+      // 視窗控制列覆蓋啟用時，頂端要讓出標題列，浮層不能蓋在視窗按鈕下。
+      const minTop = Math.max(8, titlebarHeight() + 4);
+      const top = below + h > window.innerHeight - 8 && a.top - 4 - h > minTop ? a.top - 4 - h : Math.max(minTop, Math.min(below, window.innerHeight - h - 8));
       const left = Math.max(8, Math.min(a.left, window.innerWidth - w - 8));
       setPos({ left, top });
     };

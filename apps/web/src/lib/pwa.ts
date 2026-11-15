@@ -38,6 +38,12 @@ const set = (next: Partial<State>) => {
 };
 
 let started = false;
+/** 啟用 WCO 時，視窗頂端被標題列佔用的高度；其他情況為 0。浮層定位時用來避開視窗按鈕。 */
+export function titlebarHeight(): number {
+  const o = wco();
+  return o?.visible ? o.getTitlebarAreaRect().height : 0;
+}
+
 export function initPwa() {
   if (started || typeof window === "undefined") return;
   started = true;
