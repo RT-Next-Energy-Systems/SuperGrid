@@ -177,7 +177,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { href: "/kb", label: t("nav.kb"), icon: G.kb, active: path.startsWith("/kb") },
   ];
   const tabClass = (active: boolean) =>
-    `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
+    `flex h-12 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
 
   return (
     // 安裝成 PWA（iOS／iPadOS 狀態列透明）時，上方與左右、下方的安全區要讓出來，否則頂端會被狀態列遮住。
@@ -260,7 +260,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             {children}
           </div>
           {isPhone && (
-            <nav aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)]">
+            <nav aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pb-[max(0px,calc(env(safe-area-inset-bottom)_-_12px))]">
               {tabs.map(({ href, label, icon: Icon, active }) => (
                 <Link key={href} href={href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
                   <Icon size={20} aria-hidden />
