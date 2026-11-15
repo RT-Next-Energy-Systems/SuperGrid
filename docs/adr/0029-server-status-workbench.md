@@ -64,3 +64,16 @@
 3. `fan-control.sh` 把控制檔當不可信輸入，自己再驗一次（`parse_custom`）；不合規則就回退自動，不會因壞檔把風扇停掉。降檔 3°C 遲滯與 70°C 全速保護對自訂曲線同樣有效。
 4. 介面在「散熱」分頁的「自訂」下顯示編輯器：4 列溫度與轉速輸入、曲線預覽、「從預設複製」；規則與 API 相同（`lib/fanCurve.ts`），不合規則時指出哪一檔並停用儲存。
 5. 測試：`fan.test.ts`（驗證、保存、路由 400）、`lib/fanCurve.test.ts`。**沒在真實的 Pi 上驗證**，與其他風扇功能相同。
+
+## 補充二（2026/11/16）：主機腳本版本檢查
+
+**問題（Pi 實機）：** 介面選「性能」，卻顯示「目前套用：自動」、PWM 0%。根因：自動更新只換映像，不更新主機的 `scripts/`（見 pi.md 限制），Pi 上跑的是舊的 `fan-control.sh`，不認得曲線與自訂模式，一律當自動；介面與 API 都不知情，看起來像設定沒生效。
+
+**決策：**
+
+1. `fan-control.sh` 在狀態檔寫 `version`（`SCRIPT_VERSION`，支援的模式變了就加 1）；api 的 `FAN_SCRIPT_VERSION` 是它期待的版本，目前為 2。
+2. `GET /server-status/fan` 回 `scriptVersion` 與 `scriptOutdated`（服務在跑、但版本沒回報或低於期待）。
+3. `PUT` 在 `scriptOutdated` 時對曲線與自訂模式回 409 `fan_script_outdated`，不寫控制檔；自動與手動舊腳本認得，照常。
+4. 介面在 `scriptOutdated` 時停用省電、標準、性能、自訂，顯示一段說明與更新方式。
+5. 更新方式（因為腳本不在映像裡，沒有自動化）：把新版 `scripts/` 複製到 Pi 後 `sudo systemctl restart supergrid-fan`，見 operations/server-status.md。
+6. 測試：`fan.test.ts` 的舊腳本旗標與 409。

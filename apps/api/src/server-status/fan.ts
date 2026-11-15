@@ -87,10 +87,16 @@ export interface FanState {
   /** 溫度過高，腳本已強制切回自動。 */
   safety: boolean;
   safetyCelsius: number;
+  /** 主機上腳本回報的版本；舊腳本沒有這個欄位（null）。 */
+  scriptVersion: number | null;
+  /** 控制服務在跑，但腳本比 api 期待的舊：它會把曲線與自訂模式一律當自動。 */
+  scriptOutdated: boolean;
 }
 
 /** 腳本每 2 秒寫一次狀態；超過這個時間沒更新就當作服務沒在跑。 */
 const STATUS_STALE_S = 15;
+/** 與 scripts/pi/fan-control.sh 的 SCRIPT_VERSION 一致；主機上的腳本版本低於它（或沒回報）就是舊版，不認得曲線與自訂模式。 */
+export const FAN_SCRIPT_VERSION = 2;
 /** 與 scripts/pi/fan-control.sh 的 SAFE_C 一致。 */
 export const FAN_SAFETY_CELSIUS = 70;
 
@@ -151,11 +157,13 @@ export function createFanService(opts: FanOptions) {
     let mode: FanMode = "auto";
     let safety = false;
     let tempC: number | null = null;
+    let scriptVersion: number | null = null;
     if (opts.statusFile) {
       try {
-        const s = JSON.parse((await readText(opts.statusFile)) ?? "null") as { updatedAt?: number; mode?: string; safety?: boolean; tempC?: number | null } | null;
+        const s = JSON.parse((await readText(opts.statusFile)) ?? "null") as { updatedAt?: number; version?: number; mode?: string; safety?: boolean; tempC?: number | null } | null;
         if (s && typeof s.updatedAt === "number" && now().getTime() / 1000 - s.updatedAt <= STATUS_STALE_S) {
           running = true;
+          scriptVersion = Number.isInteger(s.version) ? (s.version as number) : null;
           mode = s.mode === "manual" ? "manual" : s.mode === "custom" ? "custom" : isCurve(s.mode) ? s.mode : "auto";
           safety = s.safety === true;
           tempC = typeof s.tempC === "number" ? s.tempC : null;
@@ -178,6 +186,8 @@ export function createFanService(opts: FanOptions) {
       requested,
       safety,
       safetyCelsius: FAN_SAFETY_CELSIUS,
+      scriptVersion,
+      scriptOutdated: running && (scriptVersion ?? 0) < FAN_SCRIPT_VERSION,
     };
   }
 

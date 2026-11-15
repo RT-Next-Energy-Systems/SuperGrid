@@ -147,6 +147,7 @@ export const r3Messages = {
   "kb.embed.open": "在新分頁開啟",
   "repo.views": "檢視",
   "server.fan.mode.custom": "自訂",
+  "server.fan.scriptOutdated": "主機上的風扇控制腳本是舊版，不認得省電、標準、性能與自訂，會一律當自動，所以這幾個先停用。自動更新只換映像、不更新主機的 scripts：把新版 scripts 複製到 Pi 後執行 sudo systemctl restart supergrid-fan（見 docs/operations/server-status.md）。",
   "server.fan.mode.customHint": "自己設定 4 檔「達到幾 °C 就用幾 % 轉速」。通過檢查才能儲存，儲存後主機約 2 秒內套用。",
   "server.fan.copyFrom": "從預設複製",
   "server.fan.step": "第 {n} 檔",

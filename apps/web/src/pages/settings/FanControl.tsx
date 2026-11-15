@@ -31,6 +31,8 @@ interface FanInfo {
   requested?: Request;
   safety?: boolean;
   safetyCelsius?: number;
+  /** 主機上的 fan-control.sh 太舊，不認得曲線與自訂模式。 */
+  scriptOutdated?: boolean;
 }
 
 const REFRESH_MS = 2000;
@@ -171,6 +173,8 @@ export function FanControl() {
   const requested: Mode = f.requested?.mode ?? "auto";
   const shown = draft ?? (f.requested?.mode === "manual" ? f.requested.percent : (f.percent ?? 0));
   const enabled = Boolean(f.canControl && f.controllable);
+  // 舊腳本只認得自動與手動；其他模式停用並說明怎麼更新，不要讓人按了沒反應。
+  const modeEnabled = (m: Mode) => enabled && (!f.scriptOutdated || m === "auto" || m === "manual");
   const safetyC = f.safetyCelsius ?? 70;
   const curve = requested === "eco" || requested === "standard" || requested === "performance" ? f.curves?.[requested] : undefined;
 
@@ -211,7 +215,7 @@ export function FanControl() {
                 type="button"
                 role="radio"
                 aria-checked={requested === m}
-                disabled={!enabled}
+                disabled={!modeEnabled(m)}
                 data-testid={`fan-mode-${m}`}
                 onClick={() => {
                   if (timer.current) clearTimeout(timer.current);
@@ -267,6 +271,11 @@ export function FanControl() {
             </div>
           )}
           {!f.controllable && <p className="text-xs text-muted-foreground">{t("server.fan.serviceDown")}</p>}
+          {f.scriptOutdated && (
+            <p role="alert" className="rounded-md border border-border bg-accent/50 p-3 text-xs" data-testid="fan-script-outdated">
+              {t("server.fan.scriptOutdated")}
+            </p>
+          )}
           <ErrorText error={error} />
         </>
       )}

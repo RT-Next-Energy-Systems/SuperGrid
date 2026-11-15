@@ -93,3 +93,16 @@ cat "$DR/status/fan.json"
 ### 自訂曲線
 
 「自訂」模式自己設定 4 檔：溫度逐檔升高（30 到 69°C，整數），轉速逐檔不減（0 到 100%）。可從省電、標準、性能複製當起點。存下來的曲線放在控制檔 `$DATA_ROOT/control/fan.json` 的 `custom` 欄位，由 `fan-control.sh` 讀取並再驗一次；格式不合就回退自動。70°C 一律全速與 3°C 降檔遲滯照舊。
+
+### 風扇模式選了卻沒生效：腳本是舊版
+
+自動更新只換映像，**不會更新主機上的 `scripts/`**。主機的 `fan-control.sh` 若是舊版，不認得省電、標準、性能、自訂，會一律當自動（PWM 0%、顯示「目前套用：自動」）。新版介面偵測到這種情況會停用這幾個模式並說明（腳本在狀態檔回報 `version`，api 期待的版本是 `FAN_SCRIPT_VERSION`）。
+
+更新：在開發機把 `scripts` 複製到 Pi，再重啟服務：
+
+```bash
+scp -r scripts <使用者>@<Pi 的位址>:~/supergrid/
+ssh <使用者>@<Pi 的位址> 'sudo systemctl restart supergrid-fan && sleep 3 && cat /mnt/ssd/supergrid/status/fan.json'
+```
+
+狀態檔裡有 `"version":2` 就是新版。以後只要 `fan-control.sh` 的 `SCRIPT_VERSION` 加了，都要重做這一步。

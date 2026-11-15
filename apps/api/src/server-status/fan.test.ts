@@ -7,10 +7,10 @@ import { createApp } from "../app.js";
 import type { AuthService, CurrentUser } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import type { PermissionKey } from "../permissions/keys.js";
-import { createFanService, FAN_CURVES, InvalidCurveError, validCustomCurve } from "./fan.js";
+import { createFanService, FAN_CURVES, FAN_SCRIPT_VERSION, InvalidCurveError, validCustomCurve } from "./fan.js";
 import { buildStatus } from "./normalize.js";
 
-async function rig(opts: { fan?: boolean; running?: boolean; rpm?: string; pwm?: string } = {}) {
+async function rig(opts: { fan?: boolean; running?: boolean; rpm?: string; pwm?: string; version?: number | null } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "sg-fan-"));
   if (opts.fan !== false) {
     const hw = join(dir, "sys", "class", "hwmon", "hwmon2");
@@ -26,7 +26,7 @@ async function rig(opts: { fan?: boolean; running?: boolean; rpm?: string; pwm?:
   const controlFile = join(dir, "fan.json");
   const statusFile = join(dir, "status.json");
   const nowMs = Date.parse("2026-11-15T00:00:00Z");
-  if (opts.running !== false) await writeFile(statusFile, JSON.stringify({ updatedAt: nowMs / 1000 - 2, mode: "auto", safety: false }));
+  if (opts.running !== false) await writeFile(statusFile, JSON.stringify({ ...(opts.version === null ? {} : { version: opts.version ?? FAN_SCRIPT_VERSION }), updatedAt: nowMs / 1000 - 2, mode: "auto", safety: false }));
   const fan = createFanService({ sysRoot: join(dir, "sys"), controlFile, statusFile, now: () => new Date(nowMs) });
   return { fan, controlFile, dir };
 }
@@ -55,6 +55,14 @@ describe("createFanService", () => {
     expect((await fan.state()).requested).toEqual({ mode: "manual", percent: 40 });
     await fan.request({ mode: "auto" });
     expect((await fan.state()).requested).toEqual({ mode: "auto" });
+  });
+
+  it("flags an old host script (no or older version) so the UI can say why curves do nothing", async () => {
+    expect(await (await rig()).fan.state()).toMatchObject({ scriptVersion: FAN_SCRIPT_VERSION, scriptOutdated: false });
+    expect(await (await rig({ version: null })).fan.state()).toMatchObject({ scriptVersion: null, scriptOutdated: true });
+    expect(await (await rig({ version: FAN_SCRIPT_VERSION - 1 })).fan.state()).toMatchObject({ scriptOutdated: true });
+    // 服務沒在跑時不判斷版本（沒有可信的狀態檔）。
+    expect(await (await rig({ running: false })).fan.state()).toMatchObject({ scriptOutdated: false });
   });
 
   it("accepts the three curve modes and reports temperature and curves", async () => {
@@ -178,6 +186,19 @@ describe("fan routes (SYS-5)", () => {
     }
     // 壞的請求不會蓋掉已儲存的曲線。
     expect(JSON.parse(await readFile(controlFile, "utf8")).custom).toEqual(points);
+  });
+
+  it("with an old host script, refuses curve and custom modes (409) but still allows auto and manual", async () => {
+    const { app, controlFile } = await appWith(["system.server.view", "system.server.fan"], { version: null });
+    const points = [{ celsius: 45, percent: 20 }, { celsius: 55, percent: 40 }, { celsius: 62, percent: 70 }, { celsius: 66, percent: 95 }];
+    for (const body of [{ mode: "performance" }, { mode: "custom", points }]) {
+      const res = await put(app, body);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "fan_script_outdated" });
+    }
+    await expect(readFile(controlFile, "utf8")).rejects.toThrow();
+    expect((await put(app, { mode: "manual", percent: 40 })).status).toBe(200);
+    expect((await put(app, { mode: "auto" })).status).toBe(200);
   });
 
   it("returns 503 when the host service is not running", async () => {

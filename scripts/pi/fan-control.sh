@@ -13,6 +13,9 @@
 # 安全：SoC 溫度達 SAFE_C（預設 70°C）就全速（100%），並回報 safety、模式顯示為自動，不管要求什麼；降回門檻以下交還核心的自動；溫度讀不到或服務停止時也還原成自動。
 #   自訂（custom）：控制檔的 custom 欄位是 4 個 {celsius, percent}，溫度嚴格遞增（30 到 69）、PWM% 不減，通過檢查才採用，否則當自動。
 # 控制檔是別的程序寫的，當作不可信輸入：只接受 mode 為 auto／manual／eco／standard／performance／custom 與 0 到 100 的整數，其餘一律當自動。
+# 腳本版本：寫進狀態檔，api 比對（FAN_SCRIPT_VERSION，apps/api/src/server-status/fan.ts）。支援的模式變了就加 1。
+# 自動更新只換映像、不更新主機上的 scripts/，舊腳本不認得新模式會一律當自動，所以 api 要能看出版本過舊。
+SCRIPT_VERSION=2
 set -u
 CTRL=${1:?用法：fan-control.sh <控制檔> <狀態檔>}
 OUT=${2:?用法：fan-control.sh <控制檔> <狀態檔>}
@@ -149,6 +152,6 @@ while true; do
   fi
   applied=$pwm_mode
 
-  printf '{"updatedAt":%s,"mode":"%s","percent":%s,"level":%s,"safety":%s,"tempC":%s}\n' "$(date +%s)" "$mode" "$pct" "$level" "$safety" "$temp_c" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
+  printf '{"version":%s,"updatedAt":%s,"mode":"%s","percent":%s,"level":%s,"safety":%s,"tempC":%s}\n' "$SCRIPT_VERSION" "$(date +%s)" "$mode" "$pct" "$level" "$safety" "$temp_c" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
   sleep "$INTERVAL"
 done
