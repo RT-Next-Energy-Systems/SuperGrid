@@ -210,7 +210,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
               aria-selected={view === v}
               data-active={view === v}
               onClick={() => setParam("view", v)}
-              className={`relative inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+              className={`relative inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
                 view === v ? "font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
               }`}
             >

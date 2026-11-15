@@ -328,7 +328,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
                 data-active={active}
                 ref={active ? setAnchor("viewTab") : undefined}
                 onClick={() => (active && canEdit ? (setRenaming(v.name), setPanel(panel === "viewMenu" ? null : "viewMenu")) : setViewId(v.id))}
-                className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <Icon size={16} aria-hidden />
                 {v.name}

@@ -79,7 +79,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
               href={`/projects/${project.id}/${tb}`}
               aria-current={current === tb ? "page" : undefined}
               data-active={current === tb}
-              className={`relative inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+              className={`relative inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
                 current === tb ? "font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
               }`}
             >
