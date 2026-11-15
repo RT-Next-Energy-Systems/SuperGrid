@@ -4,12 +4,14 @@ import { copyText } from "../../lib/clipboard";
 import { Select } from "../../components/app/Select";
 import { TextSelection } from "@tiptap/pm/state";
 import { Blockquote } from "@tiptap/extension-blockquote";
-import { CodeBlock } from "@tiptap/extension-code-block";
+import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import { useEffect, useState } from "react";
 import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G } from "../../components/app/glyphs";
 import { t } from "../../i18n";
+import { editorLowlight } from "./highlight";
+import { MermaidPreview } from "./technical";
 
 // ---------- 標註（Notion 的 Callout） ----------
 
@@ -47,7 +49,7 @@ export const Callout = Node.create({
 
 // ---------- 程式碼區塊：語言選單與複製鈕（Notion、Docmost） ----------
 
-export const CODE_LANGUAGES = ["", "bash", "c", "cpp", "css", "go", "html", "java", "javascript", "json", "markdown", "python", "rust", "sql", "typescript", "verilog", "yaml"] as const;
+export const CODE_LANGUAGES = ["", "bash", "c", "cpp", "css", "go", "html", "java", "javascript", "json", "markdown", "mermaid", "python", "rust", "sql", "typescript", "verilog", "yaml"] as const;
 
 function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const [copied, setCopied] = useState(false);
@@ -86,11 +88,17 @@ function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
       <pre>
         <NodeViewContent as={"code" as "div"} className={language ? `language-${language}` : undefined} />
       </pre>
+      {/* Mermaid（KB-41）：語言選 mermaid 時，在程式碼下方即時預覽圖表；套件只在這時才載入。 */}
+      {language === "mermaid" && (
+        <div contentEditable={false} className="mermaid-block">
+          <MermaidPreview code={node.textContent} />
+        </div>
+      )}
     </NodeViewWrapper>
   );
 }
 
-export const NotionCodeBlock = CodeBlock.extend({
+export const NotionCodeBlock = CodeBlockLowlight.configure({ lowlight: editorLowlight }).extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
   },

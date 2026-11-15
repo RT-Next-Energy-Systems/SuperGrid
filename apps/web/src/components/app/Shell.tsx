@@ -208,7 +208,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     // 用 fixed inset-0 而不是 h-dvh：iOS 主畫面 App 的 dvh 會比實際螢幕矮，底部分頁列下方露出一截（ADR 0027）。
     <div
       style={{ height: "var(--app-height, 100%)" }}
-      className={`fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${isPhone ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
+      className={`fixed inset-x-0 top-0 flex flex-col overflow-hidden print:!static print:!block print:!h-auto print:!overflow-visible print:!p-0 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${isPhone ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
     >
       <a
         href="#main"
@@ -223,7 +223,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
       {titlebar && (
         <div
-          className="wco-drag flex shrink-0 items-center gap-3 border-b border-sidebar-border bg-sidebar"
+          className="wco-drag flex shrink-0 items-center gap-3 border-b border-sidebar-border bg-sidebar print:hidden"
           style={{
             height: "max(40px, env(titlebar-area-height, 40px))",
             paddingLeft: "max(12px, env(titlebar-area-x, 0px))",
@@ -243,7 +243,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
         </div>
       )}
       <div
-        className={spanned ? "grid min-h-0 flex-1 overflow-hidden" : "flex min-h-0 flex-1 overflow-hidden"}
+        className={`${spanned ? "grid min-h-0 flex-1 overflow-hidden" : "flex min-h-0 flex-1 overflow-hidden"} print:!block print:!overflow-visible`}
         style={
           spanned
             ? {
@@ -256,7 +256,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {spanned && <aside className="min-w-0 overflow-hidden border-r border-sidebar-border bg-sidebar">{renderSidebar(false)}</aside>}
       {/* 電腦、平板：左側永遠留 52px 給 rail；展開時 244px 的側邊欄蓋在內容上，不擠壓內容。 */}
       {!isPhone && !spanned && (
-        <div className="relative w-[52px] shrink-0">
+        <div className="relative w-[52px] shrink-0 print:hidden">
           {sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-state={sidebarScrim.state} {...swipe} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
           <aside ref={asideRef} {...swipe} className={`touch-pan-y absolute inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar ${collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(collapsed)}</aside>
         </div>
@@ -264,16 +264,16 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
       {/* 手機：抽屜（完整導覽與頁面樹） */}
       {isPhone && drawer.mounted && (
-        <div className="group fixed inset-0 z-40" data-state={drawer.state}>
+        <div className="group fixed inset-0 z-40 print:hidden" data-state={drawer.state}>
           <button type="button" aria-label={t("task.close")} className=" absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] bg-sidebar pt-[env(safe-area-inset-top)] shadow-lg">{renderSidebar(false)}</aside>
         </div>
       )}
 
-      <div className="min-w-0 flex-1">
-        <div className="flex h-full flex-col overflow-hidden bg-container">
+      <div className="min-w-0 flex-1 print:!block print:!overflow-visible">
+        <div className="flex h-full flex-col overflow-hidden bg-container print:!block print:!h-auto print:!overflow-visible">
           {isPhone && (
-            <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
+            <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2 print:hidden">
               <button type="button" className={`${iconButton} inline-flex`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
                 <G.menu size={18} aria-hidden />
               </button>
@@ -286,11 +286,11 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               <span className="font-brand text-base uppercase italic tracking-[0.22em]">{t("app.name")}</span>
             </header>
           )}
-          <div id="main" ref={main} tabIndex={-1} className="page-slot min-h-0 flex-1 overflow-auto outline-none">
+          <div id="main" ref={main} tabIndex={-1} className="page-slot min-h-0 flex-1 overflow-auto outline-none print:!block print:!overflow-visible">
             {children}
           </div>
           {isPhone && (
-            <nav aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pt-2 pb-[max(0px,calc(env(safe-area-inset-bottom)_-_18px))]">
+            <nav aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pt-2 pb-[max(0px,calc(env(safe-area-inset-bottom)_-_18px))] print:hidden">
               {tabs.map(({ href, label, icon: Icon, active }) => (
                 <Link key={href} href={href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
                   <Icon size={20} aria-hidden />

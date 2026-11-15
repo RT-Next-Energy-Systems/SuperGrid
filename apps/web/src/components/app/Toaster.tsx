@@ -21,7 +21,7 @@ export function Toaster() {
       ref={ref}
       popover="manual"
       aria-live="polite"
-      className="pointer-events-none fixed inset-auto bottom-[max(16px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] m-0 flex w-[min(360px,calc(100vw-32px))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 [&:not(:popover-open)]:hidden"
+      className="pointer-events-none print:hidden fixed inset-auto bottom-[max(16px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] m-0 flex w-[min(360px,calc(100vw-32px))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 [&:not(:popover-open)]:hidden"
     >
       {toasts.map((toast) => (
         <div

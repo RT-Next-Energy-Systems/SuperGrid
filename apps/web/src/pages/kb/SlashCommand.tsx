@@ -81,6 +81,9 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "image", group: "media", title: "圖片", description: "上傳或內嵌圖片。", keywords: ["image", "photo", "picture", "img", "upload", "圖片", "相片", "照片"], icon: G.image, run: (_e, c) => c.pickImage() },
   { id: "code", group: "media", title: "程式碼", description: "記錄一段程式碼。", keywords: ["code", "codeblock", "```", "snippet", "程式碼", "程式"], icon: G.code, run: (e) => void e.chain().focus().toggleCodeBlock().run() },
 
+  { id: "math", group: "media", title: "公式", description: "用 KaTeX 排版數學公式。", keywords: ["math", "latex", "katex", "equation", "formula", "公式", "數學", "方程式"], icon: G.math, run: (e) => void e.chain().focus().insertContent({ type: "mathBlock", attrs: { latex: "" } }).run() },
+  { id: "mermaid", group: "media", title: "圖表", description: "用 Mermaid 語法畫流程圖與時序圖。", keywords: ["mermaid", "diagram", "flowchart", "chart", "sequence", "圖表", "流程圖", "時序圖"], icon: G.diagram, run: (e) => void e.chain().focus().insertContent({ type: "codeBlock", attrs: { language: "mermaid" }, content: [{ type: "text", text: "graph TD\n  A[開始] --> B[完成]" }] }).run() },
+
   inlineDb("table", "db-table", "表格檢視", "在這頁新增資料庫，以表格顯示。", G.viewTable, ["table", "表格"]),
   inlineDb("board", "db-board", "看板檢視", "在這頁新增資料庫，以看板顯示。", G.viewBoard, ["board", "kanban", "看板"]),
   inlineDb("gallery", "db-gallery", "圖庫檢視", "在這頁新增資料庫，以圖庫顯示。", G.viewGallery, ["gallery", "圖庫"]),

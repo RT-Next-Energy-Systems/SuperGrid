@@ -330,6 +330,32 @@ button:not(:disabled),
   background: none;
   padding: 0;
 }
+/* 語法高亮（KB-41）：用 lane 色票，淺色與深色主題各自已調過對比。 */
+.prose-kb pre .hljs-keyword, .prose-kb pre .hljs-selector-tag, .prose-kb pre .hljs-doctag, .prose-kb pre .hljs-meta .hljs-keyword { color: var(--lane-2); }
+.prose-kb pre .hljs-string, .prose-kb pre .hljs-regexp, .prose-kb pre .hljs-addition, .prose-kb pre .hljs-attribute { color: var(--lane-3); }
+.prose-kb pre .hljs-number, .prose-kb pre .hljs-literal, .prose-kb pre .hljs-symbol, .prose-kb pre .hljs-bullet { color: var(--lane-4); }
+.prose-kb pre .hljs-title, .prose-kb pre .hljs-section, .prose-kb pre .hljs-function .hljs-title, .prose-kb pre .hljs-name { color: var(--lane-5); }
+.prose-kb pre .hljs-built_in, .prose-kb pre .hljs-type, .prose-kb pre .hljs-class .hljs-title, .prose-kb pre .hljs-variable, .prose-kb pre .hljs-params { color: var(--lane-6); }
+.prose-kb pre .hljs-comment, .prose-kb pre .hljs-quote, .prose-kb pre .hljs-meta { color: var(--muted-foreground); font-style: italic; }
+.prose-kb pre .hljs-deletion { color: var(--danger); }
+.prose-kb pre .hljs-emphasis { font-style: italic; }
+.prose-kb pre .hljs-strong { font-weight: 600; }
+/* 列印（KB-42）：只印頁面內容——側邊欄、頂列、把手、目錄軌在元件上以 print:hidden 隱藏；這裡處理內容本身。 */
+@media print {
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  .prose-kb .code-block-bar { display: none !important; }
+  .prose-kb pre, .prose-kb .mermaid-block, .prose-kb table, .prose-kb img, .prose-kb blockquote { break-inside: avoid; }
+  .prose-kb h1, .prose-kb h2, .prose-kb h3 { break-after: avoid; }
+  .prose-kb a { color: inherit; text-decoration: underline; }
+  [data-state] { animation: none !important; }
+  dialog { display: none !important; }
+}
+/* 公式與 Mermaid（KB-41）。 */
+.prose-kb .math-block { margin: 8px 0; }
+.prose-kb .math-inline { display: inline; }
+.prose-kb .math-block[data-selected], .prose-kb .math-inline[data-selected] { outline: 2px solid var(--ring); border-radius: 4px; }
+.prose-kb .mermaid-block { margin-top: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+.prose-kb .mermaid-preview svg { max-width: 100%; height: auto; }
 /* 知識庫編輯（Notion 對齊）：螢光標示、標題的捲動留白（目錄軌點擊後不被頂列蓋住）、程式碼區塊的語言與複製鈕、標註圖示。 */
 .prose-kb mark { background: color-mix(in oklab, var(--warn) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
 .prose-kb h1, .prose-kb h2, .prose-kb h3 { scroll-margin-top: calc(var(--pagebar-h, 44px) + 16px); }

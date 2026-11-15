@@ -7,6 +7,7 @@ import type { Db } from "../db/client.js";
 import { kbPages } from "../db/schema-kb.js";
 import { pullRequests } from "../db/schema-integrations.js";
 import { repos, workItems } from "../db/schema.js";
+import { viewableIds } from "../kb/page-access.js";
 import { type KbActor, listSpaces } from "../kb/service.js";
 import { visibleProjectIds } from "../overview/routes.js";
 
@@ -91,7 +92,7 @@ export async function searchAll(db: Db, actor: KbActor, rawQuery: string, limit 
           ),
         )
         .orderBy(sql`(${kbPages.title} ilike ${pat} escape '\\') desc`, sql`similarity(${kbPages.title}, ${q}) desc`, desc(kbPages.updatedAt))
-        .limit(limit)
+        .limit(limit * 3)
     : [];
 
   // 資料庫列：標題或任一文字型屬性值包含關鍵字（屬性值在 jsonb 裡，沒有索引；每個資料庫上限 5000 列，加 LIMIT）。
@@ -117,8 +118,10 @@ export async function searchAll(db: Db, actor: KbActor, rawQuery: string, limit 
           ),
         )
         .orderBy(sql`(${kbPages.title} ilike ${pat} escape '\\') desc`, desc(kbPages.updatedAt))
-        .limit(limit)
+        .limit(limit * 3)
     : [];
+  // 單頁權限（KB-44）：私人與被限制的頁面、資料庫列不出現在搜尋；多取一些再過濾，才湊得滿筆數。
+  const viewable = await viewableIds(db, actor, [...pageRows.map((p) => p.id), ...rowRows.map((r) => r.id)]);
 
   return {
     tasks: tasks.map((t) => ({
@@ -142,7 +145,7 @@ export async function searchAll(db: Db, actor: KbActor, rawQuery: string, limit 
       projectName: projectName.get(p.projectId) ?? "",
       repoName: p.repoName ?? p.repoRepo,
     })),
-    pages: pageRows.map((p) => ({ id: p.id, title: p.title, kind: p.kind, snippet: p.snippet, spaceName: spaceName.get(p.spaceId) ?? null })),
-    rows: rowRows.map((r) => ({ id: r.id, title: r.title, databaseId: r.databaseId, databaseTitle: r.databaseTitle, spaceName: spaceName.get(r.spaceId) ?? null })),
+    pages: pageRows.filter((p) => viewable.has(p.id)).slice(0, limit).map((p) => ({ id: p.id, title: p.title, kind: p.kind, snippet: p.snippet, spaceName: spaceName.get(p.spaceId) ?? null })),
+    rows: rowRows.filter((r) => viewable.has(r.id)).slice(0, limit).map((r) => ({ id: r.id, title: r.title, databaseId: r.databaseId, databaseTitle: r.databaseTitle, spaceName: spaceName.get(r.spaceId) ?? null })),
   };
 }

@@ -23,6 +23,9 @@ export interface PageNode {
   title: string;
   kind: "page" | "department" | "database";
   icon: string | null;
+  /** KB-43、KB-44：鎖定與單頁權限的標示。 */
+  locked?: boolean;
+  restricted?: "private" | "read" | "custom" | null;
   parentId: string | null;
   position: number;
   updatedAt?: string;
@@ -391,6 +394,8 @@ function Rows({
                 </a>
               )}
               {favIds.has(p.id) && <G.favorite size={12} aria-label={t("side.favorite")} className="shrink-0 fill-current text-muted-foreground" />}
+              {p.locked && <G.lock size={12} aria-label={t("kb.locked")} className="shrink-0 text-muted-foreground" />}
+              {p.restricted && <G.person size={12} aria-label={t(`kb.access.mode.${p.restricted}`)} className="shrink-0 text-muted-foreground" />}
               <span className="flex shrink-0 items-center opacity-0 focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
                 {p.kind !== "department" && (
                   <button type="button" aria-label={t("side.more")} title={t("side.more")} aria-haspopup="menu" onClick={(e) => menuFor(p, e.currentTarget)} className={iconBtn}>

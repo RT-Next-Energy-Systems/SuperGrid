@@ -9,6 +9,7 @@ import { newlyMentioned } from "../events/mentions.js";
 import { visibleProjectIds } from "../overview/routes.js";
 import type { Access } from "../permissions/rules.js";
 import { loadProjectContext } from "../projects/access.js";
+import { type PageRule, UNRESTRICTED, pageRulesFor, spaceRules, viewableIds } from "./page-access.js";
 
 export interface KbActor {
   id: string;
@@ -17,7 +18,13 @@ export interface KbActor {
 
 export interface SpaceAccess {
   canView: boolean;
+  /** 能不能改內容：空間權限、單頁權限與鎖定都通過才為真。 */
   canEdit: boolean;
+  /** 頁面是否被鎖定（KB-43）；鎖定時 canEdit 為假，但有編輯權限者仍可解鎖（canEditUnlocked）。 */
+  locked?: boolean;
+  canEditUnlocked?: boolean;
+  /** 單頁權限的設定來源（KB-44），沒有限制為 null。 */
+  governedBy?: PageRule["governedBy"];
 }
 
 export type SpaceRow = typeof kbSpaces.$inferSelect;
@@ -47,6 +54,13 @@ export async function spaceAccess(db: Db, space: SpaceRow, actor: KbActor): Prom
   return { canView: true, canEdit: ctx.editableTabs.has("kb") };
 }
 
+/** 空間權限 ∩ 單頁權限 ∩ 鎖定（ADR 0032）。頁面 API、協作連線與 recheck 都走這一個函式。 */
+export function combineAccess(base: SpaceAccess, rule: PageRule, locked: boolean): SpaceAccess {
+  const canView = base.canView && rule.view;
+  const canEditUnlocked = canView && base.canEdit && rule.edit;
+  return { canView, canEdit: canEditUnlocked && !locked, locked, canEditUnlocked, governedBy: rule.governedBy };
+}
+
 export async function pageWithAccess(db: Db, pageId: string, actor: KbActor) {
   const [row] = await db
     .select({ page: kbPages, space: kbSpaces })
@@ -54,7 +68,10 @@ export async function pageWithAccess(db: Db, pageId: string, actor: KbActor) {
     .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
     .where(and(eq(kbPages.id, pageId), isNull(kbPages.deletedAt)));
   if (!row) return null;
-  return { ...row, access: await spaceAccess(db, row.space, actor) };
+  const base = await spaceAccess(db, row.space, actor);
+  if (!base.canView) return { ...row, access: { canView: false, canEdit: false } as SpaceAccess };
+  const rule = (await pageRulesFor(db, actor, [pageId])).get(pageId) ?? UNRESTRICTED;
+  return { ...row, access: combineAccess(base, rule, row.page.locked) };
 }
 
 export async function listSpaces(db: Db, actor: KbActor) {
@@ -70,13 +87,16 @@ export async function listSpaces(db: Db, actor: KbActor) {
   ];
 }
 
-export async function listPages(db: Db, spaceId: string) {
-  return db
-    .select({ id: kbPages.id, title: kbPages.title, kind: kbPages.kind, icon: kbPages.icon, parentId: kbPages.parentId, position: kbPages.position, updatedAt: kbPages.updatedAt })
+/** 頁面樹：只列出這個使用者看得到的頁面（單頁權限，KB-44），並標出鎖定與有限制的頁面。 */
+export async function listPages(db: Db, spaceId: string, actor?: KbActor) {
+  const rows = await db
+    .select({ id: kbPages.id, title: kbPages.title, kind: kbPages.kind, icon: kbPages.icon, parentId: kbPages.parentId, position: kbPages.position, updatedAt: kbPages.updatedAt, locked: kbPages.locked, access: kbPages.access })
     .from(kbPages)
     // 資料庫的列不出現在頁面樹（KB-14）。
     .where(and(eq(kbPages.spaceId, spaceId), isNull(kbPages.deletedAt), sql`${kbPages.kind} <> 'row'`))
     .orderBy(asc(kbPages.position), asc(kbPages.createdAt));
+  const rules = actor ? await spaceRules(db, actor, spaceId) : null;
+  return rows.filter((r) => !rules || rules.get(r.id)?.view !== false).map((r) => ({ ...r, restricted: r.access === "inherit" ? null : r.access }));
 }
 
 /** 團隊空間的最上層只能放部門（KB-35）；其餘頁面必須在某個部門或頁面底下，不產生孤兒頁。 */
@@ -161,10 +181,11 @@ export async function backlinks(db: Db, pageId: string, actor: KbActor) {
     .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
     .where(and(eq(kbPageLinks.targetPageId, pageId), isNull(kbPages.deletedAt)));
   const out = [];
+  const visible = await viewableIds(db, actor, rows.map((r) => r.id));
   for (const row of rows) {
     // KB-9：無權限的頁面不洩漏標題。
     const access = await spaceAccess(db, row.space, actor);
-    out.push(access.canView ? { id: row.id, title: row.title, forbidden: false } : { id: row.id, title: null, forbidden: true });
+    out.push(access.canView && visible.has(row.id) ? { id: row.id, title: row.title, forbidden: false } : { id: row.id, title: null, forbidden: true });
   }
   return out;
 }
@@ -178,6 +199,7 @@ export async function resolvePages(db: Db, ids: string[], actor: KbActor) {
     .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
     .where(inArray(kbPages.id, ids));
   const cache = new Map<string, SpaceAccess>();
+  const visible = await viewableIds(db, actor, ids);
   const result = [];
   for (const id of ids) {
     const row = rows.find((r) => r.page.id === id);
@@ -190,7 +212,7 @@ export async function resolvePages(db: Db, ids: string[], actor: KbActor) {
       access = await spaceAccess(db, row.space, actor);
       cache.set(row.space.id, access);
     }
-    result.push(access.canView ? { id, status: "ok" as const, title: row.page.title, spaceId: row.space.id } : { id, status: "forbidden" as const });
+    result.push(access.canView && visible.has(id) ? { id, status: "ok" as const, title: row.page.title, spaceId: row.space.id } : { id, status: "forbidden" as const });
   }
   return result;
 }
@@ -213,9 +235,14 @@ export async function searchPages(db: Db, actor: KbActor, query: string, limit =
       ),
     )
     .orderBy(desc(kbPages.updatedAt))
-    .limit(limit);
+    .limit(limit * 3);
+  // 單頁權限（KB-44）：私人與被限制的頁面不出現在搜尋；多取一些再過濾，才湊得滿筆數。
+  const visible = await viewableIds(db, actor, rows.map((r) => r.id));
   const names = new Map(spaces.map((s) => [s.id, s.kind === "team" ? null : s.name]));
-  return rows.map((r) => ({ ...r, spaceName: names.get(r.spaceId) ?? null }));
+  return rows
+    .filter((r) => visible.has(r.id))
+    .slice(0, limit)
+    .map((r) => ({ ...r, spaceName: names.get(r.spaceId) ?? null }));
 }
 
 // ---------- 協作狀態：純文字副本、連結、版本 ----------
@@ -315,6 +342,13 @@ export async function listVersions(db: Db, pageId: string) {
     .orderBy(desc(kbPageVersions.createdAt));
 }
 
+/** 版本快照的純文字（逐行），給版本 Diff 用（KB-45）。 */
+export function snapshotText(snapshot: Uint8Array | Buffer) {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, new Uint8Array(snapshot));
+  return extractFromDoc(doc).text;
+}
+
 export async function versionSnapshot(db: Db, pageId: string, versionId: string) {
   const [row] = await db
     .select()
@@ -363,5 +397,6 @@ export async function projectNames(db: Db, ids: string[]) {
 
 /** 由協作伺服器實作；API 透過它把還原套用到線上文件。 */
 export interface KbService {
-  restore(pageId: string, snapshot: Uint8Array): Promise<void>;
+  /** 還原前先把目前的內容存成一個版本（KB-45：還原本身也會留下版本，可以再還原回來）。 */
+  restore(pageId: string, snapshot: Uint8Array, userId?: string | null): Promise<void>;
 }

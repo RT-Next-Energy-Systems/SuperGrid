@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { and } from "drizzle-orm";
-import { attachments, kbFavorites, kbSpaces } from "../db/schema-kb.js";
+import { attachments, kbFavorites, kbPageGrants, kbPages, kbSpaces } from "../db/schema-kb.js";
+import { PAGE_OVERRIDE_PERMISSION, canOverride } from "./page-access.js";
 import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadProjectContext } from "../projects/access.js";
@@ -28,6 +29,7 @@ import {
   searchPages,
   spaceAccess,
   updatePage,
+  snapshotText,
   versionSnapshot,
 } from "./service.js";
 
@@ -69,7 +71,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
   app.get("/kb/spaces/:spaceId/pages", async (c) => {
     const s = await space(c, c.req.param("spaceId"));
     if (!s) return c.json({ error: "not_found" }, 404);
-    return c.json({ canEdit: s.access.canEdit, pages: await listPages(db, s.row.id) });
+    return c.json({ canEdit: s.access.canEdit, pages: await listPages(db, s.row.id, actor(c)) });
   });
 
   app.post("/kb/spaces/:spaceId/pages", async (c) => {
@@ -107,6 +109,11 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     return c.json({ ok: true });
   });
 
+  /** 沒有編輯權限的回應：鎖定（423，有權限者先解鎖）與一般沒權限（403）分開說明。 */
+  function editDenied(c: any, p: { access: { locked?: boolean; canEditUnlocked?: boolean } }) {
+    return p.access.locked && p.access.canEditUnlocked ? c.json({ error: "page_locked" }, 423) : c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+  }
+
   async function page(c: any) {
     const id = uuidParam.safeParse(c.req.param("pageId"));
     if (!id.success) return null;
@@ -131,6 +138,12 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
       icon: p.page.icon,
       databaseId: p.page.kind === "row" ? p.page.parentId : null,
       canEdit: p.access.canEdit,
+      locked: p.page.locked,
+      // 解鎖需要的是「不計鎖定」的編輯權限。
+      canToggleLock: Boolean(p.access.canEditUnlocked),
+      // 看得到「頁面權限」面板的人：建立者與有覆寫權限者。
+      canManageAccess: canManageAccess(c, p),
+      restricted: p.access.governedBy ? p.access.governedBy.mode : null,
       updatedAt: p.page.updatedAt,
       backlinks: await backlinks(db, p.page.id, actor(c)),
     });
@@ -139,7 +152,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
   app.patch("/kb/pages/:pageId", async (c) => {
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
-    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    if (!p.access.canEdit) return editDenied(c, p);
     if (p.page.kind === "department" && !c.get("access").permissions.has(DEPARTMENT_PERMISSION)) return c.json({ error: "forbidden", permissions: [DEPARTMENT_PERMISSION] }, 403);
     const input = await parseBody(c, updatePageInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
@@ -150,9 +163,71 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
   app.delete("/kb/pages/:pageId", async (c) => {
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
-    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    if (!p.access.canEdit) return editDenied(c, p);
     if (p.page.kind === "department" && !c.get("access").permissions.has(DEPARTMENT_PERMISSION)) return c.json({ error: "forbidden", permissions: [DEPARTMENT_PERMISSION] }, 403);
     await deletePage(db, p.page.id);
+    return c.json({ ok: true });
+  });
+
+  // KB-43：鎖定與解鎖。需要「不計鎖定」的編輯權限；部門與資料庫的列不能鎖。
+  app.put("/kb/pages/:pageId/lock", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEditUnlocked) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    if (p.page.kind === "department" || p.page.kind === "row") return c.json({ error: "invalid_input", field: "kind" }, 400);
+    const input = await parseBody(c, z.object({ locked: z.boolean() }));
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    await db.update(kbPages).set({ locked: input.locked }).where(eq(kbPages.id, p.page.id));
+    return c.json({ ok: true, locked: input.locked });
+  });
+
+  // KB-44：單頁權限。看與改都限建立者與有「覆寫單頁權限」的人（其他人只看得到結果：頁面能不能開）。
+  function canManageAccess(c: any, p: NonNullable<Awaited<ReturnType<typeof page>>>) {
+    return canOverride(c.get("access")) || p.page.createdBy === c.get("user").id;
+  }
+
+  app.get("/kb/pages/:pageId/access", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    const canManage = canManageAccess(c, p);
+    const grants = canManage
+      ? await db
+          .select({ userId: kbPageGrants.userId, level: kbPageGrants.level, name: users.name })
+          .from(kbPageGrants)
+          .innerJoin(users, eq(users.id, kbPageGrants.userId))
+          .where(eq(kbPageGrants.pageId, p.page.id))
+      : [];
+    // 上層頁面的限制會一路套用到這一頁（只收緊不放寬），介面要說明來源。
+    const governing = p.access.governedBy;
+    const [source] = governing && governing.pageId !== p.page.id ? await db.select({ id: kbPages.id, title: kbPages.title }).from(kbPages).where(eq(kbPages.id, governing.pageId)) : [];
+    return c.json({
+      mode: p.page.access,
+      grants,
+      canManage,
+      inherited: source ? { pageId: source.id, title: source.title, mode: governing!.mode } : null,
+    });
+  });
+
+  app.put("/kb/pages/:pageId/access", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!canManageAccess(c, p)) return c.json({ error: "forbidden", permissions: [PAGE_OVERRIDE_PERMISSION] }, 403);
+    if (p.page.kind === "department" || p.page.kind === "row") return c.json({ error: "invalid_input", field: "kind" }, 400);
+    const input = await parseBody(
+      c,
+      z.object({ mode: z.enum(["inherit", "private", "read", "custom"]), grants: z.array(z.object({ userId: z.uuid(), level: z.enum(["view", "edit"]) })).max(100).default([]) }),
+    );
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    const grants = input.mode === "custom" ? [...new Map(input.grants.map((g) => [g.userId, g])).values()] : [];
+    if (grants.length > 0) {
+      const found = await db.select({ id: users.id }).from(users).where(and(inArray(users.id, grants.map((g) => g.userId)), eq(users.isActive, true)));
+      if (found.length !== grants.length) return c.json({ error: "invalid_input", field: "grants" }, 400);
+    }
+    await db.transaction(async (tx) => {
+      await tx.update(kbPages).set({ access: input.mode }).where(eq(kbPages.id, p.page.id));
+      await tx.delete(kbPageGrants).where(eq(kbPageGrants.pageId, p.page.id));
+      if (grants.length > 0) await tx.insert(kbPageGrants).values(grants.map((g) => ({ pageId: p.page.id, userId: g.userId, level: g.level })));
+    });
     return c.json({ ok: true });
   });
 
@@ -162,15 +237,25 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
     return c.json({ versions: await listVersions(db, p.page.id) });
   });
 
+  // KB-45：版本與目前內容的文字（逐行），前端並排比對新增與刪除。
+  app.get("/kb/pages/:pageId/versions/:versionId", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    const versionId = uuidParam.safeParse(c.req.param("versionId"));
+    const version = versionId.success ? await versionSnapshot(db, p.page.id, versionId.data) : null;
+    if (!version) return c.json({ error: "not_found" }, 404);
+    return c.json({ id: version.id, title: version.title, createdAt: version.createdAt, text: snapshotText(version.snapshot), current: p.page.textContent });
+  });
+
   app.post("/kb/pages/:pageId/versions/:versionId/restore", async (c) => {
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
-    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    if (!p.access.canEdit) return editDenied(c, p);
     const versionId = uuidParam.safeParse(c.req.param("versionId"));
     const version = versionId.success ? await versionSnapshot(db, p.page.id, versionId.data) : null;
     if (!version) return c.json({ error: "not_found" }, 404);
     if (!kb) return c.json({ error: "github_unavailable" }, 503);
-    await kb.restore(p.page.id, version.snapshot);
+    await kb.restore(p.page.id, version.snapshot, c.get("user").id);
     return c.json({ ok: true });
   });
 
@@ -178,7 +263,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data") 
   app.post("/kb/pages/:pageId/attachments", async (c) => {
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
-    if (!p.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
+    if (!p.access.canEdit) return editDenied(c, p);
     const form = await c.req.parseBody().catch(() => null);
     const file = form?.file;
     const thumb = form?.thumbnail;

@@ -38,7 +38,7 @@ export function PageBar({
     <div
       ref={ref}
       data-pagebar
-      className={`z-10 -mx-4 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 bg-container px-4 py-1.5 ${
+      className={`z-10 print:hidden -mx-4 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 bg-container px-4 py-1.5 ${
         secondary ? "relative md:sticky md:top-[var(--pagebar-h,44px)]" : "sticky top-0"
       } ${bare ? "" : "border-b border-border"} ${className}`}
     >

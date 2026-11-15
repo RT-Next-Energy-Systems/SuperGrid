@@ -139,6 +139,39 @@ describe("collaboration server", () => {
     expect(b.access.reason).toBe("editor_limit");
   });
 
+  it("opens locked pages read-only with the reason, and cuts editors off when a page gets locked (KB-43)", async () => {
+    await db.update(kbPages).set({ locked: true }).where(eq(kbPages.id, teamPage));
+    const a = connect(alice, teamPage);
+    await until(() => a.access.readOnly === true);
+    expect(a.access.reason).toBe("locked");
+    type(a.doc, "不該寫進去");
+    await new Promise((r) => setTimeout(r, 2500));
+    const [row] = await db.select().from(kbPages).where(eq(kbPages.id, teamPage));
+    expect(row?.textContent ?? "").toBe("");
+
+    // 解鎖後重新連線可以編輯；連線中被鎖定，recheck 會把編輯連線中斷（重新連線後唯讀）。
+    await db.update(kbPages).set({ locked: false }).where(eq(kbPages.id, teamPage));
+    const b = connect(bob, teamPage);
+    await until(() => b.access.readOnly === false);
+    await db.update(kbPages).set({ locked: true }).where(eq(kbPages.id, teamPage));
+    await collab.recheck();
+    await until(() => b.isClosed());
+  }, 20_000);
+
+  it("rejects people who cannot see a private page and disconnects them when it becomes private (KB-44, KB-12)", async () => {
+    const a = connect(alice, teamPage);
+    const b = connect(bob, teamPage);
+    await until(() => a.access.readOnly === false && b.access.readOnly === false);
+    await db.update(kbPages).set({ access: "private", createdBy: alice }).where(eq(kbPages.id, teamPage));
+    await collab.recheck();
+    await until(() => b.isClosed());
+    expect(a.isClosed()).toBe(false);
+    // 重新連線也進不來。
+    const again = connect(bob, teamPage);
+    await new Promise((r) => setTimeout(r, 800));
+    expect(again.access.readOnly).toBeNull();
+  }, 20_000);
+
   it("disconnects users who lose access within seconds (KB-12)", async () => {
     const b = connect(bob, teamPage);
     await until(() => b.access.readOnly === false);

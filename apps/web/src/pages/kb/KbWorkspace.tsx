@@ -1,7 +1,7 @@
 // 知識庫的頁面檢視（KB-37，對齊 Notion、參考 Docmost）。用於 /kb/:pageId 與專案的知識庫分頁，兩處完全相同。
 // 頂部列：左側可點擊的麵包屑（部門或專案／父頁面／目前頁面），右側是最後編輯、最愛、版本紀錄、「⋯」選單。
 // 標題區：大圖示、無邊框大標題；空白頁可一鍵轉成資料庫（七種檢視）或按 / 插入區塊。
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G, viewGlyph } from "../../components/app/glyphs";
@@ -18,7 +18,13 @@ import { formatRelative } from "../../lib/format";
 import { navigate } from "../../lib/router";
 import { onTreeChanged } from "../../lib/tree-events";
 import { useApi } from "../../lib/use-api";
+import type { Editor } from "@tiptap/core";
+import { copyText } from "../../lib/clipboard";
 import { type EditorPresence, KbEditor } from "./Editor";
+import { PageAccessPanel } from "./PageAccessPanel";
+import { VersionDiff } from "./VersionDiff";
+import { EmptyState } from "../../components/app/StateView";
+import { exportFileName, toMarkdown } from "./exportMarkdown";
 import { OutlineButton, OutlineRail, useOutline } from "./OutlineRail";
 
 // 資料庫的介面較大，只在開啟資料庫或列時才載入。
@@ -35,6 +41,12 @@ interface PageDetail {
   icon: string | null;
   databaseId: string | null;
   canEdit: boolean;
+  /** KB-43：頁面已鎖定；有編輯權限者可解鎖（canToggleLock）。 */
+  locked: boolean;
+  canToggleLock: boolean;
+  /** KB-44：這一頁受單頁權限限制（private／read／custom），沒有為 null；canManageAccess 才能改。 */
+  restricted: "private" | "read" | "custom" | null;
+  canManageAccess: boolean;
   favorite: boolean;
   updatedAt: string;
   lastEditedByName: string | null;
@@ -54,44 +66,28 @@ const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded
 
 function Versions({ pageId, canEdit, onRestored }: { pageId: string; canEdit: boolean; onRestored: () => void }) {
   const { state } = useApi<{ versions: { id: string; title: string; createdAt: string; createdBy: string | null }[] }>(`/kb/pages/${pageId}/versions`);
-  const [confirm, setConfirm] = useState<{ id: string; createdAt: string } | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
+  // KB-45：點一個版本先看雙欄差異（快照 vs 目前），確認後才還原。
+  const [selected, setSelected] = useState<string | null>(null);
   if (state.status === "loading") return <Skeleton rows={4} />;
   if (state.status === "error") return <LoadError error={state.error} />;
+  if (selected) return <VersionDiff pageId={pageId} versionId={selected} canEdit={canEdit} onBack={() => setSelected(null)} onRestored={onRestored} />;
   return (
-    <div className="flex flex-col gap-2">
-      <ErrorText error={error} />
-      <ul className="flex flex-col">
-        {state.data.versions.map((v) => (
-          <li key={v.id} className="flex min-h-12 items-center gap-2 border-b border-border py-1 last:border-b-0">
-            <div className="flex min-w-0 flex-1 flex-col">
+    <ul className="flex flex-col">
+      {state.data.versions.length === 0 && <EmptyState>{t("kb.versions.empty")}</EmptyState>}
+      {state.data.versions.map((v) => (
+        <li key={v.id} className="border-b border-border last:border-b-0">
+          <button type="button" onClick={() => setSelected(v.id)} className="flex min-h-12 w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none">
+            <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm">{v.title || t("kb.untitled")}</span>
               <span className="text-xs text-muted-foreground">
                 {formatRelative(v.createdAt)} {v.createdBy}
               </span>
-            </div>
-            {canEdit && (
-              <button type="button" className={button.secondary} onClick={() => setConfirm(v)}>
-                {t("kb.restore")}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <ConfirmDialog
-        open={Boolean(confirm)}
-        message={t("kb.restoreConfirm", { time: confirm ? formatRelative(confirm.createdAt) : "" })}
-        confirmLabel={t("kb.restore")}
-        onCancel={() => setConfirm(null)}
-        onConfirm={async () => {
-          const target = confirm!;
-          setConfirm(null);
-          const res = await api("POST", `/kb/pages/${pageId}/versions/${target.id}/restore`);
-          if (!res.ok) return setError(res.error);
-          onRestored();
-        }}
-      />
-    </div>
+            </span>
+            <G.chevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -174,6 +170,30 @@ export function PageView({
   }, [reload, reloadTree, onTreeChanged]);
   // 其他地方（側邊欄、總覽）改了樹時，這頁的麵包屑與標題跟著更新；只重新載入，不再通知，避免來回觸發。
   useEffect(() => onTreeChanged_(() => void Promise.all([reload(), reloadTree()])), [reload, reloadTree]);
+  const editorRef = useRef<Editor | null>(null);
+  const [accessOpen, setAccessOpen] = useState(false);
+
+  // KB-43：鎖定與解鎖。鎖定期間內容、標題、位置與刪除都被拒絕，直到解鎖。
+  async function toggleLock() {
+    const res = await api("PUT", `/kb/pages/${p.id}/lock`, { locked: !p.locked });
+    if (!res.ok) return setError(res.error);
+    setEditorKey((k) => k + 1);
+    await changed();
+  }
+
+  // KB-42：匯出 .md（純前端，由編輯器目前的內容轉換）與列印（瀏覽器原生，另存 PDF）。
+  function exportMarkdown() {
+    const json = editorRef.current?.getJSON();
+    if (!json) return;
+    const md = toMarkdown(json, p.title, { pageTitle: (id) => treeData.pages.find((x) => x.id === id)?.title || undefined, pageHref: (id) => `${window.location.origin}${hrefFor(id)}`, labels: { database: t("kb.export.database"), toc: t("kb.export.toc"), page: t("kb.export.page") } });
+    const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = exportFileName(p.title);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   const actions = usePageActions(hrefFor, async () => {
     await Promise.all([reload(), reloadTree()]);
   });
@@ -214,6 +234,19 @@ export function PageView({
       <PageBar>
         <Breadcrumb page={p} space={space} pages={pages} hrefFor={hrefFor} />
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {/* KB-43、KB-44：鎖定與限制要看得出來（圖示加文字，不只靠顏色）。 */}
+          {p.locked && (
+            <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <G.lock size={14} strokeWidth={1.5} aria-hidden />
+              {t("kb.locked")}
+            </span>
+          )}
+          {p.restricted && (
+            <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <G.person size={14} strokeWidth={1.5} aria-hidden />
+              {t(`kb.access.mode.${p.restricted}`)}
+            </span>
+          )}
           {/* KB-11：在線成員有名稱，不只靠顏色；離線時顯示狀態（平時不顯示多餘的狀態，design.md 第 9 節） */}
           {p.kind !== "database" && presence.online.length > 0 && (
             <span className="mr-1 flex items-center gap-1" role="img" aria-label={t("kb.onlineMembers", { names: presence.online.map((o) => o.name).join("、") })}>
@@ -261,6 +294,26 @@ export function PageView({
           <MenuItem icon={<G.link size={16} />} onClick={() => (setMenuOpen(false), actions.copyLink(p.id))}>
             {t("side.copyLink")}
           </MenuItem>
+          {p.canToggleLock && (p.kind === "page" || p.kind === "database") && (
+            <MenuItem icon={<G.lock size={16} />} onClick={() => (setMenuOpen(false), void toggleLock())}>
+              {p.locked ? t("kb.unlock") : t("kb.lock")}
+            </MenuItem>
+          )}
+          {p.canManageAccess && (p.kind === "page" || p.kind === "database") && (
+            <MenuItem icon={<G.person size={16} />} onClick={() => (setMenuOpen(false), setAccessOpen(true))}>
+              {t("kb.access.menu")}
+            </MenuItem>
+          )}
+          {p.kind === "page" && (
+            <>
+              <MenuItem icon={<G.download size={16} />} onClick={() => (setMenuOpen(false), exportMarkdown())}>
+                {t("kb.export.markdown")}
+              </MenuItem>
+              <MenuItem icon={<G.print size={16} />} onClick={() => (setMenuOpen(false), setTimeout(() => window.print(), 50))}>
+                {t("kb.export.print")}
+              </MenuItem>
+            </>
+          )}
           {p.canEdit && p.kind === "page" && (
             <MenuItem icon={<G.duplicate size={16} />} onClick={() => (setMenuOpen(false), void actions.duplicate(p.id))}>
               {t("side.duplicate")}
@@ -276,6 +329,7 @@ export function PageView({
           )}
         </Popover>
       )}
+      {accessOpen && menuEl && <PageAccessPanel pageId={p.id} anchor={menuEl} onClose={() => setAccessOpen(false)} onSaved={() => void changed()} />}
       {moveOpen && menuEl && space && (
         <MoveToPopover anchor={menuEl} space={{ id: space.id, kind: space.kind, projectId: p.projectId, name: space.label }} tree={treeData} page={p} onClose={() => setMoveOpen(false)} onPick={(pid) => (setMoveOpen(false), void actions.moveTo(p.id, pid))} />
       )}
@@ -351,6 +405,7 @@ export function PageView({
             hrefFor={hrefFor}
             onEmptyChange={setEmpty}
             onPresence={setPresence}
+            editorRef={editorRef}
           />
         )}
 

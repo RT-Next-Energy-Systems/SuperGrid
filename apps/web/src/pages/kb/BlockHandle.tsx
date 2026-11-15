@@ -32,7 +32,7 @@ export function BlockHandle({ editor }: { editor: Editor }) {
       <DragHandle
         editor={editor}
         nested
-        className="pointer-coarse:hidden"
+        className="pointer-coarse:hidden print:hidden"
         onNodeChange={({ node, pos }) => {
           current.current = { node, pos };
         }}

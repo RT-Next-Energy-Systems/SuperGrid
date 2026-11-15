@@ -56,6 +56,7 @@ export const zhTW = {
   "perm.project.view_private": "檢視所有私有專案",
   "perm.tab.edit_any": "編輯任何分頁（跨組）",
   "perm.kb.departments.manage": "管理知識庫的部門",
+  "perm.kb.pages.override": "覆寫知識庫的單頁權限",
 
   "error.forbidden": "需要「{permission}」權限。",
   "error.level": "只能管理權重比自己低的角色與成員。",

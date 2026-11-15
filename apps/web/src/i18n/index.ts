@@ -27,6 +27,8 @@ export function errorMessage(err: ApiError & { tab?: string; field?: string }): 
       return t("error.forbidden", { permission: (err.permissions ?? []).map(permissionLabel).join("、") });
     case "permission_not_held":
       return t("error.permission_not_held", { keys: (err.keys ?? []).map(permissionLabel).join("、") });
+    case "page_locked":
+      return t("error.page_locked");
     case "tab_forbidden":
       return t("error.tab_forbidden", { tab: tx(`tab.${err.tab}`, err.tab ?? "") });
     case "invalid_input":

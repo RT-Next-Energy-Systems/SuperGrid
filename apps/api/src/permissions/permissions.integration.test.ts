@@ -82,6 +82,7 @@ describe("seedPermissions", () => {
     const rows = await db.select().from(rolePermissions).where(eq(rolePermissions.roleId, director));
     expect(rows.map((r) => r.permissionKey).sort()).toEqual([
       "kb.departments.manage",
+      "kb.pages.override",
       "project.create",
       "project.manage",
       "project.members.manage",

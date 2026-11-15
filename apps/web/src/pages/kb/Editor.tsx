@@ -1,5 +1,6 @@
 // 知識庫編輯器（KB-1、KB-3、KB-4、KB-11、KB-13、design.md 8.5）：Tiptap + Yjs + Hocuspocus。
 // 編輯區單行寬度上限 760px；離線時修改保存在 IndexedDB，重新連線後自動同步。
+import type { Editor } from "@tiptap/core";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
@@ -20,6 +21,7 @@ import { navigate } from "../../lib/router";
 import { notifyTreeChanged } from "../../lib/tree-events";
 import { BlockHandle } from "./BlockHandle";
 import { Callout, NotionBlockquote, NotionCodeBlock, NotionKeys, TableOfContents } from "./blocks";
+import { MathBlock, MathInline } from "./technical";
 import { BubbleToolbar } from "./BubbleToolbar";
 import { DatabaseEmbed, DatabasePicker } from "./database/DatabaseEmbed";
 import type { ViewType } from "./database/types";
@@ -48,7 +50,7 @@ export interface EditorPresence {
   connected: boolean;
 }
 
-export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false, hrefFor = (id: string) => `/kb/${id}`, onEmptyChange, onPresence }: { pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean; /** 新頁面的網址（專案知識庫與團隊知識庫不同）。 */ hrefFor?: (id: string) => string; /** 內容同步完成後，回報頁面是否是空的（空白頁可轉成資料庫，KB-37）。 */ onEmptyChange?: (empty: boolean) => void; /** 在線成員與連線狀態有變時回報。 */ onPresence?: (p: EditorPresence) => void }) {
+export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false, hrefFor = (id: string) => `/kb/${id}`, onEmptyChange, onPresence, editorRef }: { /** 讓頁面選單取得編輯器內容（匯出 Markdown，KB-42）。 */ editorRef?: { current: Editor | null }; pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean; /** 新頁面的網址（專案知識庫與團隊知識庫不同）。 */ hrefFor?: (id: string) => string; /** 內容同步完成後，回報頁面是否是空的（空白頁可轉成資料庫，KB-37）。 */ onEmptyChange?: (empty: boolean) => void; /** 在線成員與連線狀態有變時回報。 */ onPresence?: (p: EditorPresence) => void }) {
   const doc = useMemo(() => new Y.Doc(), [pageId]);
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
@@ -138,6 +140,8 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
       extensions: [
         StarterKit.configure({ undoRedo: false, blockquote: false, codeBlock: false, link: { openOnClick: true, autolink: true } }),
         NotionCodeBlock,
+        MathInline,
+        MathBlock,
         Highlight,
         NotionBlockquote,
         TaskList,
@@ -195,6 +199,14 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
     return () => void editor.off("update", report);
   }, [editor, onEmptyChange, synced]);
 
+  useEffect(() => {
+    if (!editorRef) return;
+    editorRef.current = editor;
+    return () => {
+      editorRef.current = null;
+    };
+  }, [editor, editorRef]);
+
   async function insertImage(file: File) {
     setUploadError(false);
     try {
@@ -232,7 +244,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
           />
         </>
       )}
-      {readOnlyReason && <p className="text-xs text-muted-foreground">{t(readOnlyReason === "editor_limit" ? "kb.readOnly.editor_limit" : "kb.readOnly.no_permission")}</p>}
+      {readOnlyReason && <p className="text-xs text-muted-foreground">{t(readOnlyReason === "editor_limit" ? "kb.readOnly.editor_limit" : readOnlyReason === "locked" ? "kb.readOnly.locked" : "kb.readOnly.no_permission")}</p>}
       {uploadError && (
         <p role="alert" className="text-xs text-danger">
           {t("kb.uploadFailed")}

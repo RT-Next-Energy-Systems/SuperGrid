@@ -24,7 +24,7 @@ export interface CollabContext {
   name: string;
   pageId: string;
   readOnly: boolean;
-  reason: "editor" | "no_permission" | "editor_limit";
+  reason: "editor" | "no_permission" | "editor_limit" | "locked";
 }
 
 const PREFIX = "kb:";
@@ -69,7 +69,8 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
       if (!page?.access.canView) throw new Error("forbidden");
 
       let reason: CollabContext["reason"] = "editor";
-      if (!page.access.canEdit) reason = "no_permission";
+      // 鎖定（KB-43）：有編輯權限但頁面被鎖，唯讀進入並說明原因。
+      if (!page.access.canEdit) reason = page.access.locked && page.access.canEditUnlocked ? "locked" : "no_permission";
       else {
         // KB-3、KB-4：超過同時編輯上限的人以唯讀方式進入。
         const doc = data.instance.documents.get(data.documentName);
@@ -156,9 +157,11 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
   }
 
   const service: KbService = {
-    async restore(pageId, snapshot) {
+    async restore(pageId, snapshot, userId = null) {
       const connection = await hocuspocus.openDirectConnection(`${PREFIX}${pageId}`);
       try {
+        // 先把還原前的內容留成一個版本，之後想反悔也找得回來。
+        await createVersion(db, pageId, connection.document as unknown as Y.Doc, userId);
         await connection.transact((doc) => replaceContent(doc, new Uint8Array(snapshot)));
       } finally {
         await connection.disconnect();

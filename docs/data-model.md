@@ -363,6 +363,8 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `access` | text | 單頁權限（KB-44）：`inherit`（預設，沿用空間）、`private`（建立者與管理者）、`read`（空間內的人唯讀）、`custom`（看 `kb_page_grants`）。只會在空間權限內收緊，子頁面沒有自己的設定時繼承最近的祖先 |
 | `deleted_at` | timestamptz，可空 | |
 
+沿頁面路徑逐層收緊、不放寬（ADR 0032）；有效權限 = 空間權限 ∩ 路徑上每層的限制，建立者與有 `kb.pages.override` 者只豁免該層自己的限制。
+
 索引：`title`、`text_content` 各有 `gin_trgm_ops` 的 GIN 索引（OVR-5，ADR 0034），與原本的 `search_vector` 並存。
 
 ### kb_db_properties

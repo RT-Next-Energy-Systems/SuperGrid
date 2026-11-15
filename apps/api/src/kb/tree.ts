@@ -6,6 +6,7 @@ import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { kbFavorites, kbPages, kbSpaces } from "../db/schema-kb.js";
 import { parseBody, uuidParam } from "../http.js";
+import { viewableIds } from "./page-access.js";
 import { isTeamSpaceId, type KbActor, pageWithAccess, spaceAccess } from "./service.js";
 
 type PageRow = typeof kbPages.$inferSelect;
@@ -108,7 +109,7 @@ export function kbTreeRoutes(db: Db) {
     const id = uuidParam.safeParse(c.req.param("pageId"));
     const p = id.success ? await pageWithAccess(db, id.data, actor(c)) : null;
     if (!p?.access.canView) return { res: notFound(c) };
-    if (edit && !p.access.canEdit) return { res: forbidden(c) };
+    if (edit && !p.access.canEdit) return { res: p.access.locked && p.access.canEditUnlocked ? c.json({ error: "page_locked" }, 423) : forbidden(c) };
     return { p };
   }
 
@@ -138,9 +139,10 @@ export function kbTreeRoutes(db: Db) {
       .where(and(eq(kbFavorites.userId, c.get("user").id), isNull(kbPages.deletedAt)))
       .orderBy(asc(kbFavorites.position), desc(kbFavorites.createdAt));
     const out = [];
+    const visible = await viewableIds(db, actor(c), rows.map((r) => r.page.id));
     for (const r of rows) {
-      // 失去權限的頁面不出現在最愛。
-      if ((await spaceAccess(db, r.space, actor(c))).canView) out.push({ id: r.page.id, title: r.page.title, kind: r.page.kind, icon: r.page.icon });
+      // 失去權限的頁面（含單頁權限）不出現在最愛。
+      if (visible.has(r.page.id) && (await spaceAccess(db, r.space, actor(c))).canView) out.push({ id: r.page.id, title: r.page.title, kind: r.page.kind, icon: r.page.icon });
     }
     return c.json({ favorites: out });
   });
@@ -178,7 +180,8 @@ export function kbTreeRoutes(db: Db) {
       order by p.deleted_at desc
       limit 200
     `);
-    return c.json({ pages: rows.rows.map((r) => ({ id: r.id, title: r.title, kind: r.kind, icon: r.icon, deletedAt: r.deleted_at })) });
+    const visible = await viewableIds(db, actor(c), rows.rows.map((r) => r.id));
+    return c.json({ pages: rows.rows.filter((r) => visible.has(r.id)).map((r) => ({ id: r.id, title: r.title, kind: r.kind, icon: r.icon, deletedAt: r.deleted_at })) });
   });
 
   async function loadDeleted(c: any) {
