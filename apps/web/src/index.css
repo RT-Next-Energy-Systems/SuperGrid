@@ -362,7 +362,7 @@ dialog[data-state="closed"]::backdrop {
 .prose-kb mark { background: color-mix(in oklab, var(--warn) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
 .prose-kb h1, .prose-kb h2, .prose-kb h3 { scroll-margin-top: calc(var(--pagebar-h, 44px) + 16px); }
 .prose-kb .code-block { position: relative; }
-.prose-kb .code-block-bar { position: absolute; top: 6px; right: 8px; z-index: 1; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 120ms ease-out; }
+.prose-kb .code-block-bar { position: absolute; top: 6px; right: 8px; z-index: 1; display: flex; align-items: center; gap: 4px; opacity: 0; }
 .prose-kb .code-block:hover .code-block-bar, .prose-kb .code-block:focus-within .code-block-bar { opacity: 1; }
 .prose-kb .code-block-bar :is(select, button) { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; font: inherit; font-size: 12px; line-height: 1; color: var(--muted-foreground); background: var(--background); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .prose-kb .code-block-bar :is(select, button):hover { color: var(--foreground); }

@@ -143,7 +143,7 @@ export function OutlineRail({ items, active, goTo }: { items: OutlineItem[]; act
             >
               <span
                 style={{ width: LINE_W[it.level] }}
-                className={`h-0.5 rounded-full transition-[background-color,width] duration-120 ease-out group-hover/line:bg-foreground group-focus-visible/line:bg-foreground ${i === active ? "bg-foreground" : "bg-muted-foreground/40"}`}
+                className={`h-0.5 rounded-full group-hover/line:bg-foreground group-focus-visible/line:bg-foreground ${i === active ? "bg-foreground" : "bg-muted-foreground/40"}`}
               />
             </button>
           ))}

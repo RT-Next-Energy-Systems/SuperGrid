@@ -42,6 +42,12 @@ describe("動態規範（docs/motion.md）", () => {
     expect(css).not.toMatch(/data-device="[a-z]+"\]\s*\{[^}]*--sg-dur/);
   });
 
+  it("浮層、目錄軌、新增圖示按鈕沒有任何動畫或補間（使用者明確要求）", () => {
+    for (const f of ["components/app/Popover.tsx", "pages/kb/OutlineRail.tsx", "components/app/EmojiPicker.tsx"]) {
+      expect(readFileSync(join(SRC, f), "utf8"), f).not.toMatch(/animate-|transition(-|)|duration-/);
+    }
+  });
+
   it("換頁轉場沒有位移", () => {
     const css = readFileSync(join(SRC, "index.css"), "utf8");
     expect(css).not.toMatch(/@keyframes sg-page-(in|out)/);
