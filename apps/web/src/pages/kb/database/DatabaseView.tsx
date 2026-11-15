@@ -1,4 +1,5 @@
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
+import { useIndicator } from "../../../components/app/useIndicator";
 import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../../components/app/ConfirmDialog";
@@ -81,6 +82,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
   const meta = metaState.state.status === "ready" ? metaState.state.data : null;
   const view: View | null = meta ? (meta.views.find((v) => v.id === viewId) ?? meta.views[0] ?? null) : null;
+  const { ref: viewTabsRef, indicator: viewIndicator } = useIndicator(view?.id, { underline: true, className: "bg-primary" });
   const config: ViewConfig = useMemo(() => (view ? { ...view.config, ...draft } : {}), [view, draft]);
   const canEdit = meta?.canEdit ?? false;
 
@@ -312,7 +314,8 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     <section aria-label={meta.title || t("kb.untitled")} className="flex min-w-0 flex-col gap-3">
       {/* 檢視分頁 */}
       <div className="flex flex-col gap-1">
-        <div role="tablist" aria-label={t("db.views")} className="flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border">
+        <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="relative flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border">
+          {viewIndicator}
           {meta.views.map((v) => {
             const Icon = VIEW_ICONS[v.type];
             const active = v.id === view.id;
@@ -322,9 +325,10 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
                 type="button"
                 role="tab"
                 aria-selected={active}
+                data-active={active}
                 ref={active ? setAnchor("viewTab") : undefined}
                 onClick={() => (active && canEdit ? (setRenaming(v.name), setPanel(panel === "viewMenu" ? null : "viewMenu")) : setViewId(v.id))}
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <Icon size={16} aria-hidden />
                 {v.name}

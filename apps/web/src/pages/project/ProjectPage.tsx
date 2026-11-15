@@ -10,6 +10,7 @@ import { useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { ActivityList } from "../OverviewPage";
 import { RepoTab } from "./RepoTab";
+import { useIndicator } from "../../components/app/useIndicator";
 import { SettingsTab } from "./SettingsTab";
 import type { ProjectDetail, Tab } from "./types";
 import { WorkItemsPanel } from "./WorkItems";
@@ -41,6 +42,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const search = useSearch();
   // 分頁可以用路徑（/projects/:id/kb）或查詢參數（/projects/:id?tab=kb&item=…）指定；總覽與指令面板用後者。
   const wantedTab = tab ?? search.get("tab") ?? undefined;
+  const { ref: tabsRef, indicator: tabIndicator } = useIndicator<HTMLElement>(wantedTab, { className: "rounded-md bg-accent" });
 
   if (state.status === "loading") {
     return (
@@ -69,14 +71,16 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
         {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
         <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
         {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
-        <nav aria-label={project.name} className="no-scrollbar flex min-w-0 max-w-full basis-full gap-1 overflow-x-auto md:ml-2 md:basis-auto">
+        <nav ref={tabsRef} aria-label={project.name} className="no-scrollbar relative flex min-w-0 max-w-full basis-full gap-1 overflow-x-auto md:ml-2 md:basis-auto">
+          {tabIndicator}
           {tabs.map((tb) => (
             <Link
               key={tb}
               href={`/projects/${project.id}/${tb}`}
               aria-current={current === tb ? "page" : undefined}
-              className={`inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
-                current === tb ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+              data-active={current === tb}
+              className={`relative inline-flex h-7 shrink-0 items-center rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+                current === tb ? "font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
               }`}
             >
               {t(`tab.${tb}`)}

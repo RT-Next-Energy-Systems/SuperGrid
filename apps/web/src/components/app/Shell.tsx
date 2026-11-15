@@ -12,6 +12,7 @@ import type { ProjectSummary } from "../../pages/project/types";
 import { Avatar } from "./Avatar";
 import { CommandPalette } from "./CommandPalette";
 import { usePresence } from "../../lib/presence";
+import { useSidebarSwipe } from "../../lib/sidebar-swipe";
 import { PageSidebar } from "./PageSidebar";
 import { Link } from "./ui";
 
@@ -28,9 +29,11 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const sidebarScrim = usePresence(!collapsed);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const { isPhone, touch, spanned: dual } = useDevice();
+  const { isPhone, isTablet, touch, spanned: dual } = useDevice();
   // 並排雙螢幕（Surface Duo 等）：側邊欄放在左螢幕，內容放在右螢幕，鉸鏈不會切到內容。
   const spanned = dual && !isPhone;
+  const asideRef = useRef<HTMLElement>(null);
+  const swipe = useSidebarSwipe({ enabled: isTablet && !spanned, collapsed, setCollapsed, asideRef });
   // 桌面版 PWA 開啟視窗控制列覆蓋時，自己畫標題列（可拖曳），視窗按鈕疊在右上角。
   const { overlay } = usePwa();
   const titlebar = overlay && !isPhone;
@@ -237,8 +240,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {/* 電腦、平板：左側永遠留 52px 給 rail；展開時 244px 的側邊欄蓋在內容上，不擠壓內容。 */}
       {!isPhone && !spanned && (
         <div className="relative w-[52px] shrink-0">
-          {sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-state={sidebarScrim.state} className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:fill-mode-forwards duration-(--sg-dur-fast) fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
-          <aside className={`absolute inset-y-0 left-0 z-30 transition-[width,box-shadow] duration-(--sg-dur) ease-out border-r border-sidebar-border bg-sidebar ${collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(collapsed)}</aside>
+          {sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-state={sidebarScrim.state} {...swipe} className="touch-pan-y data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:fill-mode-forwards duration-(--sg-dur-fast) fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
+          <aside ref={asideRef} {...swipe} className={`touch-pan-y absolute inset-y-0 left-0 z-30 transition-[width,box-shadow] duration-(--sg-dur) ease-out border-r border-sidebar-border bg-sidebar ${collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(collapsed)}</aside>
         </div>
       )}
 
