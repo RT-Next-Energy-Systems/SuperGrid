@@ -396,6 +396,30 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 底線、刪除線、螢光標示（編輯器） | `Underline`、`Strikethrough`、`Highlighter` | 轉換為（區塊類型）、目錄 | `Repeat2`、`TextAlignStart` |
 | 登出、撤銷裝置 | `LogOut` | 外部整合：Slack、Discord、Zulip | `Webhook`、`MessageSquare`、`Send`（以 `components/app/glyphs.ts` 的 `providerGlyph` 取得，不再自行判斷） |
 
+### 7.2 同一種能力只有一套 UI（UX-1、ADR 0035）
+
+**規則：同一種能力在全站只能有一套標準 UI 元件與互動模式。** 新增或修改介面前先查下表；沒有對應元件時，先新增共用元件並回寫本表，再使用。禁止在個別頁面另刻變體。`apps/web/src/ui-guard.test.ts` 自動檢查。
+
+| 能力 | 唯一標準元件（檔案） | 互動規範 |
+|---|---|---|
+| 圖示按鈕觸發的快速選單（狀態、優先級） | `PickerMenu`（`components/app/PickerMenu.tsx`） | 點圖示開，選了立即儲存；上下鍵、Enter、Esc；唯讀時圖示不可點 |
+| 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`，包原生 `<select>`） | 一種外觀、兩種尺寸（預設 36px、緊湊 32px）；觸控裝置自動 ≥40px；不自刻下拉 |
+| 浮層選單與多選（⋯、部門、篩選面板） | `Popover` + `MenuItem` + `MenuSeparator`（`components/app/Popover.tsx`） | 錨點定位、點外面或 Esc 關閉並還焦點；同時最多一層；沒有動畫 |
+| 互斥切換（列表狀態、檢視、原理圖／PCB） | `Segmented` | 灰底軌道、選中白底；表單內不用下拉做三選一 |
+| 側邊詳情與編輯 | `Drawer`（`components/app/ui.tsx`） | 有未儲存修改時 Esc 與關閉鈕先確認；標題列 48px；寬度 ≤560px |
+| 需確認的破壞性操作 | `ConfirmDialog` | 只用於**不可復原**的操作（UX-2）：永久刪除、撤銷裝置、刪除角色、刪除邀請連結、停用成員、放棄未儲存的修改 |
+| 可復原的刪除 | Undo `Toast`（`showToast` 的 `action`） | 頁面進垃圾桶、資料庫列、檢視、任務：直接執行，給「復原」；不跳確認 |
+| 提示 | `Toaster` | 失敗與可復原的操作才出現；失敗不自動消失；成功不提示 |
+| 行內改名 | `InlineRename`（`components/app/InlineRename.tsx`） | Enter 儲存、Esc 取消、失焦儲存、空值還原、`maxLength` |
+| 篩選與排序列（頁面層級） | `PageBar` 內固定順序：`Segmented`（互斥狀態）→ `Select`（維度）→ 清除 | 篩選放網址；小螢幕換行不溢出。資料庫的「檢視設定」（篩選、排序、分組面板）是另一種能力，用 `DatabaseView` 的工具列 |
+| 列表列與卡片 | 列（44px）；卡片只用於專案卡片與總覽摘要 | 見第 7 節 |
+| 新增入口 | 頁面級：頂列最右一個「＋ 新增 X」（primary）；列表連續新增：頂部快速列；樹內新增：游標移上去的「＋」 | 不再有第四種 |
+| 載入、空、錯誤、禁止 | `StateView`（`components/app/StateView.tsx`）：`Skeleton`、`EmptyState`、`LoadError`、`Forbidden` | 載入用 Skeleton；空狀態一句原因加可選動作；錯誤是原因與下一步各一句；禁止顯示鎖頭與一句原因，不洩漏內容 |
+| 複製連結或文字 | `copyText()`（`lib/clipboard.ts`） | 失敗以錯誤 Toast 顯示，不用 `window.prompt` |
+| 日期、人員、標籤等欄位選擇 | 見 8.6 資料庫的儲存格編輯器 | 只在資料庫內使用 |
+
+例外（已記錄）：`BubbleToolbar` 的「轉換為」下拉需要不搶編輯器焦點，容器自刻，項目用 `MenuItem`；`RowPanel`（資料庫列的側邊預覽）可展開為整頁，與 `Drawer` 分開。
+
 ## 8. 專屬元件規格
 
 這一節的元件 Circle 沒有對應（或只有部分相似），以本文件為準。
@@ -563,7 +587,8 @@ Circle 沒有「具有型別化屬性的資料表」這類版型（它的列表�
 - [ ] 淺色與深色主題都正確，沒有寫死的色碼（含從 Circle 複製來的狀態色）
 - [ ] 狀態色只用於狀態，沒有拿來當裝飾
 - [ ] 鍵盤可完整操作，focus 可見
-- [ ] 載入、空白、錯誤、無權限四種狀態都有處理
+- [ ] 載入、空白、錯誤、無權限四種狀態都有處理，且用 `StateView`（7.2）
+- [ ] 同一種能力複用 7.2 的標準元件，沒有另刻變體；刪除依 UX-2（可復原給復原、不可復原才確認）
 - [ ] 狀態不單靠顏色表達
 - [ ] 所有字串在 i18n 字串表
 - [ ] 長列表已虛擬化，重元件已延遲載入

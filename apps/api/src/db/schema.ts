@@ -332,6 +332,8 @@ export const workItems = pgTable(
     uniqueIndex("work_items_repo_issue").on(t.repoId, t.githubIssueNumber),
     index("work_items_project_idx").on(t.projectId),
     index("work_items_due_idx").on(t.dueDate),
+    index("work_items_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
+    index("work_items_body_trgm_idx").using("gin", t.body.op("gin_trgm_ops")),
     check(
       "work_items_source_repo",
       sql`(${t.source} = 'native' and ${t.repoId} is null) or (${t.source} = 'github' and ${t.repoId} is not null)`,
@@ -416,5 +418,32 @@ export const eventDeliveries = pgTable(
   (t) => [
     uniqueIndex("event_deliveries_unique").on(t.eventId, t.adapter, t.targetKey),
     index("event_deliveries_pending_idx").on(t.nextAttemptAt).where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+// 站內收件匣（NTF-7，ADR 0034）：由 inboxAdapter 依事件寫入，只通知本人相關的事件；保留 90 天。
+// (user_id, event_id) 唯一，事件重送時不重複通知。
+export const userNotifications = pgTable(
+  "user_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventId: bigint("event_id", { mode: "number" })
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    // 站內路徑，點擊後跳轉（例如 /projects/:id?tab=general&item=:itemId）。
+    href: text("href").notNull(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    uniqueIndex("user_notifications_user_event_idx").on(t.userId, t.eventId),
+    index("user_notifications_user_idx").on(t.userId, t.readAt, t.createdAt),
   ],
 );

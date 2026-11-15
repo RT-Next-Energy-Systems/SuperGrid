@@ -36,6 +36,10 @@
 | [0029](./0029-server-status-workbench.md) | 伺服器狀態改版：分類頁籤與即時圖表、4 檔位風扇曲線、版本與建置狀態（部分取代 0021、0023） | 已採納 |
 | [0030](./0030-kb-editor-notion-parity.md) | 知識庫編輯器對齊 Notion：浮動工具列、區塊把手、右側目錄軌 | 已採納 |
 | [0031](./0031-motion-restraint.md) | 動態規範：收斂過度動畫（docs/motion.md） | 已採納 |
+| [0032](./0032-kb-page-lock-and-access.md) | 知識庫頁面鎖定與單頁權限：只收緊不放寬、一個權限函式 | 已採納 |
+| [0033](./0033-kb-synced-blocks.md) | 知識庫同步區塊：獨立 Yjs 文件，權限看來源頁（取代需求文件的 transclusion 非目標） | 已採納 |
+| [0034](./0034-inbox-and-search.md) | 站內收件匣與全站搜尋：輪詢與 pg_trgm，書籤抓取的 SSRF 防護，不新增服務 | 已採納 |
+| [0035](./0035-single-ui-per-capability.md) | 同一種能力在全站只有一套 UI：對照表、共用元件與自動檢查 | 已採納 |
 
 ## 新增 ADR
 

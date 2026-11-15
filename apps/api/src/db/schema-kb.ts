@@ -1,8 +1,8 @@
 // 知識庫資料表（KB、ADR 0003）。
 import { sql } from "drizzle-orm";
-import { bigint, check, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { bytea } from "./schema-integrations.js";
-import { projects, timestamps, users } from "./schema.js";
+import { projects, timestamps, users, workItems } from "./schema.js";
 
 const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector",
@@ -46,13 +46,24 @@ export const kbPages = pgTable(
       sql`to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(text_content, ''))`,
     ),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    // 頁面外觀（KB-46）：cover 是內建漸層鍵（`gradient:<name>`）或附件 id（`attachment:<uuid>`）；全寬與小字體是每頁各自的設定。
+    cover: text("cover"),
+    fullWidth: boolean("full_width").notNull().default(false),
+    smallText: boolean("small_text").notNull().default(false),
+    // 頁面鎖定與單頁權限（KB-43、KB-44，ADR 0032）。locked：任何人都不能編輯內容（可由有編輯權的人解鎖）；
+    // access：inherit 沿用空間權限；private 只有建立者與管理者；read 空間內的人唯讀；custom 看 kb_page_grants。
+    locked: boolean("locked").notNull().default(false),
+    access: text("access", { enum: ["inherit", "private", "read", "custom"] }).notNull().default("inherit"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     index("kb_pages_space_parent_idx").on(t.spaceId, t.parentId, t.position),
     index("kb_pages_search_idx").using("gin", t.searchVector),
+    index("kb_pages_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
+    index("kb_pages_text_trgm_idx").using("gin", t.textContent.op("gin_trgm_ops")),
     check("kb_pages_kind", sql`${t.kind} in ('page', 'department', 'database', 'row')`),
+    check("kb_pages_access", sql`${t.access} in ('inherit', 'private', 'read', 'custom')`),
   ],
 );
 
@@ -121,6 +132,8 @@ export const kbPageVersions = pgTable(
 export const attachments = pgTable("attachments", {
   id: uuid("id").primaryKey().defaultRandom(),
   pageId: uuid("page_id").references(() => kbPages.id, { onDelete: "set null" }),
+  // 通用任務內文貼的圖（TSK-6）；與 pageId 擇一。
+  workItemId: uuid("work_item_id").references(() => workItems.id, { onDelete: "set null" }),
   uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
   storagePath: text("storage_path").notNull(),
   thumbnailPath: text("thumbnail_path"),
@@ -188,4 +201,65 @@ export const kbDepartmentLinks = pgTable(
       .references(() => kbPages.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.departmentId, t.relatedId] }), check("kb_department_links_distinct", sql`${t.departmentId} <> ${t.relatedId}`)],
+);
+
+// 單頁權限（KB-44，ADR 0032）：access = 'custom' 時，指定成員可檢視或編輯。
+export const kbPageGrants = pgTable(
+  "kb_page_grants",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => kbPages.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    level: text("level", { enum: ["view", "edit"] }).notNull(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [primaryKey({ columns: [t.pageId, t.userId] }), check("kb_page_grants_level", sql`${t.level} in ('view', 'edit')`)],
+);
+
+// 同步區塊（KB-52，ADR 0033）：內容是獨立的 Yjs 文件（房名 sync:<id>），權限一律看來源頁。
+export const kbSyncedBlocks = pgTable("kb_synced_blocks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  sourcePageId: uuid("source_page_id")
+    .notNull()
+    .references(() => kbPages.id, { onDelete: "cascade" }),
+  ydoc: bytea("ydoc"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  ...timestamps,
+});
+
+// 一般頁面範本（KB-51）：spaceId 為空表示全站可用。內容是 Yjs 狀態，套用時複製到新頁面。
+export const kbPageTemplates = pgTable(
+  "kb_page_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    spaceId: uuid("space_id").references(() => kbSpaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    icon: text("icon"),
+    ydoc: bytea("ydoc"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("kb_page_templates_space_idx").on(t.spaceId)],
+);
+
+// 任務 ↔ 知識庫引用（TSK-8）：mention 由頁面儲存時依內容重新計算；manual 由任務抽屜綁定規格頁。
+export const kbWorkItemLinks = pgTable(
+  "kb_work_item_links",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => kbPages.id, { onDelete: "cascade" }),
+    workItemId: uuid("work_item_id")
+      .notNull()
+      .references(() => workItems.id, { onDelete: "cascade" }),
+    source: text("source", { enum: ["mention", "manual"] }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pageId, t.workItemId, t.source] }),
+    index("kb_work_item_links_item_idx").on(t.workItemId),
+    check("kb_work_item_links_source", sql`${t.source} in ('mention', 'manual')`),
+  ],
 );

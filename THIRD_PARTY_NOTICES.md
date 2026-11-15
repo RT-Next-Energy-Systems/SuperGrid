@@ -49,4 +49,17 @@ SOFTWARE.
 
 知識庫編輯器（2026/11/15）新增下列 Tiptap 3 套件，授權皆為 MIT（Copyright (c) 2025, Tiptap GmbH），以 npm 相依使用，沒有複製其原始碼：`@tiptap/extension-bubble-menu`（選字浮動工具列）、`@tiptap/extension-highlight`（螢光標示）、`@tiptap/extension-drag-handle`、`@tiptap/extension-drag-handle-react`、`@tiptap/extension-node-range`（區塊拖曳把手）、`@tiptap/extension-code-block`（程式碼區塊，擴充為有語言與複製鈕的節點視圖）。
 
+## 階段 0 規劃的新相依套件（2026/11/15，實作時再對官方 package 確認版本與授權）
+
+依 ADR 0005 登記，**目前尚未安裝**，各階段實作時才加入；授權欄位以 npm 登錄為準，皆為可用於自用專案的寬鬆授權：
+
+| 套件 | 用途 | 預期授權 |
+|---|---|---|
+| `@tiptap/extension-code-block-lowlight`、`lowlight`（含 `highlight.js` 語言） | 程式碼區塊語法高亮（KB-41） | MIT／BSD-3-Clause |
+| `katex` | 公式渲染（KB-41），動態載入 | MIT |
+| `mermaid` | 圖表渲染（KB-41），動態載入、`securityLevel: "strict"` | MIT |
+| `@tiptap/extension-text-style`、`@tiptap/extension-color` | 文字色（KB-49） | MIT |
+| `marked`、`dompurify`（或同等） | 任務內文 Markdown 預覽與消毒（TSK-5） | MIT／（Apache-2.0 或 MPL-2.0） |
+| `diff`（或自行實作） | 版本 Diff（KB-45） | BSD-3-Clause |
+
 編輯器互動（浮動工具列、區塊把手、目錄軌）的設計參考了 Notion、Docmost（AGPL-3.0）與 Novel（Apache-2.0）的操作方式；**沒有複製這兩個專案的程式碼**，全部是依 Tiptap 的公開 API 自行實作。

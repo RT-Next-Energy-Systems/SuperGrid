@@ -54,6 +54,14 @@ erDiagram
   kb_pages ||--o{ kb_db_properties : defines
   kb_pages ||--o{ kb_db_views : displays
   kb_pages ||--o{ kb_db_templates : templates
+  kb_pages ||--o{ kb_page_grants : "單頁權限"
+  kb_pages ||--o{ kb_synced_blocks : "同步來源"
+  kb_spaces ||--o{ kb_page_templates : "頁面範本"
+  kb_pages ||--o{ kb_work_item_links : references
+  work_items ||--o{ kb_work_item_links : "被引用"
+  work_items ||--o{ attachments : "貼圖"
+  users ||--o{ user_notifications : "收件匣"
+  events ||--o{ user_notifications : "來源事件"
 
   events ||--o{ event_deliveries : dispatched
   integration_connections ||--o{ notification_channels : exposes
@@ -243,6 +251,7 @@ AUTH-5 的「專案成員」。不屬於任何分組的人（例如行政）也�
 - `source` 為 `github` 時，標題、內文、狀態只由同步程序寫入，使用者的修改先送到 GitHub。
 - 工作項所屬分頁：`native` 為通用；`github` 取 `repos.category`。
 - 實作前須確認 GitHub 是否已有原生到期日欄位（ADR 0002）。
+- `title`、`body` 各有 `gin_trgm_ops` 的 GIN 索引，供全站搜尋（OVR-5）。內文的圖片（TSK-6）存在 `attachments.work_item_id`。
 
 ### work_item_assignees
 
@@ -348,7 +357,13 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `text_content` | text | 純文字副本 |
 | `search_vector` | tsvector | 全文檢索 |
 | `created_by` | FK → users | |
+| `cover` | text，可空 | 封面（KB-46）：`gradient:<名稱>`（內建漸層）或 `attachment:<attachments.id>` |
+| `full_width`、`small_text` | boolean | 每頁各自的版面設定（KB-46），預設 false |
+| `locked` | boolean | 頁面鎖定（KB-43）：true 時內容、標題、位置與刪除都被拒絕，直到解鎖 |
+| `access` | text | 單頁權限（KB-44）：`inherit`（預設，沿用空間）、`private`（建立者與管理者）、`read`（空間內的人唯讀）、`custom`（看 `kb_page_grants`）。只會在空間權限內收緊，子頁面沒有自己的設定時繼承最近的祖先 |
 | `deleted_at` | timestamptz，可空 | |
+
+索引：`title`、`text_content` 各有 `gin_trgm_ops` 的 GIN 索引（OVR-5，ADR 0034），與原本的 `search_vector` 並存。
 
 ### kb_db_properties
 
@@ -431,6 +446,53 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 頁面停止編輯 10 分鐘後建立一個版本，每頁保留最近 50 個版本。
 
+### kb_page_grants
+
+對應 KB-44、ADR 0032。`access = 'custom'` 時指定成員的權限。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `page_id` | FK → kb_pages | |
+| `user_id` | FK → users | |
+| `level` | text | `view`、`edit` |
+
+主鍵（`page_id`、`user_id`）。授權不會超過空間權限：沒有空間權限的人即使在這裡也看不到。
+
+### kb_synced_blocks
+
+對應 KB-52、ADR 0033。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `id` | uuid | 同步區塊 id，Yjs 房名為 `sync:<id>` |
+| `source_page_id` | FK → kb_pages | 來源頁，**權限一律看這一頁**；來源頁進垃圾桶時副本顯示「來源已刪除」 |
+| `ydoc` | bytea，可空 | 區塊內容的 Yjs 狀態 |
+| `created_by` | FK → users，可空 | |
+
+### kb_page_templates
+
+對應 KB-51。一般頁面範本（資料庫列的範本在 `kb_db_templates`，是另一個能力）。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `space_id` | FK → kb_spaces，可空 | 空表示全站可用 |
+| `name` | text | |
+| `icon` | text，可空 | |
+| `ydoc` | bytea，可空 | 內容的 Yjs 狀態，套用時複製到新頁面 |
+| `created_by` | FK → users，可空 | |
+
+### kb_work_item_links
+
+對應 TSK-8、KB-53。知識庫頁面與任務的引用關係。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `page_id` | FK → kb_pages | |
+| `work_item_id` | FK → work_items | |
+| `source` | text | `mention`（頁面內容裡的任務晶片，頁面儲存時重新計算）、`manual`（任務抽屜手動綁定的規格頁） |
+
+主鍵（`page_id`、`work_item_id`、`source`）。查詢時依使用者對頁面的權限過濾，無權限的頁面不列出。
+
 ### attachments
 
 對應 KB-1、ADR 0003。
@@ -438,6 +500,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `page_id` | FK → kb_pages，可空 | |
+| `work_item_id` | FK → work_items，可空 | 通用任務內文貼的圖（TSK-6）；與 `page_id` 擇一，下載權限看專案的檢視權限 |
 | `uploaded_by` | FK → users | |
 | `storage_path` | text | 本機磁碟位置 |
 | `thumbnail_path` | text，可空 | |
@@ -479,6 +542,24 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `delivered_at` | timestamptz，可空 | |
 
 唯一（`event_id`、`adapter`、`target_key`）。佇列套件自己的資料表不在本文件範圍。
+
+### user_notifications
+
+對應 NTF-7、ADR 0034。站內收件匣，由 `inboxAdapter` 依事件寫入。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `id` | uuid | |
+| `user_id` | FK → users | 收件人 |
+| `event_id` | FK → events（bigint） | 來源事件 |
+| `kind` | text | 事件類型（沿用 `events.type`，例如 `work_item.assigned`） |
+| `title`、`body` | text | 由 `notifications/messages.ts` 的訊息組成 |
+| `href` | text | 站內路徑，點擊跳轉 |
+| `project_id` | FK → projects，可空 | |
+| `read_at` | timestamptz，可空 | 空表示未讀 |
+| `created_at` | timestamptz | |
+
+唯一（`user_id`、`event_id`）：事件重送不重複通知。索引（`user_id`、`read_at`、`created_at`）。排程每日刪除 90 天前的列。
 
 ### integration_connections
 
