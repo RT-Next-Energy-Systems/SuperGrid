@@ -105,7 +105,7 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.396 0.141 25.723);
   --border: oklch(0.274 0.006 286.033);
-  --input: oklch(0.274 0.006 286.033);
+  --input: oklch(0.36 0.008 286.033);
   --ring: oklch(0.442 0.017 285.786);
 
   --sidebar: oklch(0.21 0.006 285.885);
@@ -215,6 +215,8 @@ body::before {
   pointer-events: none;
 }
 html {
+  /* 底部分頁列與側欄同色：萬一 iOS 的視窗高度比螢幕矮，露出來的也是同一個顏色，不會看到一條縫。 */
+  background: var(--sidebar);
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }

@@ -12,7 +12,8 @@ SuperGrid 以 GitHub App 存取 repo。權限採最小範圍（NFR-4）。
 | slug | `supergrid-rtnexen` |
 | 擁有者 | @Ryan970714（只能安裝在這個帳號） |
 | Webhook | 未啟用：本機部署沒有公開網址，靠 worker 每 10 分鐘同步與「重新同步」按鈕。部署到 Pi 後在 App 設定啟用並填入 `https://<網域>/api/github/webhook` 與 secret |
-| Callback URL | `http://localhost:8080/api/me/github/callback`、`http://localhost:5173/api/me/github/callback`（上線後加入正式網域） |
+| Callback URL | `http://localhost:8080/api/me/github/callback`、`http://localhost:5173/api/me/github/callback`、`https://supergrid.rtnexen.com/api/me/github/callback`（Pi 的正式網域；沒登記這一條，Pi 上連結 GitHub 帳號會失敗） |
+| Pi 的 `.env` | 必須和本機用同一個 App：`GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、`GITHUB_APP_PRIVATE_KEY`。缺其中的 Client ID 或 Secret 時，`/api/me/github` 回 `githubAvailable:false`，介面顯示 GitHub 無法連接（2026/11/15 Pi 就是這樣） |
 
 要安裝到組織的 repo，需把 App 改為「Any account」，或改在組織設定下建立 App。
 

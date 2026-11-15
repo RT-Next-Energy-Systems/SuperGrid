@@ -560,6 +560,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | 資料表 | 主要欄位 | 說明 |
 |---|---|---|
 | `sessions` | `user_id`、`token` 唯一、`expires_at`、`ip_address`、`user_agent`、`last_active_at`、`device_name` | 登入工作階段（AUTH-8）。`created_at` 即登入日期；`last_active_at` 在使用中更新（至多每分鐘一次）；`device_name` 是使用者自訂的裝置名稱，空值時顯示由 `user_agent` 解析出的預設名稱，原始 `user_agent` 在詳情顯示。使用者刪除時一併刪除 |
+| `user_devices` | `user_id`、`device_key`（唯一 `user_id` + `device_key`）、`name`、`user_agent`、`client_hints`、`ip_address`、`geo`、`last_login_at`、`last_active_at` | 登入過的裝置（AUTH-8、ADR 0027）。`device_key` 是瀏覽器長效 cookie `sg_device` 的值，同一個瀏覽器登出再登入還是同一列；`name` 是使用者自訂名稱，登出後保留；從舊版 session 轉來而還沒對上 cookie 的以 `legacy:` 開頭。`sessions.device_id` 指向這裡（刪除裝置時設為空） |
 | `accounts` | `user_id`、`provider_id`、`account_id`、`access_token`、`refresh_token`、`id_token`、到期時間、`scope` | 唯一（`provider_id`、`account_id`）。Google 的 `sub` 存在 `account_id`；OAuth token 加密儲存（NFR-4） |
 | `verifications` | `identifier`、`value`、`expires_at` | OAuth 流程的暫存狀態 |
 

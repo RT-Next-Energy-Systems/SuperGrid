@@ -40,6 +40,29 @@ export const users = pgTable("users", {
   ...timestamps,
 });
 
+// AUTH-8：登入過的裝置。以瀏覽器的長效 cookie（sg_device）辨識「同一個裝置」，登出再登入還是同一列，
+// 自訂名稱因此留得住；登出後這一列保留（顯示為已登出），由使用者自己移除（ADR 0027）。
+export const userDevices = pgTable(
+  "user_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // cookie 內的隨機值；從舊版 session 轉來而還沒對上瀏覽器的以 legacy: 開頭。
+    deviceKey: text("device_key").notNull(),
+    name: text("name"),
+    userAgent: text("user_agent"),
+    clientHints: text("client_hints"),
+    ipAddress: text("ip_address"),
+    geo: text("geo"),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }).notNull().defaultNow(),
+    lastActiveAt: timestamp("last_active_at", { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("user_devices_user_key_idx").on(t.userId, t.deviceKey)],
+);
+
 export const sessions = pgTable(
   "sessions",
   {
@@ -47,6 +70,7 @@ export const sessions = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    deviceId: uuid("device_id").references(() => userDevices.id, { onDelete: "set null" }),
     token: text("token").notNull().unique(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     ipAddress: text("ip_address"),

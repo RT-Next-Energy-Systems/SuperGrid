@@ -85,6 +85,13 @@
       "when": 1794697509172,
       "tag": "0011_session_geo",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794706585374,
+      "tag": "0012_login_devices",
+      "breakpoints": true
     }
   ]
 }

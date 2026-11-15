@@ -32,6 +32,8 @@
 | [0024](./0024-pi-update-polling.md) | Pi 的更新改成每 2 分鐘檢查：推 tag 後幾分鐘內上線 | 已採納 |
 | [0025](./0025-incremental-calendar-consent.md) | 登入只要基本資料，日曆權限改在個人設定追加授權 | 已採納 |
 | [0026](./0026-touch-dismiss-safe-area.md) | 觸控裝置的關閉操作與 PWA 安全區 | 已採納 |
+| [0027](./0027-login-devices-and-fixes.md) | 登入裝置以 cookie 辨識並記住、iPhone 底部、深色按鈕、誤報有新版本 | 已採納 |
+| [0027](./0027-login-devices-and-fixes.md) | 登入裝置以 cookie 辨識並記住、iPhone 底部、深色按鈕、Pi 更新判斷 | 已採納 |
 
 ## 新增 ADR
 

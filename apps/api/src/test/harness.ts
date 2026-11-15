@@ -12,7 +12,7 @@ export function testAuth(db: Db): AuthService {
       const id = headers.get("x-test-user");
       if (!id) return null;
       const [u] = await db.select().from(users).where(eq(users.id, id));
-      return u ? { id: u.id, name: u.name, email: u.email, image: u.image, isActive: u.isActive } : null;
+      return u ? { id: u.id, name: u.name, email: u.email, image: u.image, isActive: u.isActive, sessionId: headers.get("x-test-session") ?? undefined } : null;
     },
   };
 }
@@ -20,15 +20,17 @@ export function testAuth(db: Db): AuthService {
 export function createHarness(db: Db, extra: Partial<AppDeps> = {}) {
   const app = createApp({ auth: testAuth(db), db, ...extra });
 
-  async function call(userId: string, method: string, path: string, body?: unknown) {
+  async function call(userId: string, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     const res = await app.request(`/api${path}`, {
       method,
-      headers: { "x-test-user": userId, "content-type": "application/json" },
+      headers: { "x-test-user": userId, "content-type": "application/json", ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
     // biome-ignore lint: 測試中直接讀 JSON
-    return { status: res.status, json: (text ? JSON.parse(text) : null) as any };
+    const out = { status: res.status, json: (text ? JSON.parse(text) : null) as any };
+    // 回應標頭不可列舉：既有測試用 toEqual 比整個物件，不受影響。
+    return Object.defineProperty(out, "headers", { value: res.headers, enumerable: false }) as typeof out & { headers: Headers };
   }
 
   async function createUser(name: string, extra: Partial<typeof users.$inferInsert> = {}) {

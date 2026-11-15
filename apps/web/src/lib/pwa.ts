@@ -68,8 +68,10 @@ export function initPwa() {
 
 // 新版本偵測：載入時記下目前主程式檔（檔名帶雜湊，內容變了名稱就變），回到視窗與定期重抓 index.html 比對。
 // 不靠 service worker 更新：sw.js 本身沒有變，瀏覽器不會觸發更新事件。
-const bundleOf = (html: string) => /assets\/index-[^"']+\.js/.exec(html)?.[0] ?? null;
-const currentBundle = () => bundleOf([...document.scripts].map((s) => s.src).join(" "));
+// 檔名只含字母、數字、底線、連字號：不能用 [^"']+，Cloudflare Web Analytics 載入後會插入 beacon.min.js，
+// 貪婪比對會把它一起吃進去，永遠跟 index.html 裡的檔名不同，每次檢查都誤報「有新版本」（ADR 0027）。
+export const bundleOf = (text: string) => /assets\/index-[\w-]+\.js/.exec(text)?.[0] ?? null;
+const currentBundle = () => [...document.scripts].map((s) => bundleOf(s.src)).find(Boolean) ?? null;
 let updateShown = false;
 
 async function checkForUpdate() {

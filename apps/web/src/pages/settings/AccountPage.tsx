@@ -30,6 +30,8 @@ interface DeviceInfo {
   createdAt: string;
   lastActiveAt: string;
   current: boolean;
+  /** 這個裝置現在有沒有登入；登出的裝置保留在列表（名稱記得），可以自行移除。 */
+  signedIn: boolean;
 }
 
 const time = (value: string) => {
@@ -48,6 +50,7 @@ function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onCl
         <Icon size={20} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
         <span className="min-w-0 truncate text-sm font-medium">{device.name}</span>
         {device.current && <StatusDot tone="ok">{t("account.device.current")}</StatusDot>}
+        {!device.signedIn && <StatusDot tone="idle">{t("account.device.signedOut")}</StatusDot>}
       </div>
       <form
         className="flex flex-col gap-2"
@@ -87,14 +90,14 @@ function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onCl
       <ErrorText error={error} />
       <div>
         <button type="button" className={button.danger} onClick={() => setConfirm(true)}>
-          <G.logout size={16} aria-hidden />
-          {t("account.device.revoke")}
+          {device.signedIn ? <G.logout size={16} aria-hidden /> : <G.remove size={16} aria-hidden />}
+          {device.signedIn ? t("account.device.revoke") : t("account.device.remove")}
         </button>
       </div>
       <ConfirmDialog
         open={confirm}
-        message={device.current ? t("account.device.revokeCurrent") : t("account.device.revokeConfirm", { name: device.name })}
-        confirmLabel={t("account.device.revoke")}
+        message={!device.signedIn ? t("account.device.removeConfirm", { name: device.name }) : device.current ? t("account.device.revokeCurrent") : t("account.device.revokeConfirm", { name: device.name })}
+        confirmLabel={device.signedIn ? t("account.device.revoke") : t("account.device.remove")}
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           setConfirm(false);
@@ -133,6 +136,7 @@ function Devices() {
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-sm font-medium">{d.name}</span>
                     {d.current && <StatusDot tone="ok">{t("account.device.current")}</StatusDot>}
+                    {!d.signedIn && <StatusDot tone="idle">{t("account.device.signedOut")}</StatusDot>}
                   </span>
                   <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                     <span className="tabular-nums">{t("account.device.loggedIn", { date: formatFullDate(d.createdAt) })}</span>
