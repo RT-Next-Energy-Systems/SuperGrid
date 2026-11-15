@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
 import { closeOnBackdrop } from "../../lib/dismiss";
+import { useDialogPresence } from "../../lib/presence";
 import { linkClick } from "../../lib/router";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { button } from "./styles";
@@ -105,24 +106,18 @@ export function Drawer({ open, title, onClose, dirty = false, children }: { open
   const ref = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState(false);
   const requestClose = () => (dirty ? setAsking(true) : onClose());
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  useDialogPresence(ref, open);
   return (
     <dialog
       ref={ref}
       onClose={onClose}
       onCancel={(e) => {
-        if (!dirty) return;
         e.preventDefault();
-        setAsking(true);
+        requestClose();
       }}
       onClick={(e) => closeOnBackdrop(e, requestClose)}
       aria-label={title}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 pt-[env(safe-area-inset-top)] text-foreground shadow-lg backdrop:bg-black/30"
+      className="data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:fill-mode-forwards duration-(--sg-dur) m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 pt-[env(safe-area-inset-top)] text-foreground shadow-lg backdrop:bg-black/30"
     >
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
         <h2 className="truncate text-base font-medium">{title}</h2>

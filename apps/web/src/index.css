@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* Anton（OFL-1.1）：只用於品牌字樣「SuperGrid」。 */
 @font-face {
@@ -248,6 +249,61 @@ button:not(:disabled),
 [role="button"] {
   cursor: pointer;
 }
+
+/* 動畫時間與換頁轉場（design.md 6.3、ADR 0028）。手機位移較大、時間較長；平板與電腦只做短暫淡入。 */
+:root {
+  --sg-dur: 150ms;
+  --sg-dur-fast: 110ms;
+}
+:root[data-device="phone"] {
+  --sg-dur: 220ms;
+  --sg-dur-fast: 140ms;
+}
+:root[data-device="tablet"] {
+  --sg-dur: 180ms;
+}
+
+/* 換頁：只有 #main 參與轉場，外框與側邊欄不動。 */
+.page-slot {
+  view-transition-name: page;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(page) {
+  animation-duration: var(--sg-dur);
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(page) {
+  animation: sg-page-out var(--sg-dur) both cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-new(page) {
+  animation: sg-page-in var(--sg-dur) both cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes sg-page-out {
+  to { opacity: 0; transform: translate3d(var(--sg-out-x, 0), 0, 0); }
+}
+@keyframes sg-page-in {
+  from { opacity: 0; transform: translate3d(var(--sg-in-x, 0), var(--sg-in-y, 4px), 0); }
+}
+/* 手機：往深層從右側滑入、回上層從左側滑入，位移 28px 而不是整個畫面，保持輕。 */
+:root[data-device="phone"][data-nav="forward"] { --sg-in-x: 28px; --sg-in-y: 0px; --sg-out-x: -28px; }
+:root[data-device="phone"][data-nav="back"] { --sg-in-x: -28px; --sg-in-y: 0px; --sg-out-x: 28px; }
+/* 平板：小幅水平位移；電腦：只淡入並上移 4px。 */
+:root[data-device="tablet"][data-nav="forward"] { --sg-in-x: 14px; --sg-in-y: 0px; --sg-out-x: -14px; }
+:root[data-device="tablet"][data-nav="back"] { --sg-in-x: -14px; --sg-in-y: 0px; --sg-out-x: 14px; }
+
+/* 對話框、抽屜的背景遮罩：跟著 data-state 淡入淡出。 */
+dialog::backdrop {
+  animation: sg-fade-in var(--sg-dur) both;
+}
+dialog[data-state="closed"]::backdrop {
+  animation: sg-fade-out var(--sg-dur) both;
+}
+@keyframes sg-fade-in { from { opacity: 0; } }
+@keyframes sg-fade-out { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *,

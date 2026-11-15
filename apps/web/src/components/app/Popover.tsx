@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useOutsidePress } from "../../lib/dismiss";
+import { usePresence } from "../../lib/presence";
 
 export function Popover({
   anchor,
@@ -22,6 +23,7 @@ export function Popover({
   label?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const presence = usePresence(open);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -72,15 +74,16 @@ export function Popover({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [open, anchor, onClose]);
 
-  if (!open || !anchor) return null;
+  if (!presence.mounted || !anchor) return null;
   return createPortal(
     <div
       ref={ref}
       data-popover
+      data-state={presence.state}
       role="dialog"
       aria-label={label}
       style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, width, visibility: pos ? "visible" : "hidden" }}
-      className={`fixed z-50 max-h-[min(480px,calc(100dvh-16px))] overflow-y-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg ${className}`}
+      className={`data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:fill-mode-forwards data-[state=closed]:pointer-events-none duration-(--sg-dur-fast) fixed z-50 max-h-[min(480px,calc(100dvh-16px))] overflow-y-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg ${className}`}
     >
       {children}
     </div>,

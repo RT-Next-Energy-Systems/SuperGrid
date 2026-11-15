@@ -11,6 +11,7 @@ import { useApi } from "../../lib/use-api";
 import type { ProjectSummary } from "../../pages/project/types";
 import { Avatar } from "./Avatar";
 import { CommandPalette } from "./CommandPalette";
+import { usePresence } from "../../lib/presence";
 import { PageSidebar } from "./PageSidebar";
 import { Link } from "./ui";
 
@@ -23,6 +24,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   // 預設與重新整理後一律是 52px 的 rail；展開只是暫時蓋在內容上（design.md 第 6 節），所以不記住。
   const [collapsed, setCollapsed] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawer = usePresence(drawerOpen);
+  const sidebarScrim = usePresence(!collapsed);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(true);
   const { isPhone, touch, spanned: dual } = useDevice();
@@ -234,16 +237,16 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {/* 電腦、平板：左側永遠留 52px 給 rail；展開時 244px 的側邊欄蓋在內容上，不擠壓內容。 */}
       {!isPhone && !spanned && (
         <div className="relative w-[52px] shrink-0">
-          {!collapsed && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} className="fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
-          <aside className={`absolute inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar ${collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(collapsed)}</aside>
+          {sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-state={sidebarScrim.state} className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:fill-mode-forwards duration-(--sg-dur-fast) fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
+          <aside className={`absolute inset-y-0 left-0 z-30 transition-[width,box-shadow] duration-(--sg-dur) ease-out border-r border-sidebar-border bg-sidebar ${collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(collapsed)}</aside>
         </div>
       )}
 
       {/* 手機：抽屜（完整導覽與頁面樹） */}
-      {isPhone && drawerOpen && (
-        <div className="fixed inset-0 z-40">
-          <button type="button" aria-label={t("task.close")} className="absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] bg-sidebar pt-[env(safe-area-inset-top)] shadow-lg">{renderSidebar(false)}</aside>
+      {isPhone && drawer.mounted && (
+        <div className="group fixed inset-0 z-40" data-state={drawer.state}>
+          <button type="button" aria-label={t("task.close")} className="group-data-[state=open]:animate-in group-data-[state=open]:fade-in-0 group-data-[state=closed]:animate-out group-data-[state=closed]:fade-out-0 group-data-[state=closed]:fill-mode-forwards duration-(--sg-dur) absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
+          <aside className="group-data-[state=open]:animate-in group-data-[state=open]:slide-in-from-left group-data-[state=closed]:animate-out group-data-[state=closed]:slide-out-to-left group-data-[state=closed]:fill-mode-forwards duration-(--sg-dur) absolute inset-y-0 left-0 w-[min(86vw,320px)] bg-sidebar pt-[env(safe-area-inset-top)] shadow-lg">{renderSidebar(false)}</aside>
         </div>
       )}
 
@@ -257,7 +260,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               <span className="font-brand text-base uppercase italic tracking-[0.22em]">{t("app.name")}</span>
             </header>
           )}
-          <div id="main" ref={main} tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none">
+          <div id="main" ref={main} tabIndex={-1} className="page-slot min-h-0 flex-1 overflow-auto outline-none">
             {children}
           </div>
           {isPhone && (
