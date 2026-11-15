@@ -125,7 +125,7 @@ export function Drawer({ open, title, onClose, dirty = false, children }: { open
           <G.close size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
-      <div className="h-[calc(100dvh-48px-env(safe-area-inset-top)-var(--titlebar-h))] overflow-y-auto p-4">{open ? children : null}</div>
+      <div className="h-[calc(100dvh-48px-env(safe-area-inset-top)-var(--titlebar-h))] overflow-y-auto p-4 pb-[max(16px,env(safe-area-inset-bottom))]">{open ? children : null}</div>
       <ConfirmDialog
         open={asking}
         message={t("drawer.discardConfirm")}

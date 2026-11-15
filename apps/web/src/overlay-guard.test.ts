@@ -35,4 +35,23 @@ describe("視窗控制列覆蓋（WCO）", () => {
   it("Popover 定位會避開標題列", () => {
     expect(readFileSync(join(SRC, "components/app/Popover.tsx"), "utf8")).toContain("titlebarHeight()");
   });
+
+  it("貼頂的 fixed 元素只能是外框本身或遮罩（Shell），其他要用 Drawer 或讓出 --titlebar-h", () => {
+    const offenders: string[] = [];
+    for (const file of files(SRC)) {
+      if (file.endsWith("Shell.tsx")) continue;
+      const text = readFileSync(file, "utf8");
+      for (const m of text.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+        const cls = m[1] ?? m[2] ?? "";
+        if (/fixed/.test(cls) && /(top-0|inset-0|inset-y-0|inset-x-0)/.test(cls) && !cls.includes("--titlebar-h")) offenders.push(file.slice(SRC.length + 1));
+      }
+    }
+    expect(offenders, "貼著視窗頂端的 fixed 元素會被視窗按鈕壓住").toEqual([]);
+  });
+
+  it("提示（Toaster）放在最上層並避開安全區，抽屜開著時也看得到", () => {
+    const toaster = readFileSync(join(SRC, "components/app/Toaster.tsx"), "utf8");
+    expect(toaster).toContain('popover="manual"');
+    expect(toaster).toContain("env(safe-area-inset-bottom)");
+  });
 });

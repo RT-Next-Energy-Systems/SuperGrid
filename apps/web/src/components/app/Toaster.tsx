@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { G } from "./glyphs";
 import { t } from "../../i18n";
 import { dismissToast, useToasts } from "../../lib/toast";
@@ -6,8 +7,22 @@ import { button } from "./styles";
 /** 右下角提示。不搶焦點，用 aria-live 通知螢幕閱讀器（WCAG）。 */
 export function Toaster() {
   const toasts = useToasts();
+  const ref = useRef<HTMLDivElement>(null);
+  // 抽屜與對話框是最上層（top layer），一般的 fixed 元素再高的 z-index 也會被它們蓋住，
+  // 抽屜開著時的錯誤提示就看不到。把提示容器也放進最上層，每次有新提示就重新置頂。
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.showPopover !== "function") return;
+    if (el.matches(":popover-open")) el.hidePopover();
+    if (toasts.length > 0) el.showPopover();
+  }, [toasts.length]);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(360px,calc(100vw-32px))] flex-col gap-2">
+    <div
+      ref={ref}
+      popover="manual"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-auto bottom-[max(16px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] m-0 flex w-[min(360px,calc(100vw-32px))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 [&:not(:popover-open)]:hidden"
+    >
       {toasts.map((toast) => (
         <div
           key={toast.id}
