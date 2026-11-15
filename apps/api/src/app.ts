@@ -13,6 +13,9 @@ import { invitationRoutes } from "./invitations/routes.js";
 import { integrationRoutes, projectIntegrationRoutes } from "./integrations/routes.js";
 import { databaseRoutes } from "./kb/database/routes.js";
 import { kbRoutes } from "./kb/routes.js";
+import { kbSyncedRoutes } from "./kb/synced.js";
+import { kbTaskLinkRoutes } from "./kb/task-links.js";
+import { kbTemplateRoutes } from "./kb/templates.js";
 import { kbTreeRoutes } from "./kb/tree.js";
 import type { KbService } from "./kb/service.js";
 import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
@@ -108,6 +111,9 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
   protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR, { embedHosts: deps.kbOptions?.embedHosts ?? config?.EMBED_ALLOWED_HOSTS, bookmark: deps.kbOptions?.bookmark }));
   protectedRoutes.route("/", kbTreeRoutes(db));
+  protectedRoutes.route("/", kbTemplateRoutes(db, deps.kb));
+  protectedRoutes.route("/", kbTaskLinkRoutes(db));
+  protectedRoutes.route("/", kbSyncedRoutes(db));
   protectedRoutes.route("/", databaseRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", config?.DATA_DIR));
 
   // 未定義的 route 也要先通過登入檢查，避免洩漏 route 是否存在。

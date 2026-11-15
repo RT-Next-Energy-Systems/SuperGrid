@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/client.js";
-import { attachments } from "../db/schema-kb.js";
+import { attachments, kbPages, kbWorkItemLinks } from "../db/schema-kb.js";
+import { repos, workItems } from "../db/schema.js";
+import { viewablePageIds } from "../kb/task-links.js";
 import { parseBody, parseQuery, respond, uuidParam } from "../http.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 import {
@@ -44,6 +46,58 @@ export function workItemRoutes(db: Db, dataDir = "./data") {
   });
 
   // 下載：withProject 已檢查專案檢視權限；附件必須屬於這個專案，不能用別的專案的網址讀。
+  // TSK-8：引用這個任務的知識庫頁面（內容裡的晶片，加上手動綁定的規格頁）。只列使用者看得到的頁面。
+  async function itemOf(c: any) {
+    const id = uuidParam.safeParse(c.req.param("itemId"));
+    if (!id.success) return null;
+    const [item] = await db.select({ id: workItems.id, source: workItems.source, repoId: workItems.repoId }).from(workItems).where(and(eq(workItems.id, id.data), eq(workItems.projectId, c.get("project").project.id)));
+    return item ?? null;
+  }
+
+  app.get("/:itemId/pages", async (c) => {
+    const item = await itemOf(c);
+    if (!item) return c.json({ error: "not_found" }, 404);
+    const rows = await db
+      .select({ id: kbPages.id, title: kbPages.title, icon: kbPages.icon, source: kbWorkItemLinks.source })
+      .from(kbWorkItemLinks)
+      .innerJoin(kbPages, eq(kbPages.id, kbWorkItemLinks.pageId))
+      .where(and(eq(kbWorkItemLinks.workItemId, item.id), isNull(kbPages.deletedAt)));
+    const actor = { id: c.get("user").id as string, access: c.get("access") };
+    const visible = await viewablePageIds(db, actor, rows.map((r) => r.id));
+    const byPage = new Map<string, { id: string; title: string; icon: string | null; manual: boolean; mention: boolean }>();
+    for (const r of rows) {
+      if (!visible.has(r.id)) continue;
+      const cur = byPage.get(r.id) ?? { id: r.id, title: r.title, icon: r.icon, manual: false, mention: false };
+      if (r.source === "manual") cur.manual = true;
+      else cur.mention = true;
+      byPage.set(r.id, cur);
+    }
+    return c.json({ pages: [...byPage.values()] });
+  });
+
+  // 手動綁定規格頁：要能編輯該任務所在的分頁，而且自己看得到那一頁。
+  app.put("/:itemId/pages/:pageId", async (c) => {
+    const item = await itemOf(c);
+    const pageId = uuidParam.safeParse(c.req.param("pageId"));
+    if (!item || !pageId.success) return c.json({ error: "not_found" }, 404);
+    const tab = item.source === "native" ? "general" : (await db.select({ c: repos.category }).from(repos).where(eq(repos.id, item.repoId!)))[0]?.c;
+    if (!tab || !c.get("project").editableTabs.has(tab)) return c.json({ error: "tab_forbidden", tab: tab ?? "general" }, 403);
+    const actor = { id: c.get("user").id as string, access: c.get("access") };
+    if (!(await viewablePageIds(db, actor, [pageId.data])).has(pageId.data)) return c.json({ error: "not_found" }, 404);
+    await db.insert(kbWorkItemLinks).values({ pageId: pageId.data, workItemId: item.id, source: "manual" }).onConflictDoNothing();
+    return c.json({ ok: true });
+  });
+
+  app.delete("/:itemId/pages/:pageId", async (c) => {
+    const item = await itemOf(c);
+    const pageId = uuidParam.safeParse(c.req.param("pageId"));
+    if (!item || !pageId.success) return c.json({ error: "not_found" }, 404);
+    const tab = item.source === "native" ? "general" : (await db.select({ c: repos.category }).from(repos).where(eq(repos.id, item.repoId!)))[0]?.c;
+    if (!tab || !c.get("project").editableTabs.has(tab)) return c.json({ error: "tab_forbidden", tab: tab ?? "general" }, 403);
+    await db.delete(kbWorkItemLinks).where(and(eq(kbWorkItemLinks.pageId, pageId.data), eq(kbWorkItemLinks.workItemId, item.id), eq(kbWorkItemLinks.source, "manual")));
+    return c.json({ ok: true });
+  });
+
   app.get("/attachments/:id", async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ error: "not_found" }, 404);

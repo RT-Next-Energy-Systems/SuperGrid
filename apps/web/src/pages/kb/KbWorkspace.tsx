@@ -24,6 +24,7 @@ import { type EditorPresence, KbEditor } from "./Editor";
 import { CoverBanner, CoverPicker } from "./Cover";
 import { PageAccessPanel } from "./PageAccessPanel";
 import { countWords } from "../../lib/wordCount";
+import { SaveTemplatePanel, TemplateStarter } from "./Templates";
 import { VersionDiff } from "./VersionDiff";
 import { EmptyState } from "../../components/app/StateView";
 import { exportFileName, toMarkdown } from "./exportMarkdown";
@@ -178,6 +179,7 @@ export function PageView({
   useEffect(() => onTreeChanged_(() => void Promise.all([reload(), reloadTree()])), [reload, reloadTree]);
   const editorRef = useRef<Editor | null>(null);
   const [accessOpen, setAccessOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [coverAnchor, setCoverAnchor] = useState<HTMLElement | null>(null);
   const [coverOpen, setCoverOpen] = useState(false);
 
@@ -204,7 +206,7 @@ export function PageView({
   function exportMarkdown() {
     const json = editorRef.current?.getJSON();
     if (!json) return;
-    const md = toMarkdown(json, p.title, { pageTitle: (id) => treeData.pages.find((x) => x.id === id)?.title || undefined, pageHref: (id) => `${window.location.origin}${hrefFor(id)}`, labels: { database: t("kb.export.database"), toc: t("kb.export.toc"), page: t("kb.export.page") } });
+    const md = toMarkdown(json, p.title, { pageTitle: (id) => treeData.pages.find((x) => x.id === id)?.title || undefined, pageHref: (id) => `${window.location.origin}${hrefFor(id)}`, labels: { database: t("kb.export.database"), toc: t("kb.export.toc"), page: t("kb.export.page"), task: t("kb.export.task") } });
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -336,6 +338,9 @@ export function PageView({
                 {t("kb.layout.wordCount", { n: countWords(editorRef.current?.getText() ?? "") })}
               </p>
               <MenuSeparator />
+              <MenuItem icon={<G.duplicate size={16} />} onClick={() => (setMenuOpen(false), setTemplateOpen(true))}>
+                {t("kb.template.save")}
+              </MenuItem>
               <MenuItem icon={<G.download size={16} />} onClick={() => (setMenuOpen(false), exportMarkdown())}>
                 {t("kb.export.markdown")}
               </MenuItem>
@@ -359,6 +364,7 @@ export function PageView({
           )}
         </Popover>
       )}
+      {templateOpen && menuEl && <SaveTemplatePanel pageId={p.id} anchor={menuEl} onClose={() => setTemplateOpen(false)} />}
       {accessOpen && menuEl && <PageAccessPanel pageId={p.id} anchor={menuEl} onClose={() => setAccessOpen(false)} onSaved={() => void changed()} />}
       {moveOpen && menuEl && space && (
         <MoveToPopover anchor={menuEl} space={{ id: space.id, kind: space.kind, projectId: p.projectId, name: space.label }} tree={treeData} page={p} onClose={() => setMoveOpen(false)} onPick={(pid) => (setMoveOpen(false), void actions.moveTo(p.id, pid))} />
@@ -434,6 +440,7 @@ export function PageView({
                 );
               })}
             </div>
+            <TemplateStarter pageId={p.id} spaceId={p.spaceId} onApplied={() => (setEmpty(false), setEditorKey((k) => k + 1), void changed())} />
           </div>
         )}
 

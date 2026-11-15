@@ -6,7 +6,9 @@ import { Hocuspocus } from "@hocuspocus/server";
 import { WebSocketServer } from "ws";
 import * as Y from "yjs";
 import type { AuthService } from "../auth/auth.js";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
+import { kbSyncedBlocks } from "../db/schema-kb.js";
 import { loadAccess } from "../permissions/access.js";
 import {
   createVersion,
@@ -30,10 +32,31 @@ export interface CollabContext {
 const PREFIX = "kb:";
 export const RECHECK_MS = 5_000;
 
+const SYNC_PREFIX = "sync:";
+
+function syncIdOf(documentName: string) {
+  if (!documentName.startsWith(SYNC_PREFIX)) return null;
+  const id = documentName.slice(SYNC_PREFIX.length);
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
 function pageIdOf(documentName: string) {
   if (!documentName.startsWith(PREFIX)) return null;
   const id = documentName.slice(PREFIX.length);
   return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+/**
+ * 房間對應到「用哪一頁的權限」：頁面房間是頁面自己；同步區塊房間（sync:<id>）一律看來源頁（KB-52、ADR 0033）。
+ * 來源頁已刪除或同步區塊不存在時回傳 null（拒絕連線）。
+ */
+async function permissionPageOf(db: Db, documentName: string): Promise<string | null> {
+  const pageId = pageIdOf(documentName);
+  if (pageId) return pageId;
+  const syncId = syncIdOf(documentName);
+  if (!syncId) return null;
+  const [row] = await db.select({ source: kbSyncedBlocks.sourcePageId }).from(kbSyncedBlocks).where(eq(kbSyncedBlocks.id, syncId));
+  return row?.source ?? null;
 }
 
 export function createCollab(db: Db, auth: AuthService, appUrl = "") {
@@ -59,7 +82,7 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
     unloadImmediately: true,
 
     async onAuthenticate(data) {
-      const pageId = pageIdOf(data.documentName);
+      const pageId = await permissionPageOf(db, data.documentName);
       if (!pageId) throw new Error("unknown document");
       // 瀏覽器的 cookie 會隨 WebSocket 升級請求送出；以登入工作階段驗證身分。
       const user = await auth.getUser(data.requestHeaders);
@@ -88,6 +111,12 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
     },
 
     async onLoadDocument(data) {
+      const syncId = syncIdOf(data.documentName);
+      if (syncId) {
+        const [row] = await db.select({ ydoc: kbSyncedBlocks.ydoc }).from(kbSyncedBlocks).where(eq(kbSyncedBlocks.id, syncId));
+        if (row?.ydoc) Y.applyUpdate(data.document, new Uint8Array(row.ydoc));
+        return;
+      }
       const pageId = pageIdOf(data.documentName);
       if (!pageId) return;
       const state = await loadDocumentState(db, pageId);
@@ -102,6 +131,12 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
     },
 
     async onStoreDocument(data) {
+      // 同步區塊的內容只存在 kb_synced_blocks，不併入任何頁面的 text_content（避免透過副本頁洩漏來源頁內容，ADR 0033）。
+      const syncId = syncIdOf(data.documentName);
+      if (syncId) {
+        await db.update(kbSyncedBlocks).set({ ydoc: Buffer.from(Y.encodeStateAsUpdate(data.document)) }).where(eq(kbSyncedBlocks.id, syncId));
+        return;
+      }
       const pageId = pageIdOf(data.documentName);
       if (pageId) await storeDocument(db, pageId, data.document, data.lastContext?.userId ?? null, appUrl);
     },
@@ -110,8 +145,12 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
   /** KB-12：定期重新檢查權限，被移除權限的連線在數秒內中斷。 */
   async function recheck() {
     for (const [name, document] of hocuspocus.documents) {
-      const pageId = pageIdOf(name);
-      if (!pageId) continue;
+      const pageId = await permissionPageOf(db, name);
+      if (!pageId) {
+        // 同步區塊已不存在：中斷所有連線。
+        for (const connection of document.getConnections()) connection.close({ code: 4403, reason: "forbidden" });
+        continue;
+      }
       for (const connection of document.getConnections()) {
         const ctx = connection.context as CollabContext | undefined;
         if (!ctx) continue;

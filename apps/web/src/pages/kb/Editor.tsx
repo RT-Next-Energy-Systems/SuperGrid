@@ -17,6 +17,7 @@ import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
+import { showToast } from "../../lib/toast";
 import { navigate } from "../../lib/router";
 import { notifyTreeChanged } from "../../lib/tree-events";
 import { BlockHandle } from "./BlockHandle";
@@ -27,7 +28,10 @@ import { BubbleToolbar } from "./BubbleToolbar";
 import { DatabaseEmbed, DatabasePicker } from "./database/DatabaseEmbed";
 import type { ViewType } from "./database/types";
 import { SlashCommand, type SlashContext } from "./SlashCommand";
-import { uploadImage } from "./images";
+import { uploadFile, uploadImage } from "./images";
+import { Bookmark, Embed, FileBlock } from "./media";
+import { MAX_SYNCED_PER_PAGE, SyncedBlock, SyncedPicker, createSyncedBlock } from "./syncedBlock";
+import { TaskChip, TaskPicker } from "./taskChip";
 import { PageMention } from "./PageMention";
 
 const COLORS = ["var(--lane-2)", "var(--lane-3)", "var(--lane-4)", "var(--lane-5)", "var(--lane-6)"];
@@ -60,16 +64,23 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
   const [synced, setSynced] = useState(false);
   const [online, setOnline] = useState<{ name: string; color: string }[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const attachInput = useRef<HTMLInputElement>(null);
   const [dbPickerAnchor, setDbPickerAnchor] = useState<HTMLElement | null>(null);
+  const [taskPickerAnchor, setTaskPickerAnchor] = useState<HTMLElement | null>(null);
+  const [syncedPickerAnchor, setSyncedPickerAnchor] = useState<HTMLElement | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [linkOpen, setLinkOpen] = useState(false);
 
   // 「/」選單與快速鍵用的動作；放在 ref 裡，編輯器不必因為它們改變而重建。
-  const slashCtx = useRef<SlashContext>({ canCreatePage, pickImage() {}, openDatabasePicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } });
+  const slashCtx = useRef<SlashContext>({ canCreatePage, pickImage() {}, pickFile() {}, openDatabasePicker() {}, openTaskPicker() {}, createSyncedBlock() {}, openSyncedPicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } });
   slashCtx.current = {
     canCreatePage: canCreatePage && Boolean(spaceId),
     pickImage: () => fileInput.current?.click(),
+    pickFile: () => attachInput.current?.click(),
     openDatabasePicker: () => setDbPickerAnchor(wrapRef.current),
+    openTaskPicker: () => setTaskPickerAnchor(wrapRef.current),
+    openSyncedPicker: () => setSyncedPickerAnchor(wrapRef.current),
+    createSyncedBlock: () => void insertSynced(null),
     async createSubpage() {
       if (!spaceId) return null;
       const res = await api<{ id: string }>("POST", `/kb/spaces/${spaceId}/pages`, { title: "", parentId: pageId });
@@ -143,6 +154,11 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
         NotionCodeBlock,
         MathInline,
         MathBlock,
+        FileBlock,
+        TaskChip,
+        SyncedBlock,
+        Bookmark,
+        Embed,
         Highlight,
         TextColor,
         BgColor,
@@ -175,16 +191,19 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
       editorProps: {
         attributes: { class: "prose-kb min-h-[50vh] focus:outline-none", "aria-label": t("kb.title") },
         handlePaste: (_view, event) => {
-          const file = [...(event.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-          if (!file) return false;
-          void insertImage(file);
-          return true;
+          const files = [...(event.clipboardData?.files ?? [])];
+          const file = files.find((f) => f.type.startsWith("image/"));
+          if (file) return void insertImage(file), true;
+          if (files[0]) return void insertAttachment(files[0]), true;
+          return false;
         },
         handleDrop: (_view, event) => {
-          const file = [...((event as DragEvent).dataTransfer?.files ?? [])].find((f) => f.type.startsWith("image/"));
-          if (!file) return false;
+          const files = [...((event as DragEvent).dataTransfer?.files ?? [])];
+          const file = files.find((f) => f.type.startsWith("image/"));
+          if (!file && !files[0]) return false;
           event.preventDefault();
-          void insertImage(file);
+          if (file) void insertImage(file);
+          else void insertAttachment(files[0]!);
           return true;
         },
       },
@@ -212,6 +231,27 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
     };
   }, [editor, editorRef]);
 
+  /** 插入同步區塊：id 為 null 時在這一頁建立新的（這一頁是來源頁）；一頁最多 10 個副本（ADR 0033）。 */
+  async function insertSynced(existingId: string | null) {
+    if (!editor) return;
+    let count = 0;
+    editor.state.doc.descendants((n) => void (n.type.name === "syncedBlock" && count++));
+    if (count >= MAX_SYNCED_PER_PAGE) return showToast({ tone: "error", message: t("kb.synced.limit", { n: MAX_SYNCED_PER_PAGE }) });
+    const id = existingId ?? (await createSyncedBlock(pageId));
+    if (!id) return showToast({ tone: "error", message: t("kb.synced.createFailed") });
+    editor.chain().focus().insertContent({ type: "syncedBlock", attrs: { syncId: id } }).run();
+  }
+
+  async function insertAttachment(file: File) {
+    setUploadError(false);
+    try {
+      const up = await uploadFile(pageId, file);
+      editor?.chain().focus().insertContent({ type: "fileBlock", attrs: { id: up.id, name: up.name, size: up.size } }).run();
+    } catch {
+      setUploadError(true);
+    }
+  }
+
   async function insertImage(file: File) {
     setUploadError(false);
     try {
@@ -236,6 +276,21 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
           {dbPickerAnchor && (
             <DatabasePicker anchor={dbPickerAnchor} onClose={() => setDbPickerAnchor(null)} onPick={(databaseId) => editor.chain().focus().insertContent({ type: "databaseView", attrs: { databaseId } }).run()} />
           )}
+          {syncedPickerAnchor && <SyncedPicker anchor={syncedPickerAnchor} onClose={() => setSyncedPickerAnchor(null)} onPick={(id) => (setSyncedPickerAnchor(null), void insertSynced(id))} />}
+          {taskPickerAnchor && (
+            <TaskPicker anchor={taskPickerAnchor} onClose={() => setTaskPickerAnchor(null)} onPick={(id) => (setTaskPickerAnchor(null), editor.chain().focus().insertContent([{ type: "taskChip", attrs: { workItemId: id } }, { type: "text", text: " " }]).run())} />
+          )}
+          <input
+            ref={attachInput}
+            type="file"
+            hidden
+            aria-label={t("kb.file.pick")}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void insertAttachment(file);
+              e.target.value = "";
+            }}
+          />
           <input
             ref={fileInput}
             type="file"

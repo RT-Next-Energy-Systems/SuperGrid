@@ -10,6 +10,7 @@ import { and } from "drizzle-orm";
 import { attachments, kbFavorites, kbPageGrants, kbPages, kbSpaces } from "../db/schema-kb.js";
 import { type BookmarkDeps, type BookmarkInfo, fetchBookmark, parseBookmarkUrl } from "./bookmark.js";
 import { embedHosts } from "./embed.js";
+import { applyTemplate } from "./templates.js";
 import { PAGE_OVERRIDE_PERMISSION, canOverride } from "./page-access.js";
 import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
@@ -38,7 +39,7 @@ import {
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 
-const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null), kind: z.enum(["page"]).default("page") });
+const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null), kind: z.enum(["page"]).default("page"), templateId: z.uuid().optional() });
 /** 封面（KB-46）：內建漸層（名稱只允許小寫英數與連字號）或本頁上傳的圖片附件。 */
 export const COVER_PATTERN = /^(gradient:[a-z0-9-]{1,30}|attachment:[0-9a-f-]{36})$/;
 
@@ -98,8 +99,14 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
     if (!s.access.canEdit) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
     const input = await parseBody(c, createPageInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
-    const page = await createPage(db, actor(c), s.row, input);
+    const { templateId, ...pageInput } = input;
+    const page = await createPage(db, actor(c), s.row, pageInput);
     if (!page) return c.json({ error: "invalid_input", field: "parentId" }, 400);
+    // KB-51：從範本建立；範本不存在或不屬於這個空間時整個建立失敗（頁面一併收回），不留下空白頁。
+    if (templateId && !(await applyTemplate(db, page.id, s.row.id, templateId))) {
+      await db.delete(kbPages).where(eq(kbPages.id, page.id));
+      return c.json({ error: "invalid_input", field: "templateId" }, 400);
+    }
     return c.json({ id: page.id }, 201);
   });
 

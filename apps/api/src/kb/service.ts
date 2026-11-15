@@ -2,8 +2,8 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import * as Y from "yjs";
 import type { Db } from "../db/client.js";
-import { attachments, kbPageLinks, kbPages, kbPageVersions, kbSpaces } from "../db/schema-kb.js";
-import { projects, systemSettings, users } from "../db/schema.js";
+import { attachments, kbPageLinks, kbPages, kbPageVersions, kbSpaces, kbWorkItemLinks } from "../db/schema-kb.js";
+import { projects, systemSettings, users, workItems } from "../db/schema.js";
 import { emit } from "../events/emit.js";
 import { newlyMentioned } from "../events/mentions.js";
 import { visibleProjectIds } from "../overview/routes.js";
@@ -256,6 +256,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 export function extractFromDoc(doc: Y.Doc) {
   const links = new Set<string>();
+  // 任務晶片引用的工作項（TSK-8）。
+  const tasks = new Set<string>();
   const parts: string[] = [];
 
   // 走訪 Yjs 樹，不解析 XML 字串（文字中的 < > 不會被誤判為標籤）。
@@ -267,6 +269,8 @@ export function extractFromDoc(doc: Y.Doc) {
     if (node instanceof Y.XmlElement) {
       const pageId = node.getAttribute("pageId");
       if (typeof pageId === "string" && UUID.test(pageId)) links.add(pageId.toLowerCase());
+      const workItemId = node.nodeName === "taskChip" ? node.getAttribute("workItemId") : null;
+      if (typeof workItemId === "string" && UUID.test(workItemId)) tasks.add(workItemId.toLowerCase());
     }
     if (node instanceof Y.XmlElement || node instanceof Y.XmlFragment) {
       for (const child of node.toArray()) walk(child);
@@ -280,12 +284,12 @@ export function extractFromDoc(doc: Y.Doc) {
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n[\s]*/g, "\n")
     .trim();
-  return { text, links: [...links] };
+  return { text, links: [...links], tasks: [...tasks] };
 }
 
 export async function storeDocument(db: Db, pageId: string, doc: Y.Doc, actorId: string | null = null, appUrl = "") {
   const state = Buffer.from(Y.encodeStateAsUpdate(doc));
-  const { text, links } = extractFromDoc(doc);
+  const { text, links, tasks } = extractFromDoc(doc);
   await db.transaction(async (tx) => {
     // NTF-4：知識庫中新增的成員提及。
     const [before] = await tx
@@ -316,6 +320,10 @@ export async function storeDocument(db: Db, pageId: string, doc: Y.Doc, actorId:
     if (valid.length > 0) {
       await tx.insert(kbPageLinks).values(valid.map((targetPageId) => ({ sourcePageId: pageId, targetPageId }))).onConflictDoNothing();
     }
+    // 任務晶片的引用（TSK-8）：重算「mention」來源；手動綁定（manual）不動。
+    await tx.delete(kbWorkItemLinks).where(and(eq(kbWorkItemLinks.pageId, pageId), eq(kbWorkItemLinks.source, "mention")));
+    const items = tasks.length ? (await tx.select({ id: workItems.id }).from(workItems).where(inArray(workItems.id, tasks))).map((w) => w.id) : [];
+    if (items.length > 0) await tx.insert(kbWorkItemLinks).values(items.map((workItemId) => ({ pageId, workItemId, source: "mention" as const }))).onConflictDoNothing();
   });
 }
 

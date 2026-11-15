@@ -1,6 +1,7 @@
 // 工作項列表與編輯（TSK-1 至 TSK-4、CAL-4）。通用分頁為原生任務，電路與程式分頁為 GitHub Issue。
 import { G } from "../../components/app/glyphs";
 import { type BoardGroup, TaskBoard } from "./TaskBoard";
+import { TaskPages } from "./TaskPages";
 import { MarkdownField } from "../../components/app/MarkdownField";
 import { shrinkImage } from "../kb/images";
 import { EmptyState } from "../../components/app/StateView";
@@ -579,6 +580,7 @@ function WorkItemForm({
           </Select>
         </Field>
       )}
+      {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
       <Field label={t("task.title")} htmlFor="wi-title" required>
         <input id="wi-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={256} disabled={disabled} />
       </Field>

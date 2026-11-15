@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import * as Y from "yjs";
-import { kbPages, kbSpaces } from "../db/schema-kb.js";
+import { kbPages, kbSpaces, kbSyncedBlocks } from "../db/schema-kb.js";
 import { projects, systemSettings, users } from "../db/schema.js";
 import { seedPermissions } from "../permissions/seed.js";
 import { createTestDb, resetDatabase } from "../test/db.js";
@@ -56,7 +56,7 @@ function connect(userId: string, pageId: string) {
   const websocketProvider = new HocuspocusProviderWebsocket({ url, WebSocketPolyfill: Polyfill });
   const provider = new HocuspocusProvider({
     websocketProvider,
-    name: `kb:${pageId}`,
+    name: pageId.startsWith("sync:") ? pageId : `kb:${pageId}`,
     document: doc,
     token: "session",
     onStateless: ({ payload }) => {
@@ -171,6 +171,38 @@ describe("collaboration server", () => {
     await new Promise((r) => setTimeout(r, 800));
     expect(again.access.readOnly).toBeNull();
   }, 20_000);
+
+  it("serves synced blocks in their own room with the source page's permissions (KB-52)", async () => {
+    const [block] = await db.insert(kbSyncedBlocks).values({ sourcePageId: teamPage, createdBy: alice }).returning();
+    const room = (id: string, userId: string) => connect(userId, `${id}`);
+    const a = room(`sync:${block!.id}`.replace(/^/, ""), alice);
+    await until(() => a.access.readOnly === false);
+    type(a.doc, "共用內容");
+    await until(async () => {
+      const [row] = await db.select().from(kbSyncedBlocks).where(eq(kbSyncedBlocks.id, block!.id));
+      return Boolean(row?.ydoc);
+    }, 15_000);
+    // 同步區塊的內容不會併進來源頁的搜尋文字（ADR 0033）。
+    const [page] = await db.select().from(kbPages).where(eq(kbPages.id, teamPage));
+    expect(page?.textContent ?? "").toBe("");
+
+    // 來源頁改成私人：別人連不進來，連線中的人在 recheck 後被中斷；建立者仍可連線。
+    const b = room(`sync:${block!.id}`, bob);
+    await until(() => b.access.readOnly === false);
+    await db.update(kbPages).set({ access: "private", createdBy: alice }).where(eq(kbPages.id, teamPage));
+    await collab.recheck();
+    await until(() => b.isClosed());
+    expect(a.isClosed()).toBe(false);
+    const again = room(`sync:${block!.id}`, bob);
+    await new Promise((r) => setTimeout(r, 800));
+    expect(again.access.readOnly).toBeNull();
+  }, 30_000);
+
+  it("rejects rooms of synced blocks that do not exist", async () => {
+    const b = connect(alice, "sync:00000000-0000-4000-8000-000000000000");
+    await new Promise((r) => setTimeout(r, 800));
+    expect(b.access.readOnly).toBeNull();
+  });
 
   it("disconnects users who lose access within seconds (KB-12)", async () => {
     const b = connect(bob, teamPage);

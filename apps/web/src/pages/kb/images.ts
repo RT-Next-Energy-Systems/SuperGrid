@@ -30,6 +30,15 @@ export async function shrinkImage(file: File): Promise<File> {
   return new File([blob], file.name, { type: blob.type || file.type });
 }
 
+/** 一般檔案附件（KB-50）：單檔 10 MB，一律以附件下載。 */
+export async function uploadFile(pageId: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`/api/kb/pages/${pageId}/files`, { method: "POST", body: form, credentials: "same-origin" });
+  if (!res.ok) throw new Error(`upload failed (${res.status})`);
+  return (await res.json()) as { id: string; name: string; size: number };
+}
+
 export async function uploadImage(pageId: string, file: File) {
   const main = await resize(file, MAX_SIDE);
   const thumb = await resize(file, THUMB_SIDE);

@@ -15,13 +15,13 @@ export interface ExportOptions {
   /** 頁面連結的網址。 */
   pageHref?: (pageId: string) => string;
   /** 文字的 fallback，例如資料庫嵌入的說明。 */
-  labels?: { database: string; toc: string; page: string };
+  labels?: { database: string; toc: string; page: string; task: string };
 }
 
 const defaults: Required<ExportOptions> = {
   pageTitle: () => undefined,
   pageHref: (id) => `/kb/${id}`,
-  labels: { database: "資料庫檢視", toc: "目錄", page: "頁面" },
+  labels: { database: "資料庫檢視", toc: "目錄", page: "頁面", task: "任務" },
 };
 
 function escapeText(text: string) {
@@ -77,6 +77,8 @@ function inline(nodes: PMNode[] = [], o: Required<ExportOptions>): string {
           return `$${String(n.attrs?.latex ?? "")}$`;
         case "image":
           return `![${String(n.attrs?.alt ?? "")}](${String(n.attrs?.src ?? "")})`;
+        case "taskChip":
+          return `[${o.labels.task}](/projects?item=${String(n.attrs?.workItemId ?? "")})`;
         case "pageMention": {
           const id = String(n.attrs?.pageId ?? "");
           return `[${escapeText(o.pageTitle(id) ?? o.labels.page)}](${o.pageHref(id)})`;
@@ -153,6 +155,15 @@ function block(node: PMNode, o: Required<ExportOptions>, depth = 0): string {
     }
     case "tableOfContents":
       return `> ${o.labels.toc}`;
+    case "fileBlock":
+      return `[${escapeText(String(node.attrs?.name ?? ""))}](/api/kb/attachments/${String(node.attrs?.id ?? "")})`;
+    case "bookmark":
+    case "embed": {
+      const url = String(node.attrs?.url ?? "");
+      return url ? `<${url}>` : "";
+    }
+    case "syncedBlock":
+      return `> ${o.labels.database}`;
     case "databaseView":
       return `> ${o.labels.database}`;
     case "pageMention":

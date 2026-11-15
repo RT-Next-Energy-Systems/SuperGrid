@@ -16,8 +16,16 @@ export interface SlashContext {
   canCreatePage: boolean;
   /** 開啟圖片選擇器。 */
   pickImage(): void;
+  /** 開啟檔案選擇器（一般檔案附件，KB-50）。 */
+  pickFile(): void;
   /** 開啟「連結資料庫檢視」的選單。 */
   openDatabasePicker(): void;
+  /** 開啟「任務晶片」的搜尋選單（TSK-8）。 */
+  openTaskPicker(): void;
+  /** 在這一頁建立新的同步區塊（KB-52）並插入。 */
+  createSyncedBlock(): void;
+  /** 插入既有的同步區塊。 */
+  openSyncedPicker(): void;
   /** 新增子頁面並回傳 id。 */
   createSubpage(): Promise<string | null>;
   /** 在目前頁面底下建立一個新的行內資料庫，並指定檢視類型。 */
@@ -85,6 +93,9 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "callout", group: "basic", title: "標註", description: "讓文字更醒目。", keywords: ["callout", "note", "info", "highlight", "標註", "提示"], icon: G.callout, run: (e) => void e.chain().focus().insertContent({ type: "callout", attrs: { icon: "💡" }, content: [{ type: "paragraph" }] }).run() },
 
   { id: "image", group: "media", title: "圖片", description: "上傳或內嵌圖片。", keywords: ["image", "photo", "picture", "img", "upload", "圖片", "相片", "照片"], icon: G.image, run: (_e, c) => c.pickImage() },
+  { id: "file", group: "media", title: "檔案", description: "上傳檔案附件（10 MB 以內）。", keywords: ["file", "attachment", "upload", "pdf", "檔案", "附件", "上傳"], icon: G.page, run: (_e, c) => c.pickFile() },
+  { id: "bookmark", group: "media", title: "書籤", description: "把網址做成預覽卡片。", keywords: ["bookmark", "link preview", "url", "書籤", "網址", "連結卡片"], icon: G.link, run: (e) => void e.chain().focus().insertContent({ type: "bookmark" }).run() },
+  { id: "embed", group: "media", title: "嵌入", description: "嵌入影片、設計稿或文件（限允許的網站）。", keywords: ["embed", "iframe", "video", "youtube", "figma", "嵌入", "影片"], icon: G.external, run: (e) => void e.chain().focus().insertContent({ type: "embed" }).run() },
   { id: "code", group: "media", title: "程式碼", description: "記錄一段程式碼。", keywords: ["code", "codeblock", "```", "snippet", "程式碼", "程式"], icon: G.code, run: (e) => void e.chain().focus().toggleCodeBlock().run() },
 
   { id: "math", group: "media", title: "公式", description: "用 KaTeX 排版數學公式。", keywords: ["math", "latex", "katex", "equation", "formula", "公式", "數學", "方程式"], icon: G.math, run: (e) => void e.chain().focus().insertContent({ type: "mathBlock", attrs: { latex: "" } }).run() },
@@ -96,6 +107,9 @@ export const SLASH_ITEMS: SlashItem[] = [
   inlineDb("list", "db-list", "清單檢視", "在這頁新增資料庫，以清單顯示。", G.multiSelect, ["list", "清單"]),
   inlineDb("calendar", "db-calendar", "日曆檢視", "在這頁新增資料庫，以日曆顯示。", G.calendar, ["calendar", "日曆", "月曆"]),
   inlineDb("timeline", "db-timeline", "時間軸檢視", "在這頁新增資料庫，以時間軸顯示。", G.viewTimeline, ["timeline", "gantt", "時間軸", "甘特"]),
+  { id: "task-chip", group: "inline", title: "任務", description: "插入任務或 Issue 的即時狀態晶片。", keywords: ["task", "issue", "todo", "ticket", "任務", "工作項"], icon: G.task, run: (_e, c) => c.openTaskPicker() },
+  { id: "synced-new", group: "advanced", title: "同步區塊", description: "建立內容會同步到所有副本的區塊。", keywords: ["synced", "sync", "transclusion", "同步區塊", "同步"], icon: G.sync, run: (_e, c) => c.createSyncedBlock() },
+  { id: "synced-existing", group: "advanced", title: "插入既有的同步區塊", description: "把別處的同步區塊放到這一頁。", keywords: ["synced", "existing", "copy", "同步區塊", "既有"], icon: G.sync, run: (_e, c) => c.openSyncedPicker() },
   { id: "db-link", group: "database", title: "連結資料庫檢視", description: "嵌入既有資料庫的檢視。", keywords: ["linked", "link", "database", "view", "連結資料庫", "嵌入"], icon: G.database, run: (_e, c) => c.openDatabasePicker() },
 
   { id: "mention", group: "inline", title: "提及頁面", description: "提及知識庫中的頁面。", keywords: ["mention", "@", "page", "提及", "引用"], icon: G.mention, run: (e) => void e.chain().focus().insertContent("@").run() },
@@ -210,7 +224,7 @@ function renderer() {
 export const SlashCommand = Extension.create<{ getContext: () => SlashContext }>({
   name: "slashCommand",
   addOptions() {
-    return { getContext: () => ({ canCreatePage: false, pickImage() {}, openDatabasePicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } }) };
+    return { getContext: () => ({ canCreatePage: false, pickImage() {}, pickFile() {}, openDatabasePicker() {}, openTaskPicker() {}, createSyncedBlock() {}, openSyncedPicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } }) };
   },
   addProseMirrorPlugins() {
     return [
