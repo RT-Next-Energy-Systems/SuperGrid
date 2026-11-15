@@ -78,7 +78,7 @@ function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; s
     </div>
   );
   return (
-    <div className="relative">
+    <div>
       <button type="button" className={btn} aria-haspopup="menu" aria-expanded={open} aria-label={t("kb.color")} title={t("kb.color")} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
         <G.palette size={16} strokeWidth={1.5} aria-hidden />
       </button>
@@ -135,7 +135,7 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
         if (element.contains(document.activeElement)) return true;
         return from !== to && !(state.selection instanceof NodeSelection) && !e.isActive("codeBlock") && e.view.hasFocus();
       }}
-      className="z-30 flex max-w-[calc(100vw-16px)] items-center gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+      className="z-30 flex max-w-[calc(100vw-32px)] flex-wrap items-center gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
     >
       {linkOpen ? (
         <form
@@ -183,7 +183,7 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
         </form>
       ) : (
         <>
-          <div className="relative">
+          <div>
             <button
               type="button"
               aria-haspopup="menu"
