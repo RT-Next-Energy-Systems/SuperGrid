@@ -86,7 +86,7 @@ export const zhTW = {
   "nav.collapse": "收合側邊欄",
   "nav.expand": "展開側邊欄",
   "nav.search": "搜尋",
-  "nav.searchPlaceholder": "跳轉到專案、頁面或任務",
+  "nav.searchPlaceholder": "搜尋專案、任務、Pull request、頁面與資料庫列",
   "nav.newTask": "新增任務",
   "nav.newPage": "新增頁面",
   "nav.account": "我的帳號",

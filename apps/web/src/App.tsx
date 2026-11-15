@@ -7,6 +7,7 @@ import { t } from "./i18n";
 import { fetchMe, type MeResult, safeNext } from "./lib/auth-client";
 import { match, navigate, pageKey, usePath } from "./lib/router";
 import { LoginPage } from "./pages/LoginPage";
+import { InboxPage } from "./pages/InboxPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { AccountPage } from "./pages/settings/AccountPage";
@@ -52,7 +53,7 @@ export function App() {
 
   // 分頁標題跟著頁面走，瀏覽器的分頁列與歷史紀錄才看得出在哪一頁。
   useEffect(() => {
-    const names: [string, string][] = [["/projects", t("nav.projects")], ["/kb", t("nav.kb")], ["/settings", t("nav.settings")]];
+    const names: [string, string][] = [["/inbox", t("nav.inbox")], ["/projects", t("nav.projects")], ["/kb", t("nav.kb")], ["/settings", t("nav.settings")]];
     const hit = path === "/" ? t("nav.home") : names.find(([p]) => path.startsWith(p))?.[1];
     if (!path.startsWith("/projects/")) document.title = hit ? `${hit} · ${t("app.name")}` : t("app.name");
   }, [path]);
@@ -70,6 +71,7 @@ export function App() {
   let params: Record<string, string> | null;
 
   if (path === "/") page = <OverviewPage />;
+  else if (path === "/inbox") page = <InboxPage />;
   else if (path === "/projects") page = <ProjectsPage me={me} />;
   else if ((params = match("/projects/:id/:tab?", path))) page = <ProjectPage key={params.id} me={me} projectId={params.id!} tab={params.tab} />;
   else if (path === "/kb") page = <KbPage me={me} pageId={null} />;

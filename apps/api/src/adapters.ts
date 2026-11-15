@@ -4,6 +4,7 @@ import type { TokenProvider } from "./calendar/google.js";
 import type { Config } from "./config.js";
 import type { Adapter } from "./events/dispatcher.js";
 import { githubAdapter } from "./github/adapter.js";
+import { inboxAdapter } from "./inbox/adapter.js";
 import type { GitHubService } from "./github/service.js";
 import { discordAdapter, slackAdapter, zulipAdapter } from "./notifications/adapters.js";
 
@@ -14,5 +15,6 @@ export function createAdapters(_config: Config, github: GitHubService, tokenFor:
     zulipAdapter,
     calendarAdapter({ tokenFor }),
     githubAdapter(github),
+    inboxAdapter,
   ];
 }

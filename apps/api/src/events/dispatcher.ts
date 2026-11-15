@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { eventDeliveries, events } from "../db/schema.js";
+import { eventDeliveries, events, userNotifications } from "../db/schema.js";
 
 export type EventRow = typeof events.$inferSelect;
 
@@ -117,5 +117,8 @@ export async function deliverDue(ctx: AdapterContext, adapters: Adapter[], batch
 
 /** 事件保留 90 天（data-model 已確認事項 7）。 */
 export async function purgeOldEvents(db: Db, now: Date) {
-  await db.delete(events).where(sql`${events.createdAt} < ${new Date(now.getTime() - 90 * 86_400_000)}`);
+  const cutoff = new Date(now.getTime() - 90 * 86_400_000);
+  // 收件匣的通知同樣保留 90 天（NTF-7）；通知也會隨來源事件一併刪除（外鍵 cascade），這裡明確刪是為了不依賴它。
+  await db.delete(userNotifications).where(sql`${userNotifications.createdAt} < ${cutoff}`);
+  await db.delete(events).where(sql`${events.createdAt} < ${cutoff}`);
 }

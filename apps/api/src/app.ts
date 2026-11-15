@@ -8,6 +8,7 @@ import { githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/rou
 import type { GitHubService } from "./github/service.js";
 import { calendarAccountRoutes } from "./calendar/routes.js";
 import { deviceRoutes, touchSession } from "./devices/routes.js";
+import { inboxRoutes } from "./inbox/routes.js";
 import { invitationRoutes } from "./invitations/routes.js";
 import { integrationRoutes, projectIntegrationRoutes } from "./integrations/routes.js";
 import { databaseRoutes } from "./kb/database/routes.js";
@@ -15,6 +16,7 @@ import { kbRoutes } from "./kb/routes.js";
 import { kbTreeRoutes } from "./kb/tree.js";
 import type { KbService } from "./kb/service.js";
 import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
+import { searchRoutes } from "./search/routes.js";
 import { loadAccess } from "./permissions/access.js";
 import { permissionRoutes } from "./permissions/routes.js";
 import { projectRoutes } from "./projects/routes.js";
@@ -71,6 +73,8 @@ export function createApp(deps: AppDeps) {
   });
 
   protectedRoutes.route("/", deviceRoutes(db));
+  protectedRoutes.route("/", inboxRoutes(db));
+  protectedRoutes.route("/", searchRoutes(db));
   protectedRoutes.route("/", permissionRoutes(db));
   protectedRoutes.route("/", invitationRoutes({ db, config, cipher }));
   protectedRoutes.route("/", projectRoutes(db));

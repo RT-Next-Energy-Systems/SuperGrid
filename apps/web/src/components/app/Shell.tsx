@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useDevice } from "../../lib/device";
 import { usePwa } from "../../lib/pwa";
+import { useUnread } from "../../lib/inbox";
 import { useApi } from "../../lib/use-api";
 import type { ProjectSummary } from "../../pages/project/types";
 import { Avatar } from "./Avatar";
@@ -37,6 +38,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   // 桌面版 PWA 開啟視窗控制列覆蓋時，自己畫標題列（可拖曳），視窗按鈕疊在右上角。
   const { overlay } = usePwa();
   const titlebar = overlay && !isPhone;
+  const unread = useUnread();
   const { state: projects, reload: reloadProjects } = useApi<{ projects: ProjectSummary[] }>("/projects");
 
   useEffect(() => setDrawerOpen(false), [path]);
@@ -86,6 +88,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     };
     const label = (text: string) => (rail ? <span className="sr-only">{text}</span> : text);
     const homeActive = path === "/";
+    const inboxActive = path === "/inbox";
     const projectsActive = path === "/projects" || path.startsWith("/projects/");
     return (
       <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -106,6 +109,20 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           </div>
         )}
         <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1 ${rail ? "px-1.5" : "px-2"}`}>
+          {/* 收件匣在最上方（NTF-7）：未讀數在文字旁；收合的 rail 只留圖示與右上角的小圓點。 */}
+          <Link
+            href="/inbox"
+            aria-current={inboxActive ? "page" : undefined}
+            title={rail ? t("nav.inbox") : undefined}
+            onClick={again(inboxActive)}
+            className={`${item(inboxActive)} relative`}
+          >
+            <G.inbox size={16} aria-hidden className="shrink-0" />
+            {label(t("nav.inbox"))}
+            {unread > 0 && !rail && <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-medium tabular-nums text-primary-foreground">{unread > 99 ? "99+" : unread}</span>}
+            {unread > 0 && rail && <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary" />}
+            {unread > 0 && <span className="sr-only">{t("inbox.unreadCount", { n: unread })}</span>}
+          </Link>
           <Link href="/" aria-current={homeActive ? "page" : undefined} title={rail ? t("nav.home") : undefined} onClick={again(homeActive)} className={item(homeActive)}>
             <G.overview size={16} aria-hidden className="shrink-0" />
             {label(t("nav.home"))}
@@ -260,6 +277,12 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               <button type="button" className={`${iconButton} inline-flex`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
                 <G.menu size={18} aria-hidden />
               </button>
+              {unread > 0 && (
+                <Link href="/inbox" aria-label={t("inbox.unreadCount", { n: unread })} className={`${iconButton} relative ml-auto inline-flex`}>
+                  <G.inbox size={18} aria-hidden />
+                  <span aria-hidden className="absolute right-1 top-1 min-w-4 rounded-full bg-primary px-1 text-[10px] font-medium leading-4 text-primary-foreground">{unread > 99 ? "99+" : unread}</span>
+                </Link>
+              )}
               <span className="font-brand text-base uppercase italic tracking-[0.22em]">{t("app.name")}</span>
             </header>
           )}
