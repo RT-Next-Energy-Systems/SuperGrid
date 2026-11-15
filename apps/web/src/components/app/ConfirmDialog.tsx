@@ -28,7 +28,7 @@ export function ConfirmDialog({
       onClose={onCancel}
       onCancel={dialogCancel(onCancel)}
       onClick={(e) => closeOnBackdrop(e, onCancel)}
-      className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:fill-mode-forwards duration-(--sg-dur) m-auto w-[min(400px,calc(100vw-32px))] rounded-lg border border-border bg-card p-5 text-foreground shadow-lg backdrop:bg-black/30"
+      className=" m-auto w-[min(400px,calc(100vw-32px))] rounded-lg border border-border bg-card p-5 text-foreground shadow-lg backdrop:bg-black/30"
     >
       <p className="text-sm">{message}</p>
       <div className="mt-5 flex justify-end gap-2">

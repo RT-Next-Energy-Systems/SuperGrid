@@ -48,8 +48,7 @@ describe("動態規範（docs/motion.md）", () => {
     }
   });
 
-  it("換頁轉場沒有位移", () => {
-    const css = readFileSync(join(SRC, "index.css"), "utf8");
-    expect(css).not.toMatch(/@keyframes sg-page-(in|out)/);
+  it("沒有進場與退場動畫：浮層、對話框、抽屜、通知、遮罩、換頁都是即時的", () => {
+    expect(find(/animate-(in|out)|(fade|slide)-(in|out)-?[a-z0-9-]*|startViewTransition|::view-transition|@keyframes/g)).toEqual([]);
   });
 });

@@ -117,7 +117,7 @@ export function Drawer({ open, title, onClose, dirty = false, children }: { open
       }}
       onClick={(e) => closeOnBackdrop(e, requestClose)}
       aria-label={title}
-      className="data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:fill-mode-forwards duration-(--sg-dur) m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] text-foreground shadow-lg backdrop:bg-black/30"
+      className=" m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] text-foreground shadow-lg backdrop:bg-black/30"
     >
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
         <h2 className="truncate text-base font-medium">{title}</h2>

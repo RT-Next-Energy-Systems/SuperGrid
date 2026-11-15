@@ -4,13 +4,8 @@ import { type RefObject, useEffect, useState } from "react";
 
 /** 動畫時間讀 CSS 變數 --sg-dur（手機較長、電腦較短，見 index.css）；使用者要求減少動態時為 0。 */
 export function motionMs(): number {
-  if (typeof window === "undefined") return 0;
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return 0;
-  // 壓縮後的 CSS 可能把 220ms 寫成 .22s，兩種單位都要處理。
-  const raw = getComputedStyle(document.documentElement).getPropertyValue("--sg-dur").trim();
-  const v = parseFloat(raw);
-  if (!Number.isFinite(v)) return 150;
-  return raw.endsWith("ms") ? v : v * 1000;
+  // 介面沒有進場與退場動畫（docs/motion.md、ADR 0031）：關閉就是立刻關閉。
+  return 0;
 }
 
 /** 開啟時立即掛上；關閉時保留到退場動畫結束。 */

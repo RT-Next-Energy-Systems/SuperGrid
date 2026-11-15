@@ -260,34 +260,6 @@ button:not(:disabled),
   --sg-ease-slide: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* 換頁：只有 #main 參與，只做 120ms 的淡入淡出（沒有位移），外框與側邊欄不動。 */
-.page-slot {
-  view-transition-name: page;
-}
-::view-transition-group(root),
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-::view-transition-group(page) {
-  animation-duration: 120ms;
-}
-::view-transition-old(page) {
-  animation: sg-fade-out 120ms both ease-out;
-}
-::view-transition-new(page) {
-  animation: sg-fade-in 120ms both ease-out;
-}
-
-/* 對話框、抽屜的背景遮罩：跟著 data-state 淡入淡出。 */
-dialog::backdrop {
-  animation: sg-fade-in var(--sg-dur) both;
-}
-dialog[data-state="closed"]::backdrop {
-  animation: sg-fade-out var(--sg-dur) both;
-}
-@keyframes sg-fade-in { from { opacity: 0; } }
-@keyframes sg-fade-out { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *,

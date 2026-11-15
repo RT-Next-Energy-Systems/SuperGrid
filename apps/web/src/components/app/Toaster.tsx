@@ -28,7 +28,7 @@ export function Toaster() {
           key={toast.id}
           data-state={toast.leaving ? "closed" : "open"}
           role={toast.tone === "error" ? "alert" : "status"}
-          className={`data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:fill-mode-forwards duration-(--sg-dur) pointer-events-auto flex items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg ${toast.tone === "error" ? "border-danger" : ""}`}
+          className={` pointer-events-auto flex items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg ${toast.tone === "error" ? "border-danger" : ""}`}
         >
           <span className={`min-w-0 flex-1 ${toast.tone === "error" ? "text-danger" : ""}`}>{toast.message}</span>
           {toast.action && (

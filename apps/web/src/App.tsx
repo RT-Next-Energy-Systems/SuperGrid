@@ -5,7 +5,7 @@ import { Toaster } from "./components/app/Toaster";
 import { Link, Skeleton } from "./components/app/ui";
 import { t } from "./i18n";
 import { fetchMe, type MeResult, safeNext } from "./lib/auth-client";
-import { match, navigate, pageKey, supportsPageTransition, usePath } from "./lib/router";
+import { match, navigate, pageKey, usePath } from "./lib/router";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
@@ -92,7 +92,7 @@ export function App() {
           </div>
         }
       >
-        <div key={pageKey(path)} className={supportsPageTransition ? undefined : "animate-in fade-in-0 duration-(--sg-dur-fast)"}>
+        <div key={pageKey(path)}>
           {page}
         </div>
       </Suspense>
