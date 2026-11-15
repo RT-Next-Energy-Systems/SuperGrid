@@ -86,6 +86,8 @@ interface SearchResult {
   id: string;
   title: string;
   spaceName: string | null;
+  /** 任務晶片（TSK-8）：`@` 選單也能搜任務；沒有這個欄位的是頁面。 */
+  task?: { projectName: string; isCompleted: boolean };
 }
 
 function SuggestionList({ items, active, onPick }: { items: SearchResult[]; active: number; onPick: (i: number) => void }) {
@@ -94,9 +96,9 @@ function SuggestionList({ items, active, onPick }: { items: SearchResult[]; acti
       {items.length === 0 && <EmptyState compact>{t("kb.noResults")}</EmptyState>}
       {items.map((item, i) => (
         <SuggestionOption key={item.id} active={i === active} onPick={() => onPick(i)}>
-          <G.page size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
-          <span className="truncate">{item.title || t("kb.untitled")}</span>
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.spaceName ?? t("kb.team")}</span>
+          {item.task ? <G.task size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" /> : <G.page size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />}
+          <span className={`truncate ${item.task?.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title || t("kb.untitled")}</span>
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.task ? item.task.projectName : (item.spaceName ?? t("kb.team"))}</span>
         </SuggestionOption>
       ))}
     </SuggestionPanel>
@@ -169,6 +171,15 @@ async function searchPages(query: string) {
   return res.ok ? res.data.pages.slice(0, 8) : [];
 }
 
+/** `@`：頁面加上任務（全站搜尋，含他人與已完成的，OVR-5）。 */
+async function searchPagesAndTasks(query: string): Promise<SearchResult[]> {
+  const pages = await searchPages(query);
+  if (!query.trim()) return pages;
+  const res = await api<{ tasks: { id: string; title: string; isCompleted: boolean; projectName: string }[] }>("GET", `/search?q=${encodeURIComponent(query.trim())}&limit=4`);
+  const tasks = res.ok ? res.data.tasks.map((x): SearchResult => ({ id: x.id, title: x.title, spaceName: null, task: { projectName: x.projectName, isCompleted: x.isCompleted } })) : [];
+  return [...pages.slice(0, 6), ...tasks];
+}
+
 export const PageMention = Node.create({
   name: "pageMention",
   group: "inline",
@@ -203,25 +214,25 @@ export const PageMention = Node.create({
   },
 
   addProseMirrorPlugins() {
-    const make = (char: string, key: string) =>
+    const make = (char: string, key: string, withTasks = false) =>
       Suggestion<SearchResult>({
         editor: this.editor,
         char,
         pluginKey: new PluginKey(key),
         allowSpaces: true,
-        items: ({ query }) => searchPages(query),
+        items: ({ query }) => (withTasks ? searchPagesAndTasks(query) : searchPages(query)),
         command: ({ editor, range, props }) => {
           editor
             .chain()
             .focus()
             .insertContentAt(range, [
-              { type: "pageMention", attrs: { pageId: props.id } },
+              props.task ? { type: "taskChip", attrs: { workItemId: props.id } } : { type: "pageMention", attrs: { pageId: props.id } },
               { type: "text", text: " " },
             ])
             .run();
         },
         render: suggestionRenderer,
       });
-    return [make("[[", "pageMentionBrackets"), make("@", "pageMentionAt")];
+    return [make("[[", "pageMentionBrackets"), make("@", "pageMentionAt", true)];
   },
 });
