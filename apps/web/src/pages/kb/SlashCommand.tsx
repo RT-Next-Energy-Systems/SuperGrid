@@ -1,6 +1,7 @@
 // 「/」快捷指令（對齊 Notion）：輸入 / 開啟，依輸入即時篩選（名稱與別名，例如 h1、todo、ul），
 // 上下鍵選取、Enter 執行、Esc 關閉。項目的分組、順序與名稱沿用 Notion 繁體中文版。
 import { type Editor, Extension, type Range } from "@tiptap/core";
+import { SuggestionOption, SuggestionPanel } from "../../components/app/SuggestionPanel";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import { G } from "../../components/app/glyphs";
@@ -117,7 +118,7 @@ function SlashList({ items, active, onPick }: { items: SlashItem[]; active: numb
   useEffect(() => activeRef.current?.scrollIntoView({ block: "nearest" }), [active]);
   let lastGroup = "";
   return (
-    <div role="listbox" aria-label={t("kb.slash.label")} className="max-h-[330px] w-[320px] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+    <SuggestionPanel label={t("kb.slash.label")}>
       {items.map((item, i) => {
         const header = item.group !== lastGroup ? GROUP_LABEL[item.group] : null;
         lastGroup = item.group;
@@ -125,14 +126,7 @@ function SlashList({ items, active, onPick }: { items: SlashItem[]; active: numb
         return (
           <div key={item.id}>
             {header && <div className="px-2 pb-1 pt-2 text-xs text-muted-foreground">{header}</div>}
-            <button
-              ref={i === active ? activeRef : undefined}
-              type="button"
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => { e.preventDefault(); onPick(i); }}
-              className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left ${i === active ? "bg-accent" : "hover:bg-accent/60"}`}
-            >
+            <SuggestionOption innerRef={i === active ? activeRef : undefined} active={i === active} onPick={() => onPick(i)} className="gap-3 py-1.5">
               <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground">
                 <Icon size={20} aria-hidden />
               </span>
@@ -140,11 +134,11 @@ function SlashList({ items, active, onPick }: { items: SlashItem[]; active: numb
                 <span className="block truncate text-sm">{item.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">{item.description}</span>
               </span>
-            </button>
+            </SuggestionOption>
           </div>
         );
       })}
-    </div>
+    </SuggestionPanel>
   );
 }
 

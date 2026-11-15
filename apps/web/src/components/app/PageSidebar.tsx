@@ -1,6 +1,7 @@
 // 側邊欄的頁面區（對齊 Notion 的左側頁面欄，KB-31、KB-32、KB-38）：我的最愛、團隊知識（部門為第一層）、專案知識。
 // 樹的邏輯與元件在 PageTree.tsx，團隊知識、專案知識、/kb 總覽、專案的知識庫分頁共用同一份。
 import { useMemo, useState } from "react";
+import { EmptyState } from "./StateView";
 import { t } from "../../i18n";
 import { match, navigate, usePath, useSearch } from "../../lib/router";
 import { G } from "./glyphs";
@@ -113,7 +114,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
             <section aria-label={t("kb.teamKnowledge")} className="flex flex-col">
               <h2 className={groupLabel}>{t("kb.teamKnowledge")}</h2>
               <PageTree space={teamSpace} tree={trees[teamSpace.id]!} selectedId={kbMatch} hrefFor={teamHref} favIds={favIds} reload={reload} />
-              {trees[teamSpace.id]!.pages.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">{t("dept.empty")}</p>}
+              {trees[teamSpace.id]!.pages.length === 0 && <EmptyState compact>{t("dept.empty")}</EmptyState>}
             </section>
           )}
 

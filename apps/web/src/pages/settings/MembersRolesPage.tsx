@@ -1,5 +1,6 @@
 // 系統設定：成員與角色（AUTH-2、AUTH-6、SYS-1）。授權在後端；這裡只依 /api/me 的權限決定要顯示哪些區塊。
 import { useCallback, useEffect, useState } from "react";
+import { Forbidden } from "../../components/app/StateView";
 import { Avatar } from "../../components/app/Avatar";
 import { Segmented } from "../../components/app/Segmented";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -63,9 +64,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
   if (!canManageRoles && !canManageMembers) {
     return (
       <Page me={me}>
-        <p className="text-sm text-muted-foreground">
-          {t("error.forbidden", { permission: permissionLabel("system.roles.manage") })}
-        </p>
+        <Forbidden permission="system.roles.manage" />
       </Page>
     );
   }

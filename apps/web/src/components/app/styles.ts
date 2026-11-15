@@ -23,7 +23,6 @@ export const button = {
 const field = `w-full rounded-md border border-input bg-transparent px-3 text-sm text-foreground shadow-xs placeholder:text-muted-foreground focus-visible:border-ring disabled:opacity-60 ${ring}`;
 
 export const input = `h-9 ${field}`;
-export const select = `h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground shadow-xs focus-visible:border-ring disabled:opacity-60 ${ring}`;
 export const textarea = `min-h-24 py-2 ${field}`;
 
 export const errorText = "text-xs text-danger";

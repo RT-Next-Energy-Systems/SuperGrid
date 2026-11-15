@@ -404,11 +404,12 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 |---|---|---|
 | 圖示按鈕觸發的快速選單（狀態、優先級） | `PickerMenu`（`components/app/PickerMenu.tsx`） | 點圖示開，選了立即儲存；上下鍵、Enter、Esc；唯讀時圖示不可點 |
 | 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`，包原生 `<select>`） | 一種外觀、兩種尺寸（預設 36px、緊湊 32px）；觸控裝置自動 ≥40px；不自刻下拉 |
+| 編輯器內的建議選單（「/」指令、「@」提及頁面與任務） | `SuggestionPanel`＋`SuggestionOption`（`components/app/SuggestionPanel.tsx`） | 焦點留在編輯器；選項 onMouseDown 取值；上下鍵、Enter、Esc 由 Tiptap suggestion 處理 |
 | 浮層選單與多選（⋯、部門、篩選面板） | `Popover` + `MenuItem` + `MenuSeparator`（`components/app/Popover.tsx`） | 錨點定位、點外面或 Esc 關閉並還焦點；同時最多一層；沒有動畫 |
 | 互斥切換（列表狀態、檢視、原理圖／PCB） | `Segmented` | 灰底軌道、選中白底；表單內不用下拉做三選一 |
 | 側邊詳情與編輯 | `Drawer`（`components/app/ui.tsx`） | 有未儲存修改時 Esc 與關閉鈕先確認；標題列 48px；寬度 ≤560px |
 | 需確認的破壞性操作 | `ConfirmDialog` | 只用於**不可復原**的操作（UX-2）：永久刪除、撤銷裝置、刪除角色、刪除邀請連結、停用成員、放棄未儲存的修改 |
-| 可復原的刪除 | Undo `Toast`（`showToast` 的 `action`） | 頁面進垃圾桶、資料庫列、檢視、任務：直接執行，給「復原」；不跳確認 |
+| 可復原的刪除 | Undo `Toast`（`showToast` 的 `action`） | 頁面進垃圾桶、資料庫列、資料庫檢視：直接執行，給「復原」；不跳確認。任務是硬刪除（無法復原，且之後會被知識庫晶片引用），仍用確認 |
 | 提示 | `Toaster` | 失敗與可復原的操作才出現；失敗不自動消失；成功不提示 |
 | 行內改名 | `InlineRename`（`components/app/InlineRename.tsx`） | Enter 儲存、Esc 取消、失焦儲存、空值還原、`maxLength` |
 | 篩選與排序列（頁面層級） | `PageBar` 內固定順序：`Segmented`（互斥狀態）→ `Select`（維度）→ 清除 | 篩選放網址；小螢幕換行不溢出。資料庫的「檢視設定」（篩選、排序、分組面板）是另一種能力，用 `DatabaseView` 的工具列 |
@@ -418,7 +419,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 複製連結或文字 | `copyText()`（`lib/clipboard.ts`） | 失敗以錯誤 Toast 顯示，不用 `window.prompt` |
 | 日期、人員、標籤等欄位選擇 | 見 8.6 資料庫的儲存格編輯器 | 只在資料庫內使用 |
 
-例外（已記錄）：`BubbleToolbar` 的「轉換為」下拉需要不搶編輯器焦點，容器自刻，項目用 `MenuItem`；`RowPanel`（資料庫列的側邊預覽）可展開為整頁，與 `Drawer` 分開。
+例外（已記錄）：裝置名稱是表單欄位（個人設定的抽屜內，有標籤與「改名」按鈕），不是行內改名；指令面板（Ctrl/Cmd+K）、資料庫儲存格的選項編輯器、Git 樹狀圖的提交清單各自有 `role="listbox"`，是獨立的能力；`BubbleToolbar` 的「轉換為」下拉需要不搶編輯器焦點，容器自刻，項目用 `MenuItem`；`RowPanel`（資料庫列的側邊預覽）可展開為整頁，與 `Drawer` 分開。
 
 ## 8. 專屬元件規格
 

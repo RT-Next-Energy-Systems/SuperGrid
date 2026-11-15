@@ -2,6 +2,7 @@
 // 部門與專案同一層，箭頭展開與摺疊，游標移上去可新增頁面或資料庫；含子頁的頁面都可展開摺疊。沒有資料夾。
 // 有搜尋時改成平面清單並顯示所在路徑。
 import { useMemo, useState } from "react";
+import { EmptyState } from "../../components/app/StateView";
 import { TrashPopover } from "../../components/app/KbTrash";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { AddMenu, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "../../components/app/PageTree";
@@ -91,7 +92,7 @@ export function KbOverview() {
 
       {filtering ? (
         flat.length === 0 ? (
-          <p className="px-2 py-6 text-sm text-muted-foreground">{t("kb.noMatch")}</p>
+          <EmptyState>{t("kb.noMatch")}</EmptyState>
         ) : (
           <ul className="flex flex-col">
             {flat.map(({ page, space, path }) => (
@@ -121,7 +122,7 @@ export function KbOverview() {
               <GroupRow label={t("kb.teamKnowledge")} glyph="kb" size="roomy" open={teamOpen} onToggle={() => toggle("team")} />
               {teamOpen &&
                 (trees[team.id]!.pages.length === 0 ? (
-                  <p className="px-8 py-2 text-sm text-muted-foreground">{t("dept.empty")}</p>
+                  <EmptyState compact>{t("dept.empty")}</EmptyState>
                 ) : (
                   <div className="ml-3 border-l border-border pl-1">
                     <PageTree space={team} tree={trees[team.id]!} selectedId={null} hrefFor={teamHref} favIds={favIds} reload={reload} roomy />
@@ -144,7 +145,7 @@ export function KbOverview() {
                         {open && (
                           <div className="ml-3 border-l border-border pl-1">
                             {tree.pages.length === 0 ? (
-                              <p className="px-2 py-2 text-sm text-muted-foreground">{t("side.empty")}</p>
+                              <EmptyState compact>{t("side.empty")}</EmptyState>
                             ) : (
                               <PageTree space={s} tree={tree} selectedId={null} hrefFor={hrefForSpace(s)} favIds={favIds} reload={reload} roomy />
                             )}

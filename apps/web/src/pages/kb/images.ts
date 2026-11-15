@@ -23,6 +23,13 @@ async function resize(file: File, maxSide: number): Promise<{ blob: Blob; width:
   return { blob, width, height };
 }
 
+/** 縮小到上限邊長內（任務內文貼圖用，沒有縮圖）。 */
+export async function shrinkImage(file: File): Promise<File> {
+  if (file.type === "image/gif") return file;
+  const { blob } = await resize(file, MAX_SIDE);
+  return new File([blob], file.name, { type: blob.type || file.type });
+}
+
 export async function uploadImage(pageId: string, file: File) {
   const main = await resize(file, MAX_SIDE);
   const thumb = await resize(file, THUMB_SIDE);

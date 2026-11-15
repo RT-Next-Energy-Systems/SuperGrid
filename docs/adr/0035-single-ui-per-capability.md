@@ -14,9 +14,9 @@
 ## 決策
 
 1. 規則：**同一種能力在全站只能有一套標準 UI 元件與互動模式**。對照表在 design.md 7.2，新增或修改介面前先查表；沒有對應元件時先新增共用元件並回寫對照表。
-2. 新增共用元件：`Select`（包原生 `<select>`，單一外觀兩種尺寸，觸控自動 ≥40px）、`InlineRename`、`StateView`（`EmptyState`、`Forbidden`，並匯出 `Skeleton`、`LoadError`）、`copyText()`。
+2. 新增共用元件：`Select`、`SuggestionPanel`（編輯器內「/」與「@」共用）（包原生 `<select>`，單一外觀兩種尺寸，觸控自動 ≥40px）、`InlineRename`、`StateView`（`EmptyState`、`Forbidden`，並匯出 `Skeleton`、`LoadError`）、`copyText()`。
 3. **表單內的單選一律用 `Select`**，不自刻下拉；圖示按鈕觸發的快速選單用 `PickerMenu`；浮層選單用 `Popover` + `MenuItem`；互斥切換用 `Segmented`。
-4. 刪除準則（UX-2）：可復原的直接執行並給復原 Toast；不可復原的用 `ConfirmDialog`。
+4. 刪除準則（UX-2）：可復原的直接執行並給復原 Toast（頁面進垃圾桶、資料庫列與檢視）；不可復原的用 `ConfirmDialog`（任務是硬刪除，之後知識庫晶片會引用它的 id，所以不做「刪了再重建」的假復原）。
 5. 自動檢查：`apps/web/src/ui-guard.test.ts` 禁止 `window.prompt`／`confirm`／`alert`、`<select` 出現在 `Select.tsx` 以外、頁面自刻 `role="menu"`／`role="listbox"`。例外要在對照表註明（例如 `BubbleToolbar` 的下拉需要不搶編輯器焦點）。
 
 ## 後果

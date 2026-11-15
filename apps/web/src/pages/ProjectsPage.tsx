@@ -1,9 +1,10 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
 import { G } from "../components/app/glyphs";
+import { Select } from "../components/app/Select";
 import { useEffect, useState } from "react";
 import { Avatar } from "../components/app/Avatar";
 import { PageBar, PageTitle } from "../components/app/PageBar";
-import { button, input, select, textarea } from "../components/app/styles";
+import { button, input, textarea } from "../components/app/styles";
 import { Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
 import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";
@@ -92,19 +93,19 @@ export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: s
           <input id="np-due" type="date" className={input} value={form.dueDate} onChange={set("dueDate")} />
         </Field>
         <Field label={t("project.status")} htmlFor="np-status">
-          <select id="np-status" className={select} value={form.status} onChange={set("status")}>
+          <Select id="np-status" value={form.status} onChange={set("status")}>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {t(`project.status.${s}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label={t("project.visibility")} htmlFor="np-vis">
-          <select id="np-vis" className={select} value={form.visibility} onChange={set("visibility")}>
+          <Select id="np-vis" value={form.visibility} onChange={set("visibility")}>
             <option value="internal">{t("project.visibility.internal")}</option>
             <option value="private">{t("project.visibility.private")}</option>
-          </select>
+          </Select>
         </Field>
       </div>
       <ErrorText error={error} />
@@ -142,22 +143,22 @@ export function ProjectsPage({ me }: { me: Me }) {
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-6">
       <PageBar>
         <PageTitle>{t("project.list")}</PageTitle>
-        <select aria-label={t("project.status")} className={`${select} !h-8`} value={status} onChange={(e) => setFilter("status", e.target.value)}>
+        <Select aria-label={t("project.status")} size="sm" value={status} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">{t("project.filter.allStatuses")}</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {t(`project.status.${s}`)}
             </option>
           ))}
-        </select>
-        <select aria-label={t("tab.general")} className={`${select} !h-8`} value={group} onChange={(e) => setFilter("group", e.target.value)}>
+        </Select>
+        <Select aria-label={t("tab.general")} size="sm" value={group} onChange={(e) => setFilter("group", e.target.value)}>
           <option value="">{t("project.filter.allGroups")}</option>
           {GROUPS.map((g) => (
             <option key={g} value={g}>
               {t(`tab.${g}`)}
             </option>
           ))}
-        </select>
+        </Select>
         <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
           <input type="checkbox" className="size-4 accent-primary" checked={archived} onChange={(e) => setFilter("archived", e.target.checked ? "true" : "")} />
           {t("project.filter.archived")}

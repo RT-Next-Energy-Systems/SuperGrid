@@ -6,6 +6,7 @@ import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useRef, useState } from "react";
 import { G, type Glyph } from "../../components/app/glyphs";
+import { MenuItem } from "../../components/app/Popover";
 import { t } from "../../i18n";
 import { TURN_INTO, currentTurnLabel } from "./turnInto";
 
@@ -156,21 +157,18 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
                   const Icon = i.icon;
                   const on = i.active(editor);
                   return (
-                    <button
+                    <MenuItem
                       key={i.id}
-                      type="button"
-                      role="menuitem"
-                      onMouseDown={(e) => e.preventDefault()}
+                      keepFocus
+                      icon={<Icon size={16} strokeWidth={1.5} />}
+                      trailing={on ? <G.check size={14} aria-hidden /> : undefined}
                       onClick={() => {
                         i.run(editor);
                         setTurnOpen(false);
                       }}
-                      className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none pointer-coarse:min-h-10"
                     >
-                      <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{i.label()}</span>
-                      {on && <G.check size={14} aria-hidden />}
-                    </button>
+                      {i.label()}
+                    </MenuItem>
                   );
                 })}
               </div>

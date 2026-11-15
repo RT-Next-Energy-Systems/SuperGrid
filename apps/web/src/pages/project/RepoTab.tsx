@@ -1,9 +1,11 @@
 // 電路與程式分頁（CKT、COD、GIT、TSK-3）。同類別多個 repo 時才顯示切換器（PRJ-9）。
 import { useIndicator } from "../../components/app/useIndicator";
+import { EmptyState } from "../../components/app/StateView";
+import { Select } from "../../components/app/Select";
 import { G } from "../../components/app/glyphs";
 import { useState } from "react";
 import { PageBar } from "../../components/app/PageBar";
-import { button, select } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { Badge, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -88,7 +90,7 @@ function Ci({ base }: { base: string }) {
   if (state.status === "loading") return <Skeleton rows={5} />;
   if (state.status === "error") return <LoadError error={state.error} />;
   const { latest, runs } = state.data;
-  if (!latest) return <p className="text-sm text-muted-foreground">{t("ci.none")}</p>;
+  if (!latest) return <EmptyState>{t("ci.none")}</EmptyState>;
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
@@ -191,7 +193,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         </Link>
       </div>
     ) : (
-      <p className="text-sm text-muted-foreground">{t("repo.noneHint")}</p>
+      <EmptyState>{t("repo.noneHint")}</EmptyState>
     );
   }
 
@@ -221,13 +223,13 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         <div ref={setPreviewSlot} className="flex min-w-0 items-center gap-2" />
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {repos.length > 1 && (
-            <select aria-label={t("repo.switch")} className={`${select} !h-7`} value={repo.id} onChange={(e) => setParam("repo", e.target.value)}>
+            <Select aria-label={t("repo.switch")} size="sm" value={repo.id} onChange={(e) => setParam("repo", e.target.value)}>
               {repos.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.displayName}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
           <a href={repo.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 truncate font-mono text-xs text-muted-foreground hover:underline">
             {repo.owner}/{repo.name}

@@ -1,6 +1,8 @@
 // 頁面引用（KB-6 至 KB-9）：行內節點只存頁面 id，標題在顯示時向後端查詢。
 // 改名或移動不影響連結；無權限時只顯示「無權限」，不洩漏標題。
 import { mergeAttributes, Node } from "@tiptap/core";
+import { EmptyState } from "../../components/app/StateView";
+import { SuggestionOption, SuggestionPanel } from "../../components/app/SuggestionPanel";
 import { PluginKey } from "@tiptap/pm/state";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
@@ -88,26 +90,16 @@ interface SearchResult {
 
 function SuggestionList({ items, active, onPick }: { items: SearchResult[]; active: number; onPick: (i: number) => void }) {
   return (
-    <div role="listbox" className="w-72 rounded-lg border border-border bg-card py-1 text-foreground shadow-lg">
-      {items.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">{t("kb.noResults")}</div>}
+    <SuggestionPanel>
+      {items.length === 0 && <EmptyState compact>{t("kb.noResults")}</EmptyState>}
       {items.map((item, i) => (
-        <button
-          key={item.id}
-          type="button"
-          role="option"
-          aria-selected={i === active}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            onPick(i);
-          }}
-          className={`flex h-9 w-full items-center gap-2 px-3 text-left text-sm ${i === active ? "bg-muted" : ""}`}
-        >
+        <SuggestionOption key={item.id} active={i === active} onPick={() => onPick(i)}>
           <G.page size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
           <span className="truncate">{item.title || t("kb.untitled")}</span>
           <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.spaceName ?? t("kb.team")}</span>
-        </button>
+        </SuggestionOption>
       ))}
-    </div>
+    </SuggestionPanel>
   );
 }
 

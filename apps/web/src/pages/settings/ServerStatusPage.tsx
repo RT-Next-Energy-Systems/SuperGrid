@@ -1,11 +1,12 @@
 // 組織設定的伺服器狀態（SYS-2、ADR 0021）：工作管理員風格。分類頁籤（總覽、CPU、記憶體、磁碟、網路、GPU、散熱、系統資訊），
 // 前端保留近 60 筆取樣畫即時折線圖；資料一律經 API 轉發 Glances（前端不直連）。每 3 秒更新，分頁在背景時暫停。
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Forbidden } from "../../components/app/StateView";
 import { type ChartSeries, LineChart } from "../../components/app/LineChart";
 import { PageBar } from "../../components/app/PageBar";
 import { LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { useIndicator } from "../../components/app/useIndicator";
-import { permissionLabel, t, tx } from "../../i18n";
+import { t, tx } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useDevice } from "../../lib/device";
 import { formatRelative } from "../../lib/format";
@@ -202,7 +203,7 @@ export function ServerStatusPage({ me }: { me: Me }) {
     return (
       <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
         <SettingsNav me={me} />
-        <p className="text-sm text-muted-foreground">{t("error.forbidden", { permission: permissionLabel("system.server.view") })}</p>
+        <Forbidden permission="system.server.view" />
       </main>
     );
   }

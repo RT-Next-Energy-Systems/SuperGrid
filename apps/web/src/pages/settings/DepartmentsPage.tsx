@@ -1,9 +1,11 @@
 // 設定 › 部門（SYS-3、KB-35）：新增、改名、排序、刪除部門，設定負責人與相關部門。
 // 部門清單是整個系統唯一的來源：知識庫團隊空間的頂層與任務的「相關部門」都讀這份。
 import { useState } from "react";
+import { EmptyState, Forbidden } from "../../components/app/StateView";
+import { Select } from "../../components/app/Select";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
-import { button, input, select } from "../../components/app/styles";
+import { button, input } from "../../components/app/styles";
 import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -47,7 +49,7 @@ function Form({ department, departments, onClose, onSaved }: { department: Depar
         <input id="dept-name" className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
       </Field>
       <Field label={t("dept.owner")} htmlFor="dept-owner">
-        <select id="dept-owner" className={`${select} w-full`} value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+        <Select id="dept-owner" className="w-full" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
           <option value="">{t("dept.noOwner")}</option>
           {people.status === "ready" &&
             people.data.users.map((u) => (
@@ -55,7 +57,7 @@ function Form({ department, departments, onClose, onSaved }: { department: Depar
                 {u.name}
               </option>
             ))}
-        </select>
+        </Select>
       </Field>
       <Field label={t("dept.related")}>
         {others.length === 0 ? (
@@ -139,7 +141,7 @@ export function DepartmentsPage({ me }: { me: Me }) {
     return (
       <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
         <SettingsNav me={me} />
-        <p className="text-sm text-muted-foreground">{t("dept.forbidden")}</p>
+        <Forbidden>{t("dept.forbidden")}</Forbidden>
       </main>
     );
   }
@@ -174,7 +176,7 @@ export function DepartmentsPage({ me }: { me: Me }) {
       <ErrorText error={error} />
       {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
       {state.status === "error" && <LoadError error={state.error} />}
-      {state.status === "ready" && departments.length === 0 && <p className="text-sm text-muted-foreground">{t("dept.empty")}</p>}
+      {state.status === "ready" && departments.length === 0 && <EmptyState>{t("dept.empty")}</EmptyState>}
       {departments.length > 0 && (
         <ul className="overflow-hidden rounded-md border bg-card">
           {departments.map((d, i) => (

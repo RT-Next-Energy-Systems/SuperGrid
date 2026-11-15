@@ -3,8 +3,9 @@
 // 手機與平板沒有游標：頁面頂列的「目錄」按鈕（OutlineButton）開同一份清單。
 // 標題從編輯器的 DOM 讀（MutationObserver），不依賴編輯器實例，所以協作內容變動時也會跟著更新。
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EmptyState } from "../../components/app/StateView";
 import { G } from "../../components/app/glyphs";
-import { Popover } from "../../components/app/Popover";
+import { MenuItem, Popover } from "../../components/app/Popover";
 import { t } from "../../i18n";
 
 export interface OutlineItem {
@@ -82,22 +83,14 @@ const LINE_W = { 1: 20, 2: 14, 3: 8 } as const;
 const INDENT = { 1: 0, 2: 12, 3: 24 } as const;
 
 function OutlineList({ items, active, onPick }: { items: OutlineItem[]; active: number; onPick: (i: number) => void }) {
-  if (items.length === 0) return <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("kb.outline.empty")}</p>;
+  if (items.length === 0) return <EmptyState compact>{t("kb.outline.empty")}</EmptyState>;
   return (
     <ul className="flex flex-col">
       {items.map((it, i) => (
-        <li key={i}>
-          <button
-            type="button"
-            aria-current={i === active ? "location" : undefined}
-            onClick={() => onPick(i)}
-            style={{ paddingLeft: 8 + INDENT[it.level] }}
-            className={`flex min-h-8 w-full cursor-pointer items-center rounded-md pr-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none pointer-coarse:min-h-10 ${
-              i === active ? "font-medium text-foreground" : "text-muted-foreground"
-            }`}
-          >
-            <span className="truncate">{it.text || t("kb.untitled")}</span>
-          </button>
+        <li key={i} className={i === active ? "text-foreground" : "text-muted-foreground"}>
+          <MenuItem indent={INDENT[it.level]} current={i === active} onClick={() => onPick(i)}>
+            {it.text || t("kb.untitled")}
+          </MenuItem>
         </li>
       ))}
     </ul>

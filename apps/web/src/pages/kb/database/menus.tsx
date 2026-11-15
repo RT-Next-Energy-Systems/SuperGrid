@@ -1,8 +1,9 @@
 // 資料庫工具列的選單：篩選、排序、分組、屬性顯示、檢視設定（KB-14）。
 import { G } from "../../../components/app/glyphs";
+import { Select } from "../../../components/app/Select";
 import { useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
-import { input, select } from "../../../components/app/styles";
+import { input } from "../../../components/app/styles";
 import { Switch } from "../../../components/app/Switch";
 import { t } from "../../../i18n";
 import { OptionTag } from "./cells";
@@ -30,7 +31,6 @@ import {
   typeLabel,
 } from "./types";
 
-const sel = `${select} h-8`;
 
 // ---------- 篩選 ----------
 
@@ -44,10 +44,10 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
   if (NO_VALUE_OPS.has(cond.op)) return <span className="flex-1" />;
   if (kind === "checkbox") {
     return (
-      <select aria-label={t("db.filter.value")} className={`${sel} flex-1`} value={String(v === true)} onChange={(e) => onChange(e.target.value === "true")}>
+      <Select aria-label={t("db.filter.value")} size="sm" className="flex-1" value={String(v === true)} onChange={(e) => onChange(e.target.value === "true")}>
         <option value="true">{t("db.checked")}</option>
         <option value="false">{t("db.unchecked")}</option>
-      </select>
+      </Select>
     );
   }
   if (kind === "number") {
@@ -60,17 +60,17 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
     return (
       <span className="flex flex-1 gap-1">
         {!isRange && (
-          <select aria-label={t("db.filter.dateMode")} className={`${sel} w-24`} value={mode} onChange={(e) => onChange(e.target.value === "exact" ? { mode: "exact", date: "" } : { mode: "relative", preset: "today" })}>
+          <Select aria-label={t("db.filter.dateMode")} size="sm" className="w-24" value={mode} onChange={(e) => onChange(e.target.value === "exact" ? { mode: "exact", date: "" } : { mode: "relative", preset: "today" })}>
             <option value="exact">{t("db.filter.exact")}</option>
             <option value="relative">{t("db.filter.relative")}</option>
-          </select>
+          </Select>
         )}
         {mode === "exact" ? (
           <input aria-label={t("db.filter.value")} type="date" className={`${input} h-8 min-w-0 flex-1 tabular-nums`} value={d.date ?? ""} onChange={(e) => onChange({ mode: "exact", date: e.target.value })} />
         ) : (
-          <select aria-label={t("db.filter.value")} className={`${sel} min-w-0 flex-1`} value={d.preset ?? (isRange ? "thisWeek" : "today")} onChange={(e) => onChange({ mode: isRange ? "range" : "relative", preset: e.target.value })}>
+          <Select aria-label={t("db.filter.value")} size="sm" className="min-w-0 flex-1" value={d.preset ?? (isRange ? "thisWeek" : "today")} onChange={(e) => onChange({ mode: isRange ? "range" : "relative", preset: e.target.value })}>
             {(isRange ? RANGES : RELATIVE).map((p) => <option key={p} value={p}>{t(`db.date.${p}` as any)}</option>)}
-          </select>
+          </Select>
         )}
       </span>
     );
@@ -89,10 +89,10 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
     const current = Array.isArray(v) ? (v as string[]) : v ? [String(v)] : [];
     if (!multi) {
       return (
-        <select aria-label={t("db.filter.value")} className={`${sel} flex-1`} value={current[0] ?? ""} onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}>
+        <Select aria-label={t("db.filter.value")} size="sm" className="flex-1" value={current[0] ?? ""} onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}>
           <option value="" />
           {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
+        </Select>
       );
     }
     return (
@@ -122,13 +122,13 @@ function ConditionRow({ props, cond, onChange, onRemove }: { props: Property[]; 
   const ops = prop ? OPS_BY_KIND[opKind(prop.type, prop)] : [];
   return (
     <div className="flex items-center gap-1">
-      <select aria-label={t("db.filter.property")} className={`${sel} w-32`} value={cond.propertyId} onChange={(e) => { const p = props.find((x) => x.id === e.target.value); if (p) onChange(defaultCondition(p)); }}>
+      <Select aria-label={t("db.filter.property")} size="sm" className="w-32" value={cond.propertyId} onChange={(e) => { const p = props.find((x) => x.id === e.target.value); if (p) onChange(defaultCondition(p)); }}>
         {!prop && <option value={cond.propertyId}>{t("db.deletedProperty")}</option>}
         {props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
-      <select aria-label={t("db.filter.operator")} className={`${sel} w-28`} value={cond.op} onChange={(e) => onChange({ ...cond, op: e.target.value as FilterOp, value: NO_VALUE_OPS.has(e.target.value as FilterOp) ? undefined : cond.value })}>
+      </Select>
+      <Select aria-label={t("db.filter.operator")} size="sm" className="w-28" value={cond.op} onChange={(e) => onChange({ ...cond, op: e.target.value as FilterOp, value: NO_VALUE_OPS.has(e.target.value as FilterOp) ? undefined : cond.value })}>
         {ops.map((o) => <option key={o} value={o}>{t(`db.op.${o}` as any)}</option>)}
-      </select>
+      </Select>
       {prop && <ValueInput prop={prop} cond={cond} onChange={(value) => onChange({ ...cond, value })} />}
       <button type="button" aria-label={t("db.remove")} onClick={onRemove} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
         <G.close size={16} aria-hidden />
@@ -145,10 +145,10 @@ function GroupEditor({ props, group, depth, onChange, onRemove }: { props: Prope
         <div key={i} className="flex items-start gap-2">
           <div className="flex h-8 w-14 shrink-0 items-center text-xs text-muted-foreground">
             {i === 0 ? t("db.filter.where") : i === 1 ? (
-              <select aria-label={t("db.filter.andOr")} className={`${sel} w-14 px-1`} value={group.op} onChange={(e) => onChange({ ...group, op: e.target.value as "and" | "or" })}>
+              <Select aria-label={t("db.filter.andOr")} size="sm" className="w-14 px-1" value={group.op} onChange={(e) => onChange({ ...group, op: e.target.value as "and" | "or" })}>
                 <option value="and">{t("db.filter.and")}</option>
                 <option value="or">{t("db.filter.or")}</option>
-              </select>
+              </Select>
             ) : t(group.op === "and" ? "db.filter.and" : "db.filter.or")}
           </div>
           <div className="min-w-0 flex-1">
@@ -211,13 +211,13 @@ export function SortMenu({ anchor, props, value, onChange, onClose }: { anchor: 
         {value.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("db.sort.empty")}</p>}
         {value.map((s, i) => (
           <div key={i} className="flex items-center gap-1">
-            <select aria-label={t("db.filter.property")} className={`${sel} min-w-0 flex-1`} value={s.propertyId} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, propertyId: e.target.value } : x)))}>
+            <Select aria-label={t("db.filter.property")} size="sm" className="min-w-0 flex-1" value={s.propertyId} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, propertyId: e.target.value } : x)))}>
               {props.filter((p) => p.id === s.propertyId || unused.includes(p)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <select aria-label={t("db.sort.direction")} className={`${sel} w-24`} value={s.direction} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, direction: e.target.value as "asc" | "desc" } : x)))}>
+            </Select>
+            <Select aria-label={t("db.sort.direction")} size="sm" className="w-24" value={s.direction} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, direction: e.target.value as "asc" | "desc" } : x)))}>
               <option value="asc">{t("db.sort.asc")}</option>
               <option value="desc">{t("db.sort.desc")}</option>
-            </select>
+            </Select>
             <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
               <G.close size={16} aria-hidden />
             </button>
@@ -299,21 +299,21 @@ export function GroupMenu({ anchor, props, view, onChange, onClose }: { anchor: 
       <div className="flex flex-col gap-2 p-2">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("db.group.by")}
-          <select className={sel} value={group?.propertyId ?? ""} onChange={(e) => onChange(e.target.value ? { propertyId: e.target.value, sort: "manual", hideEmpty: false, hiddenGroups: [] } : null)}>
+          <Select size="sm" value={group?.propertyId ?? ""} onChange={(e) => onChange(e.target.value ? { propertyId: e.target.value, sort: "manual", hideEmpty: false, hiddenGroups: [] } : null)}>
             {view.type !== "board" && <option value="">{t("db.group.none")}</option>}
             {view.type === "board" && !group && <option value="" />}
             {allowed.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          </Select>
         </label>
         {group && (
           <>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               {t("db.group.sort")}
-              <select className={sel} value={group.sort} onChange={(e) => set({ sort: e.target.value as GroupSpec["sort"] })}>
+              <Select size="sm" value={group.sort} onChange={(e) => set({ sort: e.target.value as GroupSpec["sort"] })}>
                 <option value="manual">{t("db.group.manual")}</option>
                 <option value="asc">{t("db.sort.asc")}</option>
                 <option value="desc">{t("db.sort.desc")}</option>
-              </select>
+              </Select>
             </label>
             <label className="flex items-center justify-between gap-2 text-sm">
               {t("db.group.hideEmpty")}
@@ -352,9 +352,9 @@ export function LayoutMenu({ anchor, props, view, onChange, onClose, hasSubItems
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               {t("db.frozen")}
-              <select className={sel} value={cfg.frozen ?? 0} onChange={(e) => onChange({ frozen: Number(e.target.value) })}>
+              <Select size="sm" value={cfg.frozen ?? 0} onChange={(e) => onChange({ frozen: Number(e.target.value) })}>
                 {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? t("db.frozen.title") : t("db.frozen.n", { n })}</option>)}
-              </select>
+              </Select>
             </label>
           </>
         )}
@@ -372,45 +372,45 @@ export function LayoutMenu({ anchor, props, view, onChange, onClose, hasSubItems
         {view.type === "timeline" && (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.timeline.dependency")}
-            <select className={sel} value={cfg.dependencyProperty ?? ""} onChange={(e) => onChange({ dependencyProperty: e.target.value || null })}>
+            <Select size="sm" value={cfg.dependencyProperty ?? ""} onChange={(e) => onChange({ dependencyProperty: e.target.value || null })}>
               <option value="">{t("db.timeline.noDependency")}</option>
               {props.filter((p) => p.type === "relation" && p.config.targetDatabaseId === databaseId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         {view.type === "timeline" && (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.timeline.zoom")}
-            <select className={sel} value={cfg.timelineZoom ?? "week"} onChange={(e) => onChange({ timelineZoom: e.target.value as ViewConfig["timelineZoom"] })}>
+            <Select size="sm" value={cfg.timelineZoom ?? "week"} onChange={(e) => onChange({ timelineZoom: e.target.value as ViewConfig["timelineZoom"] })}>
               {(["day", "week", "month", "quarter", "year"] as const).map((z) => <option key={z} value={z}>{t(`db.timeline.${z}` as any)}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         {view.type === "gallery" && fileProps.length > 0 && (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.cardPreview")}
-            <select className={sel} value={cfg.cardPreview ?? ""} onChange={(e) => onChange({ cardPreview: e.target.value || null })}>
+            <Select size="sm" value={cfg.cardPreview ?? ""} onChange={(e) => onChange({ cardPreview: e.target.value || null })}>
               <option value="">{t("db.cardPreview.none")}</option>
               {fileProps.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         {(view.type === "calendar" || view.type === "timeline") && (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.calendar.by")}
-            <select className={sel} value={cfg.dateProperty ?? dates[0]?.id ?? ""} onChange={(e) => onChange({ dateProperty: e.target.value })}>
+            <Select size="sm" value={cfg.dateProperty ?? dates[0]?.id ?? ""} onChange={(e) => onChange({ dateProperty: e.target.value })}>
               {dates.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         {(view.type === "gallery" || view.type === "board") && (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.cardSize")}
-            <select className={sel} value={cfg.cardSize ?? "medium"} onChange={(e) => onChange({ cardSize: e.target.value as ViewConfig["cardSize"] })}>
+            <Select size="sm" value={cfg.cardSize ?? "medium"} onChange={(e) => onChange({ cardSize: e.target.value as ViewConfig["cardSize"] })}>
               <option value="small">{t("db.cardSize.small")}</option>
               <option value="medium">{t("db.cardSize.medium")}</option>
               <option value="large">{t("db.cardSize.large")}</option>
-            </select>
+            </Select>
           </label>
         )}
         {view.type === "table" && <p className="text-xs text-muted-foreground">{t("db.calcHint")}</p>}

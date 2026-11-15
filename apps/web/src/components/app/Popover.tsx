@@ -102,6 +102,9 @@ export function MenuItem({
   active = false,
   disabled = false,
   trailing,
+  indent = 0,
+  current = false,
+  keepFocus = false,
 }: {
   icon?: ReactNode;
   children: ReactNode;
@@ -110,13 +113,22 @@ export function MenuItem({
   active?: boolean;
   disabled?: boolean;
   trailing?: ReactNode;
+  /** 階層縮排（px），用於目錄這類有層級的清單。 */
+  indent?: number;
+  /** 目前所在的項目（目錄的目前章節）：標 aria-current 並加粗。 */
+  current?: boolean;
+  /** 點擊時不搶走焦點（編輯器內的浮動選單，焦點要留在文字上）。 */
+  keepFocus?: boolean;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50 ${danger ? "text-danger" : ""} ${active ? "bg-accent" : ""}`}
+      onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
+      aria-current={current ? "location" : undefined}
+      style={indent ? { paddingLeft: 8 + indent } : undefined}
+      className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-10 ${danger ? "text-danger" : ""} ${active ? "bg-accent" : ""} ${current ? "font-medium" : ""}`}
     >
       {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{children}</span>

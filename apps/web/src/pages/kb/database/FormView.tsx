@@ -1,6 +1,7 @@
 // 表單檢視（KB-29）：依檢視設定的欄位組成表單，送出後新增一列。設定（欄位、必填、說明）在「版面」選單。
 import { useState } from "react";
-import { button, input, select, textarea } from "../../../components/app/styles";
+import { Select } from "../../../components/app/Select";
+import { button, input, textarea } from "../../../components/app/styles";
 import { t } from "../../../i18n";
 import type { ViewProps } from "./common";
 import { useDb } from "./context";
@@ -62,10 +63,10 @@ export function FormView(p: ViewProps) {
       case "checkbox": return <input {...common} type="checkbox" className="size-4 accent-[var(--primary)]" checked={v === true} onChange={(e) => set(f.id, e.target.checked)} />;
       case "select": case "status":
         return (
-          <select {...common} className={`${select} w-full`} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value || null)}>
+          <Select {...common} className="w-full" value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value || null)}>
             <option value="" />
             {options(f).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          </Select>
         );
       case "multi_select":
         return (
@@ -83,10 +84,10 @@ export function FormView(p: ViewProps) {
         );
       case "person":
         return (
-          <select {...common} className={`${select} w-full`} value={String((v as string[] | undefined)?.[0] ?? "")} onChange={(e) => set(f.id, e.target.value ? [e.target.value] : null)}>
+          <Select {...common} className="w-full" value={String((v as string[] | undefined)?.[0] ?? "")} onChange={(e) => set(f.id, e.target.value ? [e.target.value] : null)}>
             <option value="" />
             {people.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
+          </Select>
         );
       default: return <input {...common} type={f.type === "url" ? "url" : f.type === "email" ? "email" : "text"} className={input} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
     }

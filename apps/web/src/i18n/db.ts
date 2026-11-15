@@ -7,7 +7,7 @@ export const dbMessages = {
   "db.viewName": "檢視名稱",
   "db.duplicateView": "複製檢視",
   "db.deleteView": "刪除檢視",
-  "db.deleteViewConfirm": "刪除檢視「{name}」？資料不會被刪除。",
+  "db.viewDeleted": "已刪除檢視「{name}」",
   "db.view.table": "表格",
   "db.view.board": "看板",
   "db.view.list": "清單",

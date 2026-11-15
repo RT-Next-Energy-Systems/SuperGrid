@@ -153,7 +153,6 @@ export function PageView({
   const { state, reload } = useApi<PageDetail>(`/kb/pages/${pageId}`);
   const [title, setTitle] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const [empty, setEmpty] = useState(false);
@@ -270,7 +269,7 @@ export function PageView({
           {p.canEdit && p.kind !== "department" && (
             <>
               <MenuSeparator />
-              <MenuItem danger icon={<G.remove size={16} />} onClick={() => (setMenuOpen(false), setConfirmDelete(true))}>
+              <MenuItem danger icon={<G.remove size={16} />} onClick={() => (setMenuOpen(false), void actions.trash({ id: p.id, title: p.title }, () => navigate(p.kind === "row" && p.databaseId ? hrefFor(p.databaseId) : home)))}>
                 {t("side.moveToTrash")}
               </MenuItem>
             </>
@@ -387,19 +386,6 @@ export function PageView({
           }}
         />
       </Drawer>
-      <ConfirmDialog
-        open={confirmDelete}
-        message={t("kb.deleteConfirm", { title: p.title || t("kb.untitled") })}
-        confirmLabel={t("kb.delete")}
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={async () => {
-          setConfirmDelete(false);
-          const res = await api("DELETE", `/kb/pages/${p.id}`);
-          if (!res.ok) return setError(res.error);
-          onTreeChanged();
-          navigate(p.kind === "row" && p.databaseId ? hrefFor(p.databaseId) : home);
-        }}
-      />
     </article>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "id": "f64cf0fa-7f02-4485-81de-f0355a6332a4",
+  "id": "23c73164-4e4a-46a9-b0f1-3735b56f4884",
   "prevId": "61fc4db9-6c8a-48dc-aa2e-08d6934df39c",
   "version": "7",
   "dialect": "postgresql",
@@ -3556,8 +3556,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "work_item_id": {
-          "name": "work_item_id",
+        "project_id": {
+          "name": "project_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -3633,17 +3633,17 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "attachments_work_item_id_work_items_id_fk": {
-          "name": "attachments_work_item_id_work_items_id_fk",
+        "attachments_project_id_projects_id_fk": {
+          "name": "attachments_project_id_projects_id_fk",
           "tableFrom": "attachments",
-          "tableTo": "work_items",
+          "tableTo": "projects",
           "columnsFrom": [
-            "work_item_id"
+            "project_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "attachments_uploaded_by_users_id_fk": {

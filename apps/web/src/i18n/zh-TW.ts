@@ -429,7 +429,6 @@ export const zhTW = {
   "kb.titlePlaceholder": "頁面標題",
   "kb.bodyPlaceholder": "輸入文字，或輸入 [[ 引用其他頁面",
   "kb.delete": "移至垃圾桶",
-  "kb.deleteConfirm": "將「{title}」與所有子頁面移到垃圾桶？可以在側邊欄的垃圾桶還原。",
   "kb.backlinks": "引用此頁的頁面",
   "kb.noPermission": "無權限",
   "kb.missing": "頁面已刪除",

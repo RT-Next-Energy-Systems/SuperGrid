@@ -1,5 +1,6 @@
 // 看板、清單、圖庫、日曆檢視（KB-14）。表格檢視在 TableView.tsx。
 import { G } from "../../../components/app/glyphs";
+import { Select } from "../../../components/app/Select";
 import { useMemo, useState } from "react";
 import { Popover, MenuItem } from "../../../components/app/Popover";
 import { input } from "../../../components/app/styles";
@@ -37,10 +38,10 @@ export function BoardView(p: ViewProps) {
       <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-6 text-sm text-muted-foreground">
         <p>{t("db.board.needGroup")}</p>
         {candidates.length === 0 ? <p>{t("db.board.noCandidates")}</p> : (
-          <select aria-label={t("db.group.by")} className={`${input} h-8 w-48`} defaultValue="" onChange={(e) => e.target.value && updateConfig({ group: { propertyId: e.target.value, sort: "manual", hideEmpty: false, hiddenGroups: [] } })}>
+          <Select aria-label={t("db.group.by")} size="sm" className="w-48" defaultValue="" onChange={(e) => e.target.value && updateConfig({ group: { propertyId: e.target.value, sort: "manual", hideEmpty: false, hiddenGroups: [] } })}>
             <option value="" disabled>{t("db.group.by")}</option>
             {candidates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </Select>
         )}
       </div>
     );

@@ -1,5 +1,7 @@
 // 知識庫編輯器的區塊與快速鍵（對齊 Notion）：標註、目錄、Notion 的 Markdown 輸入規則與快速鍵。
 import { type Editor, Extension, InputRule, Node, mergeAttributes, wrappingInputRule } from "@tiptap/core";
+import { copyText } from "../../lib/clipboard";
+import { Select } from "../../components/app/Select";
 import { TextSelection } from "@tiptap/pm/state";
 import { Blockquote } from "@tiptap/extension-blockquote";
 import { CodeBlock } from "@tiptap/extension-code-block";
@@ -58,7 +60,8 @@ function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   return (
     <NodeViewWrapper className="code-block">
       <div className="code-block-bar" contentEditable={false}>
-        <select
+        <Select
+          bare
           aria-label={t("kb.code.language")}
           value={CODE_LANGUAGES.includes(language as never) ? language : ""}
           disabled={!editor.isEditable}
@@ -69,12 +72,12 @@ function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
               {l === "" ? t("kb.code.plain") : l}
             </option>
           ))}
-        </select>
+        </Select>
         <button
           type="button"
           aria-label={copied ? t("kb.code.copied") : t("kb.code.copy")}
           title={copied ? t("kb.code.copied") : t("kb.code.copy")}
-          onClick={() => void navigator.clipboard?.writeText(node.textContent).then(() => setCopied(true), () => undefined)}
+          onClick={() => void copyText(node.textContent).then((ok) => ok && setCopied(true))}
         >
           {copied ? <G.check size={14} aria-hidden /> : <G.copy size={14} aria-hidden />}
           <span>{copied ? t("kb.code.copied") : t("kb.code.copy")}</span>

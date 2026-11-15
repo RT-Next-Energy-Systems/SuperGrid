@@ -1,5 +1,6 @@
 // 個人設定：顯示、安裝為應用程式、登入的裝置（AUTH-8）、Google 日曆（CAL-2）、GitHub 帳號（OVR-2）與主題。
 import { useState } from "react";
+import { EmptyState } from "../../components/app/StateView";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { deviceGlyph, G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
@@ -118,7 +119,7 @@ function Devices() {
   const selected = devices.find((d) => d.id === open) ?? null;
   return (
     <SectionCard title={t("account.devices")}>
-      {state.status === "ready" && devices.length === 0 && <p className="text-sm text-muted-foreground">{t("account.devices.empty")}</p>}
+      {state.status === "ready" && devices.length === 0 && <EmptyState>{t("account.devices.empty")}</EmptyState>}
       <ul className="flex flex-col">
         {devices.map((d) => {
           const Icon = deviceGlyph(d.type);

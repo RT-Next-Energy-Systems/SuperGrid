@@ -74,7 +74,7 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", permissionRoutes(db));
   protectedRoutes.route("/", invitationRoutes({ db, config, cipher }));
   protectedRoutes.route("/", projectRoutes(db));
-  protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db));
+  protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db, config?.DATA_DIR));
   protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));

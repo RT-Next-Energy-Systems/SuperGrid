@@ -2,6 +2,8 @@
 // 共用同一組元件與邏輯：展開與收合（記住狀態）、拖曳排序與移階層、行內改名、⋯選單、新增頁面與資料庫、垃圾桶復原。
 // 沒有資料夾；任何頁面都可以有無限層子頁面。團隊空間最上層是部門，部門由「設定 › 部門」管理，這裡不能新增、改名或刪除。
 import { type DragEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { InlineRename } from "./InlineRename";
+import { copyText } from "../../lib/clipboard";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { navigate } from "../../lib/router";
@@ -129,7 +131,7 @@ export function usePageActions(hrefFor: (id: string) => string, afterChange: () 
     },
     copyLink(id: string) {
       const url = `${window.location.origin}${hrefFor(id)}`;
-      void navigator.clipboard?.writeText(url).then(() => showToast({ message: t("side.linkCopied") }));
+      void copyText(url).then((ok) => ok && showToast({ message: t("side.linkCopied") }));
     },
     async duplicate(id: string) {
       const r = await api<{ id: string }>("POST", `/kb/pages/${id}/duplicate`);
@@ -140,8 +142,9 @@ export function usePageActions(hrefFor: (id: string) => string, afterChange: () 
     async trash(page: { id: string; title: string }, after?: () => void) {
       const res = await api("DELETE", `/kb/pages/${page.id}`);
       if (!res.ok) return void showToast({ message: t("side.trashFailed"), tone: "error" });
-      await changed();
+      // 先離開（導向別處）再重新整理樹，頁面才不會在刪除後的瞬間閃出「找不到資料」。
       after?.();
+      await changed();
       showToast({
         message: t("side.trashed", { title: page.title || t("kb.untitled") }),
         action: {
@@ -362,26 +365,16 @@ function Rows({
               </button>
               <PageIcon page={p} />
               {renaming === p.id ? (
-                <input
-                  autoFocus
-                  defaultValue={p.title}
-                  aria-label={t("kb.titlePlaceholder")}
-                  maxLength={200}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onBlur={async (e) => {
-                    const title = e.currentTarget.value.trim();
-                    setRenaming(null);
-                    if (title !== p.title) {
-                      await api("PATCH", `/kb/pages/${p.id}`, { title });
-                      onChanged();
-                      notifyTreeChanged();
-                    }
+                <InlineRename
+                  value={p.title}
+                  label={t("kb.titlePlaceholder")}
+                  onDone={() => setRenaming(null)}
+                  onSave={async (title) => {
+                    await api("PATCH", `/kb/pages/${p.id}`, { title });
+                    onChanged();
+                    notifyTreeChanged();
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                    if (e.key === "Escape") setRenaming(null);
-                  }}
-                  className="min-w-0 flex-1 rounded-sm bg-background px-1 text-sm outline-none ring-1 ring-ring"
+                  className="flex-1"
                 />
               ) : (
                 <a

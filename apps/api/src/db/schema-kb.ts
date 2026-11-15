@@ -132,8 +132,8 @@ export const kbPageVersions = pgTable(
 export const attachments = pgTable("attachments", {
   id: uuid("id").primaryKey().defaultRandom(),
   pageId: uuid("page_id").references(() => kbPages.id, { onDelete: "set null" }),
-  // 通用任務內文貼的圖（TSK-6）；與 pageId 擇一。
-  workItemId: uuid("work_item_id").references(() => workItems.id, { onDelete: "set null" }),
+  // 通用任務內文貼的圖（TSK-6）：屬於專案（任務可能還沒建立），下載時以專案權限檢查；與 pageId 擇一。
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
   uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
   storagePath: text("storage_path").notNull(),
   thumbnailPath: text("thumbnail_path"),

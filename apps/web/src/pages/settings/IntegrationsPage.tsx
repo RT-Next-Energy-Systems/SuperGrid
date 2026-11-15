@@ -1,12 +1,13 @@
 // 設定 › 外部整合（SYS-1、NTF-3、NTF-6）：通知整合（Slack、Discord、Zulip）。GitHub App 的憑證只放在伺服器的 .env，介面看不到也不能改。
 // 個人的 Google 日曆在個人設定；全組織共用的 Google Calendar 已移除（ADR 0022）。
 import { useState } from "react";
+import { Forbidden } from "../../components/app/StateView";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G, providerGlyph } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
 import { button, input, textarea } from "../../components/app/styles";
 import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
-import { permissionLabel, t } from "../../i18n";
+import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { useApi } from "../../lib/use-api";
@@ -113,7 +114,7 @@ export function IntegrationsPage({ me }: { me: Me }) {
     return (
       <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
         <SettingsNav me={me} />
-        <p className="text-sm text-muted-foreground">{t("error.forbidden", { permission: permissionLabel("system.integrations.manage") })}</p>
+        <Forbidden permission="system.integrations.manage" />
       </main>
     );
   }

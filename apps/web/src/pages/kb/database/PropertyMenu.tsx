@@ -1,8 +1,9 @@
 // 屬性的建立與編輯浮層（KB-14）：名稱、型別、各型別的設定（選項、數字格式、關聯、彙整、公式）。
 import { G } from "../../../components/app/glyphs";
+import { Select } from "../../../components/app/Select";
 import { useEffect, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
-import { button, input, select, textarea } from "../../../components/app/styles";
+import { button, input, textarea } from "../../../components/app/styles";
 import { t } from "../../../i18n";
 import { type ApiError, api } from "../../../lib/api";
 import { useApi } from "../../../lib/use-api";
@@ -20,7 +21,6 @@ import {
   typeLabel,
 } from "./types";
 
-const sel = `${select} h-8`;
 
 function errorLine(e: (ApiError & { message?: string; field?: string }) | null) {
   if (!e) return null;
@@ -42,16 +42,16 @@ function OptionsEditor({ status, value, onChange }: { status: boolean; value: Op
       <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
         {value.map((o, i) => (
           <li key={o.id} className="flex items-center gap-1">
-            <select aria-label={t("db.optionColor")} className={`${sel} w-[4.5rem] px-1 opt opt-${o.color}`} value={o.color} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))}>
+            <Select aria-label={t("db.optionColor")} size="sm" className={`w-[4.5rem] px-1 opt opt-${o.color}`} value={o.color} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))}>
               {OPTION_COLORS.map((c) => <option key={c} value={c}>{t(`db.color.${c}` as any)}</option>)}
-            </select>
+            </Select>
             <input aria-label={t("db.optionName")} className={`${input} h-8 min-w-0 flex-1`} defaultValue={o.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== o.name && !value.some((x, j) => j !== i && x.name.toLowerCase() === name.toLowerCase())) onChange(value.map((x, j) => (j === i ? { ...x, name } : x))); else e.target.value = o.name; }} />
             {status && (
-              <select aria-label={t("db.statusGroup")} className={`${sel} w-20 px-1`} value={o.group ?? "todo"} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, group: e.target.value as Option["group"] } : x)))}>
+              <Select aria-label={t("db.statusGroup")} size="sm" className="w-20 px-1" value={o.group ?? "todo"} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, group: e.target.value as Option["group"] } : x)))}>
                 <option value="todo">{t("db.group.todo")}</option>
                 <option value="in_progress">{t("db.group.in_progress")}</option>
                 <option value="complete">{t("db.group.complete")}</option>
-              </select>
+              </Select>
             )}
             <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
               <G.close size={16} aria-hidden />
@@ -76,11 +76,11 @@ function ButtonConfig({ meta, config, selfId, onChange }: { meta: DbMeta; config
     const p = targets.find((x) => x.id === a.propertyId);
     if (!p) return null;
     if (p.type === "select" || p.type === "status")
-      return <select className={`${sel} min-w-0 flex-1`} aria-label={t("db.button.value")} value={String(a.value ?? "")} onChange={(e) => setAction(i, { ...a, value: e.target.value || null })}><option value="" />{optionsOf(p).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>;
+      return <Select size="sm" className="min-w-0 flex-1" aria-label={t("db.button.value")} value={String(a.value ?? "")} onChange={(e) => setAction(i, { ...a, value: e.target.value || null })}><option value="" />{optionsOf(p).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select>;
     if (p.type === "multi_select")
-      return <select className={`${sel} min-w-0 flex-1`} aria-label={t("db.button.value")} value={String((a.value as string[] | null)?.[0] ?? "")} onChange={(e) => setAction(i, { ...a, value: e.target.value ? [e.target.value] : null })}><option value="" />{optionsOf(p).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>;
+      return <Select size="sm" className="min-w-0 flex-1" aria-label={t("db.button.value")} value={String((a.value as string[] | null)?.[0] ?? "")} onChange={(e) => setAction(i, { ...a, value: e.target.value ? [e.target.value] : null })}><option value="" />{optionsOf(p).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select>;
     if (p.type === "checkbox")
-      return <select className={`${sel} min-w-0 flex-1`} aria-label={t("db.button.value")} value={String(a.value === true)} onChange={(e) => setAction(i, { ...a, value: e.target.value === "true" })}><option value="true">{t("db.checked")}</option><option value="false">{t("db.unchecked")}</option></select>;
+      return <Select size="sm" className="min-w-0 flex-1" aria-label={t("db.button.value")} value={String(a.value === true)} onChange={(e) => setAction(i, { ...a, value: e.target.value === "true" })}><option value="true">{t("db.checked")}</option><option value="false">{t("db.unchecked")}</option></Select>;
     if (p.type === "date") return <span className="flex-1 px-1 text-sm text-muted-foreground">{t("db.button.today")}</span>;
     return <input className={`${input} h-8 min-w-0 flex-1`} aria-label={t("db.button.value")} type={p.type === "number" ? "number" : "text"} value={String(a.value ?? "")} onChange={(e) => setAction(i, { ...a, value: p.type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value || null })} />;
   };
@@ -93,9 +93,9 @@ function ButtonConfig({ meta, config, selfId, onChange }: { meta: DbMeta; config
       <span className="text-xs text-muted-foreground">{t("db.button.actions")}</span>
       {actions.map((a, i) => (
         <div key={i} className="flex items-center gap-1">
-          <select className={`${sel} w-28`} aria-label={t("db.filter.property")} value={a.propertyId} onChange={(e) => { const p = targets.find((x) => x.id === e.target.value); setAction(i, { propertyId: e.target.value, value: p?.type === "date" ? "__today" : p?.type === "checkbox" ? true : null }); }}>
+          <Select size="sm" className="w-28" aria-label={t("db.filter.property")} value={a.propertyId} onChange={(e) => { const p = targets.find((x) => x.id === e.target.value); setAction(i, { propertyId: e.target.value, value: p?.type === "date" ? "__today" : p?.type === "checkbox" ? true : null }); }}>
             {targets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          </Select>
           {valueInput(a, i)}
           <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange({ actions: actions.filter((_, j) => j !== i) })}><G.close size={16} aria-hidden /></button>
         </div>
@@ -126,11 +126,11 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
         <div className="flex gap-2">
           <label className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
             {t("db.number.format")}
-            <select className={sel} value={config.format ?? "number"} onChange={(e) => setConfig({ format: e.target.value })}>
+            <Select size="sm" value={config.format ?? "number"} onChange={(e) => setConfig({ format: e.target.value })}>
               <option value="number">{t("db.number.plain")}</option>
               <option value="percent">{t("db.number.percent")}</option>
               <option value="currency">{t("db.number.currency")}</option>
-            </select>
+            </Select>
           </label>
           <label className="flex w-20 flex-col gap-1 text-xs text-muted-foreground">
             {t("db.number.precision")}
@@ -159,10 +159,10 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.relation.target")}
-            <select className={sel} value={config.targetDatabaseId ?? ""} onChange={(e) => setConfig({ targetDatabaseId: e.target.value })}>
+            <Select size="sm" value={config.targetDatabaseId ?? ""} onChange={(e) => setConfig({ targetDatabaseId: e.target.value })}>
               <option value="" />
               {dbs.state.status === "ready" && dbs.state.data.databases.map((d) => <option key={d.id} value={d.id}>{d.id === meta.id ? `${d.title || t("kb.untitled")} ${t("db.relation.self")}` : d.title || t("kb.untitled")}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={draft.dual} onChange={(e) => set({ dual: e.target.checked })} />
@@ -175,24 +175,24 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.rollup.relation")}
-            <select className={sel} value={config.relationPropertyId ?? ""} onChange={(e) => setConfig({ relationPropertyId: e.target.value, targetPropertyId: undefined })}>
+            <Select size="sm" value={config.relationPropertyId ?? ""} onChange={(e) => setConfig({ relationPropertyId: e.target.value, targetPropertyId: undefined })}>
               <option value="" />
               {relations.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           </label>
           {relations.length === 0 && <p className="px-1 text-xs text-muted-foreground">{t("db.rollup.needRelation")}</p>}
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.rollup.property")}
-            <select className={sel} value={config.targetPropertyId ?? ""} onChange={(e) => setConfig({ targetPropertyId: e.target.value })}>
+            <Select size="sm" value={config.targetPropertyId ?? ""} onChange={(e) => setConfig({ targetPropertyId: e.target.value })}>
               <option value="" />
               {target.state.status === "ready" && target.state.data.properties.filter((p) => p.id !== selfId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.rollup.function")}
-            <select className={sel} value={config.function ?? "show_original"} onChange={(e) => setConfig({ function: e.target.value })}>
+            <Select size="sm" value={config.function ?? "show_original"} onChange={(e) => setConfig({ function: e.target.value })}>
               {ROLLUP_FUNCTIONS.map((f) => <option key={f} value={f}>{t(`db.rollup.fn.${f}` as any)}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
       );
@@ -237,9 +237,9 @@ export function CreatePropertyPopover({ anchor, meta, onCreated, onClose }: { an
         <input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("db.propertyName")} aria-label={t("db.propertyName")} maxLength={100} className={`${input} h-8`} />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("db.propertyType")}
-          <select className={sel} value={draft.type} onChange={(e) => set({ type: e.target.value as PropertyType, config: {} })}>
+          <Select size="sm" value={draft.type} onChange={(e) => set({ type: e.target.value as PropertyType, config: {} })}>
             {PROPERTY_TYPES.map((p) => <option key={p} value={p}>{typeLabel(p)}</option>)}
-          </select>
+          </Select>
         </label>
         <ConfigEditor meta={meta} draft={draft} set={set} creating />
         {errorLine(error)}
@@ -292,9 +292,9 @@ export function PropertyHeaderMenu({
               {!isTitle && (
                 <label className="flex flex-col gap-1 px-1 text-xs text-muted-foreground">
                   {t("db.propertyType")}
-                  <select className={sel} value={draft.type} onChange={(e) => void save({ type: e.target.value })}>
+                  <Select size="sm" value={draft.type} onChange={(e) => void save({ type: e.target.value })}>
                     {PROPERTY_TYPES.map((p) => <option key={p} value={p}>{typeLabel(p)}</option>)}
-                  </select>
+                  </Select>
                 </label>
               )}
               {editableConfig && prop.type === draft.type && (

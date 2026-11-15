@@ -1,10 +1,11 @@
 // 專案設定（PRJ-2 至 PRJ-4、PRJ-7、PRJ-8、AUTH-3 至 AUTH-5、NTF-2、CAL-3）。
 // 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "../../components/app/Select";
 import { Avatar } from "../../components/app/Avatar";
 import { providerGlyph } from "../../components/app/glyphs";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { button, input, select, textarea } from "../../components/app/styles";
+import { button, input, textarea } from "../../components/app/styles";
 import { SettingRow, Switch } from "../../components/app/Switch";
 import { ErrorText, Field, SectionCard } from "../../components/app/ui";
 import { errorMessage, t, tx } from "../../i18n";
@@ -75,13 +76,13 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
             <input id="ps-name" className={input} value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={100} />
           </Field>
           <Field label={t("project.owner")} htmlFor="ps-owner">
-            <select id="ps-owner" className={`${select} w-full`} value={form.ownerId} onChange={(e) => set("ownerId", e.target.value)}>
+            <Select id="ps-owner" className="w-full" value={form.ownerId} onChange={(e) => set("ownerId", e.target.value)}>
               {project.members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <div className="sm:col-span-2">
             <Field label={t("project.description")} htmlFor="ps-desc">
@@ -95,19 +96,19 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
             <input id="ps-due" type="date" className={input} value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
           </Field>
           <Field label={t("project.status")} htmlFor="ps-status">
-            <select id="ps-status" className={`${select} w-full`} value={form.status} onChange={(e) => set("status", e.target.value as typeof form.status)}>
+            <Select id="ps-status" className="w-full" value={form.status} onChange={(e) => set("status", e.target.value as typeof form.status)}>
               {(["planning", "active", "paused", "done"] as const).map((s) => (
                 <option key={s} value={s}>
                   {t(`project.status.${s}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={t("project.visibility")} htmlFor="ps-vis">
-            <select id="ps-vis" className={`${select} w-full`} value={form.visibility} onChange={(e) => set("visibility", e.target.value as typeof form.visibility)}>
+            <Select id="ps-vis" className="w-full" value={form.visibility} onChange={(e) => set("visibility", e.target.value as typeof form.visibility)}>
               <option value="internal">{t("project.visibility.internal")}</option>
               <option value="private">{t("project.visibility.private")}</option>
-            </select>
+            </Select>
           </Field>
         </div>
       </SectionCard>
@@ -279,10 +280,10 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
         }}
       >
         <Field label={t("settings.repoCategory")} htmlFor="r-cat">
-          <select id="r-cat" className={select} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+          <Select id="r-cat" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
             <option value="circuit">{t("tab.circuit")}</option>
             <option value="code">{t("tab.code")}</option>
-          </select>
+          </Select>
         </Field>
         <div className="min-w-64 flex-1">
           <Field label={t("settings.repoPath")} htmlFor="r-repo" required>

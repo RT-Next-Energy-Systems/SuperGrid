@@ -1,8 +1,9 @@
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
 import { useIndicator } from "../../../components/app/useIndicator";
+import { InlineRename } from "../../../components/app/InlineRename";
+import { Select } from "../../../components/app/Select";
 import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ConfirmDialog } from "../../../components/app/ConfirmDialog";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
 import { button, input } from "../../../components/app/styles";
 import { Drawer, ErrorText, LoadError, Skeleton } from "../../../components/app/ui";
@@ -72,8 +73,6 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   const [peek, setPeek] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelName>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const [confirmDeleteView, setConfirmDeleteView] = useState(false);
-  const [renaming, setRenaming] = useState("");
   const anchors = useRef<Record<string, HTMLElement | null>>({});
   const setAnchor = (name: string) => (el: HTMLElement | null) => { anchors.current[name] = el; };
   const seq = useRef(0);
@@ -261,6 +260,31 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     setPanel(null);
   }
 
+  // 刪除檢視可復原（UX-2）：直接刪除並給「復原」；復原是用同樣的名稱、類型與設定重新建立。資料列不受影響。
+  async function deleteView() {
+    if (!view) return;
+    const gone = { name: view.name, type: view.type, config: view.config };
+    const res = await api("DELETE", `/kb/databases/${databaseId}/views/${view.id}`);
+    if (!res.ok) return report(res.error);
+    setViewId(null);
+    await metaState.reload();
+    showToast({
+      message: t("db.viewDeleted", { name: gone.name }),
+      action: {
+        label: t("db.undo"),
+        run: async () => {
+          const back = await api<View>("POST", `/kb/databases/${databaseId}/views`, gone);
+          if (!back.ok) {
+            report(back.error);
+            return;
+          }
+          await metaState.reload();
+          setViewId(back.data.id);
+        },
+      },
+    });
+  }
+
   async function patchView(patch: { name?: string; type?: ViewType }) {
     if (!view) return;
     const res = await api("PATCH", `/kb/databases/${databaseId}/views/${view.id}`, patch);
@@ -327,7 +351,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
                 aria-selected={active}
                 data-active={active}
                 ref={active ? setAnchor("viewTab") : undefined}
-                onClick={() => (active && canEdit ? (setRenaming(v.name), setPanel(panel === "viewMenu" ? null : "viewMenu")) : setViewId(v.id))}
+                onClick={() => (active && canEdit ? setPanel(panel === "viewMenu" ? null : "viewMenu") : setViewId(v.id))}
                 className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <Icon size={16} aria-hidden />
@@ -422,36 +446,23 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {panel === "viewMenu" && canEdit && (
             <Popover anchor={anchors.current.viewTab ?? null} open onClose={() => setPanel(null)} width={240} label={view.name}>
               <div className="flex flex-col gap-1 p-1">
-                <input autoFocus aria-label={t("db.viewName")} value={renaming} maxLength={100} onChange={(e) => setRenaming(e.target.value)} onBlur={() => renaming.trim() && renaming.trim() !== view.name && void patchView({ name: renaming.trim() })} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} className={`${input} h-8`} />
+                <InlineRename value={view.name} label={t("db.viewName")} maxLength={100} onSave={async (name) => void (await patchView({ name }))} className="h-8 w-full rounded-md border border-input px-2" />
                 <label className="flex flex-col gap-1 px-1 text-xs text-muted-foreground">
                   {t("db.layout")}
-                  <select value={view.type} onChange={(e) => void patchView({ type: e.target.value as ViewType })} className={`${input} h-8`}>
+                  <Select value={view.type} onChange={(e) => void patchView({ type: e.target.value as ViewType })} size="sm">
                     {VIEW_TYPES.map((v) => <option key={v} value={v}>{t(`db.view.${v}` as any)}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </div>
               <MenuSeparator />
               <MenuItem icon={<G.copy size={16} />} onClick={async () => { setPanel(null); const res = await api<View>("POST", `/kb/databases/${databaseId}/views/${view.id}/duplicate`); if (!res.ok) return report(res.error); await metaState.reload(); setViewId(res.data.id); }}>{t("db.duplicateView")}</MenuItem>
-              {meta.views.length > 1 && <MenuItem danger icon={<G.remove size={16} />} onClick={() => { setPanel(null); setConfirmDeleteView(true); }}>{t("db.deleteView")}</MenuItem>}
+              {meta.views.length > 1 && <MenuItem danger icon={<G.remove size={16} />} onClick={() => { setPanel(null); void deleteView(); }}>{t("db.deleteView")}</MenuItem>}
             </Popover>
           )}
         </DbContext.Provider>
       )}
 
       <input ref={fileInput} type="file" accept=".csv,text/csv" hidden aria-label={t("db.import")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importCsv(f); }} />
-      <ConfirmDialog
-        open={confirmDeleteView}
-        message={t("db.deleteViewConfirm", { name: view.name })}
-        confirmLabel={t("db.deleteView")}
-        onCancel={() => setConfirmDeleteView(false)}
-        onConfirm={async () => {
-          setConfirmDeleteView(false);
-          const res = await api("DELETE", `/kb/databases/${databaseId}/views/${view.id}`);
-          if (!res.ok) return report(res.error);
-          setViewId(null);
-          await metaState.reload();
-        }}
-      />
 
       {/* 側邊預覽：同一個列的屬性與頁面內容 */}
       <Drawer open={peek !== null} title={peek ? String(rowsById.get(peek)?.cells[title?.id ?? ""] || t("kb.untitled")) : ""} onClose={() => { setPeek(null); void reloadRows(); onTreeChanged?.(); }}>

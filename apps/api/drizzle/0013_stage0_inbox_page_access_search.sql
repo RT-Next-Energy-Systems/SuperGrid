@@ -50,7 +50,7 @@ CREATE TABLE "kb_work_item_links" (
 	CONSTRAINT "kb_work_item_links_source" CHECK ("kb_work_item_links"."source" in ('mention', 'manual'))
 );
 --> statement-breakpoint
-ALTER TABLE "attachments" ADD COLUMN "work_item_id" uuid;--> statement-breakpoint
+ALTER TABLE "attachments" ADD COLUMN "project_id" uuid;--> statement-breakpoint
 ALTER TABLE "kb_pages" ADD COLUMN "cover" text;--> statement-breakpoint
 ALTER TABLE "kb_pages" ADD COLUMN "full_width" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "kb_pages" ADD COLUMN "small_text" boolean DEFAULT false NOT NULL;--> statement-breakpoint
@@ -71,7 +71,7 @@ CREATE UNIQUE INDEX "user_notifications_user_event_idx" ON "user_notifications" 
 CREATE INDEX "user_notifications_user_idx" ON "user_notifications" USING btree ("user_id","read_at","created_at");--> statement-breakpoint
 CREATE INDEX "kb_page_templates_space_idx" ON "kb_page_templates" USING btree ("space_id");--> statement-breakpoint
 CREATE INDEX "kb_work_item_links_item_idx" ON "kb_work_item_links" USING btree ("work_item_id");--> statement-breakpoint
-ALTER TABLE "attachments" ADD CONSTRAINT "attachments_work_item_id_work_items_id_fk" FOREIGN KEY ("work_item_id") REFERENCES "public"."work_items"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "attachments" ADD CONSTRAINT "attachments_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "work_items_title_trgm_idx" ON "work_items" USING gin ("title" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "work_items_body_trgm_idx" ON "work_items" USING gin ("body" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "kb_pages_title_trgm_idx" ON "kb_pages" USING gin ("title" gin_trgm_ops);--> statement-breakpoint

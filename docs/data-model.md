@@ -59,7 +59,7 @@ erDiagram
   kb_spaces ||--o{ kb_page_templates : "頁面範本"
   kb_pages ||--o{ kb_work_item_links : references
   work_items ||--o{ kb_work_item_links : "被引用"
-  work_items ||--o{ attachments : "貼圖"
+  projects ||--o{ attachments : "任務貼圖"
   users ||--o{ user_notifications : "收件匣"
   events ||--o{ user_notifications : "來源事件"
 
@@ -251,7 +251,7 @@ AUTH-5 的「專案成員」。不屬於任何分組的人（例如行政）也�
 - `source` 為 `github` 時，標題、內文、狀態只由同步程序寫入，使用者的修改先送到 GitHub。
 - 工作項所屬分頁：`native` 為通用；`github` 取 `repos.category`。
 - 實作前須確認 GitHub 是否已有原生到期日欄位（ADR 0002）。
-- `title`、`body` 各有 `gin_trgm_ops` 的 GIN 索引，供全站搜尋（OVR-5）。內文的圖片（TSK-6）存在 `attachments.work_item_id`。
+- `title`、`body` 各有 `gin_trgm_ops` 的 GIN 索引，供全站搜尋（OVR-5）。內文的圖片（TSK-6）存在 `attachments.project_id`。
 
 ### work_item_assignees
 
@@ -500,7 +500,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `page_id` | FK → kb_pages，可空 | |
-| `work_item_id` | FK → work_items，可空 | 通用任務內文貼的圖（TSK-6）；與 `page_id` 擇一，下載權限看專案的檢視權限 |
+| `project_id` | FK → projects，可空 | 通用任務內文貼的圖（TSK-6）：任務可能還沒建立，所以掛在專案上；與 `page_id` 擇一，下載權限看專案的檢視權限，專案刪除時一併刪除列 |
 | `uploaded_by` | FK → users | |
 | `storage_path` | text | 本機磁碟位置 |
 | `thumbnail_path` | text，可空 | |

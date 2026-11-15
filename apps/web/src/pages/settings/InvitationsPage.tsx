@@ -1,9 +1,12 @@
 // 組織設定的邀請連結（AUTH-7、ADR 0019）：建立、複製、停用、刪除；看到誰用連結加入。
 import { useState } from "react";
+import { EmptyState, Forbidden } from "../../components/app/StateView";
+import { copyText } from "../../lib/clipboard";
+import { Select } from "../../components/app/Select";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { button, input, select } from "../../components/app/styles";
+import { button, input } from "../../components/app/styles";
 import { ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
-import { permissionLabel, t } from "../../i18n";
+import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { formatDate, formatFullDate } from "../../lib/format";
@@ -43,7 +46,7 @@ export function InvitationsPage({ me }: { me: Me }) {
     return (
       <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
         <SettingsNav me={me} />
-        <p className="text-sm text-muted-foreground">{t("error.forbidden", { permission: permissionLabel("system.invitations.manage") })}</p>
+        <Forbidden permission="system.invitations.manage" />
       </main>
     );
   }
@@ -51,12 +54,9 @@ export function InvitationsPage({ me }: { me: Me }) {
   async function copy(id: string, link?: string) {
     const url = link ?? (await api<{ link: string }>("GET", `/invitations/${id}/link`).then((r) => (r.ok ? r.data.link : null)));
     if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
+    if (await copyText(url)) {
       setCopied(id);
       setTimeout(() => setCopied((c) => (c === id ? null : c)), 2000);
-    } catch {
-      window.prompt(t("invite.copy"), url);
     }
   }
 
@@ -89,23 +89,23 @@ export function InvitationsPage({ me }: { me: Me }) {
                 <input id="iv-label" className={`${input} w-44`} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={100} />
               </Field>
               <Field label={t("invite.role")} htmlFor="iv-role">
-                <select id="iv-role" className={select} value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
+                <Select id="iv-role" value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
                   <option value="">{t("invite.noRole")}</option>
                   {state.data.grantableRoles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
               <Field label={t("invite.expires")} htmlFor="iv-days">
-                <select id="iv-days" className={select} value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })}>
+                <Select id="iv-days" value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })}>
                   {DAYS.map((d) => (
                     <option key={d} value={d}>
                       {d ? t("invite.days", { n: d }) : t("invite.never")}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
               <Field label={t("invite.maxUses")} htmlFor="iv-max">
                 <input id="iv-max" type="number" min={1} max={1000} placeholder={t("invite.unlimited")} className={`${input} w-24`} value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
@@ -119,7 +119,7 @@ export function InvitationsPage({ me }: { me: Me }) {
 
           <SectionCard title={t("invite.list")}>
             {state.data.invitations.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("invite.empty")}</p>
+              <EmptyState>{t("invite.empty")}</EmptyState>
             ) : (
               <ul className="flex flex-col">
                 {state.data.invitations.map((i) => (

@@ -1,9 +1,14 @@
 // 工作項列表與編輯（TSK-1 至 TSK-4、CAL-4）。通用分頁為原生任務，電路與程式分頁為 GitHub Issue。
 import { G } from "../../components/app/glyphs";
+import { type BoardGroup, TaskBoard } from "./TaskBoard";
+import { MarkdownField } from "../../components/app/MarkdownField";
+import { shrinkImage } from "../kb/images";
+import { EmptyState } from "../../components/app/StateView";
+import { Select } from "../../components/app/Select";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { button, input, select, textarea } from "../../components/app/styles";
+import { button, input } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Segmented } from "../../components/app/Segmented";
 import { PickerMenu } from "../../components/app/PickerMenu";
@@ -85,7 +90,7 @@ function DepartmentPicker({ value, onChange, disabled }: { value: string[]; onCh
       )}
       {open && el && (
         <Popover anchor={el} open onClose={() => setOpen(false)} width={220} label={t("task.departments")}>
-          {all.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">{t("dept.empty")}</p>}
+          {all.length === 0 && <EmptyState compact>{t("dept.empty")}</EmptyState>}
           {all.map((d) => (
             <MenuItem key={d.id} icon={value.includes(d.name) ? <G.check size={16} /> : undefined} active={value.includes(d.name)} onClick={() => onChange(value.includes(d.name) ? value.filter((v) => v !== d.name) : [...value, d.name])}>
               {d.name}
@@ -108,6 +113,9 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const state = ((["open", "completed", "all"] as const).find((v) => v === search.get("state")) ?? "open");
   const mine = search.get("mine") === "1";
   const repoFilter = search.get("repo") ?? "";
+  // TSK-7：清單／看板；GitHub Issue 的看板可依狀態或優先級分欄（通用任務固定依狀態）。選擇放網址，重新整理仍保留。
+  const view = search.get("view") === "board" ? "board" : "list";
+  const group: BoardGroup = tab !== "general" && search.get("group") === "priority" ? "priority" : "status";
   const deptFilter = search.get("dept") ?? "";
   const { state: deptList } = useApi<{ departments: Department[] }>(tab === "general" ? "/kb/departments" : null);
   function setParam(key: string, value: string | null) {
@@ -118,7 +126,8 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   }
   const setStateFilter = (v: "open" | "completed" | "all") => setParam("state", v === "open" ? null : v);
   const setMine = (fn: (v: boolean) => boolean) => setParam("mine", fn(mine) ? "1" : null);
-  const query = new URLSearchParams({ tab, state });
+  // 看板一律顯示全部狀態（欄就是狀態），所以不套用「未完成／已完成」篩選。
+  const query = new URLSearchParams({ tab, state: view === "board" ? "all" : state });
   if (mine) query.set("assignee", "me");
   if (repoFilter) query.set("repoId", repoFilter);
   if (deptFilter && tab === "general") query.set("label", deptFilter);
@@ -134,7 +143,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const [actionError, setActionError] = useState<ApiError | null>(null);
   const isNative = tab === "general";
   // Issue 一定要屬於某個 repo；沒有連結 repo 時無法快速新增。
-  const canQuickAdd = editable && (isNative || repos.length > 0) && state !== "completed";
+  const canQuickAdd = editable && (isNative || repos.length > 0) && (view === "board" || state !== "completed");
 
   const items = list.status === "ready" ? list.data.items : [];
   // 等待 GitHub 建立 Issue 或同步日曆時，定期重新整理。
@@ -198,6 +207,42 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   }
 
   const newLabel = isNative ? t("task.new") : t("task.newIssue");
+  const quickAddForm = canQuickAdd ? (
+    <form
+      className="flex h-11 items-center gap-2 px-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void quickAdd();
+      }}
+          >
+      <G.add size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+      <input
+        value={quickTitle}
+        onChange={(e) => setQuickTitle(e.target.value)}
+        placeholder={newLabel}
+        aria-label={newLabel}
+        maxLength={256}
+        readOnly={quickBusy}
+        className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+      />
+      {!isNative && repos.length > 1 && (
+        <Select aria-label={t("task.repo")} value={quickRepo} onChange={(e) => setQuickRepo(e.target.value)} size="sm">
+          <option value="">{t("task.repo")}</option>
+          {repos.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.displayName}
+            </option>
+          ))}
+        </Select>
+      )}
+      {quickTitle.trim() && (
+        <button type="submit" disabled={quickBusy} className={button.sm.primary}>
+          {t("task.create")}
+        </button>
+      )}
+    </form>
+  ) : null;
+
   const statusOptions = (isNative ? (["todo", "in_progress", "done"] as const) : (["open", "closed"] as const)).map((s) => ({
     value: s as WorkItem["status"],
     label: t(`task.status.${s}`),
@@ -212,16 +257,29 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented
-          label={t("task.status")}
-          value={state}
-          onChange={setStateFilter}
-          options={[
-            { value: "open", label: t("task.filter.open") },
-            { value: "completed", label: t("task.filter.completed") },
-            { value: "all", label: t("task.filter.all") },
-          ]}
-        />
+        {view === "list" && (
+          <Segmented
+            label={t("task.status")}
+            value={state}
+            onChange={setStateFilter}
+            options={[
+              { value: "open", label: t("task.filter.open") },
+              { value: "completed", label: t("task.filter.completed") },
+              { value: "all", label: t("task.filter.all") },
+            ]}
+          />
+        )}
+        {view === "board" && !isNative && (
+          <Segmented
+            label={t("task.board.group")}
+            value={group}
+            onChange={(v) => setParam("group", v === "status" ? null : v)}
+            options={[
+              { value: "status", label: t("task.status") },
+              { value: "priority", label: t("task.priority") },
+            ]}
+          />
+        )}
         <button
           type="button"
           aria-pressed={mine}
@@ -231,55 +289,47 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           {t("task.filter.mine")}
         </button>
         {tab === "general" && (
-          <select aria-label={t("task.departments")} value={deptFilter} onChange={(e) => setParam("dept", e.target.value || null)} className={`${select} !h-8 max-w-40`}>
+          <Select aria-label={t("task.departments")} value={deptFilter} onChange={(e) => setParam("dept", e.target.value || null)} size="sm" className="max-w-40">
             <option value="">{t("task.filter.allDepartments")}</option>
             {deptList.status === "ready" && deptList.data.departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-          </select>
+          </Select>
         )}
         {!editable && <span className="ml-auto text-xs text-muted-foreground">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>}
+        <div className={editable ? "ml-auto" : undefined}>
+          <Segmented
+            label={t("task.view")}
+            value={view}
+            onChange={(v) => setParam("view", v === "list" ? null : v)}
+            options={[
+              { value: "list", label: t("task.view.list") },
+              { value: "board", label: t("task.view.board") },
+            ]}
+          />
+        </div>
       </div>
 
       <ErrorText error={actionError} />
       {list.status === "loading" && <Skeleton rows={6} height="h-11" />}
       {list.status === "error" && <LoadError error={list.error} />}
-      {list.status === "ready" && (canQuickAdd || items.length > 0) && (
+      {list.status === "ready" && view === "board" && (
+        <>
+          {quickAddForm && <div className="rounded-md border bg-card">{quickAddForm}</div>}
+          <TaskBoard
+            items={items}
+            native={isNative}
+            group={group}
+            editable={editable}
+            statusOptions={statusOptions}
+            priorityOptions={priorityOptions}
+            onOpen={(item) => setOpen(item.id)}
+            onPatch={(item, changes) => void patch(item, changes)}
+          />
+        </>
+      )}
+      {list.status === "ready" && view === "list" && (canQuickAdd || items.length > 0) && (
         <ul className="overflow-hidden rounded-md border bg-card">
           {canQuickAdd && (
-            <li className="border-b last:border-b-0">
-              <form
-                className="flex h-11 items-center gap-2 px-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void quickAdd();
-                }}
-              >
-                <G.add size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-                <input
-                  value={quickTitle}
-                  onChange={(e) => setQuickTitle(e.target.value)}
-                  placeholder={newLabel}
-                  aria-label={newLabel}
-                  maxLength={256}
-                  readOnly={quickBusy}
-                  className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                />
-                {!isNative && repos.length > 1 && (
-                  <select aria-label={t("task.repo")} value={quickRepo} onChange={(e) => setQuickRepo(e.target.value)} className={`${select} h-8`}>
-                    <option value="">{t("task.repo")}</option>
-                    {repos.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.displayName}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {quickTitle.trim() && (
-                  <button type="submit" disabled={quickBusy} className={button.sm.primary}>
-                    {t("task.create")}
-                  </button>
-                )}
-              </form>
-            </li>
+            <li className="border-b last:border-b-0">{quickAddForm}</li>
           )}
           {items.map((item) => (
             <li
@@ -490,6 +540,19 @@ function WorkItemForm({
   const memberIds = new Set(project.members.map((m) => m.id));
   const disabled = !editable;
 
+  // TSK-6：只有通用任務能貼圖，圖片存在專案底下（任務可能還沒建立）。
+  async function uploadTaskImage(file: File): Promise<string | null> {
+    try {
+      const small = await shrinkImage(file);
+      const form = new FormData();
+      form.append("file", small);
+      const res = await fetch(`/api/projects/${project.id}/work-items/attachments`, { method: "POST", body: form, credentials: "same-origin" });
+      return res.ok ? ((await res.json()) as { url: string }).url : null;
+    } catch {
+      return null;
+    }
+  }
+
   return (
     <form
       className="flex flex-col gap-4"
@@ -506,43 +569,51 @@ function WorkItemForm({
       )}
       {!isNative && !item && repos.length > 1 && (
         <Field label={t("task.repo")} htmlFor="wi-repo">
-          <select id="wi-repo" className={select} value={repoId} onChange={(e) => setRepoId(e.target.value)} required>
+          <Select id="wi-repo" value={repoId} onChange={(e) => setRepoId(e.target.value)} required>
             <option value="" />
             {repos.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.displayName}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       )}
       <Field label={t("task.title")} htmlFor="wi-title" required>
         <input id="wi-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={256} disabled={disabled} />
       </Field>
       <Field label={t("task.body")} htmlFor="wi-body">
-        <textarea id="wi-body" className={`${textarea} min-h-32`} value={body} onChange={(e) => setBody(e.target.value)} disabled={disabled} />
+        <MarkdownField
+          id="wi-body"
+          value={body}
+          onChange={setBody}
+          disabled={disabled}
+          members={project.members}
+          imageUnsupportedHint={!isNative}
+          onUploadImage={isNative ? uploadTaskImage : undefined}
+        />
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {(isNative || item) && (
           <Field label={t("task.status")} htmlFor="wi-status">
-            <select id="wi-status" className={select} value={status} onChange={(e) => setStatus(e.target.value)} disabled={disabled}>
+            <Select id="wi-status" value={status} onChange={(e) => setStatus(e.target.value)} disabled={disabled}>
               {statuses.map((s) => (
                 <option key={s} value={s}>
                   {t(`task.status.${s}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         )}
         <Field label={t("task.priority")} htmlFor="wi-priority">
-          <select id="wi-priority" className={select} value={priority} onChange={(e) => setPriority(e.target.value)} disabled={disabled}>
+          <Select id="wi-priority" value={priority} onChange={(e) => setPriority(e.target.value)} disabled={disabled}>
             <option value="">{t("task.priority.none")}</option>
             {(["low", "medium", "high", "urgent"] as const).map((p) => (
               <option key={p} value={p}>
                 {t(`task.priority.${p}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label={t("task.dueDate")} htmlFor="wi-due">
           <input id="wi-due" type="date" className={input} value={dueDate} onChange={(e) => setDueDate(e.target.value)} disabled={disabled} />

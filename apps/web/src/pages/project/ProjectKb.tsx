@@ -1,5 +1,6 @@
 // 專案的知識庫分頁（KB-5、KB-38）：與團隊知識庫共用同一組元件與邏輯（PageTree、PageView）。
 import { useMemo, useState } from "react";
+import { EmptyState } from "../../components/app/StateView";
 import { AddMenu, GroupRow, PageTree, type TreeSpace, useKbData } from "../../components/app/PageTree";
 import { projectKbHref } from "../../components/app/PageSidebar";
 import { button } from "../../components/app/styles";
@@ -29,7 +30,7 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
   const treeNode = (
     <>
       <GroupRow label={project.name} glyph="project" open={open} onToggle={() => setOpen((v) => !v)} onAdd={tree.canEdit ? (el) => setAddEl(el) : undefined} />
-      {open && (tree.pages.length === 0 ? <p className="px-2 py-2 text-sm text-muted-foreground">{t("side.empty")}</p> : <PageTree space={space} tree={tree} selectedId={pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />)}
+      {open && (tree.pages.length === 0 ? <EmptyState compact>{t("side.empty")}</EmptyState> : <PageTree space={space} tree={tree} selectedId={pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />)}
       {addEl && <AddMenu anchor={addEl} spaceId={spaceId} parentId={null} hrefFor={hrefFor} onClose={() => setAddEl(null)} />}
     </>
   );

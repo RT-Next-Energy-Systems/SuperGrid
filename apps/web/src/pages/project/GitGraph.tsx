@@ -1,7 +1,8 @@
 // Git 樹狀圖（GIT-1、GIT-2、design.md 8.3）。排版由後端計算，這裡只繪製。
 // 虛擬捲動：只畫可見的列；捲到底部附近自動載入下一批約 100 筆（design.md 第 12 節）。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { select } from "../../components/app/styles";
+import { Select } from "../../components/app/Select";
+
 import { ErrorText, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -139,14 +140,14 @@ export function GitGraph({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <select aria-label={t("graph.allBranches")} className={select} value={branch} onChange={(e) => setBranch(e.target.value)}>
+        <Select aria-label={t("graph.allBranches")}  value={branch} onChange={(e) => setBranch(e.target.value)}>
           <option value="">{t("graph.allBranches")}</option>
           {meta?.branches.map((b) => (
             <option key={b} value={b}>
               {b}
             </option>
           ))}
-        </select>
+        </Select>
         {meta && <span className="text-xs text-muted-foreground tabular-nums">{meta.total}</span>}
       </div>
       {!meta ? (

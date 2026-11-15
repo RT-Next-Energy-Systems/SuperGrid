@@ -1,5 +1,6 @@
 // 總覽（OVR-1、OVR-2，版型參考 Linear、Plane、Jira）：問候與摘要數字、我的任務、專案進度、依日期分組的即將到期、近期活動。
 import { useState } from "react";
+import { EmptyState } from "../components/app/StateView";
 import { G } from "../components/app/glyphs";
 import { PickerMenu } from "../components/app/PickerMenu";
 import { type ApiError, api } from "../lib/api";
@@ -266,7 +267,7 @@ export function OverviewPage() {
                     }
                   >
                     {list.length === 0 ? (
-                      <p className="px-4 py-6 text-sm text-muted-foreground">{t("overview.noTasks")}</p>
+                      <div className="px-4"><EmptyState>{t("overview.noTasks")}</EmptyState></div>
                     ) : (
                       <ul>
                         {list.map((item) => (
@@ -283,7 +284,7 @@ export function OverviewPage() {
 
                   <Panel id="projects" title={t("overview.myProjects")} count={activeProjects.length} action={<Link href="/projects" className="text-xs text-muted-foreground hover:text-foreground">{t("overview.viewAll")}</Link>}>
                     {activeProjects.length === 0 ? (
-                      <p className="px-4 py-6 text-sm text-muted-foreground">{t("overview.noProjects")}</p>
+                      <div className="px-4"><EmptyState>{t("overview.noProjects")}</EmptyState></div>
                     ) : (
                       <ul>
                         {activeProjects.slice(0, 6).map((p) => {
@@ -320,7 +321,7 @@ export function OverviewPage() {
                 <div className="flex min-w-0 flex-col gap-4">
                   <Panel id="upcoming" title={t("overview.upcoming")} count={upcoming.length}>
                     {upcoming.length === 0 ? (
-                      <p className="px-4 py-6 text-sm text-muted-foreground">{t("overview.noUpcoming")}</p>
+                      <div className="px-4"><EmptyState>{t("overview.noUpcoming")}</EmptyState></div>
                     ) : (
                       <ul>
                         {[...days.entries()].map(([date, items]) => {
@@ -349,7 +350,7 @@ export function OverviewPage() {
                   </Panel>
 
                   <Panel id="activity" title={t("overview.activity")}>
-                    {activity.length === 0 ? <p className="px-4 py-6 text-sm text-muted-foreground">{t("overview.noActivity")}</p> : <ActivityList items={activity.slice(0, 10)} />}
+                    {activity.length === 0 ? <div className="px-4"><EmptyState>{t("overview.noActivity")}</EmptyState></div> : <ActivityList items={activity.slice(0, 10)} />}
                   </Panel>
                 </div>
               </div>
