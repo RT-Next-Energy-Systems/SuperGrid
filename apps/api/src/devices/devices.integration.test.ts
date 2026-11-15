@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sessions, userDevices } from "../db/schema.js";
-import { bindDevice } from "./routes.js";
+import { bindDevice, hideSuperseded } from "./routes.js";
 import { seedPermissions } from "../permissions/seed.js";
 import { createTestDb, resetDatabase } from "../test/db.js";
 import { createHarness } from "../test/harness.js";
@@ -164,10 +164,14 @@ describe("devices (AUTH-8)", () => {
     await bind(b.id);
     const [da] = await db.select().from(userDevices).where(eq(userDevices.id, (await db.select().from(sessions).where(eq(sessions.id, a.id)))[0]!.deviceId!));
     const [dbb] = await db.select().from(userDevices).where(eq(userDevices.id, (await db.select().from(sessions).where(eq(sessions.id, b.id)))[0]!.deviceId!));
-    expect((await call(me, "GET", "/me/devices", undefined, { "x-test-session": b.id })).json.devices.length).toBe(2);
+    expect(await db.select().from(userDevices)).toHaveLength(2);
     // 舊的最後上線在新的登入之前。
     await db.update(userDevices).set({ lastActiveAt: new Date(Date.now() - 3_600_000), lastLoginAt: new Date(Date.now() - 7_200_000) }).where(eq(userDevices.id, da!.id));
     await db.update(userDevices).set({ lastLoginAt: new Date(Date.now() - 600_000) }).where(eq(userDevices.id, dbb!.id));
+    const rows = await db.select().from(userDevices);
+    const visible = hideSuperseded(rows, dbb!.id);
+    expect(visible.map((r) => r.id)).toEqual([dbb!.id]);
+    // 同一台電腦也會被收成一列，所以列表本身也只有一列。
     const list = (await call(me, "GET", "/me/devices", undefined, { "x-test-session": b.id })).json.devices;
     expect(list).toHaveLength(1);
     expect(list[0].current).toBe(true);
@@ -183,6 +187,25 @@ describe("devices (AUTH-8)", () => {
     const devices = (await call(me, "GET", "/me/devices", undefined, as(second.id))).json.devices;
     expect(devices).toHaveLength(1);
     expect(await db.select().from(userDevices)).toHaveLength(1);
+  });
+
+  it("browsers on the same computer (same OS and ip) collapse into one row; revoking it signs out all of them", async () => {
+    const chrome = await addSession(me, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/157.0.0.0 Safari/537.36");
+    const app = await addSession(me, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Claude/5.1 Chrome/156.0 Safari/537.36 MSIX");
+    const phone = await addSession(me, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1");
+    await db.update(sessions).set({ lastActiveAt: new Date(Date.now() - 3_600_000) }).where(eq(sessions.id, chrome.id));
+    const list = (await call(me, "GET", "/me/devices", undefined, { "x-test-session": app.id, "x-forwarded-for": "1.2.3.4" })).json.devices;
+    expect(list).toHaveLength(2);
+    const pc = list.find((d: any) => d.type === "desktop");
+    expect(pc).toMatchObject({ browser: "Claude 桌面版", otherBrowsers: ["Chrome"], current: true });
+    expect(list.find((d: any) => d.type === "phone").otherBrowsers).toEqual([]);
+    // 改名套用到整組；登出整組。
+    await call(me, "PATCH", `/me/devices/${pc.id}`, { name: "我的電腦" }, { "x-test-session": app.id });
+    expect((await db.select().from(userDevices)).filter((d) => d.name === "我的電腦")).toHaveLength(2);
+    expect((await call(me, "DELETE", `/me/devices/${pc.id}`, undefined, { "x-test-session": phone.id })).json).toEqual({ ok: true, removed: true });
+    expect(await db.select().from(sessions).where(eq(sessions.id, chrome.id))).toHaveLength(0);
+    expect(await db.select().from(sessions).where(eq(sessions.id, app.id))).toHaveLength(0);
+    expect(await db.select().from(sessions).where(eq(sessions.id, phone.id))).toHaveLength(1);
   });
 
   it("different browsers are different devices; a new browser gets a cookie", async () => {

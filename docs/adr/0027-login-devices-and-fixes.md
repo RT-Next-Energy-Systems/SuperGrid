@@ -67,3 +67,4 @@
 3. 列表：同一使用者、同 User-Agent、Client Hints 與 IP，且最後上線早於較新那列登入時間的列視為「已被取代」而不顯示（不刪除工作階段；真是另一台一模一樣的機器，一有動作就會回來）。「目前裝置」一定顯示。
 4. 測試：`devices.integration.test.ts` 加並行請求、cookie 值不同、被取代的列三項。
 5. 名稱：桌面應用程式（內嵌 Chromium，如 Claude 桌面版、Electron）的 User-Agent 也含 `Chrome/`，原本與同一台電腦的 Chrome 同名「Windows · Chrome」，看起來像重複。`ua.ts` 先認出 `Claude/版本` 與 `Electron/`，分別顯示「Claude 桌面版」「桌面應用程式」。兩個瀏覽器的 cookie 本來就各自獨立，仍是兩個裝置（上方決策不變）。
+6. 同一台電腦的瀏覽器收成一列（維護者要求「同個設備登入二次不要出現兩列」，取代上方「不同瀏覽器是不同裝置」的顯示面）：`GET /me/devices` 把同使用者、同作業系統（已知）、同裝置類型、同 IP 的 `user_devices` 收成一組，代表列是目前裝置、其次最近上線，列上寫「同一台電腦還有 Chrome」；`PATCH` 改名套用到整組，`DELETE` 登出整組（組內每個登入都被撤銷，所以沒有看不到或撤不掉的登入）。只分組，不改資料，cookie 識別與上方各項不變。取捨：同網路、同作業系統的兩台電腦（家裡桌機與筆電）會被收成一組；作業系統未知或沒有 IP 的不分組。測試：`devices.integration.test.ts`。

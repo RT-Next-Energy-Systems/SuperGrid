@@ -31,6 +31,8 @@ interface DeviceInfo {
   createdAt: string;
   lastActiveAt: string;
   current: boolean;
+  /** 同一台電腦（同作業系統與 IP）上其他瀏覽器的名稱；登出與改名套用到整組。 */
+  otherBrowsers: string[];
   /** 這個裝置現在有沒有登入；登出的裝置保留在列表（名稱記得），可以自行移除。 */
   signedIn: boolean;
 }
@@ -78,6 +80,12 @@ function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onCl
         <dd>{device.os}</dd>
         <dt className="text-muted-foreground">{t("account.device.browser")}</dt>
         <dd>{device.browser}</dd>
+        {device.otherBrowsers.length > 0 && (
+          <>
+            <dt className="text-muted-foreground">{t("account.device.browsers")}</dt>
+            <dd data-testid="device-others">{device.otherBrowsers.join("、")}</dd>
+          </>
+        )}
         <dt className="text-muted-foreground">{t("account.device.location")}</dt>
         <dd className="text-xs">{device.location ?? "–"}</dd>
         <dt className="text-muted-foreground">{t("account.device.ip")}</dt>
@@ -96,7 +104,7 @@ function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onCl
       </div>
       <ConfirmDialog
         open={confirm}
-        message={device.current ? t("account.device.revokeCurrent") : t("account.device.revokeConfirm", { name: device.name })}
+        message={device.current ? t("account.device.revokeCurrent") : device.otherBrowsers.length ? t("account.device.revokeGroup", { name: device.name, browsers: device.otherBrowsers.join("、") }) : t("account.device.revokeConfirm", { name: device.name })}
         confirmLabel={t("account.device.revoke")}
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
@@ -140,6 +148,7 @@ function Devices() {
                   <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                     <span className="tabular-nums">{t("account.device.loggedIn", { date: formatFullDate(d.createdAt) })}</span>
                     <span className="tabular-nums">{d.current ? t("account.device.online") : t("account.device.lastActive", { time: formatRelative(d.lastActiveAt) })}</span>
+                    {d.otherBrowsers.length > 0 && <span>{t("account.device.others", { browsers: d.otherBrowsers.join("、") })}</span>}
                     {d.location ? <span>{d.location}</span> : d.ip ? <span className="font-mono tabular-nums">{d.ip}</span> : null}
                   </span>
                 </span>

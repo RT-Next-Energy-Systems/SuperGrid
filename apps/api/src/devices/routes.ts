@@ -192,6 +192,13 @@ export function touchSession(db: Db) {
 
 type DeviceRow = typeof userDevices.$inferSelect;
 
+/** 某個裝置所在那一組的所有裝置 id（含它自己）；不是這個使用者的就是空陣列。 */
+async function groupMembers(db: Db, userId: string, id: string): Promise<string[]> {
+  const all = await db.select().from(userDevices).where(eq(userDevices.userId, userId));
+  const group = groupByMachine(all, null).find((g) => g.some((d) => d.id === id));
+  return group ? group.map((d) => d.id) : [];
+}
+
 /**
  * 同一個裝置換了 cookie（清除瀏覽器資料、換瀏覽器設定）重新登入後，舊的工作階段沒人用，卻還沒過期，會多出一列。
  * 顯示時把「已被取代」的列收起來：同一個使用者、同樣的 User-Agent、Client Hints 與 IP，而且它最後一次上線早於較新那列的登入時間。
@@ -203,6 +210,30 @@ export function hideSuperseded(rows: DeviceRow[], currentId: string | null): Dev
     if (d.id === currentId) return true;
     return !rows.some((n) => n.id !== d.id && sameSpot(n, d) && +n.lastLoginAt > +d.lastActiveAt && (n.id === currentId || +n.lastActiveAt >= +d.lastActiveAt));
   });
+}
+
+/**
+ * 同一台電腦上的不同瀏覽器（Chrome、Claude 桌面版…）cookie 各自獨立，是不同的 `user_devices` 列，但使用者看到的是「同一個裝置登入兩次」。
+ * 顯示與登出時把它們收成一組：同使用者、同作業系統、同裝置類型、同 IP（兩者都已知才算）。
+ * 只是分組，不改資料：組內每個登入都還在，列表會列出「另有哪些瀏覽器」，登出這一組會登出組內全部，所以沒有任何登入看不到或撤銷不了。
+ * 取捨：同網路、同作業系統的兩台電腦（例如家裡的桌機與筆電）會被收成一組；要分開看請改用不同網路或不同作業系統。
+ */
+export function machineKey(d: DeviceRow): string | null {
+  const parsed = parseUserAgent(d.userAgent, parseHints(d.clientHints));
+  if (!d.ipAddress || parsed.os === "未知系統") return null;
+  return `${parsed.type}|${parsed.os}|${d.ipAddress}`;
+}
+
+/** 回傳每一組（含只有一個的）；每組第一個是代表（目前裝置優先，其次最近上線）。 */
+export function groupByMachine(rows: DeviceRow[], currentId: string | null): DeviceRow[][] {
+  const groups = new Map<string, DeviceRow[]>();
+  for (const d of rows) {
+    const k = machineKey(d) ?? `solo:${d.id}`;
+    groups.set(k, [...(groups.get(k) ?? []), d]);
+  }
+  return [...groups.values()].map((g) =>
+    [...g].sort((a, b) => Number(b.id === currentId) - Number(a.id === currentId) || +b.lastActiveAt - +a.lastActiveAt),
+  );
 }
 
 export function deviceRoutes(db: Db) {
@@ -223,11 +254,14 @@ export function deviceRoutes(db: Db) {
     const currentSession = c.get("user").sessionId;
     const currentDevice = active.find((s) => s.id === currentSession)?.deviceId ?? null;
     const rows = hideSuperseded(all, currentDevice);
-    const devices = rows
-      .map((d) => {
+    const devices = groupByMachine(rows, currentDevice)
+      .map((group) => {
+        const d = group[0]!;
         const parsed = parseUserAgent(d.userAgent, parseHints(d.clientHints));
         return {
           id: d.id,
+          // 同一台電腦上其他瀏覽器的名稱（沒有就是空陣列）；登出與改名會套用到整組。
+          otherBrowsers: group.slice(1).map((o) => parseUserAgent(o.userAgent, parseHints(o.clientHints)).browser),
           type: parsed.type,
           os: parsed.os,
           browser: parsed.browser,
@@ -241,8 +275,8 @@ export function deviceRoutes(db: Db) {
           location: describeLocation(parseGeo(d.geo), d.ipAddress),
           createdAt: d.lastLoginAt,
           lastActiveAt: d.lastActiveAt,
-          current: d.id === currentDevice,
-          signedIn: signedIn.has(d.id),
+          current: group.some((m) => m.id === currentDevice),
+          signedIn: group.some((m) => signedIn.has(m.id)),
         };
       })
       .sort(
@@ -256,12 +290,14 @@ export function deviceRoutes(db: Db) {
     const id = uuidParam.safeParse(c.req.param("id"));
     const input = await parseBody(c, z.object({ name: z.string().trim().max(60).nullable() }));
     if (!id.success || !input) return c.json({ error: "invalid_input" }, 400);
-    const updated = await db
+    const userId = c.get("user").id;
+    const members = await groupMembers(db, userId, id.data);
+    if (!members.length) return c.json({ error: "not_found" }, 404);
+    await db
       .update(userDevices)
       .set({ name: input.name || null })
-      .where(and(eq(userDevices.id, id.data), eq(userDevices.userId, c.get("user").id)))
-      .returning({ id: userDevices.id });
-    return updated.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
+      .where(and(eq(userDevices.userId, userId), inArray(userDevices.id, members)));
+    return c.json({ ok: true });
   });
 
   // 登出該裝置：刪除它的工作階段（下一個請求為 401），並一併移出列表。
@@ -269,18 +305,15 @@ export function deviceRoutes(db: Db) {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ error: "not_found" }, 404);
     const userId = c.get("user").id;
-    const [device] = await db
-      .select({ id: userDevices.id })
-      .from(userDevices)
-      .where(and(eq(userDevices.id, id.data), eq(userDevices.userId, userId)));
-    if (!device) return c.json({ error: "not_found" }, 404);
+    const members = await groupMembers(db, userId, id.data);
+    if (!members.length) return c.json({ error: "not_found" }, 404);
     const live = await db
       .select({ id: sessions.id })
       .from(sessions)
-      .where(and(eq(sessions.deviceId, device.id), eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())));
+      .where(and(inArray(sessions.deviceId, members), eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())));
     for (const sid of live.map((s) => s.id)) lastTouched.delete(sid);
-    await db.delete(sessions).where(eq(sessions.deviceId, device.id));
-    await db.delete(userDevices).where(eq(userDevices.id, device.id));
+    await db.delete(sessions).where(inArray(sessions.deviceId, members));
+    await db.delete(userDevices).where(inArray(userDevices.id, members));
     return c.json({ ok: true, removed: true });
   });
 
