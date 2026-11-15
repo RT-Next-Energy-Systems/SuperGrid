@@ -258,6 +258,8 @@
 
 介面依裝置類型換版型，不是只把電腦版縮小。所有新頁面與新元件，交付前都要在三種裝置上各檢查一次。決策與開源專案評估見 ADR 0016。
 
+**全畫面禁止縮放（NFR-5）：** 為了原生 App 的體感，三種裝置都禁止縮放頁面：`index.html` 的 viewport 為 `width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover`；`index.css` 的 `html, body` 設 `touch-action: pan-x pan-y`（擋捏合）與 `overscroll-behavior: none`，可點的控制項設 `touch-action: manipulation`（擋雙擊放大）；手機**與平板**的 `input`、`select`、`textarea` 一律 16px（iOS／iPadOS 聚焦時才不會自動放大）；`main.tsx` 擋掉 `gesturestart`／`gesturechange`／`gestureend` 與 Ctrl＋滾輪。安全區（`env(safe-area-inset-*)`）仍由外框與抽屜處理。
+
 **偵測與設定：**
 
 - 實作在 `lib/device.ts`，結果寫在 `<html data-device="phone|tablet|desktop">`；元件用 `useDevice()` 取得，不要各處自己寫 `window.innerWidth` 或猜 user agent。
@@ -391,6 +393,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 連結（網址、頁面連結） | `Link2` | 鎖定、無權限 | `Lock` |
 | 拖曳把手 | `GripVertical` | 重新整理、同步 | `RefreshCw` |
 | 狀態、優先級 | 自繪的 `StatusIcon`、`PriorityIcon`（`components/app/icons.tsx`），全站只用這兩個 | 成功、失敗 | `CircleCheck`、`CircleX` |
+| 底線、刪除線、螢光標示（編輯器） | `Underline`、`Strikethrough`、`Highlighter` | 轉換為（區塊類型）、目錄 | `Repeat2`、`TextAlignStart` |
 | 登出、撤銷裝置 | `LogOut` | 外部整合：Slack、Discord、Zulip | `Webhook`、`MessageSquare`、`Send`（以 `components/app/glyphs.ts` 的 `providerGlyph` 取得，不再自行判斷） |
 
 ## 8. 專屬元件規格
@@ -433,10 +436,16 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 ### 8.5 知識庫編輯器（Tiptap）
 
-- 頁面樹在左側：團隊空間與專案空間各一個區段，區段標題用 `caption` 字級。
+- 頁面樹在左側（電腦）；手機與平板（< 1024px）樹在內容上方，選了頁面後收成一顆按鈕。未選頁面的引導文字不寫方向（「選擇一個頁面開始」），因為樹的位置隨裝置不同。
 - 區塊選單只列區塊名稱，不加說明。
 - 頁面引用以 chip 顯示（圖示、頁面名稱、所屬空間）；無權限的引用以鎖頭圖示與「無權限的頁面」顯示。
-- 頂列顯示在線成員頭像；其他人的游標為 2px 色條，上方附成員名稱標籤（11px）。游標顏色每位成員一種，取自 `--lane-2` 至 `--lane-6`。
+- **沒有格式化工具列**（KB-39）：編輯區上方不放任何黏頂工具列，圖片與嵌入資料庫在「/」選單，也可拖放、貼上。格式化由三個入口提供：
+  - **浮動工具列（BubbleMenu，`pages/kb/BubbleToolbar.tsx`）**：選取文字才出現，在選取上方；左起「轉換為」下拉（文字、標題 1–3、待辦、符號清單、編號清單、收合清單、引用、程式碼、標註），再來粗體、斜體、底線、刪除線、行內程式碼、螢光標示，最後連結。連結在工具列內換成網址輸入（Enter 套用、Esc 取消；已有連結時多一顆移除）。按鈕 32px，觸控 40px。
+  - **區塊把手（`BlockHandle.tsx`）**：游標滑過區塊，左側出現「＋」與「⋮⋮」，只在能滑過的裝置顯示。「＋」在下方插入並開啟「/」；「⋮⋮」可拖曳（跨層：清單項目、收合清單、標註、引用裡的區塊都可拖進拖出），點一下開選單（轉換為、複製、刪除）。內容欄左側為此留 48px（電腦），右側為目錄軌留 40px。
+  - **「/」選單與 Markdown 快捷**：沿用 Notion 的分組與名稱。
+- 標註（Callout）的圖示是按鈕，點了開表情符號選擇器；程式碼區塊右上有語言選單與複製鈕（游標移上去才出現，觸控裝置常駐、40px）。
+- **快速目錄（`OutlineRail.tsx`，KB-40）**：電腦在編輯區右側（內容欄外側 4px）放純線條：H1、H2、H3 的線寬 20／14／8px，粗 2px，間距 14px，預設無文字；目前章節用 `foreground`、其餘 `muted-foreground/40`。游標移入或鍵盤聚焦，在線條左側展開 240px 寬的標題浮層（依層級縮排，目前章節加粗），點擊平滑捲動（`scroll-margin-top` 讓出頂列，`prefers-reduced-motion` 時不動畫）。手機與平板沒有游標，頂列有「目錄」按鈕開同一份清單。沒有標題時整個不顯示。
+- 頂列顯示在線成員頭像（有名稱標籤）與離線狀態（平時不顯示，design.md 第 9 節）；其他人的游標為 2px 色條，上方附成員名稱標籤（11px）。游標顏色每位成員一種，取自 `--lane-2` 至 `--lane-6`。
 - 反向連結置於頁面底部。
 
 ### 8.6 日曆同步狀態
@@ -452,6 +461,14 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 - **標題區**：大圖示（頁面圖示，沒有時游標移上去出現「新增圖示」）、無邊框的大標題（`text-3xl`）；標題與正文之間不加分隔線。
 - **空白頁**：正文為空時，標題下方顯示「按 / 插入區塊，或轉成資料庫」，並列出七個資料庫檢視（表格、看板、清單、日曆、時間軸、圖庫、表單）的快速按鈕，點了就把這一頁轉成該檢視的資料庫；一開始輸入就消失。
 - **樹**：團隊知識庫、專案知識庫、總覽頁共用 `components/app/PageTree.tsx`；專案名與部門同為可摺疊列（箭頭、游標移上去出現新增頁面與新增資料庫），含子頁的頁面都可展開摺疊。沒有資料夾。
+
+### 8.9 伺服器狀態（SYS-2、SYS-5，ADR 0029）
+
+- 頂列：沿用設定的 `SettingsNav`，其下接一條 `PageBar secondary` 放分類頁籤（總覽、CPU、記憶體、磁碟、網路、GPU、散熱、系統資訊），底線式滑動指示器（`useIndicator`），手機橫向捲動。
+- 內容欄用 `@container`：欄數依容器寬度（`@lg`、`@2xl`）而不是視窗寬度，摺疊裝置的半幅與側欄展開時也不擠。總覽的數字卡手機 2 欄、容器 ≥ `@2xl` 4 欄；圖表卡容器 ≥ `@2xl` 2 欄，否則 1 欄。
+- 折線圖：`LineChart`（高 96px），Y 軸三個刻度在左側 HTML、線寬 1.5px；系列色只用語意 token（`--primary`、`--ok`、`--warn`、`--danger`）；圖下方一行寫每個系列的目前值（顏色之外一定有數字與名稱）。使用率圖固定 0–100%，速率與轉速圖依資料取 1／2／5×10ⁿ 的刻度。每張圖附「近 60 筆，每 3 秒一筆」。
+- 散熱頁籤：溫度圖與感測器清單、風扇（RPM、PWM%、轉速圖）、模式選擇（`radiogroup`，手機 2 欄、容器 ≥ `@md` 5 欄，每顆 ≥ 44px）、曲線圖（階梯線加目前溫度虛線）、電源與降頻。
+- 系統資訊：主機資訊，加「SuperGrid 版本」卡：運行版號、Commit、建置時間；Docker 建置狀態與是否最新；自動更新狀態。查不到的資料寫明原因，不顯示空白。
 
 ### 8.7 通知規則列
 
@@ -500,6 +517,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 - KiCanvas、Git 樹狀圖、Tiptap 編輯器皆為路由層級延遲載入。
 - 首次進入的路由，JavaScript 壓縮後目標 ≤ 300 KB（起始目標，實作後依實測調整）。引入 Circle 元件時，避免帶入 `motion`、`recharts`、`react-dnd` 等非必要相依。
+- 圖表一律用 `components/app/LineChart.tsx`（純 SVG：viewBox 固定、`non-scaling-stroke`、Y 軸文字放在 SVG 外的 HTML），不引入圖表函式庫；緩衝由呼叫端維護成固定長度（伺服器狀態為近 60 筆）。
 - 提交記錄、Issue、任務等長列表使用虛擬捲動；提交記錄以約 100 筆為一批，往下捲自動載入更早的提交，不放「載入更多」文字。
 - 圖片上傳時限制尺寸並產生縮圖，列表只載入縮圖。
 

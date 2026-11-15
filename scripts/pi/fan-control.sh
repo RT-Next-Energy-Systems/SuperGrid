@@ -6,15 +6,22 @@
 # 套用方式（Pi 5）：
 #   手動：每個週期直接寫 hwmon 的 pwm1（0 到 255）。Pi OS 的核心只有 step_wise 一種 thermal governor（沒有 user_space），
 #         它只在溫度跨過門檻時才改風扇，所以每 2 秒重寫一次，就算被它改掉也會在下一個週期蓋回來。
+#   曲線（eco／standard／performance）：腳本自己跑溫控迴圈，讀 cpu-thermal 依 4 檔位算 pwm1（見下方 CURVE_*；與 apps/api/src/server-status/fan.ts 一致），
+#         降檔有 HYST 度遲滯，避免風扇在門檻附近忽快忽慢。溫度讀不到（異常）就回退自動。
 #   自動：停止寫 pwm1，並把風扇狀態（cooling_device 的 cur_state）設回「依目前溫度本來該有的等級」，
 #         否則風扇會停在手動的轉速，直到溫度跨過下一個門檻。之後交還給核心的 step_wise。
-# 安全：SoC 溫度達 SAFE_C（預設 70°C）就強制回到自動，不管要求什麼；服務停止時也會還原成自動。
-# 控制檔是別的程序寫的，當作不可信輸入：只接受 mode 為 auto／manual 與 0 到 100 的整數，其餘一律當自動。
+# 安全：SoC 溫度達 SAFE_C（預設 70°C）就全速（100%），並回報 safety、模式顯示為自動，不管要求什麼；降回門檻以下交還核心的自動；溫度讀不到或服務停止時也還原成自動。
+# 控制檔是別的程序寫的，當作不可信輸入：只接受 mode 為 auto／manual／eco／standard／performance 與 0 到 100 的整數，其餘一律當自動。
 set -u
 CTRL=${1:?用法：fan-control.sh <控制檔> <狀態檔>}
 OUT=${2:?用法：fan-control.sh <控制檔> <狀態檔>}
 INTERVAL=${INTERVAL:-2}
 SAFE_C=${SAFE_C:-70}
+HYST=${HYST:-3}
+# 風扇曲線：「溫度:PWM%」四檔，達到該溫度就用該檔；低於第 1 檔為 0%。SAFE_C 以上一律 100%。
+CURVE_eco="55:25 60:45 65:70 70:100"
+CURVE_standard="50:30 58:50 65:75 70:100"
+CURVE_performance="40:35 50:55 60:80 70:100"
 SYS=${SYS_ROOT:-/sys}   # 測試時可指向假的目錄
 
 find_by_name() { # <glob> <名稱檔> <期望值>
@@ -48,10 +55,23 @@ restore_auto() {
   sync_auto_state
   return 0
 }
+# curve_percent <曲線名> <溫度°C> <上一檔>：印出 "<PWM%> <檔位>"。降檔要比該檔門檻低 HYST 度才生效。
+curve_percent() {
+  local name=$1 temp=$2 prev=$3 var="CURVE_$1" pt i=0 level=0 pcts=(0) temps=(0)
+  for pt in ${!var}; do
+    ((i++))
+    temps[i]=${pt%%:*}
+    pcts[i]=${pt##*:}
+    ((temp >= temps[i])) && level=$i
+  done
+  if ((level < prev)) && ((temp > temps[prev] - HYST)); then level=$prev; fi
+  echo "${pcts[level]} $level"
+}
 trap 'restore_auto; exit 0' TERM INT
 
 mkdir -p "$(dirname "$OUT")"
 applied=unknown
+level=0
 while true; do
   fan=$(find_by_name "$SYS/class/hwmon/hwmon*" name pwmfan)
   zone=$(find_by_name "$SYS/class/thermal/thermal_zone*" type cpu-thermal)
@@ -59,12 +79,14 @@ while true; do
   mode=auto
   pct=0
   if [[ -r $CTRL ]]; then
-    m=$(sed -nE 's/.*"mode"[[:space:]]*:[[:space:]]*"(auto|manual)".*/\1/p' "$CTRL" | head -1)
+    m=$(sed -nE 's/.*"mode"[[:space:]]*:[[:space:]]*"(auto|manual|eco|standard|performance)".*/\1/p' "$CTRL" | head -1)
     p=$(sed -nE 's/.*"percent"[[:space:]]*:[[:space:]]*([0-9]{1,3}).*/\1/p' "$CTRL" | head -1)
     if [[ $m == manual && $p =~ ^[0-9]{1,3}$ ]]; then
       mode=manual
       pct=$((10#$p))
       ((pct > 100)) && pct=100
+    elif [[ $m == eco || $m == standard || $m == performance ]]; then
+      mode=$m
     fi
   fi
 
@@ -74,23 +96,38 @@ while true; do
     raw=$(cat "$zone/temp" 2>/dev/null)
     if [[ $raw =~ ^[0-9]+$ ]]; then
       temp_c=$((raw / 1000))
-      if ((temp_c >= SAFE_C)) && [[ $mode == manual ]]; then
+      if ((temp_c >= SAFE_C)) && [[ $mode != auto ]]; then
         mode=auto
         safety=true
       fi
+    elif [[ $mode != auto && $mode != manual ]]; then
+      mode=auto # 曲線需要溫度；讀不到就回退自動
     fi
+  elif [[ $mode != auto && $mode != manual ]]; then
+    mode=auto
+  fi
+  if [[ $safety == true ]]; then
+    pct=100 # 達 SAFE_C：全速（核心的 step_wise 在 70°C 還沒到最高檔）；降到門檻以下再交還自動
+    level=0
+    pwm_mode=full
+  elif [[ $mode == eco || $mode == standard || $mode == performance ]]; then
+    read -r pct level <<<"$(curve_percent "$mode" "$temp_c" "$level")"
+    pwm_mode=curve
+  else
+    level=0
+    pwm_mode=$mode
   fi
 
   if [[ -n $fan && -n $zone ]]; then
-    if [[ $mode == manual ]]; then
+    if [[ $pwm_mode != auto ]]; then
       echo $((pct * 255 / 100)) >"$fan/pwm1" 2>/dev/null
     else
       # 手動 → 自動（或剛啟動）：把風扇設回依溫度的等級；之後不再碰 pwm1。
       [[ $applied == auto ]] || restore_auto
     fi
   fi
-  applied=$mode
+  applied=$pwm_mode
 
-  printf '{"updatedAt":%s,"mode":"%s","percent":%s,"safety":%s,"tempC":%s}\n' "$(date +%s)" "$mode" "$pct" "$safety" "$temp_c" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
+  printf '{"updatedAt":%s,"mode":"%s","percent":%s,"level":%s,"safety":%s,"tempC":%s}\n' "$(date +%s)" "$mode" "$pct" "$level" "$safety" "$temp_c" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
   sleep "$INTERVAL"
 done

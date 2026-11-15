@@ -1,11 +1,17 @@
-// 風扇（SYS-5、ADR 0023）：即時轉速，管理員可切換自動／手動並用拉桿調整轉速。
+// 風扇（SYS-5、ADR 0023）：「散熱」分頁的內容。即時轉速與 PWM、轉速歷程圖，管理員可選
+// 自動／省電／標準／性能（4 檔位溫控曲線，由主機的 fan-control.sh 執行）或手動（0–100%）。
 // 轉速每 2 秒更新（api 直接讀主機的 /sys）；拉桿放開約 0.4 秒後才送出，避免拖動時一直寫入。
 import { useEffect, useRef, useState } from "react";
-import { Segmented } from "../../components/app/Segmented";
-import { ErrorText } from "../../components/app/ui";
-import { t } from "../../i18n";
+import { LineChart } from "../../components/app/LineChart";
+import { ErrorText, StatusDot } from "../../components/app/ui";
+import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { useApi, useInterval } from "../../lib/use-api";
+
+type Curve = { celsius: number; percent: number }[];
+type CurveName = "eco" | "standard" | "performance";
+type Mode = "auto" | "manual" | CurveName;
+type Request = { mode: "auto" } | { mode: "manual"; percent: number } | { mode: CurveName };
 
 interface FanInfo {
   supported: boolean;
@@ -13,34 +19,84 @@ interface FanInfo {
   percent?: number | null;
   controllable?: boolean;
   canControl?: boolean;
-  mode?: "auto" | "manual";
-  requested?: { mode: "auto" } | { mode: "manual"; percent: number };
+  mode?: Mode;
+  tempC?: number | null;
+  curves?: Record<CurveName, Curve>;
+  hysteresisCelsius?: number;
+  requested?: Request;
   safety?: boolean;
   safetyCelsius?: number;
 }
 
 const REFRESH_MS = 2000;
 const SEND_DELAY_MS = 400;
+const CAPACITY = 60;
+const MODES: Mode[] = ["auto", "eco", "standard", "performance", "manual"];
+
+/** 曲線圖：X 為溫度，Y 為 PWM%；階梯線，目前溫度畫一條直線。 */
+function CurveGraph({ curve, tempC, safety }: { curve: Curve; tempC: number | null; safety: number }) {
+  const lo = 30;
+  const hi = safety + 10;
+  const x = (c: number) => ((Math.min(Math.max(c, lo), hi) - lo) / (hi - lo)) * 300;
+  const y = (p: number) => 80 - (p / 100) * 80;
+  let d = `M0,${y(0)}`;
+  let prev = 0;
+  for (const pt of curve) {
+    d += ` L${x(pt.celsius)},${y(prev)} L${x(pt.celsius)},${y(pt.percent)}`;
+    prev = pt.percent;
+  }
+  d += ` L300,${y(prev)}`;
+  return (
+    <div className="flex min-w-0 gap-2">
+      <div aria-hidden className="flex w-12 shrink-0 flex-col justify-between text-right text-[11px] leading-none text-muted-foreground tabular-nums">
+        <span>100%</span>
+        <span>50%</span>
+        <span>0%</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label={curve.map((p) => `${p.celsius}°C ${p.percent}%`).join("，")} className="h-24 w-full overflow-visible rounded-sm bg-muted/40">
+          {[0.25, 0.5, 0.75].map((f) => (
+            <line key={f} x1={0} x2={300} y1={80 * f} y2={80 * f} stroke="var(--border)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          ))}
+          <path d={d} fill="none" stroke="var(--primary)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          {tempC !== null && <line x1={x(tempC)} x2={x(tempC)} y1={0} y2={80} stroke="var(--warn)" strokeWidth={1.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
+        </svg>
+        <div aria-hidden className="mt-1 flex justify-between text-[11px] leading-none text-muted-foreground tabular-nums">
+          <span>{lo}°C</span>
+          <span>{hi}°C</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function FanControl() {
   const { state, reload, setState } = useApi<FanInfo>("/server-status/fan");
   const [draft, setDraft] = useState<number | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const [rpmHistory, setRpmHistory] = useState<(number | null)[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useInterval(() => {
     if (!document.hidden) void reload();
   }, REFRESH_MS);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const data = state.status === "ready" ? state.data : null;
+  useEffect(() => {
+    if (!data?.supported) return;
+    setRpmHistory((h) => [...h, data.rpm ?? null].slice(-CAPACITY));
+  }, [data]);
 
-  if (state.status !== "ready" || !state.data.supported) return null;
+  if (state.status !== "ready") return null;
   const f = state.data;
-  const manual = f.requested?.mode === "manual" && !f.safety;
-  const applied = f.mode === "manual";
+  if (!f.supported) return <p className="text-sm text-muted-foreground">{t("server.fan.unsupported")}</p>;
+  const requested: Mode = f.requested?.mode ?? "auto";
   const shown = draft ?? (f.requested?.mode === "manual" ? f.requested.percent : (f.percent ?? 0));
   const enabled = Boolean(f.canControl && f.controllable);
+  const safetyC = f.safetyCelsius ?? 70;
+  const curve = requested === "eco" || requested === "standard" || requested === "performance" ? f.curves?.[requested] : undefined;
 
-  async function send(body: { mode: "auto" } | { mode: "manual"; percent: number }) {
+  async function send(body: Request) {
     setError(null);
     const res = await api<FanInfo>("PUT", "/server-status/fan", body);
     if (!res.ok) {
@@ -51,8 +107,8 @@ export function FanControl() {
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
-      <div className="flex items-baseline justify-between gap-2">
+    <div className="@container flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-sm text-muted-foreground">{t("server.fan")}</span>
         <span className="text-sm font-medium tabular-nums" data-testid="fan-rpm" aria-live="off">
           {f.rpm === null || f.rpm === undefined ? "—" : `${f.rpm} RPM`}
@@ -60,54 +116,76 @@ export function FanControl() {
         </span>
       </div>
 
+      <LineChart label={t("server.cooling.fanHistory")} capacity={CAPACITY} format={(v) => `${Math.round(v)}`} series={[{ label: "RPM", values: rpmHistory, color: "var(--primary)", area: true }]} />
+
+      {f.safety && (
+        <p role="alert" className="text-xs text-warn">
+          {t("server.fan.safetyFull", { celsius: safetyC })}
+        </p>
+      )}
+
       {f.canControl && (
         <>
-          <div className="self-start">
-            <Segmented
-              label={t("server.fan.mode")}
-              value={manual ? "manual" : "auto"}
-              onChange={(v) => {
-                if (!enabled) return;
-                if (timer.current) clearTimeout(timer.current);
-                setDraft(null);
-                void send(v === "auto" ? { mode: "auto" } : { mode: "manual", percent: f.percent ?? 50 });
-              }}
-              options={[
-                { value: "auto", label: t("server.fan.auto") },
-                { value: "manual", label: t("server.fan.manual") },
-              ]}
-            />
+          <div role="radiogroup" aria-label={t("server.fan.mode")} className="grid grid-cols-2 gap-2 @md:grid-cols-5">
+            {MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={requested === m}
+                disabled={!enabled}
+                data-testid={`fan-mode-${m}`}
+                onClick={() => {
+                  if (timer.current) clearTimeout(timer.current);
+                  setDraft(null);
+                  void send(m === "manual" ? { mode: "manual", percent: f.percent ?? 50 } : { mode: m });
+                }}
+                className={`flex min-h-11 cursor-pointer items-center rounded-md border px-3 py-2 text-left text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                  requested === m ? "border-primary bg-accent font-medium" : "border-border hover:bg-accent/50"
+                }`}
+              >
+                {tx(`server.fan.mode.${m}`)}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={shown}
-              disabled={!enabled || !manual}
-              aria-label={t("server.fan.speed")}
-              aria-valuetext={`${shown}%`}
-              data-testid="fan-slider"
-              className="h-6 min-w-0 flex-1 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setDraft(v);
-                if (timer.current) clearTimeout(timer.current);
-                timer.current = setTimeout(() => {
-                  void send({ mode: "manual", percent: v }).then(() => setDraft(null));
-                }, SEND_DELAY_MS);
-              }}
-            />
-            <span className="w-10 text-right text-sm tabular-nums">{shown}%</span>
-          </div>
-          {!f.controllable && <p className="text-xs text-muted-foreground">{t("server.fan.serviceDown")}</p>}
-          {f.safety && (
-            <p role="alert" className="text-xs text-warn">
-              {t("server.fan.safety", { celsius: f.safetyCelsius ?? 70 })}
-            </p>
+          <p className="text-xs text-muted-foreground">{tx(`server.fan.mode.${requested}Hint`)}</p>
+
+          {requested === "manual" && (
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={shown}
+                disabled={!enabled}
+                aria-label={t("server.fan.speed")}
+                aria-valuetext={`${shown}%`}
+                data-testid="fan-slider"
+                className="h-8 min-w-0 flex-1 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setDraft(v);
+                  if (timer.current) clearTimeout(timer.current);
+                  timer.current = setTimeout(() => {
+                    void send({ mode: "manual", percent: v }).then(() => setDraft(null));
+                  }, SEND_DELAY_MS);
+                }}
+              />
+              <span className="w-10 text-right text-sm tabular-nums">{shown}%</span>
+            </div>
           )}
-          {manual && applied && <p className="text-xs text-muted-foreground">{t("server.fan.manualNote", { celsius: f.safetyCelsius ?? 70 })}</p>}
+          {curve && (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm">{t("server.cooling.curve")}</span>
+                <StatusDot tone="idle">{t("server.fan.applied", { mode: tx(`server.fan.mode.${f.mode ?? "auto"}`) })}</StatusDot>
+              </div>
+              <CurveGraph curve={curve} tempC={f.tempC ?? null} safety={safetyC} />
+              <p className="text-xs text-muted-foreground">{t("server.fan.curveNote", { celsius: safetyC, hyst: f.hysteresisCelsius ?? 3 })}</p>
+            </div>
+          )}
+          {!f.controllable && <p className="text-xs text-muted-foreground">{t("server.fan.serviceDown")}</p>}
           <ErrorText error={error} />
         </>
       )}

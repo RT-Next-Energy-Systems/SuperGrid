@@ -40,12 +40,12 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
         <>
           {/* 手機：選了頁面後把樹收起來，內容才有空間；按鈕可以再叫出來 */}
           {pageId && (
-            <button type="button" className={`${button.sm.secondary} self-start md:hidden`} aria-expanded={mobileTree} onClick={() => setMobileTree((v) => !v)}>
+            <button type="button" className={`${button.sm.secondary} self-start lg:hidden`} aria-expanded={mobileTree} onClick={() => setMobileTree((v) => !v)}>
               <G.page size={16} aria-hidden />
               {t("nav.kb")}
             </button>
           )}
-          <div className={pageId && !mobileTree ? "hidden md:block" : ""}>{treeNode}</div>
+          <div className={pageId && !mobileTree ? "hidden lg:block" : ""}>{treeNode}</div>
         </>
       }
     >

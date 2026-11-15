@@ -522,7 +522,7 @@ function WorkItemForm({
       <Field label={t("task.body")} htmlFor="wi-body">
         <textarea id="wi-body" className={`${textarea} min-h-32`} value={body} onChange={(e) => setBody(e.target.value)} disabled={disabled} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {(isNative || item) && (
           <Field label={t("task.status")} htmlFor="wi-status">
             <select id="wi-status" className={select} value={status} onChange={(e) => setStatus(e.target.value)} disabled={disabled}>

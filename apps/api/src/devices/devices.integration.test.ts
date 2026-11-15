@@ -71,18 +71,41 @@ describe("devices (AUTH-8)", () => {
     expect((await call(other, "PATCH", `/me/devices/${s.id}`, { name: "x" })).status).toBe(404);
   });
 
-  it("signs a device out (keeps the row and its name), then removes it on the second delete; never someone else's", async () => {
+  it("signs a device out: session revoked and the row removed at once; never someone else's", async () => {
     const s = await addSession(me, "UA");
     const id = (await call(me, "GET", "/me/devices")).json.devices[0].id;
-    await call(me, "PATCH", `/me/devices/${id}`, { name: "桌機" });
     expect((await call(other, "DELETE", `/me/devices/${id}`)).status).toBe(404);
-    expect((await call(me, "DELETE", `/me/devices/${id}`)).json).toEqual({ ok: true, removed: false });
-    expect(await db.select().from(sessions).where(eq(sessions.id, s.id))).toHaveLength(0);
-    // 登出後裝置還在，名稱還在，狀態是已登出。
-    const [d] = (await call(me, "GET", "/me/devices")).json.devices;
-    expect(d).toMatchObject({ id, name: "桌機", signedIn: false, current: false });
     expect((await call(me, "DELETE", `/me/devices/${id}`)).json).toEqual({ ok: true, removed: true });
+    expect(await db.select().from(sessions).where(eq(sessions.id, s.id))).toHaveLength(0);
     expect((await call(me, "GET", "/me/devices")).json.devices).toEqual([]);
+    expect(await db.select().from(userDevices)).toHaveLength(0);
+  });
+
+  it("never lists signed-out devices (rows without a live session are dropped)", async () => {
+    const s = await addSession(me, "UA-gone");
+    await addSession(me, "UA-live");
+    expect((await call(me, "GET", "/me/devices")).json.devices).toHaveLength(2);
+    await db.delete(sessions).where(eq(sessions.id, s.id));
+    const devices = (await call(me, "GET", "/me/devices")).json.devices;
+    expect(devices).toHaveLength(1);
+    expect(devices[0].signedIn).toBe(true);
+    expect(await db.select().from(userDevices)).toHaveLength(1);
+  });
+
+  it("re-login with a fresh cookie and the same user agent replaces the stale row, keeping its name", async () => {
+    const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36";
+    const first = await addSession(me, ua);
+    await call(me, "GET", "/me/devices", undefined, { "x-test-session": first.id, cookie: `sg_device=${crypto.randomUUID()}` });
+    const old = (await call(me, "GET", "/me/devices")).json.devices[0];
+    await call(me, "PATCH", `/me/devices/${old.id}`, { name: "公司筆電" });
+    await db.delete(sessions).where(eq(sessions.id, first.id));
+    const second = await addSession(me, ua);
+    // cookie 被清：新的 sg_device。
+    await call(me, "GET", "/me/devices", undefined, { "x-test-session": second.id, cookie: `sg_device=${crypto.randomUUID()}` });
+    const devices = (await call(me, "GET", "/me/devices")).json.devices;
+    expect(devices).toHaveLength(1);
+    expect(devices[0]).toMatchObject({ name: "公司筆電", signedIn: true });
+    expect(await db.select().from(userDevices)).toHaveLength(1);
   });
 
   it("same browser (cookie) logging out and in again stays one device with its custom name", async () => {

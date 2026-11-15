@@ -1,6 +1,6 @@
 // 登入的裝置（AUTH-8、ADR 0027）：以瀏覽器的長效 cookie 辨識同一個裝置；列出、改名、登出、移除，並在使用中更新「上次上線」與 IP。
-// 同一個裝置登出再登入還是同一列，自訂名稱留得住；登出的裝置保留，顯示為「已登出」。
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+// 只列在線的裝置；登出的裝置不留列；同一個裝置重登（同 cookie，或同使用者同 User-Agent）只留最新一列。
+import { and, eq, gt, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
@@ -59,6 +59,7 @@ export async function bindDevice(
     await db.delete(userDevices).where(eq(userDevices.id, cur.id));
   }
   if (!target) return;
+  await mergeStaleDevices(db, s.userId, target, s.userAgent);
   await db
     .update(userDevices)
     .set({
@@ -71,6 +72,32 @@ export async function bindDevice(
     })
     .where(eq(userDevices.id, target.id));
   await db.update(sessions).set({ deviceId: target.id }).where(eq(sessions.id, p.sessionId));
+}
+
+/** 沒有任何有效工作階段（已登出）的裝置列。 */
+async function signedOutDeviceIds(db: Db, userId: string, exceptId?: string) {
+  const live = await db
+    .select({ deviceId: sessions.deviceId })
+    .from(sessions)
+    .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())));
+  const liveIds = live.map((l) => l.deviceId).filter((x): x is string => !!x);
+  const rows = await db
+    .select({ id: userDevices.id, name: userDevices.name, userAgent: userDevices.userAgent })
+    .from(userDevices)
+    .where(and(eq(userDevices.userId, userId), liveIds.length ? notInArray(userDevices.id, liveIds) : undefined, exceptId ? ne(userDevices.id, exceptId) : undefined));
+  return rows;
+}
+
+/** 同一個裝置重登（cookie 被清、HTTPS 切換）會多出一列：把同使用者、同 User-Agent 且已登出的舊列併進最新這列（自訂名稱帶過來）後刪除。 */
+async function mergeStaleDevices(db: Db, userId: string, target: { id: string; name: string | null }, userAgent: string | null) {
+  if (!userAgent) return;
+  const stale = (await signedOutDeviceIds(db, userId, target.id)).filter((d) => d.userAgent === userAgent);
+  if (!stale.length) return;
+  if (!target.name) {
+    const named = stale.find((d) => d.name?.trim());
+    if (named) await db.update(userDevices).set({ name: named.name }).where(eq(userDevices.id, target.id));
+  }
+  await db.delete(userDevices).where(inArray(userDevices.id, stale.map((d) => d.id)));
 }
 
 /** 舊版的工作階段還沒有裝置列：轉成 legacy: 裝置，名稱一併帶過來。 */
@@ -148,6 +175,9 @@ export function deviceRoutes(db: Db) {
   app.get("/me/devices", async (c) => {
     const userId = c.get("user").id;
     await adoptLegacySessions(db, userId);
+    // 已登出的裝置不留列。
+    const gone = await signedOutDeviceIds(db, userId);
+    if (gone.length) await db.delete(userDevices).where(inArray(userDevices.id, gone.map((d) => d.id)));
     const rows = await db.select().from(userDevices).where(eq(userDevices.userId, userId));
     const active = await db
       .select({ id: sessions.id, deviceId: sessions.deviceId })
@@ -197,8 +227,7 @@ export function deviceRoutes(db: Db) {
     return updated.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
-  // 登出該裝置：刪除它的工作階段，下一個請求就是未登入（401），裝置列與自訂名稱保留；
-  // 已經登出的裝置再按一次就是從列表移除。
+  // 登出該裝置：刪除它的工作階段（下一個請求為 401），並一併移出列表。
   app.delete("/me/devices/:id", async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ error: "not_found" }, 404);
@@ -212,12 +241,7 @@ export function deviceRoutes(db: Db) {
       .select({ id: sessions.id })
       .from(sessions)
       .where(and(eq(sessions.deviceId, device.id), eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())));
-    if (live.length > 0) {
-      const ids = live.map((s) => s.id);
-      await db.delete(sessions).where(inArray(sessions.id, ids));
-      for (const sid of ids) lastTouched.delete(sid);
-      return c.json({ ok: true, removed: false });
-    }
+    for (const sid of live.map((s) => s.id)) lastTouched.delete(sid);
     await db.delete(sessions).where(eq(sessions.deviceId, device.id));
     await db.delete(userDevices).where(eq(userDevices.id, device.id));
     return c.json({ ok: true, removed: true });

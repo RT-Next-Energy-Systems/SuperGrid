@@ -378,6 +378,19 @@ dialog[data-state="closed"]::backdrop {
   background: none;
   padding: 0;
 }
+/* 知識庫編輯（Notion 對齊）：螢光標示、標題的捲動留白（目錄軌點擊後不被頂列蓋住）、程式碼區塊的語言與複製鈕、標註圖示。 */
+.prose-kb mark { background: color-mix(in oklab, var(--warn) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+.prose-kb h1, .prose-kb h2, .prose-kb h3 { scroll-margin-top: calc(var(--pagebar-h, 44px) + 16px); }
+.prose-kb .code-block { position: relative; }
+.prose-kb .code-block-bar { position: absolute; top: 6px; right: 8px; z-index: 1; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 120ms ease-out; }
+.prose-kb .code-block:hover .code-block-bar, .prose-kb .code-block:focus-within .code-block-bar { opacity: 1; }
+.prose-kb .code-block-bar :is(select, button) { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; font: inherit; font-size: 12px; line-height: 1; color: var(--muted-foreground); background: var(--background); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
+.prose-kb .code-block-bar :is(select, button):hover { color: var(--foreground); }
+@media (pointer: coarse) {
+  .prose-kb .code-block-bar { opacity: 1; }
+  .prose-kb .code-block-bar :is(select, button) { height: 40px; padding: 0 10px; }
+}
+.prose-kb [data-callout] .callout-icon button { width: 28px; height: 28px; font-size: 18px; line-height: 1; }
 .prose-kb a {
   color: var(--foreground);
   text-decoration: underline;
@@ -490,8 +503,17 @@ html:not([data-device="desktop"]) [data-pagebar] {
 html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"]):not([type="radio"]) {
   min-height: 36px;
 }
-html[data-device="phone"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+/* 禁止縮放（原生 App 體感）：手機與平板的輸入框 16px（iOS/iPadOS 聚焦不放大），禁雙擊與手勢縮放。 */
+html[data-device="phone"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]),
+html[data-device="tablet"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
   font-size: 16px;
+}
+html, body {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+:is(a, button, input, select, textarea, summary, label, [role="button"], [role="tab"], [role="menuitem"]) {
+  touch-action: manipulation;
 }
 
 /* 視窗控制列覆蓋（WCO，design.md 6.3）：啟用時，視窗按鈕（最小化、最大化、關閉）疊在畫面右上角。

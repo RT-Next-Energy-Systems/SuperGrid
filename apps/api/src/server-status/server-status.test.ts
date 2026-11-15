@@ -128,7 +128,7 @@ describe("createServerStatusService", () => {
     expect(a.memory?.percent).toBe(50);
     expect(a.storage).toEqual([]);
     await svc.get();
-    expect(fetchFn).toHaveBeenCalledTimes(9);
+    expect(fetchFn).toHaveBeenCalledTimes(11);
   });
 
   it("reports glances as unavailable when it cannot be reached", async () => {

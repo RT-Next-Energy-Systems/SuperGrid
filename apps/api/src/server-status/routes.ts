@@ -3,19 +3,21 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AuthEnv, requirePermission } from "../auth/middleware.js";
 import { parseBody } from "../http.js";
-import { type FanService, FanUnavailableError } from "./fan.js";
+import { FAN_CURVE_NAMES, type FanService, FanUnavailableError } from "./fan.js";
+import type { BuildService } from "./build.js";
 import type { ServerStatusService } from "./service.js";
 
 const fanInput = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("auto") }),
   z.object({ mode: z.literal("manual"), percent: z.number().int().min(0).max(100) }),
+  z.object({ mode: z.enum(FAN_CURVE_NAMES) }),
 ]);
 
-export function serverStatusRoutes(service: ServerStatusService, fan?: FanService) {
+export function serverStatusRoutes(service: ServerStatusService, fan?: FanService, build?: BuildService) {
   const app = new Hono<AuthEnv>();
   app.get("/server-status", requirePermission("system.server.view"), async (c) => {
     const status = await service.get();
-    return c.json({ configured: service.configured, ...status });
+    return c.json({ configured: service.configured, ...status, build: build ? await build.get() : null });
   });
 
   // SYS-5：風扇。即時轉速與狀態有「查看」權限者都看得到；調整需要「控制風扇」。

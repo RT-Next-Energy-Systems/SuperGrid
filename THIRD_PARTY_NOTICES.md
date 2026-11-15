@@ -44,3 +44,9 @@ SOFTWARE.
 ## 字型
 
 - Geist Sans、Geist Mono，經由 npm 套件 `@fontsource-variable/geist`、`@fontsource-variable/geist-mono`（5.3.0）自行託管。npm 登錄的授權欄位為 OFL-1.1。
+
+## Tiptap 擴充套件（ADR 0030）
+
+知識庫編輯器（2026/11/15）新增下列 Tiptap 3 套件，授權皆為 MIT（Copyright (c) 2025, Tiptap GmbH），以 npm 相依使用，沒有複製其原始碼：`@tiptap/extension-bubble-menu`（選字浮動工具列）、`@tiptap/extension-highlight`（螢光標示）、`@tiptap/extension-drag-handle`、`@tiptap/extension-drag-handle-react`、`@tiptap/extension-node-range`（區塊拖曳把手）、`@tiptap/extension-code-block`（程式碼區塊，擴充為有語言與複製鈕的節點視圖）。
+
+編輯器互動（浮動工具列、區塊把手、目錄軌）的設計參考了 Notion、Docmost（AGPL-3.0）與 Novel（Apache-2.0）的操作方式；**沒有複製這兩個專案的程式碼**，全部是依 Tiptap 的公開 API 自行實作。

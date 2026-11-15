@@ -4,13 +4,13 @@ import { HocuspocusProvider } from "@hocuspocus/provider";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
+import { Highlight } from "@tiptap/extension-highlight";
 import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
-import { G } from "../../components/app/glyphs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
@@ -18,7 +18,9 @@ import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { navigate } from "../../lib/router";
 import { notifyTreeChanged } from "../../lib/tree-events";
-import { Callout, NotionBlockquote, NotionKeys, TableOfContents } from "./blocks";
+import { BlockHandle } from "./BlockHandle";
+import { Callout, NotionBlockquote, NotionCodeBlock, NotionKeys, TableOfContents } from "./blocks";
+import { BubbleToolbar } from "./BubbleToolbar";
 import { DatabaseEmbed, DatabasePicker } from "./database/DatabaseEmbed";
 import type { ViewType } from "./database/types";
 import { SlashCommand, type SlashContext } from "./SlashCommand";
@@ -40,7 +42,13 @@ function collabUrl() {
 
 type Status = "connecting" | "connected" | "disconnected";
 
-export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false, hrefFor = (id: string) => `/kb/${id}`, onEmptyChange }: { pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean; /** 新頁面的網址（專案知識庫與團隊知識庫不同）。 */ hrefFor?: (id: string) => string; /** 內容同步完成後，回報頁面是否是空的（空白頁可轉成資料庫，KB-37）。 */ onEmptyChange?: (empty: boolean) => void }) {
+/** 在線成員與連線狀態：由頁面頂列顯示（編輯區上方不再有工具列）。 */
+export interface EditorPresence {
+  online: { name: string; color: string }[];
+  connected: boolean;
+}
+
+export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false, hrefFor = (id: string) => `/kb/${id}`, onEmptyChange, onPresence }: { pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean; /** 新頁面的網址（專案知識庫與團隊知識庫不同）。 */ hrefFor?: (id: string) => string; /** 內容同步完成後，回報頁面是否是空的（空白頁可轉成資料庫，KB-37）。 */ onEmptyChange?: (empty: boolean) => void; /** 在線成員與連線狀態有變時回報。 */ onPresence?: (p: EditorPresence) => void }) {
   const doc = useMemo(() => new Y.Doc(), [pageId]);
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
@@ -51,6 +59,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
   const fileInput = useRef<HTMLInputElement>(null);
   const [dbPickerAnchor, setDbPickerAnchor] = useState<HTMLElement | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
 
   // 「/」選單與快速鍵用的動作；放在 ref 裡，編輯器不必因為它們改變而重建。
   const slashCtx = useRef<SlashContext>({ canCreatePage, pickImage() {}, openDatabasePicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } });
@@ -127,7 +136,9 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
     {
       editable,
       extensions: [
-        StarterKit.configure({ undoRedo: false, blockquote: false, link: { openOnClick: true, autolink: true } }),
+        StarterKit.configure({ undoRedo: false, blockquote: false, codeBlock: false, link: { openOnClick: true, autolink: true } }),
+        NotionCodeBlock,
+        Highlight,
         NotionBlockquote,
         TaskList,
         TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => t("kb.todoLabel", { text: node.textContent || t("kb.untitled") }) } }),
@@ -142,6 +153,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
         TableOfContents,
         NotionKeys.configure({
           onNewPage: () => void slashCtx.current.createSubpage().then((id) => id && navigate(hrefFor(id))),
+          onLink: () => setLinkOpen(true),
         }),
         SlashCommand.configure({ getContext: () => slashCtx.current }),
         Collaboration.configure({ document: doc }),
@@ -193,64 +205,33 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
     }
   }
 
-  const tool = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-pressed:bg-muted aria-pressed:text-foreground";
+  useEffect(() => {
+    onPresence?.({ online, connected: status === "connected" });
+  }, [online, status, onPresence]);
 
   return (
-    <div ref={wrapRef} className="flex flex-col gap-2">
-      <div className="sticky top-[var(--pagebar-h,44px)] z-[9] flex flex-wrap items-center gap-1 border-b border-border bg-container py-1">
-        {editable && editor && (
-          <>
-            <button type="button" className={tool} aria-label={t("kb.heading")} aria-pressed={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
-              <G.h2 size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            <button type="button" className={tool} aria-label={t("kb.bold")} aria-pressed={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
-              <G.bold size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            <button type="button" className={tool} aria-label={t("kb.italic")} aria-pressed={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
-              <G.italic size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            <button type="button" className={tool} aria-label={t("kb.bulletList")} aria-pressed={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
-              <G.bulletList size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            <button type="button" className={tool} aria-label={t("kb.orderedList")} aria-pressed={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-              <G.orderedList size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            <button type="button" className={tool} aria-label={t("kb.codeBlock")} aria-pressed={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
-              <G.code size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            <button type="button" className={tool} aria-label={t("kb.uploadImage")} onClick={() => fileInput.current?.click()}>
-              <G.addImage size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            <button type="button" className={tool} aria-label={t("db.embed.insert")} title={t("db.embed.insert")} onClick={(e) => setDbPickerAnchor(dbPickerAnchor ? null : e.currentTarget)}>
-              <G.database size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-            {dbPickerAnchor && (
-              <DatabasePicker anchor={dbPickerAnchor} onClose={() => setDbPickerAnchor(null)} onPick={(databaseId) => editor.chain().focus().insertContent({ type: "databaseView", attrs: { databaseId } }).run()} />
-            )}
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void insertImage(file);
-                e.target.value = "";
-              }}
-            />
-          </>
-        )}
-        <span className="flex-1" />
-        {/* KB-11：在線成員有名稱，不只靠顏色 */}
-        <span className="flex items-center gap-1" aria-label={online.map((o) => o.name).join("、")}>
-          {online.slice(0, 6).map((o, i) => (
-            <span key={`${o.name}${i}`} title={o.name} className="inline-flex size-[22px] items-center justify-center rounded-full text-xs text-background" style={{ background: o.color }}>
-              {o.name.charAt(0)}
-            </span>
-          ))}
-        </span>
-        {status !== "connected" && <span className="text-xs text-muted-foreground">{t("kb.offline")}</span>}
-      </div>
+    <div ref={wrapRef} className="relative flex flex-col gap-2">
+      {/* 格式化改由選字後的浮動工具列、區塊把手與「/」選單提供；圖片與資料庫在「/」選單，也能拖放、貼上。 */}
+      {editable && editor && (
+        <>
+          <BubbleToolbar editor={editor} linkOpen={linkOpen} setLinkOpen={setLinkOpen} />
+          <BlockHandle editor={editor} />
+          {dbPickerAnchor && (
+            <DatabasePicker anchor={dbPickerAnchor} onClose={() => setDbPickerAnchor(null)} onPick={(databaseId) => editor.chain().focus().insertContent({ type: "databaseView", attrs: { databaseId } }).run()} />
+          )}
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void insertImage(file);
+              e.target.value = "";
+            }}
+          />
+        </>
+      )}
       {readOnlyReason && <p className="text-xs text-muted-foreground">{t(readOnlyReason === "editor_limit" ? "kb.readOnly.editor_limit" : "kb.readOnly.no_permission")}</p>}
       {uploadError && (
         <p role="alert" className="text-xs text-danger">

@@ -21,12 +21,12 @@
 | 帳號與權限（AUTH） | `apps/api/src/auth`、`permissions`、`projects/access.ts` | 登入頁、`/settings/members`、`/settings/account` |
 | 專案與任務（PRJ、TSK） | `projects`、`work-items` | `/projects`、`/projects/:id/:tab` |
 | GitHub、樹狀圖、KiCad（GIT、COD、CKT） | `github`、`git` | 專案的電路、程式分頁 |
-| 知識庫（KB） | `kb`（協作在 `/collab`） | `/kb`、專案的知識庫分頁 |
+| 知識庫（KB） | `kb`（協作在 `/collab`） | `/kb`、專案的知識庫分頁；編輯器無工具列（ADR 0030）：`pages/kb/BubbleToolbar.tsx`（選字浮動工具列）、`BlockHandle.tsx`（區塊把手）、`OutlineRail.tsx`（右側目錄軌）、`blocks.tsx`（標註、程式碼區塊、快速鍵） |
 | 知識庫的資料庫（KB-14 至 KB-34，ADR 0015 提議中） | `kb/database`（公式、查詢、服務、routes） | `pages/kb/database`（表格、看板、清單、圖庫、日曆、時間軸、表單、屬性與篩選選單、列預覽、嵌入頁面的檢視），側邊欄的頁面樹在 `components/app/PageSidebar.tsx`，「/」指令在 `pages/kb/SlashCommand.tsx` |
 | 通知、個人日曆（NTF、CAL，ADR 0022） | `events`、`notifications`、`calendar`、`integrations`；`worker.ts` | `/settings/integrations`（外部整合：通知整合、GitHub App）、`/settings/account`（Google 日曆）、專案設定 |
 | 部門（SYS-3，ADR 0022） | `kb/departments.ts` | `/settings/departments`；知識庫與任務的相關部門讀同一份 |
-| 登入裝置（AUTH-8） | `devices` | `/settings/account` 的「登入的裝置」 |
-| 伺服器狀態與風扇控制（SYS-2、SYS-5，ADR 0021 提議中、ADR 0023） | `server-status`（Glances 客戶端與整理、`fan.ts`）、`scripts/pi/pi-metrics.sh`、`scripts/pi/fan-control.sh` | `/settings/server` |
+| 登入裝置（AUTH-8） | `devices`（只列在線裝置、同一裝置只留最新一列，ADR 0027 補充） | `/settings/account` 的「登入的裝置」 |
+| 伺服器狀態與風扇控制（SYS-2、SYS-5，ADR 0021 提議中、ADR 0023、ADR 0029） | `server-status`（Glances 客戶端與整理、`fan.ts` 風扇曲線、`build.ts` 版本與建置狀態）、`scripts/pi/pi-metrics.sh`、`scripts/pi/fan-control.sh`、`scripts/pi/update.sh`（寫更新狀態） | `/settings/server`（分類頁籤、`components/app/LineChart.tsx` 即時折線圖、`FanControl.tsx` 在「散熱」分頁） |
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 
@@ -70,6 +70,8 @@
 11. 圖示一律從 `components/app/glyphs.ts` 以語意名稱取用，不直接 import lucide-react、不用文字符號當圖示；對照表在 docs/design.md 7.1。
 
 12. 貼著視窗頂端的最上層元素（`<dialog>`、抽屜、浮層）頂端要讓出 `var(--titlebar-h)`，否則桌面 PWA 的視窗按鈕會壓住標題與按鈕；規則見 docs/design.md 6.3，`apps/web/src/overlay-guard.test.ts` 會檢查。
+13. 全畫面禁止縮放（NFR-5、design.md 6.2）：不要放寬 viewport 的 `maximum-scale` 與 `user-scalable`、`html, body` 的 `touch-action`；手機與平板的輸入框維持 16px。
+14. 圖表用 `components/app/LineChart.tsx`（純 SVG），不引入圖表函式庫（design.md 第 12 節）。
 
 ## 參考專案：Grid
 

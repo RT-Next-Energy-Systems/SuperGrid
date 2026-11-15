@@ -10,6 +10,12 @@ applyTheme(readTheme());
 initDevice();
 initPwa();
 
+// 禁止縮放（原生 App 體感）：Safari 的手勢縮放與觸控板捏合、Ctrl+滾輪。
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener("wheel", (e) => e.ctrlKey && e.preventDefault(), { passive: false });
+
 const root = document.getElementById("root");
 if (!root) throw new Error("#root not found");
 

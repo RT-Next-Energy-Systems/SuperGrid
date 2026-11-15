@@ -1,11 +1,11 @@
 # 伺服器狀態（設定 → 組織 → 伺服器狀態）
 
-顯示 Pi 的儲存空間、CPU、記憶體、GPU、溫度與降頻狀態，每 5 秒更新。決策見 [ADR 0021](../adr/0021-server-status-glances.md)，需求 SYS-2。
+工作管理員風格：分類頁籤（總覽、CPU、記憶體、磁碟、網路、GPU、散熱、系統資訊），每 3 秒更新，前端保留近 60 筆畫即時折線圖。決策見 [ADR 0021](../adr/0021-server-status-glances.md)、[ADR 0029](../adr/0029-server-status-workbench.md)，需求 SYS-2、SYS-5。
 
 ## 運作方式
 
 ```
-瀏覽器 ──5 秒輪詢──▶ api ──HTTP──▶ glances 容器（CPU、記憶體、磁碟、溫度）
+瀏覽器 ──3 秒輪詢──▶ api ──HTTP──▶ glances 容器（CPU、記憶體、磁碟與讀寫、網路、溫度）
                       └──讀檔──▶ $DATA_ROOT/status/pi.json ◀── pi-metrics.sh（systemd，vcgencmd：GPU、降頻、風扇）
 ```
 
@@ -34,9 +34,19 @@
 5. 開著頁面用 `stress-ng --cpu 4 --timeout 60s`（或其他壓力工具）：CPU 使用率、溫度、時脈應該在 5 到 10 秒內跟著變。
 6. `docker stats`：`glances` 的記憶體穩定在 128MB 的上限以下。
 
-## 風扇控制（SYS-5、ADR 0023）
+## 風扇控制（SYS-5、ADR 0023、ADR 0029）
 
-「溫度與散熱」卡片顯示風扇的即時轉速（每 2 秒更新）。有「控制風扇」權限（預設只有管理員）的人可以切換自動／手動，手動時用拉桿調整 0 到 100%。
+「散熱」分頁顯示風扇的即時轉速與 PWM%（每 2 秒更新）與轉速歷程。有「控制風扇」權限（預設只有管理員）的人可以選：自動（核心 step_wise）、省電、標準、性能（3 條 4 檔位溫控曲線，由 `fan-control.sh` 讀 cpu-thermal 計算 pwm1），或手動（拉桿 0 到 100%）。
+
+曲線（溫度達到就用該檔，低於第 1 檔停轉，降檔有 3°C 遲滯）：
+
+| 模式 | 第 1 檔 | 第 2 檔 | 第 3 檔 | 第 4 檔 |
+|---|---|---|---|---|
+| 省電 | 55°C 25% | 60°C 45% | 65°C 70% | 70°C 100% |
+| 標準 | 50°C 30% | 58°C 50% | 65°C 75% | 70°C 100% |
+| 性能 | 40°C 35% | 50°C 55% | 60°C 80% | 70°C 100% |
+
+調整曲線：同時改 `apps/api/src/server-status/fan.ts` 的 `FAN_CURVES` 與 `scripts/pi/fan-control.sh` 的 `CURVE_*`（`fan.test.ts` 會檢查兩邊一致），改完在 Pi 上 `sudo systemctl restart supergrid-fan`。
 
 ```
 瀏覽器 ──PUT──▶ api ──寫──▶ $DATA_ROOT/control/fan.json ──讀──▶ supergrid-fan.service（root）──寫──▶ /sys 的 pwm1
@@ -55,13 +65,25 @@ cat "$DR/status/fan.json"
 ```
 
 - 沒裝服務時，頁面仍顯示即時轉速，控制項停用並說明原因。
-- 溫度達 70°C 會強制切回自動；服務停止時還原成自動。
+- 溫度達 70°C 一律全速（狀態檔 `safety: true`）；溫度讀不到或服務停止時回退自動。
 - 第一次啟用要看風扇是否真的隨拉桿改變；這部分只用假的 `/sys` 測過，**沒在真實的 Pi 上驗證**。
+
+## 版本與建置狀態（系統資訊分頁）
+
+顯示運行中的 SuperGrid 版號、Commit、建置時間；Docker 建置狀態與是否為最新；自動更新狀態。來源：
+
+| 資料 | 來源 | 沒有時 |
+|---|---|---|
+| 版號、Commit、建置時間 | 映像的環境變數 `SG_VERSION`、`SG_COMMIT`、`SG_BUILT_AT`（`image.yml` 以 build-arg 注入） | 顯示「開發版」 |
+| 最新建置（狀態、結論、Commit） | API 唯讀查 GitHub Actions（`image.yml` 最新一次執行），快取 60 秒；`.env` 的 `BUILD_REPO`（預設 `RT-Next-Energy-Systems/SuperGrid`）、私有 repo 再設 `BUILD_STATUS_TOKEN`（Actions 唯讀） | 顯示「查不到最新建置」 |
+| 自動更新狀態 | `scripts/pi/update.sh` 每輪寫 `$DATA_ROOT/status/update.json` | 顯示「沒有更新狀態」 |
+
+驗證（Pi 上）：`cat $DATA_ROOT/status/update.json`（`state` 為 `current`）；推一個 `v*` tag 後，建置完成前頁面顯示「建置中」，完成且 Pi 更新後顯示「已是最新版本」。**尚未在真實的 Pi 與 GitHub Actions 上驗證。**
 
 ## 這頁沒有的東西
 
 - **GPU 使用率**：Pi 的 GPU（VideoCore）沒有可以讀的使用率計數器；頁面顯示溫度、時脈、分配的記憶體、核心電壓。
-- **歷史圖表**：只有目前的值。要長期趨勢需要另外的時序資料庫（見 ADR 0021 的替代方案）。
+- **長期歷史**：圖表只保留瀏覽器開著期間的近 60 筆（約 3 分鐘），重新整理就清空。要長期趨勢需要另外的時序資料庫（見 ADR 0021 的替代方案）。
 - **容器清單**：Glances 的容器外掛要掛載 Docker socket，等同給它主機的控制權，所以沒有啟用。
 
 ## 在這台電腦上看

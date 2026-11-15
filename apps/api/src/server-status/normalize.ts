@@ -31,6 +31,24 @@ export interface Throttle {
   softTempLimitSinceBoot: boolean;
 }
 
+export interface NetInterface {
+  name: string;
+  isUp: boolean;
+  speedMbps: number | null;
+  /** 即時速率（bytes/s） */
+  rxBps: number;
+  txBps: number;
+  /** 開機以來累計（bytes） */
+  rxTotal: number;
+  txTotal: number;
+}
+
+export interface DiskIo {
+  name: string;
+  readBps: number;
+  writeBps: number;
+}
+
 export interface ServerStatus {
   fetchedAt: string;
   sources: { glances: boolean; pi: boolean };
@@ -44,6 +62,10 @@ export interface ServerStatus {
   gpu: { tempC: number | null; clockMHz: number | null; memoryMB: number | null; coreVolts: number | null } | null;
   throttle: Throttle | null;
   fanRpm: number | null;
+  /** 網路介面（排除 lo 與容器的虛擬介面）與各介面加總的速率。 */
+  network: { interfaces: NetInterface[]; rxBps: number; txBps: number } | null;
+  /** 磁碟 I/O（只看整顆磁碟，不含分割區與 loop）。 */
+  diskIo: { disks: DiskIo[]; readBps: number; writeBps: number } | null;
 }
 
 type Json = Record<string, unknown>;
@@ -129,6 +151,54 @@ export function pickTemperatures(raw: unknown): Temperature[] {
   return out;
 }
 
+/** Glances 的速率欄位：4.x 有 *_rate_per_sec；沒有時用「區間內增量 ÷ time_since_update」。 */
+function rate(item: Json, key: string): number {
+  const direct = num(item[`${key}_rate_per_sec`]);
+  if (direct !== null) return Math.max(0, direct);
+  const delta = num(item[key]);
+  const dt = num(item.time_since_update);
+  return delta !== null && dt !== null && dt > 0 ? Math.max(0, delta / dt) : 0;
+}
+
+const VIRTUAL_IF = /^(lo$|docker\d*|br-|veth|virbr|tun|tap|dummy|sit|ip6tnl)/;
+export function pickNetwork(raw: unknown): ServerStatus["network"] {
+  if (!Array.isArray(raw)) return null;
+  const interfaces: NetInterface[] = [];
+  for (const item of raw) {
+    if (!isObj(item)) continue;
+    const name = str(item.interface_name);
+    if (!name || VIRTUAL_IF.test(name)) continue;
+    const speed = num(item.speed);
+    interfaces.push({
+      name,
+      isUp: item.is_up !== false,
+      speedMbps: speed && speed > 0 ? speed : null,
+      rxBps: rate(item, "bytes_recv"),
+      txBps: rate(item, "bytes_sent"),
+      rxTotal: num(item.bytes_recv_gauge) ?? 0,
+      txTotal: num(item.bytes_sent_gauge) ?? 0,
+    });
+  }
+  interfaces.sort((a, b) => Number(b.isUp) - Number(a.isUp) || a.name.localeCompare(b.name));
+  if (interfaces.length === 0) return null;
+  return { interfaces, rxBps: interfaces.reduce((n, i) => n + i.rxBps, 0), txBps: interfaces.reduce((n, i) => n + i.txBps, 0) };
+}
+
+/** loop、ram、zram，以及分割區（mmcblk0p1、nvme0n1p2、sda1）不算整顆磁碟。 */
+const PARTITION_OR_VIRTUAL = /^(loop|ram|zram|dm-|md\d+p)|^(mmcblk\d+|nvme\d+n\d+)p\d+$|^(sd|vd|hd|xvd)[a-z]+\d+$/;
+export function pickDiskIo(raw: unknown): ServerStatus["diskIo"] {
+  if (!Array.isArray(raw)) return null;
+  const disks: DiskIo[] = [];
+  for (const item of raw) {
+    if (!isObj(item)) continue;
+    const name = str(item.disk_name);
+    if (!name || PARTITION_OR_VIRTUAL.test(name)) continue;
+    disks.push({ name, readBps: rate(item, "read_bytes"), writeBps: rate(item, "write_bytes") });
+  }
+  if (disks.length === 0) return null;
+  return { disks, readBps: disks.reduce((n, d) => n + d.readBps, 0), writeBps: disks.reduce((n, d) => n + d.writeBps, 0) };
+}
+
 export interface PiMetrics {
   updatedAt: number | null;
   model: string | null;
@@ -169,6 +239,8 @@ export interface GlancesRaw {
   fs?: unknown;
   sensors?: unknown;
   uptime?: unknown;
+  network?: unknown;
+  diskio?: unknown;
 }
 
 /** 單核心使用率。Glances 還沒取樣時各項都是 0、total 卻是 100，這種值不能用。 */
@@ -239,5 +311,7 @@ export function buildStatus(glances: GlancesRaw | null, piRaw: unknown, now = ne
     gpu,
     throttle,
     fanRpm: pi?.fanRpm ?? null,
+    network: pickNetwork(g.network),
+    diskIo: pickDiskIo(g.diskio),
   };
 }

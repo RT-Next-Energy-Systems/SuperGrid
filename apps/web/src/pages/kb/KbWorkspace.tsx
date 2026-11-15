@@ -11,13 +11,15 @@ import { MenuItem, MenuSeparator, Popover } from "../../components/app/Popover";
 import { button } from "../../components/app/styles";
 import { Drawer, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
+import { useDevice } from "../../lib/device";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { formatRelative } from "../../lib/format";
 import { navigate } from "../../lib/router";
 import { onTreeChanged } from "../../lib/tree-events";
 import { useApi } from "../../lib/use-api";
-import { KbEditor } from "./Editor";
+import { type EditorPresence, KbEditor } from "./Editor";
+import { OutlineButton, OutlineRail, useOutline } from "./OutlineRail";
 
 // 資料庫的介面較大，只在開啟資料庫或列時才載入。
 const DatabaseView = lazy(() => import("./database/DatabaseView").then((m) => ({ default: m.DatabaseView })));
@@ -158,6 +160,10 @@ export function PageView({
   const [menuEl, setMenuEl] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [presence, setPresence] = useState<EditorPresence>({ online: [], connected: true });
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null);
+  const { device } = useDevice();
+  const outline = useOutline(contentEl);
   const page = state.status === "ready" ? state.data : null;
   const { state: tree, reload: reloadTree } = useApi<{ canEdit: boolean; pages: PageNode[] }>(page ? `/kb/spaces/${page.spaceId}/pages` : null);
   const space = spaces.find((s) => s.id === page?.spaceId);
@@ -176,7 +182,10 @@ export function PageView({
   useEffect(() => {
     if (page) setTitle(page.title);
   }, [page?.id, page?.title]);
-  useEffect(() => setEmpty(false), [pageId]);
+  useEffect(() => {
+    setEmpty(false);
+    setPresence({ online: [], connected: true });
+  }, [pageId]);
 
   if (state.status === "loading") return <Skeleton rows={8} />;
   if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} />;
@@ -206,6 +215,18 @@ export function PageView({
       <PageBar>
         <Breadcrumb page={p} space={space} pages={pages} hrefFor={hrefFor} />
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {/* KB-11：在線成員有名稱，不只靠顏色；離線時顯示狀態（平時不顯示多餘的狀態，design.md 第 9 節） */}
+          {p.kind !== "database" && presence.online.length > 0 && (
+            <span className="mr-1 flex items-center gap-1" role="img" aria-label={t("kb.onlineMembers", { names: presence.online.map((o) => o.name).join("、") })}>
+              {presence.online.slice(0, 6).map((o, i) => (
+                <span key={`${o.name}${i}`} title={o.name} className="inline-flex size-[22px] items-center justify-center rounded-full text-xs text-background" style={{ background: o.color }}>
+                  {o.name.charAt(0)}
+                </span>
+              ))}
+            </span>
+          )}
+          {p.kind !== "database" && !presence.connected && <span className="mr-1 whitespace-nowrap text-xs text-muted-foreground">{t("kb.offline")}</span>}
+          {p.kind !== "database" && device !== "desktop" && <OutlineButton items={outline.items} active={outline.active} goTo={outline.goTo} />}
           {/* 最後編輯：窄螢幕隱藏；完整資訊在版本紀錄 */}
           <span className="mr-1 hidden whitespace-nowrap text-xs text-muted-foreground lg:inline">
             {p.lastEditedByName ? t("page.lastEditedBy", { time: formatRelative(p.updatedAt), name: p.lastEditedByName }) : t("page.lastEdited", { time: formatRelative(p.updatedAt) })}
@@ -260,7 +281,8 @@ export function PageView({
         <MoveToPopover anchor={menuEl} space={{ id: space.id, kind: space.kind, projectId: p.projectId, name: space.label }} tree={treeData} page={p} onClose={() => setMoveOpen(false)} onPick={(pid) => (setMoveOpen(false), void actions.moveTo(p.id, pid))} />
       )}
 
-      <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-1 pb-24 pt-8 sm:px-4">
+      <div className="relative">
+      <div ref={setContentEl} className="mx-auto flex w-full max-w-[860px] flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10">
         <div className="group/title flex flex-col gap-1">
           <EmojiPicker
             large
@@ -329,6 +351,7 @@ export function PageView({
             canCreatePage={p.kind === "page" || p.kind === "department"}
             hrefFor={hrefFor}
             onEmptyChange={setEmpty}
+            onPresence={setPresence}
           />
         )}
 
@@ -350,6 +373,8 @@ export function PageView({
             </ul>
           </section>
         )}
+      </div>
+      {p.kind !== "database" && device === "desktop" && <OutlineRail items={outline.items} active={outline.active} goTo={outline.goTo} />}
       </div>
 
       <Drawer open={versionsOpen} title={t("kb.versions")} onClose={() => setVersionsOpen(false)}>
@@ -386,8 +411,8 @@ function onTreeChanged_(fn: () => void) {
 
 export function KbLayout({ tree, children }: { tree: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid min-h-[60vh] gap-4 md:grid-cols-[260px_minmax(0,1fr)] md:gap-6">
-      <aside className="flex min-w-0 flex-col gap-2 md:sticky md:top-[calc(var(--pagebar-h,44px)+8px)] md:max-h-[calc(100dvh-120px)] md:self-start md:overflow-y-auto">{tree}</aside>
+    <div className="grid min-h-[60vh] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
+      <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--pagebar-h,44px)+8px)] lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto">{tree}</aside>
       <div className="min-w-0">{children}</div>
     </div>
   );

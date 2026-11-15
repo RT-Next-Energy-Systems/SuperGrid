@@ -17,7 +17,7 @@ export interface ServerStatusService {
   get(): Promise<ServerStatus>;
 }
 
-const PLUGINS = ["system", "cpu", "percpu", "load", "mem", "memswap", "fs", "sensors", "uptime"] as const;
+const PLUGINS = ["system", "cpu", "percpu", "load", "mem", "memswap", "fs", "sensors", "uptime", "network", "diskio"] as const;
 const TIMEOUT_MS = 3000;
 const CACHE_MS = 2000;
 /** Pi 腳本每 10 秒寫一次；超過這個時間沒更新就當作沒有。 */

@@ -1,12 +1,24 @@
-// 組織設定的伺服器狀態（SYS-2、ADR 0021）：磁碟、CPU、記憶體、GPU、溫度、降頻。每 5 秒更新。
-import type { ReactNode } from "react";
+// 組織設定的伺服器狀態（SYS-2、ADR 0021）：工作管理員風格。分類頁籤（總覽、CPU、記憶體、磁碟、網路、GPU、散熱、系統資訊），
+// 前端保留近 60 筆取樣畫即時折線圖；資料一律經 API 轉發 Glances（前端不直連）。每 3 秒更新，分頁在背景時暫停。
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ChartSeries, LineChart } from "../../components/app/LineChart";
+import { PageBar } from "../../components/app/PageBar";
 import { LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
-import { permissionLabel, t } from "../../i18n";
+import { useIndicator } from "../../components/app/useIndicator";
+import { permissionLabel, t, tx } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
-import { type Device, useDevice } from "../../lib/device";
+import { useDevice } from "../../lib/device";
+import { formatRelative } from "../../lib/format";
 import { useApi, useInterval } from "../../lib/use-api";
 import { FanControl } from "./FanControl";
 import { SettingsNav } from "./SettingsNav";
+
+interface Build {
+  running: { version: string | null; commit: string | null; builtAt: string | null };
+  latest: { status: string; conclusion: string | null; commit: string; createdAt: string; url: string | null } | null;
+  isLatest: boolean | null;
+  update: { state: string; message: string | null; checkedAt: string | null; updatedAt: string | null } | null;
+}
 
 interface Status {
   configured: boolean;
@@ -21,9 +33,30 @@ interface Status {
   gpu: { tempC: number | null; clockMHz: number | null; memoryMB: number | null; coreVolts: number | null } | null;
   throttle: Record<"underVoltage" | "freqCapped" | "throttled" | "softTempLimit" | "underVoltageSinceBoot" | "freqCappedSinceBoot" | "throttledSinceBoot" | "softTempLimitSinceBoot", boolean> | null;
   fanRpm: number | null;
+  network: { interfaces: { name: string; isUp: boolean; speedMbps: number | null; rxBps: number; txBps: number; rxTotal: number; txTotal: number }[]; rxBps: number; txBps: number } | null;
+  diskIo: { disks: { name: string; readBps: number; writeBps: number }[]; readBps: number; writeBps: number } | null;
+  build: Build | null;
 }
 
-const REFRESH_MS = 5000;
+/** 一次取樣：圖表的緩衝。 */
+interface Sample {
+  cpu: number | null;
+  perCore: number[];
+  mem: number | null;
+  swap: number | null;
+  temp: number | null;
+  gpuTemp: number | null;
+  rx: number | null;
+  tx: number | null;
+  read: number | null;
+  write: number | null;
+}
+
+const REFRESH_MS = 3000;
+export const HISTORY = 60;
+
+const TABS = ["overview", "cpu", "memory", "disk", "network", "gpu", "cooling", "info"] as const;
+type Tab = (typeof TABS)[number];
 
 function bytes(n: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -35,6 +68,8 @@ function bytes(n: number): string {
   }
   return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
 }
+const rate = (n: number) => `${bytes(n)}/s`;
+const pct = (n: number) => `${Math.round(n)}%`;
 
 function duration(seconds: number): string {
   const d = Math.floor(seconds / 86400);
@@ -46,15 +81,31 @@ function duration(seconds: number): string {
 }
 
 /** 使用率的語意色：80% 起警示，90% 起危險（顏色之外一定有數字）。 */
-const tone = (pct: number) => (pct >= 90 ? "bg-danger" : pct >= 80 ? "bg-warn" : "bg-primary");
+const tone = (p: number) => (p >= 90 ? "bg-danger" : p >= 80 ? "bg-warn" : "bg-primary");
 const tempTone = (c: number, warning: number | null, critical: number | null) => {
   if (critical !== null && c >= critical) return "text-danger";
   if (c >= (warning ?? 70)) return "text-warn";
   return "text-foreground";
 };
 
-function Meter({ pct, label }: { pct: number; label: string }) {
-  const v = Math.max(0, Math.min(100, pct));
+function toSample(s: Status): Sample {
+  const temps = [...s.temperatures.map((x) => x.celsius), ...(s.gpu?.tempC != null ? [s.gpu.tempC] : [])];
+  return {
+    cpu: s.cpu?.percent ?? null,
+    perCore: s.cpu?.perCore ?? [],
+    mem: s.memory?.percent ?? null,
+    swap: s.swap?.percent ?? null,
+    temp: temps.length ? Math.max(...temps) : null,
+    gpuTemp: s.gpu?.tempC ?? null,
+    rx: s.network?.rxBps ?? null,
+    tx: s.network?.txBps ?? null,
+    read: s.diskIo?.readBps ?? null,
+    write: s.diskIo?.writeBps ?? null,
+  };
+}
+
+function Meter({ value, label }: { value: number; label: string }) {
+  const v = Math.max(0, Math.min(100, value));
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)} className="h-1.5 w-full overflow-hidden rounded-full bg-border">
       <div className={`h-full rounded-full transition-[width] duration-300 ease-out ${tone(v)}`} style={{ width: `${v}%` }} />
@@ -66,36 +117,86 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm font-medium tabular-nums">{value}</span>
-      {sub && <span className="text-xs text-muted-foreground tabular-nums">{sub}</span>}
+      <span className="truncate text-sm font-medium tabular-nums">{value}</span>
+      {sub && <span className="truncate text-xs text-muted-foreground tabular-nums">{sub}</span>}
     </div>
   );
 }
 
-function UsageRow({ label, pct, detail }: { label: string; pct: number; detail: string }) {
+function UsageRow({ label, value, detail }: { label: string; value: number; detail: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-sm">{label}</span>
         <span className="text-xs text-muted-foreground tabular-nums">
-          {detail}　<span className="font-medium text-foreground">{pct.toFixed(1)}%</span>
+          {detail}　<span className="font-medium text-foreground">{value.toFixed(1)}%</span>
         </span>
       </div>
-      <Meter pct={pct} label={label} />
+      <Meter value={value} label={label} />
     </div>
   );
 }
 
-const cols: Record<Device, string> = { phone: "grid-cols-1", tablet: "grid-cols-2", desktop: "grid-cols-3" };
+function Empty({ text }: { text?: string }) {
+  return <p className="text-sm text-muted-foreground">{text ?? "—"}</p>;
+}
+
+const col = (history: Sample[], pick: (s: Sample) => number | null) => history.map(pick);
+const windowNote = () => t("server.chart.window", { count: HISTORY, seconds: REFRESH_MS / 1000 });
+
+function Chart({ history, label, series, format, max }: { history: Sample[]; label: string; series: { label: string; pick: (s: Sample) => number | null; color: string; area?: boolean }[]; format: (v: number) => string; max?: number }) {
+  const data: ChartSeries[] = series.map((s) => ({ label: s.label, values: col(history, s.pick), color: s.color, area: s.area }));
+  return (
+    <div className="flex flex-col gap-1">
+      <LineChart label={label} series={data} capacity={HISTORY} format={format} max={max} />
+      <p className="pl-14 text-[11px] text-muted-foreground">{windowNote()}</p>
+    </div>
+  );
+}
+
+function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+  const { ref, indicator } = useIndicator(tab, { underline: true, className: "bg-foreground" });
+  return (
+    <div ref={ref} role="tablist" aria-label={t("server.tabs")} className="no-scrollbar relative flex min-w-0 max-w-full gap-1 overflow-x-auto">
+      {indicator}
+      {TABS.map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          id={`server-tab-${k}`}
+          aria-selected={tab === k}
+          aria-controls="server-panel"
+          data-active={tab === k}
+          onClick={() => onChange(k)}
+          className={`relative h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
+            tab === k ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {tx(`server.tab.${k}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function ServerStatusPage({ me }: { me: Me }) {
   const allowed = me.permissions.includes("system.server.view");
   const { state, reload } = useApi<Status>(allowed ? "/server-status" : null);
-  const { device } = useDevice();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [history, setHistory] = useState<Sample[]>([]);
+  const lastAt = useRef<string | null>(null);
   // 分頁在背景時不更新，省 Pi 的資源。
   useInterval(() => {
     if (!document.hidden) void reload();
   }, allowed ? REFRESH_MS : null);
+
+  const data = state.status === "ready" ? state.data : null;
+  useEffect(() => {
+    if (!data || data.fetchedAt === lastAt.current) return;
+    lastAt.current = data.fetchedAt;
+    setHistory((h) => [...h, toSample(data)].slice(-HISTORY));
+  }, [data]);
 
   if (!allowed) {
     return (
@@ -109,19 +210,19 @@ export function ServerStatusPage({ me }: { me: Me }) {
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-6">
       <SettingsNav me={me} />
-      {state.status === "loading" && <Skeleton rows={6} height="h-24" />}
-      {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} />}
-      {state.status === "ready" && <Body s={state.data} device={device} />}
+      <PageBar secondary bare>
+        <TabBar tab={tab} onChange={setTab} />
+      </PageBar>
+      <div id="server-panel" role="tabpanel" aria-labelledby={`server-tab-${tab}`} className="@container flex flex-col gap-4">
+        {state.status === "loading" && <Skeleton rows={6} height="h-24" />}
+        {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} />}
+        {data && <Body s={data} tab={tab} history={history} />}
+      </div>
     </main>
   );
 }
 
-function Body({ s, device }: { s: Status; device: Device }) {
-  const maxTemp = Math.max(...s.temperatures.map((x) => x.celsius), s.gpu?.tempC ?? -Infinity);
-  const hot = s.temperatures.find((x) => x.celsius === maxTemp);
-  const t1 = Number.isFinite(maxTemp) ? maxTemp : null;
-  const anyFlag = s.throttle && Object.values(s.throttle).some(Boolean);
-
+function Body({ s, tab, history }: { s: Status; tab: Tab; history: Sample[] }) {
   return (
     <>
       {!s.configured && <p className="rounded-md border border-border bg-card p-3 text-sm text-muted-foreground">{t("server.notConfigured")}</p>}
@@ -130,7 +231,30 @@ function Body({ s, device }: { s: Status; device: Device }) {
           {t("server.glancesDown")}
         </p>
       )}
+      {tab === "overview" && <Overview s={s} history={history} />}
+      {tab === "cpu" && <CpuTab s={s} history={history} />}
+      {tab === "memory" && <MemoryTab s={s} history={history} />}
+      {tab === "disk" && <DiskTab s={s} history={history} />}
+      {tab === "network" && <NetworkTab s={s} history={history} />}
+      {tab === "gpu" && <GpuTab s={s} history={history} />}
+      {tab === "cooling" && <CoolingTab s={s} history={history} />}
+      {tab === "info" && <InfoTab s={s} />}
+    </>
+  );
+}
 
+function maxTempOf(s: Status) {
+  const maxTemp = Math.max(...s.temperatures.map((x) => x.celsius), s.gpu?.tempC ?? -Infinity);
+  const hot = s.temperatures.find((x) => x.celsius === maxTemp);
+  return { value: Number.isFinite(maxTemp) ? maxTemp : null, hot };
+}
+
+function Overview({ s, history }: { s: Status; history: Sample[] }) {
+  const { device } = useDevice();
+  const temp = maxTempOf(s);
+  const anyFlag = s.throttle && Object.values(s.throttle).some(Boolean);
+  return (
+    <>
       <section className="flex flex-col gap-3 rounded-md border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
@@ -139,157 +263,320 @@ function Body({ s, device }: { s: Status; device: Device }) {
           </div>
           <StatusDot tone={s.sources.glances ? "ok" : "danger"}>{t("server.updatedAt")}</StatusDot>
         </div>
-        <div className={`grid gap-4 ${device === "phone" ? "grid-cols-2" : "grid-cols-4"}`}>
+        <div className={`grid gap-4 ${device === "phone" ? "grid-cols-2" : "grid-cols-2 @2xl:grid-cols-4"}`}>
           <Stat label={t("server.cpu")} value={s.cpu ? `${s.cpu.percent.toFixed(1)}%` : "—"} sub={s.cpu ? t("server.cores", { count: s.cpu.cores }) : undefined} />
           <Stat label={t("server.memory")} value={s.memory ? `${s.memory.percent.toFixed(1)}%` : "—"} sub={s.memory ? `${bytes(s.memory.used)} / ${bytes(s.memory.total)}` : undefined} />
           <Stat
             label={t("server.temps")}
-            value={t1 === null ? "—" : <span className={tempTone(t1, hot?.warning ?? null, hot?.critical ?? null)}>{t1.toFixed(1)}°C</span>}
+            value={temp.value === null ? "—" : <span className={tempTone(temp.value, temp.hot?.warning ?? null, temp.hot?.critical ?? null)}>{temp.value.toFixed(1)}°C</span>}
             sub={s.fanRpm !== null ? `${t("server.fan")} ${s.fanRpm} RPM` : undefined}
           />
           <Stat label={t("server.uptime")} value={s.system.uptimeSeconds === null ? "—" : duration(s.system.uptimeSeconds)} />
         </div>
       </section>
 
-      <div className={`grid items-start gap-4 ${cols[device]}`}>
+      <div className="grid items-start gap-4 grid-cols-1 @2xl:grid-cols-2">
         <SectionCard title={t("server.cpu")}>
-          {s.cpu ? (
-            <div className="flex flex-col gap-3">
-              <UsageRow label={t("server.cpu")} pct={s.cpu.percent} detail={t("server.cores", { count: s.cpu.cores })} />
-              {s.cpu.perCore.length > 1 && (
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                  {s.cpu.perCore.map((p, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span className="w-5 shrink-0 text-xs text-muted-foreground tabular-nums">{i}</span>
-                      <Meter pct={p} label={`CPU ${i}`} />
-                      <span className="w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{Math.round(p)}%</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                {s.cpu.load && <Stat label={t("server.load")} value={s.cpu.load.map((l) => l.toFixed(2)).join(" / ")} />}
-                {s.cpu.freqMHz !== null && <Stat label={t("server.freq")} value={`${s.cpu.freqMHz} MHz`} />}
-              </div>
-            </div>
-          ) : (
-            <Empty />
-          )}
+          <Chart history={history} label={t("server.cpu")} max={100} format={pct} series={[{ label: t("server.usage"), pick: (x) => x.cpu, color: "var(--primary)", area: true }]} />
         </SectionCard>
-
         <SectionCard title={t("server.memory")}>
-          {s.memory ? (
-            <div className="flex flex-col gap-3">
-              <UsageRow label="RAM" pct={s.memory.percent} detail={`${bytes(s.memory.used)} / ${bytes(s.memory.total)}`} />
-              {s.swap && <UsageRow label={t("server.swap")} pct={s.swap.percent} detail={`${bytes(s.swap.used)} / ${bytes(s.swap.total)}`} />}
-              <Stat label={t("server.free")} value={bytes(s.memory.available)} />
-            </div>
-          ) : (
-            <Empty />
-          )}
+          <Chart history={history} label={t("server.memory")} max={100} format={pct} series={[{ label: t("server.ram"), pick: (x) => x.mem, color: "var(--primary)", area: true }]} />
         </SectionCard>
-
-        <SectionCard title={t("server.gpu")}>
-          {s.gpu ? (
-            <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-3">
-                <Stat label={t("server.gpuTemp")} value={s.gpu.tempC === null ? "—" : `${s.gpu.tempC.toFixed(1)}°C`} />
-                <Stat label={t("server.gpuClock")} value={s.gpu.clockMHz === null ? "—" : `${s.gpu.clockMHz} MHz`} />
-                <Stat label={t("server.gpuMem")} value={s.gpu.memoryMB === null ? "—" : `${s.gpu.memoryMB} MB`} />
-                <Stat label={t("server.coreVolts")} value={s.gpu.coreVolts === null ? "—" : `${s.gpu.coreVolts.toFixed(3)} V`} />
-              </div>
-              <p className="text-xs text-muted-foreground">{t("server.gpuNote")}</p>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("server.piMissing")}</p>
-          )}
+        <SectionCard title={t("server.tab.network")}>
+          <Chart history={history} label={t("server.tab.network")} format={rate} series={[{ label: t("server.net.rx"), pick: (x) => x.rx, color: "var(--ok)", area: true }, { label: t("server.net.tx"), pick: (x) => x.tx, color: "var(--warn)" }]} />
+        </SectionCard>
+        <SectionCard title={t("server.temps")}>
+          <Chart history={history} label={t("server.temps")} format={(v) => `${Math.round(v)}°C`} max={100} series={[{ label: t("server.cooling.temp"), pick: (x) => x.temp, color: "var(--danger)", area: true }]} />
         </SectionCard>
       </div>
 
-      <div className={`grid items-start gap-4 ${device === "desktop" ? "grid-cols-3" : "grid-cols-1"}`}>
-        <div className={device === "desktop" ? "col-span-2" : ""}>
-          <SectionCard title={t("server.storage")}>
-            {s.storage.length === 0 ? (
-              <Empty text={t("server.noStorage")} />
-            ) : (
-              <ul className="flex flex-col">
-                {s.storage.map((f) => (
-                  <li key={f.device + f.mount} className="flex flex-col gap-1.5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <span className="min-w-0 truncate text-sm font-medium">{f.mount}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {t("server.used")} {bytes(f.used)} / {t("server.total")} {bytes(f.total)}　<span className="font-medium text-foreground">{f.percent.toFixed(1)}%</span>
-                      </span>
-                    </div>
-                    <Meter pct={f.percent} label={f.mount} />
-                    <div className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
-                      <span className="min-w-0 truncate">
-                        {f.device} · {f.type}
-                      </span>
-                      <span className="tabular-nums">
-                        {t("server.free")} {bytes(f.free)}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <SectionCard title={t("server.temps")}>
-            {s.temperatures.length === 0 ? (
-              <Empty text={t("server.noTemps")} />
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {s.temperatures.map((x) => (
-                  <li key={x.label} className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="min-w-0 truncate text-muted-foreground">{x.label}</span>
-                    <span className={`font-medium tabular-nums ${tempTone(x.celsius, x.warning, x.critical)}`}>{x.celsius.toFixed(1)}°C</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <FanControl />
-          </SectionCard>
-
-          {s.throttle && (
-            <SectionCard title={t("server.power")}>
-              {!anyFlag ? (
-                <StatusDot tone="ok">{t("server.powerOk")}</StatusDot>
-              ) : (
-                <ul className="flex flex-col gap-1.5">
-                  {(
-                    [
-                      ["underVoltage", "server.underVoltage"],
-                      ["freqCapped", "server.freqCapped"],
-                      ["throttled", "server.throttled"],
-                      ["softTempLimit", "server.softTemp"],
-                    ] as const
-                  ).map(([key, label]) => {
-                    const now = s.throttle![key];
-                    const past = s.throttle![`${key}SinceBoot`];
-                    if (!now && !past) return null;
-                    return (
-                      <li key={key} className="flex items-center justify-between gap-2 text-sm">
-                        <span>{t(label)}</span>
-                        <StatusDot tone={now ? "danger" : "warn"}>{now ? t("server.nowFlag") : t("server.sinceBoot")}</StatusDot>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {anyFlag && s.throttle.underVoltageSinceBoot && <p className="text-xs text-muted-foreground">{t("server.powerHint")}</p>}
-            </SectionCard>
-          )}
-        </div>
-      </div>
-
+      {s.throttle && <PowerCard s={s} anyFlag={Boolean(anyFlag)} />}
     </>
   );
 }
 
-function Empty({ text }: { text?: string }) {
-  return <p className="text-sm text-muted-foreground">{text ?? "—"}</p>;
+function PowerCard({ s, anyFlag }: { s: Status; anyFlag: boolean }) {
+  if (!s.throttle) return null;
+  const th = s.throttle;
+  return (
+    <SectionCard title={t("server.power")}>
+      {!anyFlag ? (
+        <StatusDot tone="ok">{t("server.powerOk")}</StatusDot>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {(
+            [
+              ["underVoltage", "server.underVoltage"],
+              ["freqCapped", "server.freqCapped"],
+              ["throttled", "server.throttled"],
+              ["softTempLimit", "server.softTemp"],
+            ] as const
+          ).map(([key, label]) => {
+            const now = th[key];
+            const past = th[`${key}SinceBoot`];
+            if (!now && !past) return null;
+            return (
+              <li key={key} className="flex items-center justify-between gap-2 text-sm">
+                <span>{t(label)}</span>
+                <StatusDot tone={now ? "danger" : "warn"}>{now ? t("server.nowFlag") : t("server.sinceBoot")}</StatusDot>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {anyFlag && th.underVoltageSinceBoot && <p className="text-xs text-muted-foreground">{t("server.powerHint")}</p>}
+    </SectionCard>
+  );
+}
+
+function CpuTab({ s, history }: { s: Status; history: Sample[] }) {
+  if (!s.cpu) return <Empty />;
+  const cores = s.cpu.perCore;
+  const palette = ["var(--primary)", "var(--ok)", "var(--warn)", "var(--danger)"];
+  return (
+    <>
+      <SectionCard title={t("server.cpu")}>
+        <UsageRow label={t("server.usage")} value={s.cpu.percent} detail={t("server.cores", { count: s.cpu.cores })} />
+        <Chart history={history} label={t("server.cpu")} max={100} format={pct} series={[{ label: t("server.usage"), pick: (x) => x.cpu, color: "var(--primary)", area: true }]} />
+        <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
+          {s.cpu.load && <Stat label={t("server.load")} value={s.cpu.load.map((l) => l.toFixed(2)).join(" / ")} />}
+          {s.cpu.freqMHz !== null && <Stat label={t("server.freq")} value={`${s.cpu.freqMHz} MHz`} />}
+        </div>
+      </SectionCard>
+      {cores.length > 1 && (
+        <SectionCard title={t("server.perCore")}>
+          <Chart
+            history={history}
+            label={t("server.perCore")}
+            max={100}
+            format={pct}
+            series={cores.slice(0, 8).map((_, i) => ({ label: `CPU ${i}`, pick: (x: Sample) => x.perCore[i] ?? null, color: palette[i % palette.length]! }))}
+          />
+          <div className="grid grid-cols-1 gap-x-4 gap-y-2 @lg:grid-cols-2">
+            {cores.map((p, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-9 shrink-0 text-xs text-muted-foreground tabular-nums">CPU {i}</span>
+                <Meter value={p} label={`CPU ${i}`} />
+                <span className="w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{Math.round(p)}%</span>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+    </>
+  );
+}
+
+function MemoryTab({ s, history }: { s: Status; history: Sample[] }) {
+  if (!s.memory) return <Empty />;
+  return (
+    <SectionCard title={t("server.memory")}>
+      <UsageRow label={t("server.ram")} value={s.memory.percent} detail={`${bytes(s.memory.used)} / ${bytes(s.memory.total)}`} />
+      <Chart
+        history={history}
+        label={t("server.memory")}
+        max={100}
+        format={pct}
+        series={[
+          { label: t("server.ram"), pick: (x) => x.mem, color: "var(--primary)", area: true },
+          ...(s.swap ? [{ label: t("server.swap"), pick: (x: Sample) => x.swap, color: "var(--warn)" }] : []),
+        ]}
+      />
+      {s.swap && <UsageRow label={t("server.swap")} value={s.swap.percent} detail={`${bytes(s.swap.used)} / ${bytes(s.swap.total)}`} />}
+      <Stat label={t("server.free")} value={bytes(s.memory.available)} />
+    </SectionCard>
+  );
+}
+
+function DiskTab({ s, history }: { s: Status; history: Sample[] }) {
+  return (
+    <>
+      <SectionCard title={t("server.diskCapacity")}>
+        {s.storage.length === 0 ? (
+          <Empty text={t("server.noStorage")} />
+        ) : (
+          <ul className="flex flex-col">
+            {s.storage.map((f) => (
+              <li key={f.device + f.mount} className="flex flex-col gap-1.5 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                  <span className="min-w-0 truncate text-sm font-medium">{f.mount}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {t("server.used")} {bytes(f.used)} / {t("server.total")} {bytes(f.total)}　<span className="font-medium text-foreground">{f.percent.toFixed(1)}%</span>
+                  </span>
+                </div>
+                <Meter value={f.percent} label={f.mount} />
+                <div className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
+                  <span className="min-w-0 truncate">
+                    {f.device} · {f.type}
+                  </span>
+                  <span className="tabular-nums">
+                    {t("server.free")} {bytes(f.free)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+      <SectionCard title={t("server.diskIo")}>
+        {s.diskIo ? (
+          <>
+            <Chart history={history} label={t("server.diskIo")} format={rate} series={[{ label: t("server.read"), pick: (x) => x.read, color: "var(--ok)", area: true }, { label: t("server.write"), pick: (x) => x.write, color: "var(--warn)" }]} />
+            <ul className="flex flex-col gap-1.5">
+              {s.diskIo.disks.map((d) => (
+                <li key={d.name} className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                  <span className="text-muted-foreground">{d.name}</span>
+                  <span className="tabular-nums">
+                    {t("server.read")} {rate(d.readBps)}　{t("server.write")} {rate(d.writeBps)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <Empty text={t("server.noDiskIo")} />
+        )}
+      </SectionCard>
+    </>
+  );
+}
+
+function NetworkTab({ s, history }: { s: Status; history: Sample[] }) {
+  if (!s.network) return <Empty text={t("server.noNet")} />;
+  return (
+    <SectionCard title={t("server.tab.network")}>
+      <Chart history={history} label={t("server.tab.network")} format={rate} series={[{ label: t("server.net.rx"), pick: (x) => x.rx, color: "var(--ok)", area: true }, { label: t("server.net.tx"), pick: (x) => x.tx, color: "var(--warn)" }]} />
+      <ul className="flex flex-col">
+        {s.network.interfaces.map((i) => (
+          <li key={i.name} className="flex flex-col gap-1 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">{i.name}</span>
+              <StatusDot tone={i.isUp ? "ok" : "idle"}>{i.isUp ? (i.speedMbps ? t("server.net.speed", { speed: `${i.speedMbps} Mbps` }) : t("server.updatedAt")) : t("server.net.down")}</StatusDot>
+            </div>
+            <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground tabular-nums">
+              <span>
+                {t("server.net.rx")} {rate(i.rxBps)}（{bytes(i.rxTotal)}）
+              </span>
+              <span>
+                {t("server.net.tx")} {rate(i.txBps)}（{bytes(i.txTotal)}）
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  );
+}
+
+function GpuTab({ s, history }: { s: Status; history: Sample[] }) {
+  return (
+    <SectionCard title={t("server.gpu")}>
+      {s.gpu ? (
+        <>
+          <Chart history={history} label={t("server.gpuTemp")} format={(v) => `${Math.round(v)}°C`} max={100} series={[{ label: t("server.gpuTemp"), pick: (x) => x.gpuTemp, color: "var(--danger)", area: true }]} />
+          <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
+            <Stat label={t("server.gpuTemp")} value={s.gpu.tempC === null ? "—" : `${s.gpu.tempC.toFixed(1)}°C`} />
+            <Stat label={t("server.gpuClock")} value={s.gpu.clockMHz === null ? "—" : `${s.gpu.clockMHz} MHz`} />
+            <Stat label={t("server.gpuMem")} value={s.gpu.memoryMB === null ? "—" : `${s.gpu.memoryMB} MB`} />
+            <Stat label={t("server.coreVolts")} value={s.gpu.coreVolts === null ? "—" : `${s.gpu.coreVolts.toFixed(3)} V`} />
+          </div>
+          <p className="text-xs text-muted-foreground">{t("server.gpuNote")}</p>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("server.piMissing")}</p>
+      )}
+    </SectionCard>
+  );
+}
+
+function CoolingTab({ s, history }: { s: Status; history: Sample[] }) {
+  return (
+    <>
+      <SectionCard title={t("server.temps")}>
+        <Chart history={history} label={t("server.temps")} format={(v) => `${Math.round(v)}°C`} max={100} series={[{ label: t("server.cooling.temp"), pick: (x) => x.temp, color: "var(--danger)", area: true }]} />
+        {s.temperatures.length === 0 ? (
+          <Empty text={t("server.noTemps")} />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {s.temperatures.map((x) => (
+              <li key={x.label} className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="min-w-0 truncate text-muted-foreground">{x.label}</span>
+                <span className={`font-medium tabular-nums ${tempTone(x.celsius, x.warning, x.critical)}`}>{x.celsius.toFixed(1)}°C</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+      <SectionCard title={t("server.fan")}>
+        <FanControl />
+      </SectionCard>
+      <PowerCard s={s} anyFlag={Boolean(s.throttle && Object.values(s.throttle).some(Boolean))} />
+    </>
+  );
+}
+
+function InfoTab({ s }: { s: Status }) {
+  return (
+    <>
+      <SectionCard title={t("server.tab.info")}>
+        <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
+          <Stat label={t("server.hostname")} value={s.system.hostname ?? "—"} />
+          <Stat label={t("server.model")} value={s.system.model ?? "—"} />
+          <Stat label={t("server.os")} value={s.system.os ?? "—"} />
+          <Stat label={t("server.uptime")} value={s.system.uptimeSeconds === null ? "—" : duration(s.system.uptimeSeconds)} />
+          <Stat label={t("server.cores", { count: s.cpu?.cores ?? 0 })} value={s.cpu ? t("server.cpu") : "—"} />
+        </div>
+      </SectionCard>
+      <BuildCard build={s.build} />
+    </>
+  );
+}
+
+function BuildCard({ build }: { build: Build | null }) {
+  const r = build?.running;
+  const commit = r?.commit ? r.commit.slice(0, 7) : null;
+  const latest = build?.latest;
+  const runState = !latest ? "unknown" : latest.status !== "completed" ? "running" : (latest.conclusion ?? "unknown");
+  const runTone = runState === "success" ? "ok" : runState === "running" ? "progress" : runState === "failure" ? "danger" : "idle";
+  const up = build?.update;
+  const upTone = up?.state === "current" || up?.state === "updated" ? "ok" : up?.state === "updating" ? "progress" : up ? "danger" : "idle";
+  return (
+    <SectionCard title={t("server.version")}>
+      <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
+        <Stat label={t("server.version.running")} value={r?.version ?? t("server.version.dev")} />
+        <Stat label={t("server.version.commit")} value={commit ? <span className="font-mono">{commit}</span> : "—"} />
+        <Stat label={t("server.version.builtAt")} value={r?.builtAt ? formatRelative(r.builtAt) : "—"} />
+      </div>
+      <div className="flex flex-col gap-2 border-t border-border pt-3">
+        <h3 className="text-sm font-medium">{t("server.build")}</h3>
+        {latest ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <StatusDot tone={runTone}>{tx(`server.build.state.${runState}`, runState)}</StatusDot>
+            <span className="text-xs text-muted-foreground">
+              {t("server.build.latest")} <span className="font-mono">{latest.commit.slice(0, 7)}</span>
+              {latest.createdAt && `　${formatRelative(latest.createdAt)}`}
+            </span>
+            {build?.isLatest === true && <StatusDot tone="ok">{t("server.build.isLatest")}</StatusDot>}
+            {build?.isLatest === false && <StatusDot tone="warn">{t("server.build.behind")}</StatusDot>}
+            {build?.isLatest === null && <StatusDot tone="idle">{t("server.build.compare")}</StatusDot>}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t("server.build.unavailable")}</p>
+        )}
+      </div>
+      <div className="flex flex-col gap-2 border-t border-border pt-3">
+        <h3 className="text-sm font-medium">{t("server.update")}</h3>
+        {up ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <StatusDot tone={upTone}>{tx(`server.update.${up.state}`, up.state)}</StatusDot>
+            {up.message && <span className="text-xs text-muted-foreground">{up.message}</span>}
+            {up.checkedAt && <span className="text-xs text-muted-foreground">{t("server.update.checkedAt", { time: formatRelative(up.checkedAt) })}</span>}
+            {up.updatedAt && <span className="text-xs text-muted-foreground">{t("server.update.updatedAt", { time: formatRelative(up.updatedAt) })}</span>}
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t("server.update.unknown")}</p>
+        )}
+      </div>
+    </SectionCard>
+  );
 }

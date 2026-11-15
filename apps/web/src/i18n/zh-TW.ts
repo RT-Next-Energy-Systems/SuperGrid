@@ -1,6 +1,7 @@
 // 繁體中文字串表（NFR-3）。新增語言時複製本檔並翻譯，元件不需修改。
 import { dbMessages } from "./db";
 import { r2Messages } from "./r2";
+import { r3Messages } from "./r3";
 
 export const zhTW = {
   "app.name": "SuperGrid",
@@ -358,7 +359,7 @@ export const zhTW = {
   "settings.org": "組織",
   "settings.invitations": "邀請",
   "settings.server": "伺服器狀態",
-  "server.updatedAt": "每 5 秒更新",
+  "server.updatedAt": "每 3 秒更新",
   "server.notConfigured": "還沒有設定資料來源。部署時要啟動 Glances 並設定 GLANCES_URL，步驟見 docs/operations/server-status.md。",
   "server.glancesDown": "讀不到 Glances，CPU、Memory、磁碟與溫度暫時沒有資料。",
   "server.piMissing": "沒有 Pi 專有數據（GPU 時脈、降頻旗標）。這台機器不是 Pi，或 pi-metrics 服務沒有執行。",
@@ -445,7 +446,7 @@ export const zhTW = {
   "kb.moveRoot": "最上層",
   "kb.searchPages": "搜尋頁面",
   "kb.noResults": "沒有符合的頁面",
-  "kb.choosePage": "選擇左側的頁面",
+  "kb.choosePage": "選擇一個頁面開始",
   "kb.heading": "標題",
   "kb.bold": "粗體",
   "kb.italic": "斜體",
@@ -454,6 +455,7 @@ export const zhTW = {
   "kb.codeBlock": "程式碼",
   ...dbMessages,
   ...r2Messages,
+  ...r3Messages,
 } as const;
 
 export type MessageKey = keyof typeof zhTW;

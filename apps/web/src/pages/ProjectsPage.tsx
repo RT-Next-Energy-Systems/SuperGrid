@@ -84,7 +84,7 @@ export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: s
       <Field label={t("project.description")} htmlFor="np-desc">
         <textarea id="np-desc" className={textarea} value={form.description} onChange={set("description")} maxLength={5000} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label={t("project.startDate")} htmlFor="np-start">
           <input id="np-start" type="date" className={input} value={form.startDate} onChange={set("startDate")} />
         </Field>

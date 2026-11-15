@@ -50,6 +50,13 @@ const schema = z.object({
   // 風扇控制（SYS-5、ADR 0023）：api 寫控制檔、主機腳本寫狀態檔。
   FAN_CONTROL_FILE: z.string().optional(),
   FAN_STATUS_FILE: z.string().optional(),
+  // 版本與建置狀態（SYS-2）：映像建置時寫入；BUILD_REPO 供查 GitHub Actions，UPDATE_STATUS_FILE 是 update.sh 寫的狀態。
+  SG_VERSION: z.string().optional(),
+  SG_COMMIT: z.string().optional(),
+  SG_BUILT_AT: z.string().optional(),
+  BUILD_REPO: z.string().optional(),
+  BUILD_STATUS_TOKEN: z.string().optional(),
+  UPDATE_STATUS_FILE: z.string().optional(),
   // KiCad 檔案快取上限（MB）。
   KICAD_CACHE_MAX_MB: z.coerce.number().int().positive().default(500),
 });

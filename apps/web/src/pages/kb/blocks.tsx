@@ -2,11 +2,27 @@
 import { type Editor, Extension, InputRule, Node, mergeAttributes, wrappingInputRule } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { Blockquote } from "@tiptap/extension-blockquote";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
+import { CodeBlock } from "@tiptap/extension-code-block";
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import { useEffect, useState } from "react";
+import { EmojiPicker } from "../../components/app/EmojiPicker";
+import { G } from "../../components/app/glyphs";
 import { t } from "../../i18n";
 
 // ---------- 標註（Notion 的 Callout） ----------
+
+function CalloutView({ node, updateAttributes, editor }: ReactNodeViewProps) {
+  const icon = String(node.attrs.icon || "💡");
+  return (
+    <NodeViewWrapper data-callout="" data-icon={icon}>
+      {/* 點圖示更換（Notion）；移除圖示就回到預設的 💡。 */}
+      <span className="callout-icon" contentEditable={false}>
+        <EmojiPicker icon={icon} canEdit={editor.isEditable} onPick={(next) => updateAttributes({ icon: next ?? "💡" })} />
+      </span>
+      <NodeViewContent className="callout-body" />
+    </NodeViewWrapper>
+  );
+}
 
 export const Callout = Node.create({
   name: "callout",
@@ -21,6 +37,59 @@ export const Callout = Node.create({
   },
   renderHTML({ node, HTMLAttributes }) {
     return ["div", mergeAttributes({ "data-callout": "" }, HTMLAttributes), ["span", { class: "callout-icon", contenteditable: "false" }, String(node.attrs.icon)], ["div", { class: "callout-body" }, 0]];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(CalloutView, { contentDOMElementTag: "div" });
+  },
+});
+
+// ---------- 程式碼區塊：語言選單與複製鈕（Notion、Docmost） ----------
+
+export const CODE_LANGUAGES = ["", "bash", "c", "cpp", "css", "go", "html", "java", "javascript", "json", "markdown", "python", "rust", "sql", "typescript", "verilog", "yaml"] as const;
+
+function CodeBlockView({ node, updateAttributes, editor }: ReactNodeViewProps) {
+  const [copied, setCopied] = useState(false);
+  const language = String(node.attrs.language ?? "");
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(id);
+  }, [copied]);
+  return (
+    <NodeViewWrapper className="code-block">
+      <div className="code-block-bar" contentEditable={false}>
+        <select
+          aria-label={t("kb.code.language")}
+          value={CODE_LANGUAGES.includes(language as never) ? language : ""}
+          disabled={!editor.isEditable}
+          onChange={(e) => updateAttributes({ language: e.target.value || null })}
+        >
+          {CODE_LANGUAGES.map((l) => (
+            <option key={l} value={l}>
+              {l === "" ? t("kb.code.plain") : l}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          aria-label={copied ? t("kb.code.copied") : t("kb.code.copy")}
+          title={copied ? t("kb.code.copied") : t("kb.code.copy")}
+          onClick={() => void navigator.clipboard?.writeText(node.textContent).then(() => setCopied(true), () => undefined)}
+        >
+          {copied ? <G.check size={14} aria-hidden /> : <G.copy size={14} aria-hidden />}
+          <span>{copied ? t("kb.code.copied") : t("kb.code.copy")}</span>
+        </button>
+      </div>
+      <pre>
+        <NodeViewContent as={"code" as "div"} className={language ? `language-${language}` : undefined} />
+      </pre>
+    </NodeViewWrapper>
+  );
+}
+
+export const NotionCodeBlock = CodeBlock.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(CodeBlockView);
   },
 });
 
@@ -96,6 +165,8 @@ export const TableOfContents = Node.create({
 export interface NotionKeysOptions {
   /** Cmd/Ctrl+Shift+9：新增子頁面（由外部提供）。 */
   onNewPage?: () => void;
+  /** Cmd/Ctrl+K：在浮動工具列開啟連結輸入（取代 window.prompt）。 */
+  onLink?: () => void;
 }
 
 export const NotionKeys = Extension.create<NotionKeysOptions>({
@@ -130,22 +201,21 @@ export const NotionKeys = Extension.create<NotionKeysOptions>({
         this.options.onNewPage?.();
         return true;
       },
-      // 連結（Notion：Cmd/Ctrl+K）。
+      // 連結（Notion：Cmd/Ctrl+K）：選取文字後開啟浮動工具列的連結輸入；游標在連結裡就先選起整個連結。
       "Mod-k": () => {
-        const prev = e.getAttributes("link").href as string | undefined;
-        const url = window.prompt(t("kb.linkPrompt"), prev ?? "https://");
-        if (url === null) return true;
-        if (url.trim() === "") e.chain().focus().extendMarkRange("link").unsetLink().run();
-        else e.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
+        if (e.state.selection.empty) {
+          if (!e.isActive("link")) return true;
+          e.chain().focus().extendMarkRange("link").run();
+        }
+        this.options.onLink?.();
         return true;
       },
-      // 複製區塊（Notion：Cmd/Ctrl+D）。
+      // 複製區塊（Notion：Cmd/Ctrl+D）：游標所在的區塊（清單項目、標註裡的段落等），不限第一層。
       "Mod-d": () => {
+        const depth = blockDepth(e);
+        if (depth < 1) return true;
         const { $from } = e.state.selection;
-        const depth = Math.max(1, Math.min($from.depth, 1));
-        const node = $from.node(depth);
-        const end = $from.after(depth);
-        e.chain().focus().insertContentAt(end, node.toJSON()).run();
+        e.chain().focus().insertContentAt($from.after(depth), $from.node(depth).toJSON()).run();
         return true;
       },
       // 上下移動區塊（Notion：Cmd/Ctrl+Shift+上下鍵）。
@@ -155,26 +225,38 @@ export const NotionKeys = Extension.create<NotionKeysOptions>({
   },
 });
 
+/** 游標所在的「區塊」深度：清單項目與待辦項目算一個區塊，其餘為文字區塊本身（可在標註、收合清單、表格儲存格裡）。 */
+export function blockDepth(e: Editor): number {
+  const { $from } = e.state.selection;
+  for (let d = $from.depth; d >= 1; d--) {
+    const name = $from.node(d).type.name;
+    if (name === "listItem" || name === "taskItem") return d;
+  }
+  for (let d = $from.depth; d >= 1; d--) if ($from.node(d).isTextblock) return d;
+  return $from.depth >= 1 ? 1 : 0;
+}
+
 function moveBlock(e: Editor, dir: -1 | 1): boolean {
   const { state } = e;
   const { $from } = state.selection;
-  if ($from.depth < 1) return true;
-  const index = $from.index(0);
-  const doc = state.doc;
+  const depth = blockDepth(e);
+  if (depth < 1) return true;
+  const parent = $from.node(depth - 1);
+  const index = $from.index(depth - 1);
   const target = index + dir;
-  if (target < 0 || target >= doc.childCount) return true;
-  const node = doc.child(index);
-  const start = $from.before(1);
+  if (target < 0 || target >= parent.childCount) return true;
+  const node = parent.child(index);
+  const start = $from.before(depth);
   const end = start + node.nodeSize;
   const offset = state.selection.from - start;
   const tr = state.tr;
   let next: number;
   if (dir === -1) {
-    const prevStart = start - doc.child(index - 1).nodeSize;
+    const prevStart = start - parent.child(index - 1).nodeSize;
     tr.delete(start, end).insert(prevStart, node);
     next = prevStart + offset;
   } else {
-    const after = doc.child(index + 1);
+    const after = parent.child(index + 1);
     tr.insert(end + after.nodeSize, node).delete(start, end);
     next = start + after.nodeSize + offset;
   }

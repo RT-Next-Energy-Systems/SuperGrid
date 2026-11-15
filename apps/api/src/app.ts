@@ -18,6 +18,7 @@ import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
 import { loadAccess } from "./permissions/access.js";
 import { permissionRoutes } from "./permissions/routes.js";
 import { projectRoutes } from "./projects/routes.js";
+import { createBuildService, type BuildService } from "./server-status/build.js";
 import { serverStatusRoutes } from "./server-status/routes.js";
 import { createFanService, type FanService } from "./server-status/fan.js";
 import { createServerStatusService, type ServerStatusService } from "./server-status/service.js";
@@ -36,6 +37,8 @@ export interface AppDeps {
   fetch?: typeof fetch;
   /** 風扇（SYS-5）；測試時可替換。 */
   fan?: FanService;
+  /** 版本與建置狀態（SYS-2）；測試時可替換。 */
+  build?: BuildService;
   /** 伺服器狀態（SYS-2）；測試時可替換。預設依 GLANCES_URL、PI_METRICS_FILE 建立。 */
   serverStatus?: ServerStatusService;
 }
@@ -84,6 +87,16 @@ export function createApp(deps: AppDeps) {
       deps.serverStatus ??
         createServerStatusService({ glancesUrl: config?.GLANCES_URL, piMetricsFile: config?.PI_METRICS_FILE, fetch: deps.fetch }),
       deps.fan ?? createFanService({ controlFile: config?.FAN_CONTROL_FILE, statusFile: config?.FAN_STATUS_FILE }),
+      deps.build ??
+        createBuildService({
+          version: config?.SG_VERSION,
+          commit: config?.SG_COMMIT,
+          builtAt: config?.SG_BUILT_AT,
+          repo: config?.BUILD_REPO,
+          token: config?.BUILD_STATUS_TOKEN,
+          updateStatusFile: config?.UPDATE_STATUS_FILE,
+          fetch: deps.fetch,
+        }),
     ),
   );
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));

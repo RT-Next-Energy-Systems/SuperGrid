@@ -7,7 +7,7 @@ import { createApp } from "../app.js";
 import type { AuthService, CurrentUser } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import type { PermissionKey } from "../permissions/keys.js";
-import { createFanService } from "./fan.js";
+import { createFanService, FAN_CURVES } from "./fan.js";
 import { buildStatus } from "./normalize.js";
 
 async function rig(opts: { fan?: boolean; running?: boolean; rpm?: string; pwm?: string } = {}) {
@@ -57,6 +57,26 @@ describe("createFanService", () => {
     expect((await fan.state()).requested).toEqual({ mode: "auto" });
   });
 
+  it("accepts the three curve modes and reports temperature and curves", async () => {
+    const { fan, controlFile, dir } = await rig();
+    for (const mode of ["eco", "standard", "performance"] as const) {
+      await fan.request({ mode });
+      expect(JSON.parse(await readFile(controlFile, "utf8"))).toMatchObject({ mode });
+      expect((await fan.state()).requested).toEqual({ mode });
+    }
+    await writeFile(join(dir, "status.json"), JSON.stringify({ updatedAt: Date.parse("2026-11-15T00:00:00Z") / 1000 - 1, mode: "standard", safety: false, tempC: 62 }));
+    expect(await fan.state()).toMatchObject({ mode: "standard", tempC: 62, curves: FAN_CURVES, hysteresisCelsius: 3 });
+  });
+
+  it("keeps the TS curves identical to scripts/pi/fan-control.sh", async () => {
+    const sh = await readFile(new URL("../../../../scripts/pi/fan-control.sh", import.meta.url), "utf8");
+    for (const [name, points] of Object.entries(FAN_CURVES)) {
+      const m = sh.match(new RegExp(`^CURVE_${name}="([^"]+)"`, "m"));
+      expect(m?.[1]).toBe(points.map((p) => `${p.celsius}:${p.percent}`).join(" "));
+      expect(points).toHaveLength(4);
+    }
+  });
+
   it("treats a broken control file as auto", async () => {
     const { fan, controlFile } = await rig();
     await writeFile(controlFile, "not json");
@@ -97,6 +117,13 @@ describe("fan routes (SYS-5)", () => {
     expect(res.status).toBe(200);
     expect(JSON.parse(await readFile(controlFile, "utf8"))).toMatchObject({ mode: "manual", percent: 60 });
     expect(await res.json()).toMatchObject({ canControl: true, requested: { mode: "manual", percent: 60 } });
+  });
+
+  it("lets a controller pick a curve", async () => {
+    const { app, controlFile } = await appWith(["system.server.view", "system.server.fan"]);
+    const res = await put(app, { mode: "eco" });
+    expect(res.status).toBe(200);
+    expect(JSON.parse(await readFile(controlFile, "utf8"))).toMatchObject({ mode: "eco" });
   });
 
   it.each([{ mode: "manual", percent: 101 }, { mode: "manual", percent: -1 }, { mode: "manual", percent: 5.5 }, { mode: "manual" }, { mode: "turbo" }, { mode: "manual", percent: "50" }])("rejects invalid input %j", async (body) => {

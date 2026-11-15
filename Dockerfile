@@ -19,7 +19,11 @@ COPY apps/web/package.json apps/web/
 RUN npm ci --omit=dev -w @supergrid/api --include-workspace-root=false
 
 FROM node:24-alpine
-ENV NODE_ENV=production \
+# 版本資訊（伺服器狀態頁顯示）：由 .github/workflows/image.yml 以 build-arg 注入。
+ARG SG_VERSION=dev
+ARG SG_COMMIT=unknown
+ARG SG_BUILT_AT=unknown
+ENV SG_VERSION=$SG_VERSION     SG_COMMIT=$SG_COMMIT     SG_BUILT_AT=$SG_BUILT_AT     NODE_ENV=production \
     PORT=3000 \
     MIGRATE_ON_START=true \
     WEB_DIST=/app/web \
