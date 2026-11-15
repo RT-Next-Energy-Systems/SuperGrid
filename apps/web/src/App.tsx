@@ -92,7 +92,7 @@ export function App() {
           </div>
         }
       >
-        <div key={pageKey(path)} className={supportsPageTransition ? undefined : "animate-in fade-in-0 duration-(--sg-dur)"}>
+        <div key={pageKey(path)} className={supportsPageTransition ? undefined : "animate-in fade-in-0 duration-(--sg-dur-fast)"}>
           {page}
         </div>
       </Suspense>

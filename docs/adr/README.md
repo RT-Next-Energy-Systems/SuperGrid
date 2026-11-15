@@ -35,6 +35,7 @@
 | [0027](./0027-login-devices-and-fixes.md) | 登入裝置以 cookie 辨識並記住、iPhone 底部、深色按鈕、Pi 更新判斷（2026/11/15 補充：只列在線裝置，不留已登出的列） | 已採納 |
 | [0029](./0029-server-status-workbench.md) | 伺服器狀態改版：分類頁籤與即時圖表、4 檔位風扇曲線、版本與建置狀態（部分取代 0021、0023） | 已採納 |
 | [0030](./0030-kb-editor-notion-parity.md) | 知識庫編輯器對齊 Notion：浮動工具列、區塊把手、右側目錄軌 | 已採納 |
+| [0031](./0031-motion-restraint.md) | 動態規範：收斂過度動畫（docs/motion.md） | 已採納 |
 
 ## 新增 ADR
 

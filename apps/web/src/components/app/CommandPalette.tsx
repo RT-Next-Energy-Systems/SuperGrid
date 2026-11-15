@@ -107,7 +107,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       onCancel={dialogCancel(onClose)}
       onClick={(e) => closeOnBackdrop(e, onClose)}
       aria-label={t("nav.search")}
-      className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=closed]:fill-mode-forwards duration-(--sg-dur) mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-lg border border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
+      className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:fill-mode-forwards duration-(--sg-dur) mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-lg border border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
     >
       <input
         autoFocus

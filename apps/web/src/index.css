@@ -250,24 +250,17 @@ button:not(:disabled),
   cursor: pointer;
 }
 
-/* 動畫時間與換頁轉場（design.md 6.3、ADR 0028）。手機位移較大、時間較長；平板與電腦只做短暫淡入。 */
+/* 動畫時間與換頁轉場（docs/motion.md、ADR 0028、ADR 0031）。動態只用來說明「狀態改變了」，
+   三種裝置用同一組很短的時間，不做位移推移、不做彈跳或回彈。 */
 :root {
   --sg-dur: 150ms;
-  --sg-dur-fast: 110ms;
-  /* 切換條的指示器：比一般轉場長、帶一點點回彈，讓「滑過去」看得出來（參考 Grid 的 TabSwitcher）。 */
-  --sg-dur-slide: 280ms;
-  --sg-ease-slide: cubic-bezier(0.34, 1.2, 0.64, 1);
-}
-:root[data-device="phone"] {
-  --sg-dur-slide: 320ms;
-  --sg-dur: 220ms;
-  --sg-dur-fast: 140ms;
-}
-:root[data-device="tablet"] {
-  --sg-dur: 180ms;
+  --sg-dur-fast: 100ms;
+  /* 切換條的指示器：滑到新選項，標準 ease-out，不回彈。 */
+  --sg-dur-slide: 180ms;
+  --sg-ease-slide: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* 換頁：只有 #main 參與轉場，外框與側邊欄不動。 */
+/* 換頁：只有 #main 參與，只做 120ms 的淡入淡出（沒有位移），外框與側邊欄不動。 */
 .page-slot {
   view-transition-name: page;
 }
@@ -277,27 +270,14 @@ button:not(:disabled),
   animation: none;
 }
 ::view-transition-group(page) {
-  animation-duration: var(--sg-dur);
-  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  animation-duration: 120ms;
 }
 ::view-transition-old(page) {
-  animation: sg-page-out var(--sg-dur) both cubic-bezier(0.32, 0.72, 0, 1);
+  animation: sg-fade-out 120ms both ease-out;
 }
 ::view-transition-new(page) {
-  animation: sg-page-in var(--sg-dur) both cubic-bezier(0.32, 0.72, 0, 1);
+  animation: sg-fade-in 120ms both ease-out;
 }
-@keyframes sg-page-out {
-  to { opacity: 0; transform: translate3d(var(--sg-out-x, 0), 0, 0); }
-}
-@keyframes sg-page-in {
-  from { opacity: 0; transform: translate3d(var(--sg-in-x, 0), var(--sg-in-y, 4px), 0); }
-}
-/* 手機：往深層從右側滑入、回上層從左側滑入，位移 28px 而不是整個畫面，保持輕。 */
-:root[data-device="phone"][data-nav="forward"] { --sg-in-x: 28px; --sg-in-y: 0px; --sg-out-x: -28px; }
-:root[data-device="phone"][data-nav="back"] { --sg-in-x: -28px; --sg-in-y: 0px; --sg-out-x: 28px; }
-/* 平板：小幅水平位移；電腦：只淡入並上移 4px。 */
-:root[data-device="tablet"][data-nav="forward"] { --sg-in-x: 14px; --sg-in-y: 0px; --sg-out-x: -14px; }
-:root[data-device="tablet"][data-nav="back"] { --sg-in-x: -14px; --sg-in-y: 0px; --sg-out-x: 14px; }
 
 /* 對話框、抽屜的背景遮罩：跟著 data-state 淡入淡出。 */
 dialog::backdrop {

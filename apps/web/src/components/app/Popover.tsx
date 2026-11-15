@@ -86,7 +86,7 @@ export function Popover({
       role="dialog"
       aria-label={label}
       style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, width, visibility: pos ? "visible" : "hidden" }}
-      className={`data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:fill-mode-forwards data-[state=closed]:pointer-events-none duration-(--sg-dur-fast) fixed z-50 max-h-[min(480px,calc(100dvh-16px))] overflow-y-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg ${className}`}
+      className={`data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:fill-mode-forwards data-[state=closed]:pointer-events-none duration-(--sg-dur-fast) fixed z-50 max-h-[min(480px,calc(100dvh-16px))] overflow-y-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg ${className}`}
     >
       {children}
     </div>,

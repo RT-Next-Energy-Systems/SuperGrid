@@ -7,6 +7,7 @@
 | 文件 | 何時讀 |
 |---|---|
 | docs/requirements.md | 實作任何功能前。開頭說明需求狀態標記的處理方式，並用需求編號（例如 `TSK-3`）找到對應需求 |
+| docs/motion.md | 新增或修改任何動畫、轉場前（過度動畫規範，有自動檢查）。 |
 | docs/design.md | 實作任何介面前。設計介面時先查 Circle（ADR 0014） |
 | docs/data-model.md | 新增或修改資料表前 |
 | docs/adr/ | 想改變架構、授權、權限、整合方式前 |
