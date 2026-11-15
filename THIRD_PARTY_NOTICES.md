@@ -59,7 +59,8 @@ SOFTWARE.
 | `katex` | 公式渲染（KB-41），動態載入 | MIT |
 | `mermaid` | 圖表渲染（KB-41），動態載入、`securityLevel: "strict"` | MIT |
 | `@tiptap/extension-text-style`、`@tiptap/extension-color` | 文字色（KB-49） | MIT |
-| `marked`、`dompurify`（或同等） | 任務內文 Markdown 預覽與消毒（TSK-5） | MIT／（Apache-2.0 或 MPL-2.0） |
 | `diff`（或自行實作） | 版本 Diff（KB-45） | BSD-3-Clause |
+
+任務內文的 Markdown 預覽（TSK-5）是自行實作的 `lib/markdown.tsx`（直接輸出 React 元素、不用 innerHTML），**沒有引入 `marked` 或 DOMPurify**，也沒有複製其他專案的程式碼。
 
 編輯器互動（浮動工具列、區塊把手、目錄軌）的設計參考了 Notion、Docmost（AGPL-3.0）與 Novel（Apache-2.0）的操作方式；**沒有複製這兩個專案的程式碼**，全部是依 Tiptap 的公開 API 自行實作。

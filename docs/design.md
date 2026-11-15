@@ -411,9 +411,10 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 需確認的破壞性操作 | `ConfirmDialog` | 只用於**不可復原**的操作（UX-2）：永久刪除、撤銷裝置、刪除角色、刪除邀請連結、停用成員、放棄未儲存的修改 |
 | 可復原的刪除 | Undo `Toast`（`showToast` 的 `action`） | 頁面進垃圾桶、資料庫列、資料庫檢視：直接執行，給「復原」；不跳確認。任務是硬刪除（無法復原，且之後會被知識庫晶片引用），仍用確認 |
 | 提示 | `Toaster` | 失敗與可復原的操作才出現；失敗不自動消失；成功不提示 |
+| Markdown 文字欄位（任務內文） | `MarkdownField`（`components/app/MarkdownField.tsx`）＋預覽 `lib/markdown.tsx` | 編輯／預覽切換；輸入 @ 補全成員；通用任務可貼圖；預覽不執行 HTML |
 | 行內改名 | `InlineRename`（`components/app/InlineRename.tsx`） | Enter 儲存、Esc 取消、失焦儲存、空值還原、`maxLength` |
 | 篩選與排序列（頁面層級） | `PageBar` 內固定順序：`Segmented`（互斥狀態）→ `Select`（維度）→ 清除 | 篩選放網址；小螢幕換行不溢出。資料庫的「檢視設定」（篩選、排序、分組面板）是另一種能力，用 `DatabaseView` 的工具列 |
-| 列表列與卡片 | 列（44px）；卡片只用於專案卡片與總覽摘要 | 見第 7 節 |
+| 列表列與卡片 | 列（44px）；卡片只用於專案卡片、總覽摘要與看板檢視（資料庫看板、任務看板 `TaskBoard`） | 見第 7 節；看板的卡片拖曳換欄，觸控用卡片上的快速選單 |
 | 新增入口 | 頁面級：頂列最右一個「＋ 新增 X」（primary）；列表連續新增：頂部快速列；樹內新增：游標移上去的「＋」 | 不再有第四種 |
 | 載入、空、錯誤、禁止 | `StateView`（`components/app/StateView.tsx`）：`Skeleton`、`EmptyState`、`LoadError`、`Forbidden` | 載入用 Skeleton；空狀態一句原因加可選動作；錯誤是原因與下一步各一句；禁止顯示鎖頭與一句原因，不洩漏內容 |
 | 複製連結或文字 | `copyText()`（`lib/clipboard.ts`） | 失敗以錯誤 Toast 顯示，不用 `window.prompt` |
