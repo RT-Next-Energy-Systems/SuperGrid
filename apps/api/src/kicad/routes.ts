@@ -7,7 +7,7 @@ import { repos } from "../db/schema.js";
 import { GitHubError } from "../github/client.js";
 import { GitHubDisabledError, type GitHubService } from "../github/service.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
-import { findFootprintFile, findModelFile, footprintBoard, parseSymbolLibrary, symbolProperties, symbolSchematic, type SymbolLibrary } from "./library.js";
+import { findFootprintFile, findModelFile, footprintBoard, loadSymbolLibrary, symbolProperties, symbolSchematic, type SymbolLibrary } from "./library.js";
 
 const LIBRARY_FILE = /\.(kicad_sym|kicad_mod|step|stp|wrl)$/i;
 const LISTING_TTL_MS = 60_000;
@@ -42,7 +42,7 @@ export function kicadLibraryRoutes(db: Db, github: GitHubService | undefined) {
       // 多個符號庫檔案時合併成一個清單（名稱重複以前面的為準）；單一符號檔預覽時 header 用第一個檔案的。
       const merged: SymbolLibrary = { header: "", symbols: new Map() };
       for (const file of symFiles) {
-        const one = parseSymbolLibrary((await github!.readFileAt(repo, listed.sha, file)).toString("utf8"));
+        const one = await loadSymbolLibrary((await github!.readFileAt(repo, listed.sha, file)).toString("utf8"));
         if (!merged.header) merged.header = one.header;
         for (const [name, entry] of one.symbols) if (!merged.symbols.has(name)) merged.symbols.set(name, entry);
       }

@@ -76,4 +76,6 @@ SOFTWARE.
 
 型別（開發用）：`@types/three`（MIT）。KiCanvas 沿用 ADR 0006 的載入方式，未新增。
 
+符號庫解析（ADR 0038）：kiutils 1.4.8（GPL-3.0，與 AGPL-3.0 可合併），以 Python 子程序呼叫，沒有複製其原始碼；正式映像以固定版本安裝在獨立 venv。
+
 匯入 Markdown（ADR 0036）的解析器是自行實作的 `apps/api/src/kb/markdown.ts`，沒有引入 markdown-it／remark，也沒有複製其他專案的程式碼。

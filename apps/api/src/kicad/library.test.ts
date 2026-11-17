@@ -124,3 +124,16 @@ describe("封裝與 3D 模型的對應", () => {
     expect(findModelFile('(model "../../etc/passwd"', paths)).toBeNull();
   });
 });
+
+describe("loadSymbolLibrary（kiutils，ADR 0038）", () => {
+  it("與自寫解析器得到相同的元件、父符號與屬性（kiutils 不可用時自動退回，結果仍一致）", async () => {
+    const { loadSymbolLibrary } = await import("./library.js");
+    const lib = await loadSymbolLibrary(SYM);
+    expect([...lib.symbols.keys()]).toEqual(["R", "R_5%"]);
+    expect(lib.symbols.get("R")!.properties.Description).toBe('Resistor "thin" (film)');
+    expect(lib.symbols.get("R_5%")!.parent).toBe("R");
+    expect(symbolProperties(lib, "R_5%")).toMatchObject({ Value: "R_5%", Footprint: "RTnexen:R_0603" });
+    expect(symbolSchematic(lib, "R_5%")).toContain('(lib_id "R_5%")');
+    expect((await loadSymbolLibrary("")).symbols.size).toBe(0);
+  });
+});

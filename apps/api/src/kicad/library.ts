@@ -1,6 +1,8 @@
 // KiCad 元件庫的解析（PRJ-12、ADR 0037）：從 .kicad_sym 取出元件（符號）清單與屬性，
 // 並為單一元件組出可獨立預覽的 .kicad_sym、對應的封裝（.kicad_mod）與 3D 模型檔。
-// KiCad 的檔案是 S-expression；這裡只需要「找出平衡的括號」與讀取 property，不做完整的 S-expression 解析。
+// 符號庫以 kiutils（Python、GPL-3.0，ADR 0038）解析；kiutils 不可用或解析失敗時退回下面自寫的括號解析器。
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 export interface SymbolEntry {
   name: string;
@@ -73,6 +75,46 @@ export function parseSymbolLibrary(src: string): SymbolLibrary {
     symbols.set(name, { name, raw, parent, properties });
   }
   return { header: src.slice(root[0], headerEnd).trimEnd(), symbols };
+}
+
+const KIUTILS_SCRIPT = fileURLToPath(new URL("../../scripts/kiutils_symbols.py", import.meta.url));
+const PYTHON = process.env.PYTHON_BIN || (process.platform === "win32" ? "python" : "python3");
+
+/** 以 kiutils 解析符號庫；失敗（沒有 Python、沒裝 kiutils、不認得的格式）丟例外。 */
+function runKiutils(src: string): Promise<SymbolLibrary> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(PYTHON, [KIUTILS_SCRIPT], { stdio: ["pipe", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    const timer = setTimeout(() => child.kill(), 30_000);
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code !== 0) return reject(new Error(`kiutils exit ${code}: ${err.slice(-300)}`));
+      try {
+        const data = JSON.parse(out) as { header: string; symbols: SymbolEntry[] };
+        resolve({ header: data.header, symbols: new Map(data.symbols.map((s) => [s.name, s])) });
+      } catch (e) {
+        reject(e);
+      }
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(src);
+  });
+}
+
+/** 解析符號庫：優先 kiutils，失敗退回自寫解析器。 */
+export async function loadSymbolLibrary(src: string): Promise<SymbolLibrary> {
+  try {
+    return await runKiutils(src);
+  } catch {
+    return parseSymbolLibrary(src);
+  }
 }
 
 /** 一個元件的屬性：衍生符號（extends）沒有寫的屬性沿用父符號的。 */
