@@ -144,18 +144,27 @@ export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof l
         groupKinds: new Set(groupRows.filter((g) => g.projectId === project.id).map((g) => g.kind)),
       });
       if (!access.canView) return null;
-      const visibleTabs = visibleTabsOf(tabRows.filter((t) => t.projectId === project.id));
+      const visibleTabs = tabsFor(project.kind, visibleTabsOf(tabRows.filter((t) => t.projectId === project.id)));
       const owner = ownerById.get(project.ownerId);
       return {
         ...projectView(project),
         owner: owner ? { id: owner.id, name: owner.name, avatarUrl: owner.image } : null,
         tabs: visibleTabs,
-        progress: progressFor(progress.get(project.id), visibleTabs),
+        progress: progressFor(progress.get(project.id), visibleTabs.filter((t): t is Tab => t !== "library")),
         access: accessSummary(access),
       };
     })
     .filter((p): p is NonNullable<typeof p> => p !== null)
-    .filter((p) => !query.group || p.tabs.includes(query.group));
+    .filter((p) => !query.group || (p.tabs as string[]).includes(query.group));
+}
+
+/**
+ * 顯示的分頁。特殊專案（PRJ-11）有自己的分頁組：KiCad 元件庫只有「元件庫」與「知識庫」，
+ * 通用、電路、程式、機構一律不顯示；這只是不顯示，資料不刪除，轉回一般專案後原樣回來。
+ */
+export type DisplayTab = Tab | "library";
+export function tabsFor(kind: string, visible: Tab[]): DisplayTab[] {
+  return kind === "kicad_library" ? ["library", "kb"] : visible;
 }
 
 function visibleTabsOf(rows: { tab: Tab; isVisible: boolean }[]): Tab[] {
@@ -209,9 +218,10 @@ export async function getProject(db: Db, ctx: ProjectContext) {
     progressByProject(db, [id]),
   ]);
   const visibleTabs = visibleTabsOf(tabRows);
+  const shownTabs = tabsFor(ctx.project.kind, visibleTabs);
   return {
     ...projectView(ctx.project),
-    tabs: visibleTabs,
+    tabs: shownTabs,
     tabSettings: Object.fromEntries(TABS.map((t) => [t, visibleTabs.includes(t)])),
     members: memberRows,
     groups: GROUP_KINDS.map((kind) => {
@@ -222,7 +232,7 @@ export async function getProject(db: Db, ctx: ProjectContext) {
       };
     }),
     repos: repoRows.map(repoView),
-    progress: progressFor(progress.get(id), visibleTabs),
+    progress: progressFor(progress.get(id), ctx.project.kind === "standard" ? visibleTabs : []),
     access: accessSummary(ctx),
   };
 }
@@ -328,17 +338,27 @@ export async function updateProject(
   return ok(null);
 }
 
-export const convertProjectInput = z.object({ kind: z.enum(Object.keys(SPECIAL_KINDS) as [SpecialKind, ...SpecialKind[]]) });
+export const convertProjectInput = z.object({ kind: z.enum(["standard", ...Object.keys(SPECIAL_KINDS)] as ["standard", ...SpecialKind[]]) });
 
 /**
- * 把一般專案轉成特殊專案（PRJ-11、ADR 0037）：自動綁定這種專案專用的 repo；專案若已有其他 repo 就不能轉。
- * 轉換之後專案設定鎖定，也不能轉回（人類只能「一般 → 特殊」，不能修改特殊專案）。
+ * 切換專案類型（PRJ-11、ADR 0037）。
+ * 一般 → 特殊：自動綁定這種專案專用的 repo；專案若已有其他 repo 就不能轉。轉換後專案設定鎖定、分頁換成特殊專案的分頁組。
+ * 特殊 → 一般（「不啟用」）：解除鎖定、分頁恢復；不刪任何資料（repo、任務、知識庫都留著），因為可能只是誤切換。
+ * 特殊 → 另一種特殊不行，要先回到一般。
  */
 export async function convertProject(db: Db, actor: Actor, ctx: ProjectContext, input: z.infer<typeof convertProjectInput>): Promise<Result<null>> {
   if (!ctx.canManage) return fail("forbidden", { permissions: ["project.manage"] });
+  const projectId = ctx.project.id;
+  if (input.kind === "standard") {
+    if (ctx.project.kind === "standard") return fail("not_special_project");
+    await db.transaction(async (tx) => {
+      await tx.update(projects).set({ kind: "standard" }).where(eq(projects.id, projectId));
+      await emit(tx, { type: "project.updated", projectId, actorId: actor.id, subjectType: "project", subjectId: projectId, payload: { changed: ["kind"], calendarRelevant: false } });
+    });
+    return ok(null);
+  }
   if (ctx.project.kind !== "standard") return fail("not_standard_project");
   const def = SPECIAL_KINDS[input.kind];
-  const projectId = ctx.project.id;
   return db.transaction(async (tx) => {
     const bound = await tx.select().from(repos).where(eq(repos.projectId, projectId));
     const same = (r: { owner: string; name: string }) => r.owner.toLowerCase() === def.repo.owner.toLowerCase() && r.name.toLowerCase() === def.repo.name.toLowerCase();

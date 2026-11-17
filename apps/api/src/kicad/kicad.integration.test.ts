@@ -69,11 +69,35 @@ describe("轉為特殊專案（PRJ-11）", () => {
     expect((await call(member, "POST", `/projects/${projectId}/convert`, { kind: "kicad_library" })).status).toBe(403);
   });
 
-  it("不能轉成不存在的種類，也不能轉兩次或轉回一般專案", async () => {
+  it("不能轉成不存在的種類，也不能轉兩次；一般專案不能「停用」", async () => {
     expect((await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "bogus" })).status).toBe(400);
-    expect((await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "standard" })).status).toBe(400);
+    expect((await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "standard" })).json.error).toBe("not_special_project");
     await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "kicad_library" });
     expect((await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "kicad_library" })).json.error).toBe("not_standard_project");
+  });
+
+  it("KiCad 元件庫專案只顯示「元件庫」與「知識庫」分頁；任務與設定資料不刪除", async () => {
+    await call(owner, "POST", `/projects/${projectId}/work-items`, { title: "保留的任務", tab: "general" });
+    await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "kicad_library" });
+    expect((await call(owner, "GET", `/projects/${projectId}`)).json.tabs).toEqual(["library", "kb"]);
+    const listed = (await call(owner, "GET", "/projects")).json.projects.find((p: any) => p.id === projectId);
+    expect(listed.tabs).toEqual(["library", "kb"]);
+    expect(listed.progress).toEqual({});
+  });
+
+  it("可以「不啟用」：切回一般專案，分頁、設定與資料原樣回來，repo 保留", async () => {
+    await call(owner, "POST", `/projects/${projectId}/work-items`, { title: "保留的任務", tab: "general" });
+    await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "kicad_library" });
+    expect((await call(member, "POST", `/projects/${projectId}/convert`, { kind: "standard" })).status).toBe(403);
+    expect((await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "standard" })).status).toBe(200);
+    const detail = (await call(owner, "GET", `/projects/${projectId}`)).json;
+    expect(detail.kind).toBe("standard");
+    expect(detail.tabs).toEqual(["general", "circuit", "code", "mechanical", "kb"]);
+    expect(detail.repos).toHaveLength(1);
+    expect(detail.progress.general).toEqual({ done: 0, total: 1 });
+    // 設定解除鎖定，可以再轉一次。
+    expect((await call(owner, "PATCH", `/projects/${projectId}`, { name: "改名" })).status).toBe(200);
+    expect((await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "kicad_library" })).status).toBe(200);
   });
 
   it("專案已有其他 repo 時不能轉；元件庫 repo 已被別的專案綁定時不能轉", async () => {

@@ -386,11 +386,9 @@ const SPECIAL_KINDS = ["kicad_library"] as const satisfies readonly Exclude<Proj
 function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; onSaved: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<(typeof SPECIAL_KINDS)[number]>(SPECIAL_KINDS[0]);
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
   async function convert() {
-    setConfirm(false);
     setError(null);
     const res = await api("POST", `/projects/${project.id}/convert`, { kind });
     if (!res.ok) return setError(res.error);
@@ -430,13 +428,12 @@ function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; 
           </ul>
           <ErrorText error={error} />
           <div className="flex justify-end">
-            <button type="button" className={button.primary} onClick={() => setConfirm(true)}>
+            <button type="button" className={button.primary} onClick={() => void convert()}>
               {t("project.kind.convert")}
             </button>
           </div>
         </div>
       </Drawer>
-      <ConfirmDialog open={confirm} message={t("project.kind.confirm", { kind: t(`project.kind.${kind}`) })} confirmLabel={t("project.kind.confirmButton")} onCancel={() => setConfirm(false)} onConfirm={() => void convert()} />
     </SectionCard>
   );
 }
@@ -497,6 +494,22 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
             <G.lock size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
             {t("project.kind.locked", { kind: t(`project.kind.${project.kind}`) })}
           </p>
+          {project.access.canManage && (
+            <div className="flex flex-col items-start gap-2">
+              <button
+                type="button"
+                className={button.secondary}
+                onClick={async () => {
+                  const res = await api("POST", `/projects/${project.id}/convert`, { kind: "standard" });
+                  if (!res.ok) return setError(res.error);
+                  await onSaved();
+                }}
+              >
+                {t("project.kind.disable")}
+              </button>
+              <p className="text-xs text-muted-foreground">{t("project.kind.disableHint")}</p>
+            </div>
+          )}
         </SectionCard>
       )}
       {!locked && project.access.canManage && <BasicSettings project={project} onSaved={onSaved} />}

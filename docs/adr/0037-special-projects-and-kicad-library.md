@@ -11,6 +11,10 @@
 
 要能在 SuperGrid 預覽 RTnexen 的 KiCad 元件庫（`RT-Next-Energy-Systems/RTnexen_Kicad_Library`，私有 repo）的符號、封裝與 3D 模型。issue 的規定：使用者先建立一般專案，到專案設定的「特殊專案」按鈕選「KiCad 元件庫」；未來會有更多特殊專案，所以要保留擴充能力；特殊專案的種類只給 AI（程式）新增，人類使用者只能把一般專案改為特殊專案，不能修改特殊專案；只有該 repo 可以使用這個功能，專案裡只有「元件」知識庫子頁面，其餘與一般專案一致。
 
+## 修訂（2026/11/17，同日）
+
+維護者要求兩點，取代下面第 2、4 點的對應部分：（一）特殊專案可以「不啟用」——`POST /projects/:id/convert` 也接受 `kind: "standard"`，把特殊專案切回一般專案（誤切換可還原），不再是單向；切換不刪除任何資料（repo 仍綁定、任務、知識庫、分頁設定原樣保留）。特殊 → 另一種特殊仍不行，要先回到一般。（二）KiCad 元件庫專案的分頁只有「元件庫」與「知識庫」：後端 `tabsFor()` 對特殊專案回傳 `["library","kb"]`（`library` 是虛擬分頁，不進 `project_tabs`），通用、電路、程式、機構不顯示、進度不計；原本知識庫裡內建的「元件」頁面改成獨立的「元件庫」分頁。
+
 ## 決策
 
 1. **專案類型**：`projects.kind`（`standard` 預設、`kicad_library`）。種類登記在程式裡（`projects/kinds.ts` 的 `SPECIAL_KINDS`，每種有它專用的 repo）；新增種類 = 加一個鍵、登記、再加它自己的 route 與介面，不動一般專案的程式。沒有「建立特殊專案」的 API：人類只能用 `POST /projects/:id/convert` 把一般專案轉成特殊專案，且需要專案管理權限（`project.manage` 或負責人）。

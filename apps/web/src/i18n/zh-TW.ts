@@ -169,6 +169,7 @@ export const zhTW = {
   "tab.code": "程式",
   "tab.mechanical": "機構",
   "tab.kb": "知識庫",
+  "tab.library": "元件庫",
   "tab.settings": "設定",
   "group.circuit": "電路組",
   "group.code": "程式組",

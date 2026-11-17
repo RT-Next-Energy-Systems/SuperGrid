@@ -17,6 +17,7 @@ import { WorkItemsPanel } from "./WorkItems";
 
 type DetailTab = Tab | "settings";
 
+const ComponentLibrary = lazy(() => import("./ComponentLibrary").then((m) => ({ default: m.ComponentLibrary })));
 const ProjectKb = lazy(() => import("./ProjectKb").then((m) => ({ default: m.ProjectKb })));
 
 function GeneralTab({ project }: { project: ProjectDetail }) {
@@ -88,6 +89,11 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
       {current === "circuit" && <RepoTab project={project} category="circuit" onChanged={() => void reload()} />}
       {current === "code" && <RepoTab project={project} category="code" onChanged={() => void reload()} />}
       {current === "mechanical" && <p className="text-sm text-muted-foreground">{t("mechanical.placeholder")}</p>}
+      {current === "library" && (
+        <Suspense fallback={<Skeleton rows={6} />}>
+          <ComponentLibrary project={project} />
+        </Suspense>
+      )}
       {current === "kb" && (
         <Suspense fallback={<Skeleton rows={6} />}>
           <ProjectKb project={project} me={me} />

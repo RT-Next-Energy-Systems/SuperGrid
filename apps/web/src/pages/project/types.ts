@@ -1,4 +1,5 @@
-export type Tab = "general" | "circuit" | "code" | "mechanical" | "kb";
+/** 分頁。library 是 KiCad 元件庫專案才有的「元件庫」分頁（PRJ-12）。 */
+export type Tab = "general" | "circuit" | "code" | "mechanical" | "kb" | "library";
 export type GroupKind = "circuit" | "code" | "mechanical";
 /** 專案類型（PRJ-11）：standard 是一般專案；其餘是特殊專案，設定鎖定。 */
 export type ProjectKind = "standard" | "kicad_library";
