@@ -21,6 +21,7 @@
     "better-auth": "^1.7.22",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.18",
+    "kicadts": "file:vendor/kicadts",
     "pg": "^8.23.1",
     "ws": "^8.22.2",
     "yjs": "^13.6.33",

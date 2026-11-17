@@ -5,6 +5,7 @@ FROM node:24-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
+COPY apps/api/vendor apps/api/vendor
 COPY apps/web/package.json apps/web/
 RUN npm ci
 COPY tsconfig.base.json ./
@@ -15,6 +16,7 @@ FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
+COPY apps/api/vendor apps/api/vendor
 COPY apps/web/package.json apps/web/
 RUN npm ci --omit=dev -w @supergrid/api --include-workspace-root=false
 
@@ -29,16 +31,12 @@ ENV SG_VERSION=$SG_VERSION     SG_COMMIT=$SG_COMMIT     SG_BUILT_AT=$SG_BUILT_AT
     WEB_DIST=/app/web \
     DATA_DIR=/data
 WORKDIR /app/api
-# KiCad 元件庫以 kiutils（Python、GPL-3.0）解析，ADR 0038；固定版本，裝在獨立 venv。
-RUN apk add --no-cache python3 \
-    && python3 -m venv /opt/kiutils \
-    && /opt/kiutils/bin/pip install --no-cache-dir kiutils==1.4.8
-ENV PYTHON_BIN=/opt/kiutils/bin/python
 COPY --from=deps /app/node_modules /app/node_modules
+# kicadts 以 file: 相依隨 repo 附帶（ADR 0039），node_modules/kicadts 是指向這裡的連結。
+COPY --from=deps /app/apps/api/vendor /app/apps/api/vendor
 COPY --from=build /src/apps/api/package.json ./
 COPY --from=build /src/apps/api/dist ./dist
 COPY --from=build /src/apps/api/drizzle ./drizzle
-COPY --from=build /src/apps/api/scripts ./scripts
 COPY --from=build /src/apps/web/dist /app/web
 RUN mkdir -p /data && chown node:node /data
 USER node

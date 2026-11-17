@@ -1,6 +1,7 @@
-// KiCad 元件庫的「元件」頁面（PRJ-12、ADR 0037）：左邊是元件清單（可搜尋），右邊預覽符號、封裝與 3D 模型。
+// KiCad 元件庫的「元件」頁面（PRJ-12、ADR 0037、ADR 0039：符號與封裝由後端畫成 SVG）：左邊是元件清單（可搜尋），右邊預覽符號、封裝與 3D 模型。
 // 它是特殊專案知識庫裡唯一的內建子頁面，其餘頁面與一般專案一致。
 import { Suspense, lazy, useMemo, useState } from "react";
+import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
 import { G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
@@ -10,7 +11,8 @@ import { t } from "../../i18n";
 import { useDevice } from "../../lib/device";
 import { navigate, useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
-import { KicanvasEmbed } from "./KicadPreview";
+import { isDark, useTheme } from "../../lib/theme";
+import { DrawingViewer } from "./DrawingViewer";
 import type { ProjectDetail } from "./types";
 
 const Model3D = lazy(() => import("./Model3D"));
@@ -25,16 +27,14 @@ interface Component {
 
 interface Part {
   name: string;
+  sha: string;
   properties: Record<string, string>;
-  symbol: string;
-  footprint: { path: string; name: string; content: string } | null;
+  units: number;
+  footprint: { path: string; name: string } | null;
   model: { path: string; name: string; ext: string; size: number } | null;
 }
 
 type View = "symbol" | "footprint" | "model3d";
-
-/** 空白的圖框（沒有邊框與標題欄）：符號預覽用，否則 KiCanvas 會畫出一整張 A4 圖框，符號小得看不清。 */
-const BLANK_SHEET = '(kicad_wks (version 20231118) (generator "supergrid") (setup (textsize 1.5 1.5) (linewidth 0.15) (textlinewidth 0.15) (left_margin 0) (right_margin 0) (top_margin 0) (bottom_margin 0)))';
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -45,7 +45,11 @@ function safeUrl(url: string) {
 
 function PartDetail({ projectId, name, onBack }: { projectId: string; name: string; onBack: (() => void) | null }) {
   const [view, setView] = useState<View>("symbol");
+  const [unit, setUnit] = useState(1);
+  useTheme(); // 主題切換時重新繪製（符號的配色依主題）
   const { state } = useApi<Part>(`/projects/${projectId}/kicad-library/part?name=${encodeURIComponent(name)}`);
+  const base = `/api/projects/${projectId}/kicad-library`;
+  const q = `name=${encodeURIComponent(name)}`;
 
   if (state.status === "loading") return <Skeleton rows={1} height="h-[min(70dvh,640px)]" />;
   if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} />;
@@ -78,22 +82,26 @@ function PartDetail({ projectId, name, onBack }: { projectId: string; name: stri
       </div>
 
       {current === "symbol" && (
-        <KicanvasEmbed
-          files={[
-            { name: `${part.name}.kicad_sch`, content: part.symbol },
-            { name: "blank.kicad_wks", content: BLANK_SHEET },
-          ]}
-          controls="basic"
-        />
+        <>
+          {part.units > 1 && (
+            <Select size="sm" className="w-auto self-start" aria-label={t("kicad.unit")} value={unit} onChange={(e) => setUnit(Number(e.target.value))}>
+              {Array.from({ length: part.units }, (_, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {t("kicad.unitN", { n: i + 1 })}
+                </option>
+              ))}
+            </Select>
+          )}
+          {/* sha 讓同一版本的圖片可以快取、換版本時重新取得。 */}
+          <DrawingViewer
+            src={`${base}/symbol.svg?${q}&unit=${unit}&theme=${isDark() ? "dark" : "light"}&v=${part.sha}`}
+            alt={part.name}
+            download={{ href: `${base}/source?${q}&kind=symbol`, label: t("kicad.downloadSymbol") }}
+          />
+        </>
       )}
       {current === "footprint" && part.footprint && (
-        <KicanvasEmbed
-          files={[
-            { name: part.footprint.name, content: part.footprint.content },
-            { name: "blank.kicad_wks", content: BLANK_SHEET },
-          ]}
-          controls="basic"
-        />
+        <DrawingViewer src={`${base}/footprint.svg?${q}&v=${part.sha}`} alt={part.footprint.name} dark download={{ href: `${base}/source?${q}&kind=footprint`, label: t("kicad.downloadFootprint") }} />
       )}
       {current === "model3d" && part.model && (
         <>

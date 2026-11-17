@@ -79,4 +79,11 @@ export const r4Messages = {
   "kicad.unavailable": "元件庫來自 GitHub，尚未設定 GitHub App 或沒有安裝在元件庫 repo。",
   "kicad.refresh": "重新載入",
   "kicad.partFailed": "無法載入這個元件。",
+  "kicad.unit": "單元",
+  "kicad.unitN": "單元 {n}",
+  "kicad.downloadSymbol": "下載符號檔（.kicad_sym）",
+  "kicad.downloadFootprint": "下載封裝檔（.kicad_mod）",
+  "drawing.zoomIn": "放大",
+  "drawing.zoomOut": "縮小",
+  "drawing.fit": "符合視窗",
 } as const;

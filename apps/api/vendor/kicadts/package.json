@@ -1,0 +1,9 @@
+{
+  "name": "kicadts",
+  "version": "0.0.65",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "description": "Vendored copy of kicadts 0.0.65 (https://github.com/tscircuit/kicadts, MIT). Unmodified dist; package.json trimmed: the upstream peerDependency on typescript@^5 is a template leftover that blocks npm with TypeScript 7 (ADR 0039)."
+}

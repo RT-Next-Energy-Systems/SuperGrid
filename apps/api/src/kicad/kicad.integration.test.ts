@@ -146,20 +146,34 @@ describe("元件庫預覽（PRJ-12）", () => {
     ]);
   });
 
-  it("單一元件：獨立符號檔、封裝內容，3D 模型優先 WRL", async () => {
+  it("單一元件：屬性、單元數、封裝路徑，3D 模型優先 WRL", async () => {
     const res = await call(member, "GET", `${base()}/part?name=AO3400A`);
     expect(res.status).toBe(200);
-    // 符號包成最小原理圖：KiCanvas 不能開單獨的 .kicad_sym。
-    expect(res.json.symbol.startsWith("(kicad_sch")).toBe(true);
-    expect(res.json.symbol).toContain('(lib_id "AO3400A")');
-    // 封裝也包成最小的 .kicad_pcb。
-    expect(res.json.footprint).toMatchObject({ path: "Footprint.pretty/SOT23.kicad_mod", name: "SOT23.kicad_pcb" });
-    expect(res.json.footprint.content.startsWith("(kicad_pcb")).toBe(true);
+    expect(res.json).toMatchObject({ name: "AO3400A", units: 1, properties: { Footprint: "RTnexen:SOT23" } });
+    expect(res.json.footprint).toEqual({ path: "Footprint.pretty/SOT23.kicad_mod", name: "SOT23.kicad_mod" });
     expect(res.json.model).toMatchObject({ path: "3dmodels/SOT23.wrl", ext: "wrl" });
     const none = await call(member, "GET", `${base()}/part?name=NoFoot`);
     expect(none.json.footprint).toBeNull();
     expect(none.json.model).toBeNull();
     expect((await call(member, "GET", `${base()}/part?name=nope`)).status).toBe(404);
+  });
+
+  it("符號與封裝的 SVG（ADR 0039）：image/svg+xml、禁止腳本的 CSP；原始檔下載", async () => {
+    const get = (path: string) => app.request(`/api${base()}${path}`, { headers: { "x-test-user": member } });
+    for (const path of ["/symbol.svg?name=AO3400A&theme=dark", "/footprint.svg?name=AO3400A"]) {
+      const res = await get(path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("image/svg+xml");
+      expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
+      expect((await res.text()).startsWith("<svg")).toBe(true);
+    }
+    expect((await get("/footprint.svg?name=NoFoot")).status).toBe(404);
+    expect((await get("/symbol.svg?name=nope")).status).toBe(404);
+    const sym = await get("/source?name=AO3400A&kind=symbol");
+    expect(sym.headers.get("content-disposition")).toContain('filename="AO3400A.kicad_sym"');
+    expect(await sym.text()).toContain('(symbol "AO3400A"');
+    const mod = await get("/source?name=AO3400A&kind=footprint");
+    expect(await mod.text()).toBe(MOD);
   });
 
   it("3D 模型下載：只提供檔案清單裡的模型，標頭不讓瀏覽器猜型別", async () => {

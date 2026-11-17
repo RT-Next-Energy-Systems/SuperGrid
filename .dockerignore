@@ -1,6 +1,8 @@
 node_modules
 **/node_modules
 **/dist
+# kicadts 隨 repo 附帶的建置結果（ADR 0039）
+!apps/api/vendor/kicadts/dist
 .env
 .env.*
 !.env.example

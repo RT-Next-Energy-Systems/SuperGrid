@@ -76,6 +76,6 @@ SOFTWARE.
 
 型別（開發用）：`@types/three`（MIT）。KiCanvas 沿用 ADR 0006 的載入方式，未新增。
 
-符號庫解析（ADR 0038）：kiutils 1.4.8（GPL-3.0，與 AGPL-3.0 可合併），以 Python 子程序呼叫，沒有複製其原始碼；正式映像以固定版本安裝在獨立 venv。
+元件庫解析（ADR 0039，取代 ADR 0038 的 kiutils）：`kicadts` 0.0.65（https://github.com/tscircuit/kicadts，MIT，Copyright (c) 2025 tscircuit Inc.）。未修改的 `dist` 與授權文字隨 repo 附帶於 `apps/api/vendor/kicadts`（上游 `package.json` 的 `typescript@^5` peer 相依與本專案衝突，故移除該欄位）。符號與封裝的 SVG 繪製（`apps/api/src/kicad/render.ts`）自行實作，沒有複製 KiCad 或 KiCanvas 的程式碼。
 
 匯入 Markdown（ADR 0036）的解析器是自行實作的 `apps/api/src/kb/markdown.ts`，沒有引入 markdown-it／remark，也沒有複製其他專案的程式碼。

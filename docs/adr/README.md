@@ -42,7 +42,8 @@
 | [0035](./0035-single-ui-per-capability.md) | 同一種能力在全站只有一套 UI：對照表、共用元件與自動檢查 | 已採納 |
 | [0036](./0036-kb-import-and-link.md) | 知識庫匯入 Markdown（本機、repo）與連結頁面（雙向同步連到來源頁的協作房間、不同步複製） | 已採納 |
 | [0037](./0037-special-projects-and-kicad-library.md) | 特殊專案（一般→特殊單向、設定鎖定）與 KiCad 元件庫專案（KiCanvas 包裝、three.js 與 occt-import-js 的 3D 預覽） | 已採納 |
-| [0038](./0038-kiutils-symbol-parsing.md) | KiCad 元件庫符號解析改用 kiutils（Python 子程序，失敗退回自寫解析器） | 已採納 |
+| [0038](./0038-kiutils-symbol-parsing.md) | KiCad 元件庫符號解析改用 kiutils（Python 子程序，失敗退回自寫解析器） | 已被 0039 取代 |
+| [0039](./0039-kicad-library-svg-rendering.md) | KiCad 元件庫：kicadts（MIT）解析，伺服器端把符號與封裝畫成 SVG（取代 KiCanvas 包裝與 kiutils） | 已採納 |
 
 ## 新增 ADR
 

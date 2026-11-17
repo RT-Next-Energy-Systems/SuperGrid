@@ -10,3 +10,5 @@ coverage/
 data/
 apps/api/data-test/
 apps/api/data/
+# kicadts 隨 repo 附帶的建置結果（ADR 0039）
+!apps/api/vendor/kicadts/dist/

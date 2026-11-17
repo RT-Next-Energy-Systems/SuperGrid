@@ -396,6 +396,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 底線、刪除線、螢光標示（編輯器） | `Underline`、`Strikethrough`、`Highlighter` | 轉換為（區塊類型）、目錄 | `Repeat2`、`TextAlignStart` |
 | 收件匣 | `Inbox` | 全部標記已讀 | `CheckCheck` |
 | 元件（KiCad 元件庫） | `Cpu` | 3D 模型 | `Box` |
+| 放大、縮小（圖面檢視） | `ZoomIn`、`ZoomOut` | 符合視窗（圖面檢視） | `Maximize2` |
 | Pull request | `GitPullRequest` | 任務（搜尋、總覽） | `ListTodo` |
 | 登出、撤銷裝置 | `LogOut` | 外部整合：Slack、Discord、Zulip | `Webhook`、`MessageSquare`、`Send`（以 `components/app/glyphs.ts` 的 `providerGlyph` 取得，不再自行判斷） |
 
@@ -421,6 +422,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 列表列與卡片 | 列（44px）；卡片只用於專案卡片、總覽摘要與看板檢視（資料庫看板、任務看板 `TaskBoard`） | 見第 7 節；看板的卡片拖曳換欄，觸控用卡片上的快速選單 |
 | 新增入口 | 頁面級：頂列最右一個「＋ 新增 X」（primary）；列表連續新增：頂部快速列；樹內新增：游標移上去的「＋」 | 不再有第四種 |
 | 載入、空、錯誤、禁止 | `StateView`（`components/app/StateView.tsx`）：`Skeleton`、`EmptyState`、`LoadError`、`Forbidden` | 載入用 Skeleton；空狀態一句原因加可選動作；錯誤是原因與下一步各一句；禁止顯示鎖頭與一句原因，不洩漏內容 |
+| 圖面檢視（KiCad 符號、封裝等伺服器畫好的 SVG） | `DrawingViewer`（`pages/project/DrawingViewer.tsx`） | 以 `<img>` 顯示；拖曳平移、滾輪與雙指縮放、雙擊或按鈕符合視窗；右下角工具列（縮小、放大、符合視窗、下載）；無動畫 |
 | 複製連結或文字 | `copyText()`（`lib/clipboard.ts`） | 失敗以錯誤 Toast 顯示，不用 `window.prompt` |
 | 日期、人員、標籤等欄位選擇 | 見 8.6 資料庫的儲存格編輯器 | 只在資料庫內使用 |
 

@@ -7,7 +7,7 @@ import { repos } from "../db/schema.js";
 import { GitHubError } from "../github/client.js";
 import { GitHubDisabledError, type GitHubService } from "../github/service.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
-import { findFootprintFile, findModelFile, footprintBoard, loadSymbolLibrary, symbolProperties, symbolSchematic, type SymbolLibrary } from "./library.js";
+import { findFootprintFile, findModelFile, footprintSvg, loadSymbolLibrary, standaloneSymbol, symbolProperties, symbolSvg, type SymbolLibrary } from "./library.js";
 
 const LIBRARY_FILE = /\.(kicad_sym|kicad_mod|step|stp|wrl)$/i;
 const LISTING_TTL_MS = 60_000;
@@ -27,6 +27,23 @@ export function kicadLibraryRoutes(db: Db, github: GitHubService | undefined) {
 
   const cache = new Map<string, { at: number; data: Loaded }>();
   const parsed = new Map<string, SymbolLibrary>();
+  // 繪好的 SVG 依 repo 版本快取（同一版本的元件庫不會變）。
+  const svgs = new Map<string, string>();
+  const remember = (key: string, svg: string) => {
+    svgs.set(key, svg);
+    if (svgs.size > 300) svgs.delete(svgs.keys().next().value!);
+    return svg;
+  };
+  const svgResponse = (svg: string) =>
+    new Response(svg, {
+      headers: {
+        "content-type": "image/svg+xml; charset=utf-8",
+        "cache-control": "private, max-age=300",
+        "x-content-type-options": "nosniff",
+        // SVG 只當圖片顯示；即使被直接開啟也不執行任何腳本或載入外部資源。
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      },
+    });
 
   async function load(projectId: string): Promise<Loaded | "not_special" | "no_repo"> {
     const [repo] = await db.select().from(repos).where(eq(repos.projectId, projectId));
@@ -42,7 +59,7 @@ export function kicadLibraryRoutes(db: Db, github: GitHubService | undefined) {
       // 多個符號庫檔案時合併成一個清單（名稱重複以前面的為準）；單一符號檔預覽時 header 用第一個檔案的。
       const merged: SymbolLibrary = { header: "", symbols: new Map() };
       for (const file of symFiles) {
-        const one = await loadSymbolLibrary((await github!.readFileAt(repo, listed.sha, file)).toString("utf8"));
+        const one = loadSymbolLibrary((await github!.readFileAt(repo, listed.sha, file)).toString("utf8"));
         if (!merged.header) merged.header = one.header;
         for (const [name, entry] of one.symbols) if (!merged.symbols.has(name)) merged.symbols.set(name, entry);
       }
@@ -85,12 +102,11 @@ export function kicadLibraryRoutes(db: Db, github: GitHubService | undefined) {
     }),
   );
 
-  // 單一元件：獨立的符號檔、封裝檔內容與 3D 模型檔的路徑（模型檔本身由 /model 下載）。
+  // 單一元件：屬性、單元數、封裝與 3D 模型檔的路徑。符號與封裝的圖由 /symbol.svg、/footprint.svg 提供，模型檔由 /model 下載。
   app.get("/part", (c) =>
     withLibrary(c, async (data, repo) => {
       const name = c.req.query("name") ?? "";
-      const symbol = symbolSchematic(data.lib, name);
-      if (!symbol) return c.json({ error: "not_found" }, 404);
+      if (!data.lib.symbols.has(name)) return c.json({ error: "not_found" }, 404);
       const properties = symbolProperties(data.lib, name);
       const footprintPath = findFootprintFile(data.paths, properties.Footprint);
       const footprint = footprintPath ? (await github!.readFileAt(repo, data.sha, footprintPath)).toString("utf8") : null;
@@ -99,12 +115,64 @@ export function kicadLibraryRoutes(db: Db, github: GitHubService | undefined) {
       const modelPath = findModelFile(footprint ?? "", data.paths) ?? (hint ? findModelFile(hint, data.paths) : null);
       return c.json({
         name,
+        sha: data.sha,
         properties,
-        symbol,
-        // 封裝也包成最小的 .kicad_pcb（KiCanvas 不能開 .kicad_mod）；包不成（格式不認得）就當作沒有封裝。
-        footprint: footprintPath && footprint && footprintBoard(footprint) ? { path: footprintPath, name: `${(footprintPath.split("/").pop() ?? "footprint").replace(/\.kicad_mod$/i, "")}.kicad_pcb`, content: footprintBoard(footprint) } : null,
+        units: symbolSvg(data.lib, name)?.units ?? 1,
+        footprint: footprintPath ? { path: footprintPath, name: footprintPath.split("/").pop() ?? footprintPath } : null,
         model: modelPath ? { path: modelPath, name: modelPath.split("/").pop(), ext: modelPath.split(".").pop()!.toLowerCase(), size: data.sizes.get(modelPath) ?? 0 } : null,
       });
+    }),
+  );
+
+  const theme = (c: any) => (c.req.query("theme") === "dark" ? "dark" : "light");
+
+  // 符號圖（SVG）：?name=&unit=&theme=light|dark
+  app.get("/symbol.svg", (c) =>
+    withLibrary(c, async (data) => {
+      const name = c.req.query("name") ?? "";
+      const unit = Number(c.req.query("unit") ?? 1) || 1;
+      const key = `${data.repoId}:${data.sha}:sym:${name}:${unit}:${theme(c)}`;
+      const hit = svgs.get(key);
+      if (hit) return svgResponse(hit);
+      const out = symbolSvg(data.lib, name, { unit, theme: theme(c) });
+      if (!out) return c.json({ error: "not_found" }, 404);
+      return svgResponse(remember(key, out.svg));
+    }),
+  );
+
+  // 封裝圖（SVG）：依元件的 Footprint 屬性找 .kicad_mod。
+  app.get("/footprint.svg", (c) =>
+    withLibrary(c, async (data, repo) => {
+      const name = c.req.query("name") ?? "";
+      if (!data.lib.symbols.has(name)) return c.json({ error: "not_found" }, 404);
+      const path = findFootprintFile(data.paths, symbolProperties(data.lib, name).Footprint);
+      if (!path) return c.json({ error: "not_found" }, 404);
+      const key = `${data.repoId}:${data.sha}:fp:${path}`;
+      const hit = svgs.get(key);
+      if (hit) return svgResponse(hit);
+      const svg = footprintSvg((await github!.readFileAt(repo, data.sha, path)).toString("utf8"));
+      if (!svg) return c.json({ error: "not_found" }, 404);
+      return svgResponse(remember(key, svg));
+    }),
+  );
+
+  // 原始檔下載：kind=symbol 給單一元件的 .kicad_sym，kind=footprint 給對應的 .kicad_mod。
+  app.get("/source", (c) =>
+    withLibrary(c, async (data, repo) => {
+      const name = c.req.query("name") ?? "";
+      const kind = c.req.query("kind");
+      const safe = name.replace(/[^\w.+-]+/g, "_");
+      const download = (body: string, file: string) =>
+        new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename="${file}"`, "x-content-type-options": "nosniff" } });
+      if (kind === "symbol") {
+        const text = standaloneSymbol(data.lib, name);
+        return text ? download(text, `${safe}.kicad_sym`) : c.json({ error: "not_found" }, 404);
+      }
+      if (kind === "footprint" && data.lib.symbols.has(name)) {
+        const path = findFootprintFile(data.paths, symbolProperties(data.lib, name).Footprint);
+        if (path) return download((await github!.readFileAt(repo, data.sha, path)).toString("utf8"), (path.split("/").pop() ?? "footprint.kicad_mod").replace(/[^\w.+-]+/g, "_"));
+      }
+      return c.json({ error: "not_found" }, 404);
     }),
   );
 
