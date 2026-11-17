@@ -64,3 +64,16 @@ SOFTWARE.
 任務內文的 Markdown 預覽（TSK-5）是自行實作的 `lib/markdown.tsx`（直接輸出 React 元素、不用 innerHTML），**沒有引入 `marked` 或 DOMPurify**，也沒有複製其他專案的程式碼。
 
 編輯器互動（浮動工具列、區塊把手、目錄軌）的設計參考了 Notion、Docmost（AGPL-3.0）與 Novel（Apache-2.0）的操作方式；**沒有複製這兩個專案的程式碼**，全部是依 Tiptap 的公開 API 自行實作。
+
+## KiCad 元件庫的 3D 預覽（ADR 0037，2026/11/17）
+
+新增兩個 npm 相依，皆只在開啟 3D 分頁時動態載入，沒有複製其原始碼：
+
+| 套件 | 版本 | 授權 | 用途 |
+|---|---|---|---|
+| `three` | 0.187.0 | MIT | 3D 顯示、`OrbitControls`、`VRMLLoader`（顯示 `.wrl`） |
+| `occt-import-js` | 0.0.23 | LGPL-2.1（內含 Open CASCADE Technology，LGPL-2.1 加例外；授權文字在套件的 `license.occt-import-js.txt`、`license.occt.txt`） | 在瀏覽器端把 `.step`／`.stp` 轉成網格（WebAssembly）。以獨立的 wasm 檔案動態載入，沒有修改其程式碼；SuperGrid 自用、不散布修改版 |
+
+型別（開發用）：`@types/three`（MIT）。KiCanvas 沿用 ADR 0006 的載入方式，未新增。
+
+匯入 Markdown（ADR 0036）的解析器是自行實作的 `apps/api/src/kb/markdown.ts`，沒有引入 markdown-it／remark，也沒有複製其他專案的程式碼。

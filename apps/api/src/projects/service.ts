@@ -21,6 +21,7 @@ import { emit } from "../events/emit.js";
 import { fail, isoDate, ok, type Result } from "../http.js";
 import type { Access } from "../permissions/rules.js";
 import { accessSummary, evaluateProjectAccess, type ProjectContext } from "./access.js";
+import { SPECIAL_KINDS, type SpecialKind } from "./kinds.js";
 
 export interface Actor {
   id: string;
@@ -181,6 +182,8 @@ function projectView(p: typeof projects.$inferSelect) {
     dueDate: p.dueDate,
     visibility: p.visibility,
     status: p.status,
+    // PRJ-11：standard 是一般專案；其餘是特殊專案（設定鎖定）。
+    kind: p.kind,
     calendarPushEnabled: p.calendarPushEnabled,
     archivedAt: p.archivedAt,
   };
@@ -323,6 +326,35 @@ export async function updateProject(
     });
   });
   return ok(null);
+}
+
+export const convertProjectInput = z.object({ kind: z.enum(Object.keys(SPECIAL_KINDS) as [SpecialKind, ...SpecialKind[]]) });
+
+/**
+ * 把一般專案轉成特殊專案（PRJ-11、ADR 0037）：自動綁定這種專案專用的 repo；專案若已有其他 repo 就不能轉。
+ * 轉換之後專案設定鎖定，也不能轉回（人類只能「一般 → 特殊」，不能修改特殊專案）。
+ */
+export async function convertProject(db: Db, actor: Actor, ctx: ProjectContext, input: z.infer<typeof convertProjectInput>): Promise<Result<null>> {
+  if (!ctx.canManage) return fail("forbidden", { permissions: ["project.manage"] });
+  if (ctx.project.kind !== "standard") return fail("not_standard_project");
+  const def = SPECIAL_KINDS[input.kind];
+  const projectId = ctx.project.id;
+  return db.transaction(async (tx) => {
+    const bound = await tx.select().from(repos).where(eq(repos.projectId, projectId));
+    const same = (r: { owner: string; name: string }) => r.owner.toLowerCase() === def.repo.owner.toLowerCase() && r.name.toLowerCase() === def.repo.name.toLowerCase();
+    if (bound.some((r) => !same(r))) return fail("special_project_repo");
+    if (bound.length === 0) {
+      const [taken] = await tx
+        .select({ id: repos.id })
+        .from(repos)
+        .where(and(sql`lower(${repos.owner}) = lower(${def.repo.owner})`, sql`lower(${repos.name}) = lower(${def.repo.name})`));
+      if (taken) return fail("repo_taken");
+      await tx.insert(repos).values({ projectId, category: def.repo.category, owner: def.repo.owner, name: def.repo.name, sortOrder: 0 });
+    }
+    await tx.update(projects).set({ kind: input.kind }).where(eq(projects.id, projectId));
+    await emit(tx, { type: "project.updated", projectId, actorId: actor.id, subjectType: "project", subjectId: projectId, payload: { changed: ["kind"], calendarRelevant: false } });
+    return ok(null);
+  });
 }
 
 export async function deleteProject(db: Db, actor: Actor, ctx: ProjectContext): Promise<Result<null>> {

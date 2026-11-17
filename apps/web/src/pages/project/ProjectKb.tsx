@@ -5,18 +5,22 @@ import { AddMenu, GroupRow, PageTree, type TreeSpace, useKbData } from "../../co
 import { projectKbHref } from "../../components/app/PageSidebar";
 import { button } from "../../components/app/styles";
 import { G } from "../../components/app/glyphs";
-import { LoadError, Skeleton } from "../../components/app/ui";
+import { Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { KbLayout, PageView } from "../kb/KbWorkspace";
+import { ComponentLibrary } from "./ComponentLibrary";
 import type { ProjectDetail } from "./types";
 
 function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; spaceId: string }) {
   const { spaces, trees, favorites, loaded, reload } = useKbData();
   const search = useSearch();
-  const pageId = search.get("page") || null;
+  // KiCad 元件庫專案（PRJ-12）：知識庫第一個是內建的「元件」頁面（page=components；頁面 id 都是 UUID，不會撞名），預設就開它。
+  const special = project.kind === "kicad_library";
+  const pageId = search.get("page") || (special ? "components" : null);
+  const showComponents = special && pageId === "components";
   const [mobileTree, setMobileTree] = useState(false);
   const [addEl, setAddEl] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(true);
@@ -29,9 +33,19 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
 
   const treeNode = (
     <>
+      {special && (
+        <Link
+          href={hrefFor("components")}
+          aria-current={showComponents ? "page" : undefined}
+          className={`mb-0.5 flex h-7 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-sidebar-accent pointer-coarse:h-10 ${showComponents ? "bg-sidebar-accent font-medium" : ""}`}
+        >
+          <G.component size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
+          {t("kicad.components")}
+        </Link>
+      )}
       <GroupRow label={project.name} glyph="project" open={open} onToggle={() => setOpen((v) => !v)} onAdd={tree.canEdit ? (el) => setAddEl(el) : undefined} />
-      {open && (tree.pages.length === 0 ? <EmptyState compact>{t("side.empty")}</EmptyState> : <PageTree space={space} tree={tree} selectedId={pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />)}
-      {addEl && <AddMenu anchor={addEl} spaceId={spaceId} parentId={null} hrefFor={hrefFor} onClose={() => setAddEl(null)} />}
+      {open && (tree.pages.length === 0 ? <EmptyState compact>{t("side.empty")}</EmptyState> : <PageTree space={space} tree={tree} selectedId={showComponents ? null : pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />)}
+      {addEl && <AddMenu anchor={addEl} spaceId={spaceId} spaceKind="project" parentId={null} hrefFor={hrefFor} onClose={() => setAddEl(null)} />}
     </>
   );
 
@@ -50,7 +64,9 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
         </>
       }
     >
-      {pageId ? (
+      {showComponents ? (
+        <ComponentLibrary project={project} />
+      ) : pageId ? (
         <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={[{ id: spaceId, label: project.name, kind: "project", rootHref: `/projects/${project.id}?tab=kb` }]} onTreeChanged={() => void reload()} />
       ) : (
         <p className="px-2 py-6 text-sm text-muted-foreground">{t("kb.choosePage")}</p>

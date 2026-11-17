@@ -29,6 +29,7 @@ import { VersionDiff } from "./VersionDiff";
 import { EmptyState } from "../../components/app/StateView";
 import { exportFileName, toMarkdown } from "./exportMarkdown";
 import { OutlineButton, OutlineRail, useOutline } from "./OutlineRail";
+import { SourceBanner } from "./SourceBanner";
 
 // 資料庫的介面較大，只在開啟資料庫或列時才載入。
 const DatabaseView = lazy(() => import("./database/DatabaseView").then((m) => ({ default: m.DatabaseView })));
@@ -58,6 +59,10 @@ interface PageDetail {
   updatedAt: string;
   lastEditedByName: string | null;
   backlinks: { id: string; title: string | null; forbidden: boolean }[];
+  /** KB-54：連結其他頁面。sync 與來源共用同一份內容；copy 是建立時複製的一份。 */
+  link: { mode: "sync" | "copy"; sourceId: string | null; sourceTitle: string | null; spaceId?: string; projectId?: string | null; status: "ok" | "forbidden" | "deleted" } | null;
+  /** KB-55：從 repo 匯入的 Markdown 的路徑，可重新同步。 */
+  importSource: { path: string } | null;
 }
 
 export interface SpaceRef {
@@ -415,6 +420,17 @@ export function PageView({
         </div>
         <ErrorText error={error} />
 
+        {(p.link || p.importSource) && (
+          <SourceBanner
+            page={p}
+            hrefFor={hrefFor}
+            onChanged={async () => {
+              setEditorKey((k) => k + 1);
+              await changed();
+            }}
+          />
+        )}
+
         {p.kind === "row" && p.databaseId && (
           <>
             <Link href={hrefFor(p.databaseId)} className="self-start text-xs text-muted-foreground hover:text-foreground hover:underline">
@@ -452,6 +468,7 @@ export function PageView({
           <KbEditor
             key={`${p.id}:${editorKey}`}
             pageId={p.id}
+            roomId={p.link?.mode === "sync" && p.link.status === "ok" && p.link.sourceId ? p.link.sourceId : p.id}
             user={{ id: me.id, name: me.name }}
             canEdit={p.canEdit}
             spaceId={p.spaceId}

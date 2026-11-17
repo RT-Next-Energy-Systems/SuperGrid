@@ -14,6 +14,8 @@ import { integrationRoutes, projectIntegrationRoutes } from "./integrations/rout
 import { databaseRoutes } from "./kb/database/routes.js";
 import { kbRoutes } from "./kb/routes.js";
 import { kbSyncedRoutes } from "./kb/synced.js";
+import { kbImportRoutes } from "./kb/import.js";
+import { kicadLibraryRoutes } from "./kicad/routes.js";
 import { kbTaskLinkRoutes } from "./kb/task-links.js";
 import { kbTemplateRoutes } from "./kb/templates.js";
 import { kbTreeRoutes } from "./kb/tree.js";
@@ -85,6 +87,7 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", projectRoutes(db));
   protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db, config?.DATA_DIR));
   protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
+  protectedRoutes.route("/projects/:projectId/kicad-library", kicadLibraryRoutes(db, github));
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
   protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
@@ -114,6 +117,7 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", kbTemplateRoutes(db, deps.kb));
   protectedRoutes.route("/", kbTaskLinkRoutes(db));
   protectedRoutes.route("/", kbSyncedRoutes(db));
+  protectedRoutes.route("/", kbImportRoutes(db, deps.kb, github));
   protectedRoutes.route("/", databaseRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", config?.DATA_DIR));
 
   // 未定義的 route 也要先通過登入檢查，避免洩漏 route 是否存在。

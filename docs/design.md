@@ -395,6 +395,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 狀態、優先級 | 自繪的 `StatusIcon`、`PriorityIcon`（`components/app/icons.tsx`），全站只用這兩個 | 成功、失敗 | `CircleCheck`、`CircleX` |
 | 底線、刪除線、螢光標示（編輯器） | `Underline`、`Strikethrough`、`Highlighter` | 轉換為（區塊類型）、目錄 | `Repeat2`、`TextAlignStart` |
 | 收件匣 | `Inbox` | 全部標記已讀 | `CheckCheck` |
+| 元件（KiCad 元件庫） | `Cpu` | 3D 模型 | `Box` |
 | Pull request | `GitPullRequest` | 任務（搜尋、總覽） | `ListTodo` |
 | 登出、撤銷裝置 | `LogOut` | 外部整合：Slack、Discord、Zulip | `Webhook`、`MessageSquare`、`Send`（以 `components/app/glyphs.ts` 的 `providerGlyph` 取得，不再自行判斷） |
 

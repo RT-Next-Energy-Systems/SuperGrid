@@ -161,7 +161,7 @@ export function KbOverview() {
         </>
       )}
 
-      {addMenu && <AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
+      {addMenu && <AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} spaceKind={addMenu.space.kind} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
     </div>
   );
 }

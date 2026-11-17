@@ -157,6 +157,7 @@ Google 帳號識別碼（`sub`）存在 `accounts`，不在本表重複儲存。
 | `visibility` | text | 值：`internal`（全員可檢視）、`private` |
 | `calendar_push_enabled` | boolean | 開始與截止日期是否推送 |
 | `status` | text | PRJ-5 的篩選依據。值：`planning`（規劃中）、`active`（進行中）、`paused`（暫停）、`done`（完成） |
+| `kind` | text | 專案類型（PRJ-11、ADR 0037）：`standard`（一般，預設）、`kicad_library`（KiCad 元件庫）。除 `standard` 外都是特殊專案，設定鎖定；只能由 `standard` 單向轉換（`POST /projects/:id/convert`），種類登記在 `projects/kinds.ts` |
 | `archived_at` | timestamptz，可空 | |
 
 ### project_tabs
@@ -361,6 +362,8 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `full_width`、`small_text` | boolean | 每頁各自的版面設定（KB-46），預設 false |
 | `locked` | boolean | 頁面鎖定（KB-43）：true 時內容、標題、位置與刪除都被拒絕，直到解鎖 |
 | `access` | text | 單頁權限（KB-44）：`inherit`（預設，沿用空間）、`private`（建立者與管理者）、`read`（空間內的人唯讀）、`custom`（看 `kb_page_grants`）。只會在空間權限內收緊，子頁面沒有自己的設定時繼承最近的祖先 |
+| `link_source_id`、`link_mode` | FK → kb_pages（刪除時設為 null），可空；text，可空 | 連結其他頁面（KB-54、ADR 0036）：`sync`＝與來源頁共用同一份內容（本頁 `ydoc` 為空，編輯器連到來源頁的協作房間，權限看來源頁）；`copy`＝建立當下複製一份、之後各改各的。來源一律指向最原始的那一頁（連到同步頁等於連到它的來源） |
+| `import_source` | jsonb，可空 | 從 repo 匯入的 Markdown（KB-55）：`{ kind: "github", repoId, path, sha }`，「重新同步」用 |
 | `deleted_at` | timestamptz，可空 | |
 
 沿頁面路徑逐層收緊、不放寬（ADR 0032）；有效權限 = 空間權限 ∩ 路徑上每層的限制，建立者與有 `kb.pages.override` 者只豁免該層自己的限制。

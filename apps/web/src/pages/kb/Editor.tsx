@@ -55,8 +55,8 @@ export interface EditorPresence {
   connected: boolean;
 }
 
-export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false, hrefFor = (id: string) => `/kb/${id}`, onEmptyChange, onPresence, editorRef }: { /** 讓頁面選單取得編輯器內容（匯出 Markdown，KB-42）。 */ editorRef?: { current: Editor | null }; pageId: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean; /** 新頁面的網址（專案知識庫與團隊知識庫不同）。 */ hrefFor?: (id: string) => string; /** 內容同步完成後，回報頁面是否是空的（空白頁可轉成資料庫，KB-37）。 */ onEmptyChange?: (empty: boolean) => void; /** 在線成員與連線狀態有變時回報。 */ onPresence?: (p: EditorPresence) => void }) {
-  const doc = useMemo(() => new Y.Doc(), [pageId]);
+export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canCreatePage = false, hrefFor = (id: string) => `/kb/${id}`, onEmptyChange, onPresence, editorRef }: { /** 讓頁面選單取得編輯器內容（匯出 Markdown，KB-42）。 */ editorRef?: { current: Editor | null }; pageId: string; /** 協作房間用的頁面 id；雙向同步的連結頁面（KB-54）連到來源頁的房間，其餘就是 pageId。 */ roomId?: string; user: { id: string; name: string }; canEdit: boolean; spaceId?: string; /** 目前頁面可以有子頁面（資料庫的列不行）。 */ canCreatePage?: boolean; /** 新頁面的網址（專案知識庫與團隊知識庫不同）。 */ hrefFor?: (id: string) => string; /** 內容同步完成後，回報頁面是否是空的（空白頁可轉成資料庫，KB-37）。 */ onEmptyChange?: (empty: boolean) => void; /** 在線成員與連線狀態有變時回報。 */ onPresence?: (p: EditorPresence) => void }) {
+  const doc = useMemo(() => new Y.Doc(), [roomId]);
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
   const [readOnlyReason, setReadOnlyReason] = useState<string | null>(canEdit ? null : "no_permission");
@@ -111,10 +111,10 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
 
   useEffect(() => {
     // KB-13：離線編輯先存在本機。
-    const local = new IndexeddbPersistence(`sg-kb-${pageId}`, doc);
+    const local = new IndexeddbPersistence(`sg-kb-${roomId}`, doc);
     const p = new HocuspocusProvider({
       url: collabUrl(),
-      name: `kb:${pageId}`,
+      name: `kb:${roomId}`,
       document: doc,
       // 身分由 cookie 驗證；token 只用來觸發伺服器的驗證流程。
       token: "session",
@@ -142,7 +142,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
       setProvider(null);
       setSynced(false);
     };
-  }, [pageId, doc]);
+  }, [roomId, doc]);
 
   const editable = canEdit && readOnlyReason === null;
 
@@ -237,7 +237,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
     let count = 0;
     editor.state.doc.descendants((n) => void (n.type.name === "syncedBlock" && count++));
     if (count >= MAX_SYNCED_PER_PAGE) return showToast({ tone: "error", message: t("kb.synced.limit", { n: MAX_SYNCED_PER_PAGE }) });
-    const id = existingId ?? (await createSyncedBlock(pageId));
+    const id = existingId ?? (await createSyncedBlock(roomId));
     if (!id) return showToast({ tone: "error", message: t("kb.synced.createFailed") });
     editor.chain().focus().insertContent({ type: "syncedBlock", attrs: { syncId: id } }).run();
   }
@@ -245,7 +245,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
   async function insertAttachment(file: File) {
     setUploadError(false);
     try {
-      const up = await uploadFile(pageId, file);
+      const up = await uploadFile(roomId, file);
       editor?.chain().focus().insertContent({ type: "fileBlock", attrs: { id: up.id, name: up.name, size: up.size } }).run();
     } catch {
       setUploadError(true);
@@ -255,7 +255,7 @@ export function KbEditor({ pageId, user, canEdit, spaceId, canCreatePage = false
   async function insertImage(file: File) {
     setUploadError(false);
     try {
-      const { url } = await uploadImage(pageId, file);
+      const { url } = await uploadImage(roomId, file);
       editor?.chain().focus().setImage({ src: url, alt: file.name }).run();
     } catch {
       setUploadError(true);

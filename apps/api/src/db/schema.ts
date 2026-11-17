@@ -186,6 +186,9 @@ export const GROUP_KINDS = ["circuit", "code", "mechanical"] as const;
 export type GroupKind = (typeof GROUP_KINDS)[number];
 export const PROJECT_STATUSES = ["planning", "active", "paused", "done"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+// 專案類型（PRJ-11、ADR 0037）：standard 是一般專案；其餘是特殊專案，只能由程式新增（人類只能把一般專案改為特殊專案，不能再改）。
+export const PROJECT_KINDS = ["standard", "kicad_library"] as const;
+export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
 export const projects = pgTable(
   "projects",
@@ -201,12 +204,14 @@ export const projects = pgTable(
     visibility: text("visibility", { enum: ["internal", "private"] }).notNull().default("internal"),
     calendarPushEnabled: boolean("calendar_push_enabled").notNull().default(true),
     status: text("status", { enum: PROJECT_STATUSES }).notNull().default("planning"),
+    kind: text("kind", { enum: PROJECT_KINDS }).notNull().default("standard"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     check("projects_visibility", sql`${t.visibility} in ('internal', 'private')`),
     check("projects_status", sql`${t.status} in ('planning', 'active', 'paused', 'done')`),
+    check("projects_kind", sql`${t.kind} in ('standard', 'kicad_library')`),
   ],
 );
 

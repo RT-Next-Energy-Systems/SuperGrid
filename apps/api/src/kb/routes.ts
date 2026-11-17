@@ -11,6 +11,7 @@ import { attachments, kbFavorites, kbPageGrants, kbPages, kbSpaces } from "../db
 import { type BookmarkDeps, type BookmarkInfo, fetchBookmark, parseBookmarkUrl } from "./bookmark.js";
 import { embedHosts } from "./embed.js";
 import { applyTemplate } from "./templates.js";
+import { linkInfo } from "./import.js";
 import { PAGE_OVERRIDE_PERMISSION, canOverride } from "./page-access.js";
 import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
@@ -192,6 +193,9 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
       // 看得到「頁面權限」面板的人：建立者與有覆寫權限者。
       canManageAccess: canManageAccess(c, p),
       restricted: p.access.governedBy ? p.access.governedBy.mode : null,
+      // 連結其他頁面（KB-54）與 repo 匯入來源（KB-55）。
+      link: await linkInfo(db, p.page, actor(c)),
+      importSource: p.page.importSource ? { path: p.page.importSource.path } : null,
       updatedAt: p.page.updatedAt,
       backlinks: await backlinks(db, p.page.id, actor(c)),
     });

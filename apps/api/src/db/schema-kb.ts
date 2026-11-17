@@ -1,6 +1,6 @@
 // 知識庫資料表（KB、ADR 0003）。
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { bytea } from "./schema-integrations.js";
 import { projects, timestamps, users, workItems } from "./schema.js";
 
@@ -54,6 +54,12 @@ export const kbPages = pgTable(
     // access：inherit 沿用空間權限；private 只有建立者與管理者；read 空間內的人唯讀；custom 看 kb_page_grants。
     locked: boolean("locked").notNull().default(false),
     access: text("access", { enum: ["inherit", "private", "read", "custom"] }).notNull().default("inherit"),
+    // 連結其他知識庫頁面（KB-54，ADR 0036）：sync 表示與來源頁共用同一份內容（雙向同步，編輯器直接連到來源頁的房間）；
+    // copy 表示建立當下複製一份、之後各改各的，只留下來源作為參考。來源頁被永久刪除時清成 null。
+    linkSourceId: uuid("link_source_id").references((): AnyPgColumn => kbPages.id, { onDelete: "set null" }),
+    linkMode: text("link_mode", { enum: ["sync", "copy"] }),
+    // 從 repo 匯入的 Markdown（KB-55）：{ kind: "github", repoId, path, sha }；用來「重新同步」。
+    importSource: jsonb("import_source").$type<{ kind: "github"; repoId: string; path: string; sha: string }>(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -64,6 +70,7 @@ export const kbPages = pgTable(
     index("kb_pages_text_trgm_idx").using("gin", t.textContent.op("gin_trgm_ops")),
     check("kb_pages_kind", sql`${t.kind} in ('page', 'department', 'database', 'row')`),
     check("kb_pages_access", sql`${t.access} in ('inherit', 'private', 'read', 'custom')`),
+    check("kb_pages_link", sql`(${t.linkMode} is null) or (${t.linkMode} in ('sync', 'copy'))`),
   ],
 );
 

@@ -7,13 +7,14 @@ import { providerGlyph } from "../../components/app/glyphs";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, textarea } from "../../components/app/styles";
 import { SettingRow, Switch } from "../../components/app/Switch";
-import { ErrorText, Field, SectionCard } from "../../components/app/ui";
+import { Drawer, ErrorText, Field, SectionCard } from "../../components/app/ui";
+import { G } from "../../components/app/glyphs";
 import { errorMessage, t, tx } from "../../i18n";
 import { showToast } from "../../lib/toast";
 import { type ApiError, api } from "../../lib/api";
 import { navigate } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
-import type { GroupKind, Member, ProjectDetail, Tab } from "./types";
+import type { GroupKind, Member, ProjectDetail, ProjectKind, Tab } from "./types";
 
 const TABS: Tab[] = ["general", "circuit", "code", "mechanical", "kb"];
 const GROUPS: GroupKind[] = ["circuit", "code", "mechanical"];
@@ -378,6 +379,68 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
   );
 }
 
+/** 可轉換的特殊專案種類（PRJ-11）。新增種類時與 apps/api/src/projects/kinds.ts 一起加。 */
+const SPECIAL_KINDS = ["kicad_library"] as const satisfies readonly Exclude<ProjectKind, "standard">[];
+
+/** 特殊專案（PRJ-11、ADR 0037）：按「轉為特殊專案」→ 選種類 → 確認（不可復原）。轉換後專案設定鎖定。 */
+function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; onSaved: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<(typeof SPECIAL_KINDS)[number]>(SPECIAL_KINDS[0]);
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function convert() {
+    setConfirm(false);
+    setError(null);
+    const res = await api("POST", `/projects/${project.id}/convert`, { kind });
+    if (!res.ok) return setError(res.error);
+    setOpen(false);
+    await onSaved();
+  }
+
+  return (
+    <SectionCard id="special" title={t("project.kind.section")}>
+      <p className="text-sm text-muted-foreground">{t("project.kind.hint")}</p>
+      <div>
+        <button type="button" className={button.secondary} onClick={() => setOpen(true)}>
+          {t("project.kind.convert")}
+        </button>
+      </div>
+      <Drawer open={open} title={t("project.kind.convert")} onClose={() => setOpen(false)}>
+        <div className="flex flex-col gap-4">
+          <ul role="radiogroup" aria-label={t("project.kind.pick")} className="flex flex-col gap-2">
+            {SPECIAL_KINDS.map((k) => (
+              <li key={k}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  onClick={() => setKind(k)}
+                  className={`flex w-full items-start gap-3 rounded-md border p-3 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${kind === k ? "border-ring bg-accent" : "border-border"}`}
+                >
+                  <G.component size={20} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-sm font-medium">{t(`project.kind.${k}`)}</span>
+                    <span className="text-xs text-muted-foreground">{t(`project.kind.${k}.hint`)}</span>
+                  </span>
+                  {kind === k && <G.check size={16} aria-hidden />}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <ErrorText error={error} />
+          <div className="flex justify-end">
+            <button type="button" className={button.primary} onClick={() => setConfirm(true)}>
+              {t("project.kind.convert")}
+            </button>
+          </div>
+        </div>
+      </Drawer>
+      <ConfirmDialog open={confirm} message={t("project.kind.confirm", { kind: t(`project.kind.${kind}`) })} confirmLabel={t("project.kind.confirmButton")} onCancel={() => setConfirm(false)} onConfirm={() => void convert()} />
+    </SectionCard>
+  );
+}
+
 /** 設定頁內的區塊跳轉：設定很長，不必一路往下捲（design.md 第 6 節設定頁範本）。 */
 function SettingsJump({ sections }: { sections: { id: string; label: string }[] }) {
   if (sections.length < 3) return null;
@@ -410,38 +473,52 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
   if (!project.access.canManage && !project.access.canManageMembers) {
     return <p className="text-sm text-muted-foreground">{t("settings.noPermission")}</p>;
   }
+  // 特殊專案的設定鎖定（PRJ-11）：只留說明與刪除，其餘不能改。
+  const locked = project.kind !== "standard";
 
   return (
     <div className="flex max-w-[1100px] flex-col gap-4 md:flex-row md:items-start md:gap-6">
-      <SettingsJump sections={[
+      <SettingsJump sections={locked ? [] : [
         ...(project.access.canManage ? [{ id: "basic", label: t("settings.basic") }] : []),
         { id: "members", label: t("settings.membersGroups") },
         ...(project.access.canManage
           ? [
               { id: "repos", label: t("settings.repos") },
               { id: "notifications", label: t("settings.notifications") },
+              { id: "special", label: t("project.kind.section") },
               { id: "advanced", label: t("settings.advanced") },
             ]
           : []),
       ]} />
       <div className="flex min-w-0 max-w-[900px] flex-1 flex-col gap-4">
-      {project.access.canManage && <BasicSettings project={project} onSaved={onSaved} />}
-      <MembersSettings project={project} onSaved={onSaved} />
-      {project.access.canManage && <RepoSettings project={project} onSaved={onSaved} />}
-      {project.access.canManage && <NotificationSettings project={project} />}
+      {locked && (
+        <SectionCard title={t("project.kind.section")}>
+          <p role="note" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <G.lock size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+            {t("project.kind.locked", { kind: t(`project.kind.${project.kind}`) })}
+          </p>
+        </SectionCard>
+      )}
+      {!locked && project.access.canManage && <BasicSettings project={project} onSaved={onSaved} />}
+      {!locked && <MembersSettings project={project} onSaved={onSaved} />}
+      {!locked && project.access.canManage && <RepoSettings project={project} onSaved={onSaved} />}
+      {!locked && project.access.canManage && <NotificationSettings project={project} />}
+      {!locked && project.access.canManage && <SpecialProjectSettings project={project} onSaved={onSaved} />}
       {project.access.canManage && (
         <section id="advanced" className="flex scroll-mt-14 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className={button.secondary}
-            onClick={async () => {
-              const res = await api("PATCH", `/projects/${project.id}`, { archived: !project.archivedAt });
-              if (!res.ok) return setError(res.error);
-              await onSaved();
-            }}
-          >
-            {project.archivedAt ? t("settings.unarchive") : t("settings.archive")}
-          </button>
+          {!locked && (
+            <button
+              type="button"
+              className={button.secondary}
+              onClick={async () => {
+                const res = await api("PATCH", `/projects/${project.id}`, { archived: !project.archivedAt });
+                if (!res.ok) return setError(res.error);
+                await onSaved();
+              }}
+            >
+              {project.archivedAt ? t("settings.unarchive") : t("settings.archive")}
+            </button>
+          )}
           {canDelete && (
             <button type="button" className={button.danger} onClick={() => setConfirm(true)}>
               {t("settings.deleteProject")}

@@ -50,10 +50,10 @@ function loadKicanvas() {
 // KiCanvas 只支援拉丁文字（Grid 的觀察，grid-kicad.md 第 3 節第 5 項）。
 const NON_LATIN = /[^\u0000-ɏ -⁯←-⏿■-◿°±µΩ]/;
 
-function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "board" }) {
+/** KiCanvas 嵌入：一組 KiCad 檔案（原理圖、PCB、單一符號或封裝）。元件庫預覽（PRJ-12）也用它。 */
+export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", controls }: { files: { name: string; content: string }[]; className?: string; /** 省略時：多於一個檔案用完整控制。 */ controls?: "basic" | "full" }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  const files = sources.filter((s) => s.type === view || s.type === "project");
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +62,7 @@ function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "boa
         if (cancelled || !host.current) return;
         host.current.replaceChildren();
         const embed = document.createElement("kicanvas-embed");
-        embed.setAttribute("controls", files.filter((f) => f.type !== "project").length > 1 ? "full" : "basic");
+        embed.setAttribute("controls", controls ?? (files.length > 1 ? "full" : "basic"));
         embed.style.width = "100%";
         embed.style.height = "100%";
         for (const file of files) {
@@ -78,10 +78,15 @@ function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "boa
     return () => {
       cancelled = true;
     };
-  }, [files.map((f) => `${f.name}:${f.content.length}`).join("|"), view]);
+  }, [files.map((f) => `${f.name}:${f.content.length}`).join("|"), controls]);
 
   if (failed) return <ErrorText error={{ error: "network" }} />;
-  return <div ref={host} className="h-[min(70dvh,640px)] w-full overflow-hidden rounded-md border border-border bg-card" />;
+  return <div ref={host} className={`${className} w-full overflow-hidden rounded-md border border-border bg-card`} />;
+}
+
+function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "board" }) {
+  const files = sources.filter((s) => s.type === view || s.type === "project");
+  return <KicanvasEmbed files={files} controls={files.filter((f) => f.type !== "project").length > 1 ? "full" : "basic"} />;
 }
 
 function Checks({ results }: { results: CheckResult[] | null }) {

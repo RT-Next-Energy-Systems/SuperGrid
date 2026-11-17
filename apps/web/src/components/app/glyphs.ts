@@ -10,6 +10,8 @@ import {
   AtSign,
   Bold,
   BookOpen,
+  Box,
+  Cpu,
   GitPullRequest,
   Printer,
   Workflow,
@@ -168,6 +170,9 @@ export const G = {
   addIcon: SmilePlus,
   // 實體
   department: Building2,
+  // 元件庫（KiCad 元件）與 3D 模型（PRJ-12）。
+  component: Cpu,
+  model3d: Box,
   project: FolderKanban,
   kb: BookOpen,
   page: FileText,

@@ -27,6 +27,10 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   name_taken: 409,
   not_member: 409,
   repo_taken: 409,
+  special_project_locked: 403,
+  not_standard_project: 409,
+  special_project_unsupported: 400,
+  special_project_repo: 409,
   github_unavailable: 502,
   github_error: 502,
 };

@@ -8,6 +8,8 @@ import { parseBody, parseQuery, respond, uuidParam } from "../http.js";
 import { loadProjectContext, type ProjectContext } from "./access.js";
 import {
   addRepo,
+  convertProject,
+  convertProjectInput,
   createProject,
   createProjectInput,
   deleteProject,
@@ -45,6 +47,12 @@ export function withProject(db: Db, param = "projectId") {
 
 const userIdsInput = z.object({ userIds: z.array(z.uuid()).max(500) });
 
+/** 特殊專案的設定鎖定（PRJ-11、ADR 0037）：人類不能修改；只擋「改設定」的 route，任務、知識庫與刪除不受影響。 */
+export const lockSpecialProject = createMiddleware<ProjectEnv>(async (c, next) => {
+  if (c.get("project").project.kind !== "standard") return c.json({ error: "special_project_locked" }, 403);
+  await next();
+});
+
 export function projectRoutes(db: Db) {
   const app = new Hono<ProjectEnv>();
   const actor = (c: { get: ProjectEnv["Variables"] extends infer V ? <K extends keyof V>(k: K) => V[K] : never }) => ({
@@ -71,41 +79,48 @@ export function projectRoutes(db: Db) {
 
   project.get("/", async (c) => c.json(await getProject(db, c.get("project"))));
 
-  project.patch("/", async (c) => {
+  project.patch("/", lockSpecialProject, async (c) => {
     const input = await parseBody(c, updateProjectInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await updateProject(db, actor(c), c.get("project"), input));
   });
 
+  // 一般專案 → 特殊專案（單向）。
+  project.post("/convert", async (c) => {
+    const input = await parseBody(c, convertProjectInput);
+    if (!input) return c.json({ error: "special_project_unsupported" }, 400);
+    return respond(c, await convertProject(db, actor(c), c.get("project"), input));
+  });
+
   project.delete("/", async (c) => respond(c, await deleteProject(db, actor(c), c.get("project"))));
 
-  project.put("/members", async (c) => {
+  project.put("/members", lockSpecialProject, async (c) => {
     const input = await parseBody(c, userIdsInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await setMembers(db, actor(c), c.get("project"), input.userIds));
   });
 
-  project.put("/groups/:kind", async (c) => {
+  project.put("/groups/:kind", lockSpecialProject, async (c) => {
     const kind = z.enum(GROUP_KINDS).safeParse(c.req.param("kind"));
     const input = await parseBody(c, userIdsInput);
     if (!kind.success || !input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await setGroupMembers(db, c.get("project"), kind.data, input.userIds));
   });
 
-  project.post("/repos", async (c) => {
+  project.post("/repos", lockSpecialProject, async (c) => {
     const input = await parseBody(c, repoInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await addRepo(db, c.get("project"), input), 201);
   });
 
-  project.patch("/repos/:repoId", async (c) => {
+  project.patch("/repos/:repoId", lockSpecialProject, async (c) => {
     const id = uuidParam.safeParse(c.req.param("repoId"));
     const input = await parseBody(c, updateRepoInput);
     if (!id.success || !input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await updateRepo(db, c.get("project"), id.data, input));
   });
 
-  project.delete("/repos/:repoId", async (c) => {
+  project.delete("/repos/:repoId", lockSpecialProject, async (c) => {
     const id = uuidParam.safeParse(c.req.param("repoId"));
     if (!id.success) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await removeRepo(db, c.get("project"), id.data));

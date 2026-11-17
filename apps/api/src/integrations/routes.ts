@@ -19,7 +19,7 @@ import { emit, NOTIFIABLE_EVENTS } from "../events/emit.js";
 import { parseBody } from "../http.js";
 import { formatPayload, validWebhookUrl } from "../notifications/adapters.js";
 import { formatZulip, normalizeSite, sendZulip, verifyZulip, type ZulipCredentials } from "../notifications/zulip.js";
-import { type ProjectEnv, withProject } from "../projects/routes.js";
+import { lockSpecialProject, type ProjectEnv, withProject } from "../projects/routes.js";
 
 const webhookInput = z.object({
   provider: z.enum(["discord", "slack"]),
@@ -176,7 +176,7 @@ export function projectIntegrationRoutes(db: Db) {
     return c.json({ rules });
   });
 
-  app.put("/notification-rules", async (c) => {
+  app.put("/notification-rules", lockSpecialProject, async (c) => {
     const ctx = c.get("project");
     if (!ctx.canManage) return c.json({ error: "forbidden", permissions: ["project.manage"] }, 403);
     const input = await parseBody(c, rulesInput);

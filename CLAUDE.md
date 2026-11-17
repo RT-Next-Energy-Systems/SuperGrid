@@ -32,6 +32,8 @@
 | 伺服器狀態與風扇控制（SYS-2、SYS-5，ADR 0021 提議中、ADR 0023、ADR 0029） | `server-status`（Glances 客戶端與整理、`fan.ts` 風扇曲線、`build.ts` 版本與建置狀態）、`scripts/pi/pi-metrics.sh`、`scripts/pi/fan-control.sh`、`scripts/pi/update.sh`（寫更新狀態） | `/settings/server`（分類頁籤、`components/app/LineChart.tsx` 即時折線圖、`FanControl.tsx` 在「散熱」分頁） |
 | 站內收件匣、全站搜尋（NTF-7、OVR-5，ADR 0034） | `inbox`（`inboxAdapter`、`/me/notifications`）、`search`（`pg_trgm`） | `/inbox`、指令面板（Ctrl/Cmd+K） |
 | 知識庫進階（KB-41 至 KB-53、TSK-8，ADR 0032、0033） | `kb/page-access.ts`（鎖定與單頁權限）、`kb/synced.ts`、`kb/templates.ts`、`kb/task-links.ts`、`kb/bookmark.ts`（SSRF 防護） | `pages/kb`：`technical.tsx`、`layout.ts`、`media.tsx`、`syncedBlock.tsx`、`taskChip.tsx`、`Templates.tsx`、`VersionDiff.tsx` |
+| 知識庫的匯入與連結（KB-54、KB-55，ADR 0036） | `kb/import.ts`（匯入本機／repo 的 Markdown、重新同步、連結、解除連結）、`kb/markdown.ts`（Markdown → Yjs） | `pages/kb/ImportLink.tsx`（匯入與連結抽屜，由頁面樹「＋」選單開啟）、`SourceBanner.tsx`；編輯器的 `roomId` 讓雙向同步的連結頁連到來源頁的協作房間 |
+| 特殊專案、KiCad 元件庫（PRJ-11、PRJ-12，ADR 0037） | `projects/kinds.ts`（特殊專案種類登記）、`projects/service.ts` 的 `convertProject`、`lockSpecialProject`（設定鎖定）、`kicad/`（元件庫解析與預覽 API） | 專案設定的「特殊專案」（`SettingsTab.tsx`）、知識庫的「元件」頁面（`pages/project/ComponentLibrary.tsx`、`Model3D.tsx`，three.js 與 occt-import-js 動態載入） |
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 

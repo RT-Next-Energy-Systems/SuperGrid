@@ -11,6 +11,7 @@ import { showToast } from "../../lib/toast";
 import { notifyTreeChanged, onTreeChanged } from "../../lib/tree-events";
 import { G } from "./glyphs";
 import { MenuItem, MenuSeparator, Popover } from "./Popover";
+import { ImportDrawer, LinkDrawer } from "../../pages/kb/ImportLink";
 
 export interface TreeSpace {
   id: string;
@@ -421,7 +422,11 @@ function Rows({
 }
 
 /** 「新增頁面／新增資料庫」選單；選了就建立並跳到新頁面。 */
-export function AddMenu({ anchor, spaceId, parentId, onClose, hrefFor, onCreated }: { anchor: HTMLElement; spaceId: string; parentId: string | null; onClose: () => void; hrefFor: (id: string) => string; onCreated?: (parentId: string | null) => void }) {
+export function AddMenu({ anchor, spaceId, spaceKind = "team", parentId, onClose, hrefFor, onCreated }: { anchor: HTMLElement; spaceId: string; /** 匯入 repo 的 Markdown 只有專案空間可用。 */ spaceKind?: TreeSpace["kind"]; parentId: string | null; onClose: () => void; hrefFor: (id: string) => string; onCreated?: (parentId: string | null) => void }) {
+  // 匯入與連結（KB-54、KB-55）是兩個抽屜：選單關閉後抽屜才開，所以狀態放在這裡，抽屜關閉才通知外層卸載。
+  const [panel, setPanel] = useState<"import" | "link" | null>(null);
+  if (panel === "import") return <ImportDrawer spaceId={spaceId} spaceKind={spaceKind} parentId={parentId} hrefFor={hrefFor} onClose={onClose} />;
+  if (panel === "link") return <LinkDrawer spaceId={spaceId} parentId={parentId} hrefFor={hrefFor} onClose={onClose} />;
   async function go(kind: "page" | "database") {
     onClose();
     const id = await createIn(spaceId, parentId, kind);
@@ -433,6 +438,9 @@ export function AddMenu({ anchor, spaceId, parentId, onClose, hrefFor, onCreated
     <Popover anchor={anchor} open onClose={onClose} width={200} label={t("kb.newPage")}>
       <MenuItem icon={<G.page size={16} />} onClick={() => void go("page")}>{t("kb.newPage")}</MenuItem>
       <MenuItem icon={<G.database size={16} />} onClick={() => void go("database")}>{t("db.newDatabase")}</MenuItem>
+      <MenuSeparator />
+      <MenuItem icon={<G.upload size={16} />} onClick={() => setPanel("import")}>{t("kb.import")}</MenuItem>
+      <MenuItem icon={<G.link size={16} />} onClick={() => setPanel("link")}>{t("kb.link")}</MenuItem>
     </Popover>
   );
 }
@@ -496,7 +504,7 @@ export function PageTree({
       <Rows space={space} tree={tree} parentId={null} depth={0} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} hrefFor={hrefFor} onChanged={reload}
         drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={(page, el) => setMenu({ page, el })} renaming={renaming} setRenaming={setRenaming}
         createChild={(parentId, el) => setAddMenu({ parentId, el })} roomy={roomy} />
-      {addMenu && <AddMenu anchor={addMenu.el} spaceId={space.id} parentId={addMenu.parentId} hrefFor={hrefFor} onClose={() => setAddMenu(null)} onCreated={expand} />}
+      {addMenu && <AddMenu anchor={addMenu.el} spaceId={space.id} spaceKind={space.kind} parentId={addMenu.parentId} hrefFor={hrefFor} onClose={() => setAddMenu(null)} onCreated={expand} />}
       {menu && menuPage && (
         <Popover anchor={menu.el} open onClose={() => setMenu(null)} width={220} label={t("side.more")}>
           <MenuItem

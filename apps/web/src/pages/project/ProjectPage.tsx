@@ -70,6 +70,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
         {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
         <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
         {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
+        {project.kind !== "standard" && <Badge>{t(`project.kind.${project.kind}`)}</Badge>}
         <Tabs
           label={project.name}
           value={current}

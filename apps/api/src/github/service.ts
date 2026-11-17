@@ -47,7 +47,7 @@ export type GitHubService = ReturnType<typeof createGitHubService>;
 
 export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetch = fetch) {
   const enabled = Boolean(config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY);
-  const client = enabled ? new GitHubClient({ appId: config.GITHUB_APP_ID!, privateKey: config.GITHUB_APP_PRIVATE_KEY! }, fetchFn) : null;
+  const client = enabled ? new GitHubClient({ appId: config.GITHUB_APP_ID!, privateKey: config.GITHUB_APP_PRIVATE_KEY!, apiUrl: config.GITHUB_API_URL }, fetchFn) : null;
 
   function gh() {
     if (!client) throw new GitHubDisabledError();
@@ -402,6 +402,22 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     return { sha, sources, truncated };
   }
 
+  // ---------- 一般檔案（知識庫匯入 Markdown、KiCad 元件庫；KB-55、PRJ-11） ----------
+
+  /** 預設分支最新提交的檔案清單（可用 filter 過濾路徑）。sha 省略時取預設分支。 */
+  async function listFiles(repo: RepoRow, filter: (path: string, size: number) => boolean, shaOrNull: string | null = null) {
+    const inst = await installation(repo);
+    const sha = shaOrNull ?? (await gh().request<{ sha: string }>(inst, "GET", path(repo, `/commits/${encodeURIComponent(repo.defaultBranch)}`))).sha;
+    const tree = await gh().request<{ tree: { path: string; type: string; size?: number }[]; truncated: boolean }>(inst, "GET", path(repo, `/git/trees/${sha}?recursive=1`));
+    const files = tree.tree.filter((f) => f.type === "blob" && filter(f.path, f.size ?? 0)).map((f) => ({ path: f.path, size: f.size ?? 0 }));
+    return { sha, files: files.sort((a, b) => a.path.localeCompare(b.path)), truncated: tree.truncated };
+  }
+
+  /** 讀某個提交的檔案內容（走同一份本機快取，ADR 0006）。 */
+  async function readFileAt(repo: RepoRow, sha: string, filePath: string) {
+    return cachedFile(repo, await installation(repo), sha, filePath);
+  }
+
   return {
     enabled,
     linkRepo,
@@ -411,6 +427,8 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     createIssueFor,
     updateIssueFor,
     kicadSources,
+    listFiles,
+    readFileAt,
     installUrl: config.GITHUB_APP_SLUG ? `https://github.com/apps/${config.GITHUB_APP_SLUG}/installations/new` : null,
   };
 }
