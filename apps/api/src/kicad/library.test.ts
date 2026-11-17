@@ -135,5 +135,7 @@ describe("loadSymbolLibrary（kiutils，ADR 0038）", () => {
     expect(symbolProperties(lib, "R_5%")).toMatchObject({ Value: "R_5%", Footprint: "RTnexen:R_0603" });
     expect(symbolSchematic(lib, "R_5%")).toContain('(lib_id "R_5%")');
     expect((await loadSymbolLibrary("")).symbols.size).toBe(0);
+    // 符號文字是原檔逐字內容，不經 kiutils 重新輸出（否則新版語法的腳位會遺失）。
+    expect(lib.symbols.get("R")!.raw).toContain("(rectangle (start -1 -2) (end 1 2))");
   });
 });

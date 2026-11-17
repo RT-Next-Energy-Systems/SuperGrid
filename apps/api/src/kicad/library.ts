@@ -110,10 +110,19 @@ function runKiutils(src: string): Promise<SymbolLibrary> {
 
 /** 解析符號庫：優先 kiutils，失敗退回自寫解析器。 */
 export async function loadSymbolLibrary(src: string): Promise<SymbolLibrary> {
+  const own = parseSymbolLibrary(src);
   try {
-    return await runKiutils(src);
+    const lib = await runKiutils(src);
+    // kiutils 重新輸出的符號文字會丟掉它不認得的新版語法（腳位、圖形），所以符號文字一律用原檔逐字內容；
+    // kiutils 只負責名稱、父符號與屬性。
+    for (const [name, entry] of lib.symbols) {
+      const original = own.symbols.get(name);
+      if (original) entry.raw = original.raw;
+    }
+    if (own.header) lib.header = own.header;
+    return lib;
   } catch {
-    return parseSymbolLibrary(src);
+    return own;
   }
 }
 
