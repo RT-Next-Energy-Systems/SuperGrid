@@ -599,7 +599,9 @@ Circle 沒有「具有型別化屬性的資料表」這類版型（它的列表�
 
 （`apps/web` 已於 2026/11/13 遷移到本版 token 與外框；ADR 0014。）
 
-- Logo 與品牌（原本的 navy、cream、coral 與 IBM Plex 已停用）。
+- 品牌文字（原本的 navy、cream、coral 與 IBM Plex 已停用）。Logo 已定案，見下。
+
+**Logo（2026/11/17）：** 名稱來自 power grid（電網）：Grid 是把分散的節點串聯、並聯成一張網，SuperGrid 是把整間公司（部門、專案、任務、知識庫、外部服務）整合進同一張網。Logo 是一條 S 形的 PCB 走線：水平、垂直與 45° 斜切（斜切 8 單位），兩端是焊盤（via），代表 Super 的 S、電路與連線。深色圓角底 `#18181b`、走線 `#fafafa`、線寬 8、via 外半徑 6 內半徑 2.2（100×100 座標）。原始檔 `apps/web/public/icons/icon.svg`；各尺寸 PNG 由 `scripts/render-icons.ps1` 依同一組座標產生（改 logo 時兩處一起改）。maskable 圖示為滿版方形，內容縮到 70%。
 - 機構分頁（暫為空白佔位，之後與 Onshape 整合時再設計）。
 - 系統設定頁（成員與角色權限、部門、外部整合、邀請、伺服器狀態；已實作）。權限頁依 ADR 0011 的模型設計；版型先參考 Circle 的設定頁（`components/common/settings/shared.tsx`）。
 - 手機版各頁面的細部排版（導覽已定，見 6.2；篩選抽屜、表格轉列表等逐頁套用）。
