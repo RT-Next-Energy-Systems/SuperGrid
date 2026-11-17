@@ -47,7 +47,7 @@ export function withProject(db: Db, param = "projectId") {
 
 const userIdsInput = z.object({ userIds: z.array(z.uuid()).max(500) });
 
-/** 特殊專案的設定鎖定（PRJ-11、ADR 0037）：人類不能修改；只擋「改設定」的 route，任務、知識庫與刪除不受影響。 */
+/** 特殊專案的基本資料鎖定（PRJ-11、ADR 0037）：名稱、描述、負責人、日期、狀態、可見範圍、分頁、封存不能改；成員、分組、repo、通知規則仍可設定，任務、知識庫與刪除不受影響。 */
 export const lockSpecialProject = createMiddleware<ProjectEnv>(async (c, next) => {
   if (c.get("project").project.kind !== "standard") return c.json({ error: "special_project_locked" }, 403);
   await next();
@@ -94,33 +94,33 @@ export function projectRoutes(db: Db) {
 
   project.delete("/", async (c) => respond(c, await deleteProject(db, actor(c), c.get("project"))));
 
-  project.put("/members", lockSpecialProject, async (c) => {
+  project.put("/members", async (c) => {
     const input = await parseBody(c, userIdsInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await setMembers(db, actor(c), c.get("project"), input.userIds));
   });
 
-  project.put("/groups/:kind", lockSpecialProject, async (c) => {
+  project.put("/groups/:kind", async (c) => {
     const kind = z.enum(GROUP_KINDS).safeParse(c.req.param("kind"));
     const input = await parseBody(c, userIdsInput);
     if (!kind.success || !input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await setGroupMembers(db, c.get("project"), kind.data, input.userIds));
   });
 
-  project.post("/repos", lockSpecialProject, async (c) => {
+  project.post("/repos", async (c) => {
     const input = await parseBody(c, repoInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await addRepo(db, c.get("project"), input), 201);
   });
 
-  project.patch("/repos/:repoId", lockSpecialProject, async (c) => {
+  project.patch("/repos/:repoId", async (c) => {
     const id = uuidParam.safeParse(c.req.param("repoId"));
     const input = await parseBody(c, updateRepoInput);
     if (!id.success || !input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await updateRepo(db, c.get("project"), id.data, input));
   });
 
-  project.delete("/repos/:repoId", lockSpecialProject, async (c) => {
+  project.delete("/repos/:repoId", async (c) => {
     const id = uuidParam.safeParse(c.req.param("repoId"));
     if (!id.success) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await removeRepo(db, c.get("project"), id.data));

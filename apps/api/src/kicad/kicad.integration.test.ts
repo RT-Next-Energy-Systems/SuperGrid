@@ -109,21 +109,21 @@ describe("轉為特殊專案（PRJ-11）", () => {
     expect((await call(owner, "POST", `/projects/${third}/convert`, { kind: "kicad_library" })).json.error).toBe("repo_taken");
   });
 
-  it("特殊專案的設定鎖定：改設定、成員、分組、repo、通知規則都被拒絕；任務與刪除不受影響", async () => {
+  it("特殊專案只鎖基本資料（PATCH 被拒絕）；成員、分組、repo、通知規則仍可設定；任務與刪除不受影響", async () => {
     await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "kicad_library" });
     const repoId = (await call(owner, "GET", `/projects/${projectId}`)).json.repos[0].id;
-    for (const [method, path, body] of [
-      ["PATCH", `/projects/${projectId}`, { name: "改名" }],
-      ["PUT", `/projects/${projectId}/members`, { userIds: [member] }],
-      ["PUT", `/projects/${projectId}/groups/circuit`, { userIds: [member] }],
-      ["POST", `/projects/${projectId}/repos`, { category: "code", owner: "a", name: "b" }],
-      ["PATCH", `/projects/${projectId}/repos/${repoId}`, { displayName: "x" }],
-      ["DELETE", `/projects/${projectId}/repos/${repoId}`, undefined],
-      ["PUT", `/projects/${projectId}/notification-rules`, { rules: [] }],
-    ] as const) {
-      const res = await call(owner, method, path, body);
-      expect([method, path, res.status, res.json]).toEqual([method, path, 403, { error: "special_project_locked" }]);
+    // 基本資料（名稱、日期、狀態、可見範圍、分頁、封存）鎖定。
+    for (const body of [{ name: "改名" }, { archived: true }, { status: "done" }]) {
+      const res = await call(owner, "PATCH", `/projects/${projectId}`, body);
+      expect([res.status, res.json]).toEqual([403, { error: "special_project_locked" }]);
     }
+    // 其餘設定與一般專案一致。
+    expect((await call(owner, "PUT", `/projects/${projectId}/members`, { userIds: [owner, member] })).status).toBe(200);
+    expect((await call(owner, "PUT", `/projects/${projectId}/groups/circuit`, { userIds: [member] })).status).toBe(200);
+    expect((await call(owner, "PATCH", `/projects/${projectId}/repos/${repoId}`, { displayName: "元件庫" })).status).toBe(200);
+    expect((await call(owner, "PUT", `/projects/${projectId}/notification-rules`, { rules: [] })).status).toBe(200);
+    expect((await call(owner, "DELETE", `/projects/${projectId}/repos/${repoId}`)).status).toBe(200);
+    expect((await call(owner, "POST", `/projects/${projectId}/repos`, { category: "circuit", owner: "acme", name: "other" })).status).toBe(201);
     // 工作項（任務）與一般專案一致。
     expect((await call(owner, "POST", `/projects/${projectId}/work-items`, { title: "任務", tab: "general" })).status).toBe(201);
     expect((await call(owner, "DELETE", `/projects/${projectId}`)).status).toBe(200);

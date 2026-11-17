@@ -470,13 +470,13 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
   if (!project.access.canManage && !project.access.canManageMembers) {
     return <p className="text-sm text-muted-foreground">{t("settings.noPermission")}</p>;
   }
-  // 特殊專案的設定鎖定（PRJ-11）：只留說明與刪除，其餘不能改。
+  // 特殊專案（PRJ-11）只鎖基本資料（含分頁與封存）；成員、repo、通知規則照常設定。
   const locked = project.kind !== "standard";
 
   return (
     <div className="flex max-w-[1100px] flex-col gap-4 md:flex-row md:items-start md:gap-6">
-      <SettingsJump sections={locked ? [] : [
-        ...(project.access.canManage ? [{ id: "basic", label: t("settings.basic") }] : []),
+      <SettingsJump sections={[
+        ...(project.access.canManage && !locked ? [{ id: "basic", label: t("settings.basic") }] : []),
         { id: "members", label: t("settings.membersGroups") },
         ...(project.access.canManage
           ? [
@@ -489,7 +489,7 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
       ]} />
       <div className="flex min-w-0 max-w-[900px] flex-1 flex-col gap-4">
       {locked && (
-        <SectionCard title={t("project.kind.section")}>
+        <SectionCard id="special" title={t("project.kind.section")}>
           <p role="note" className="flex items-center gap-2 text-sm text-muted-foreground">
             <G.lock size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
             {t("project.kind.locked", { kind: t(`project.kind.${project.kind}`) })}
@@ -513,9 +513,9 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
         </SectionCard>
       )}
       {!locked && project.access.canManage && <BasicSettings project={project} onSaved={onSaved} />}
-      {!locked && <MembersSettings project={project} onSaved={onSaved} />}
-      {!locked && project.access.canManage && <RepoSettings project={project} onSaved={onSaved} />}
-      {!locked && project.access.canManage && <NotificationSettings project={project} />}
+      <MembersSettings project={project} onSaved={onSaved} />
+      {project.access.canManage && <RepoSettings project={project} onSaved={onSaved} />}
+      {project.access.canManage && <NotificationSettings project={project} />}
       {!locked && project.access.canManage && <SpecialProjectSettings project={project} onSaved={onSaved} />}
       {project.access.canManage && (
         <section id="advanced" className="flex scroll-mt-14 flex-wrap items-center gap-2">

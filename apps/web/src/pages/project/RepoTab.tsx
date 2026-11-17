@@ -14,10 +14,11 @@ import { navigate, useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { GitGraph } from "./GitGraph";
 import { KicadPreview } from "./KicadPreview";
+import { ComponentLibrary } from "./ComponentLibrary";
 import type { ProjectDetail } from "./types";
 import { WorkItemsPanel } from "./WorkItems";
 
-type View = "issues" | "preview" | "graph" | "pulls" | "ci" | "releases";
+type View = "issues" | "preview" | "graph" | "pulls" | "ci" | "releases" | "components";
 
 function CiIcon({ status, conclusion }: { status: string; conclusion: string | null }) {
   if (status !== "completed") return <G.idle size={16} strokeWidth={1.5} className="text-muted-foreground" aria-label={t("pr.ciRunning")} />;
@@ -165,11 +166,12 @@ function Releases({ base }: { base: string }) {
   );
 }
 
-export function RepoTab({ project, category, onChanged }: { project: ProjectDetail; category: "circuit" | "code"; onChanged: () => void }) {
+export function RepoTab({ project, category, onChanged }: { project: ProjectDetail; category: "circuit" | "code" | "library"; onChanged: () => void }) {
   const search = useSearch();
-  const repos = project.repos.filter((r) => r.category === category);
+  // 「元件庫」分頁（KiCad 元件庫專案，PRJ-12）：元件之外與一般專案的 repo 分頁一致，同樣有提交記錄。
+  const repos = category === "library" ? project.repos : project.repos.filter((r) => r.category === category);
   const repo = repos.find((r) => r.id === search.get("repo")) ?? repos[0];
-  const views: View[] = category === "circuit" ? ["preview", "issues", "graph"] : ["issues", "graph", "pulls", "ci", "releases"];
+  const views: View[] = category === "library" ? ["components", "graph"] : category === "circuit" ? ["preview", "issues", "graph"] : ["issues", "graph", "pulls", "ci", "releases"];
   const view = (views.includes(search.get("view") as View) ? search.get("view") : search.get("item") ? "issues" : views[0]) as View;
   const [sha, setSha] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -240,7 +242,8 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         </div>
       </PageBar>
       <ErrorText error={syncError} />
-      {view === "issues" && <WorkItemsPanel project={project} tab={category} repos={repos} />}
+      {view === "components" && <ComponentLibrary project={project} />}
+      {view === "issues" && category !== "library" && <WorkItemsPanel project={project} tab={category} repos={repos} />}
       {view === "preview" && (
         <div className="flex flex-col gap-4">
           {sha && (
