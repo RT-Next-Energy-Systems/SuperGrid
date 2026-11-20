@@ -244,7 +244,7 @@ export function FanControl() {
                 aria-label={t("server.fan.speed")}
                 aria-valuetext={`${shown}%`}
                 data-testid="fan-slider"
-                className="h-8 min-w-0 flex-1 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-8 min-w-0 flex-1 cursor-pointer accent-primary pointer-coarse:h-11 pointer-coarse:touch-pan-y disabled:cursor-not-allowed disabled:opacity-50"
                 onChange={(e) => {
                   const v = Number(e.target.value);
                   setDraft(v);
