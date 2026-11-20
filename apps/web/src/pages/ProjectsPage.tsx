@@ -143,6 +143,13 @@ export function ProjectsPage({ me }: { me: Me }) {
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-6">
       <PageBar>
         <PageTitle>{t("project.list")}</PageTitle>
+        {canCreate && (
+          // 手機：按鈕緊接標題、靠右，篩選另起一行；平板、電腦：回到最右邊（order-last）。
+          <button type="button" aria-label={t("project.new")} className={`${button.sm.primary} ml-auto md:order-last`} onClick={() => setCreating(true)}>
+            <G.add size={16} aria-hidden />
+            <span className="max-md:sr-only">{t("project.new")}</span>
+          </button>
+        )}
         <Select aria-label={t("project.status")} size="sm" value={status} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">{t("project.filter.allStatuses")}</option>
           {STATUSES.map((s) => (
@@ -163,11 +170,6 @@ export function ProjectsPage({ me }: { me: Me }) {
           <input type="checkbox" className="size-4 accent-primary" checked={archived} onChange={(e) => setFilter("archived", e.target.checked ? "true" : "")} />
           {t("project.filter.archived")}
         </label>
-        {canCreate && (
-          <button type="button" className={`${button.sm.primary} ml-auto`} onClick={() => setCreating(true)}>
-            {t("project.new")}
-          </button>
-        )}
       </PageBar>
 
       {state.status === "loading" && (
