@@ -15,7 +15,7 @@
 # 控制檔是別的程序寫的，當作不可信輸入：只接受 mode 為 auto／manual／eco／standard／performance／custom 與 0 到 100 的整數，其餘一律當自動。
 # 腳本版本：寫進狀態檔，api 比對（FAN_SCRIPT_VERSION，apps/api/src/server-status/fan.ts）。支援的模式變了就加 1。
 # 自動更新只換映像、不更新主機上的 scripts/，舊腳本不認得新模式會一律當自動，所以 api 要能看出版本過舊。
-SCRIPT_VERSION=2
+SCRIPT_VERSION=3
 set -u
 CTRL=${1:?用法：fan-control.sh <控制檔> <狀態檔>}
 OUT=${2:?用法：fan-control.sh <控制檔> <狀態檔>}
@@ -101,7 +101,8 @@ while true; do
   pct=0
   if [[ -r $CTRL ]]; then
     m=$(sed -nE 's/.*"mode"[[:space:]]*:[[:space:]]*"(auto|manual|eco|standard|performance|custom)".*/\1/p' "$CTRL" | head -1)
-    p=$(sed -nE 's/.*"percent"[[:space:]]*:[[:space:]]*([0-9]{1,3}).*/\1/p' "$CTRL" | head -1)
+    # 取第一個 percent（手動轉速在檔案前段）；貪婪的 sed 會抓到後面 custom 曲線最後一檔的 percent，導致滑桿無效。
+    p=$(grep -oE '"percent"[[:space:]]*:[[:space:]]*[0-9]{1,3}' "$CTRL" | head -1 | grep -oE '[0-9]+$')
     if [[ $m == manual && $p =~ ^[0-9]{1,3}$ ]]; then
       mode=manual
       pct=$((10#$p))

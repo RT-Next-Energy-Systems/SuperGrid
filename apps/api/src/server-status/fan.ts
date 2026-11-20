@@ -96,7 +96,7 @@ export interface FanState {
 /** 腳本每 2 秒寫一次狀態；超過這個時間沒更新就當作服務沒在跑。 */
 const STATUS_STALE_S = 15;
 /** 與 scripts/pi/fan-control.sh 的 SCRIPT_VERSION 一致；主機上的腳本版本低於它（或沒回報）就是舊版，不認得曲線與自訂模式。 */
-export const FAN_SCRIPT_VERSION = 2;
+export const FAN_SCRIPT_VERSION = 3;
 /** 與 scripts/pi/fan-control.sh 的 SAFE_C 一致。 */
 export const FAN_SAFETY_CELSIUS = 70;
 
