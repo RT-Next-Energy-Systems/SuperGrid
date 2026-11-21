@@ -1,7 +1,7 @@
 // 把 GitHub 的資料寫入本機快取（ADR 0002、ADR 0006）。webhook 與定期同步共用這些函式；全部可重複執行。
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { checkResults, ciRuns, commits, gitRefs, pullRequests, releases } from "../db/schema-integrations.js";
+import { ciRuns, commits, gitRefs, pullRequests, releases } from "../db/schema-integrations.js";
 import { repos, users, workItemAssignees, workItemLabels, workItems } from "../db/schema.js";
 import { emit } from "../events/emit.js";
 
@@ -57,13 +57,6 @@ export interface GhCommit {
   parents: { sha: string }[];
   commit: { message: string; author: { name: string; date: string } | null; committer: { date: string } | null };
   author?: { login: string } | null;
-}
-
-export interface GhStatus {
-  context: string;
-  state: "success" | "failure" | "error" | "pending";
-  description: string | null;
-  target_url: string | null;
 }
 
 /** 依 GitHub 帳號找成員（OVR-2）。 */
@@ -248,24 +241,6 @@ export async function setRef(db: Db, repo: RepoRow, kind: "branch" | "tag", name
     .insert(gitRefs)
     .values({ repoId: repo.id, kind, name, sha })
     .onConflictDoUpdate({ target: [gitRefs.repoId, gitRefs.kind, gitRefs.name], set: { sha } });
-}
-
-/** CKT-4：從提交狀態解析 DRC/ERC 結果。格式見 docs/templates/kicad-checks.yml。 */
-export function parseCheckStatus(status: GhStatus): { kind: "drc" | "erc"; passed: boolean; errors: number; warnings: number } | null {
-  const match = /^supergrid\/(drc|erc)$/.exec(status.context);
-  if (!match || status.state === "pending") return null;
-  const num = (key: string) => Number(new RegExp(`${key}=(\\d+)`).exec(status.description ?? "")?.[1] ?? 0);
-  return { kind: match[1] as "drc" | "erc", passed: status.state === "success", errors: num("errors"), warnings: num("warnings") };
-}
-
-export async function upsertCheckStatus(db: Db, repo: RepoRow, sha: string, status: GhStatus) {
-  const parsed = parseCheckStatus(status);
-  if (!parsed) return;
-  const values = { repoId: repo.id, sha, ...parsed, url: status.target_url, fetchedAt: new Date() };
-  await db
-    .insert(checkResults)
-    .values(values)
-    .onConflictDoUpdate({ target: [checkResults.repoId, checkResults.sha, checkResults.kind], set: values });
 }
 
 /** PR 要求審查（NTF-4）：被要求者有綁定 GitHub 帳號時產生事件。 */

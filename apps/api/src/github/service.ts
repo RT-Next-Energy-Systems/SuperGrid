@@ -7,6 +7,7 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { kicadFileCache } from "../db/schema-integrations.js";
 import { repos, users, workItemAssignees, workItems } from "../db/schema.js";
+import { MAX_REPORT_BYTES, type ParsedReport, parseReport, reportKindOf } from "../kicad/reports.js";
 import { GitHubClient, GitHubError } from "./client.js";
 import {
   deleteRelease,
@@ -16,11 +17,9 @@ import {
   type GhPull,
   type GhRelease,
   type GhRun,
-  type GhStatus,
   type RepoRow,
   replaceRefs,
   setRef,
-  upsertCheckStatus,
   upsertCommits,
   upsertIssue,
   upsertPull,
@@ -109,19 +108,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     return body.jobs.filter((j) => j.conclusion === "failure").map((j) => ({ name: j.name, url: j.html_url }));
   }
 
-  async function syncChecks(repo: RepoRow, inst: number, shas: string[]) {
-    for (const sha of shas) {
-      const statuses = await gh().request<GhStatus[]>(inst, "GET", path(repo, `/commits/${sha}/statuses?per_page=100`));
-      // 同一個 context 只取最新一筆（API 依時間新到舊）。
-      const seen = new Set<string>();
-      for (const s of statuses) {
-        if (seen.has(s.context)) continue;
-        seen.add(s.context);
-        await upsertCheckStatus(db, repo, sha, s);
-      }
-    }
-  }
-
   /** 完整同步一個 repo（初次綁定、定期校正、webhook 遺漏時）。 */
   async function syncRepo(repoId: string) {
     let [repo] = await db.select().from(repos).where(eq(repos.id, repoId));
@@ -156,11 +142,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
     const rels = await gh().paginate<GhRelease>(inst, path(repo, "/releases"), { maxPages: 2 });
     for (const rel of rels) await upsertRelease(db, repo, rel);
-
-    if (repo.category === "circuit") {
-      const tips = [...new Set(branches.map((b) => b.sha))].slice(0, 20);
-      await syncChecks(repo, inst, tips);
-    }
 
     await db.update(repos).set({ lastSyncedAt: new Date() }).where(eq(repos.id, repo.id));
     return true;
@@ -243,9 +224,6 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
       case "release":
         if (payload.action === "deleted") await deleteRelease(db, repo, payload.release.tag_name);
         else await upsertRelease(db, repo, payload.release);
-        break;
-      case "status":
-        await upsertCheckStatus(db, repo, payload.sha, payload as GhStatus);
         break;
       case "installation_repositories":
       case "repository":
@@ -399,7 +377,17 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
       const type = file.path.endsWith(".kicad_sch") ? "schematic" : file.path.endsWith(".kicad_pcb") ? "board" : "project";
       sources.push({ type, name: file.path, content });
     }
-    return { sha, sources, truncated };
+    // CKT-4：同一個提交裡的 ERC／DRC 報告（.rpt）。每種取路徑最短（最靠近根目錄）的一份。
+    const reports: ParsedReport[] = [];
+    for (const kind of ["erc", "drc"] as const) {
+      const file = tree.tree
+        .filter((f) => f.type === "blob" && reportKindOf(f.path) === kind && (f.size ?? 0) <= MAX_REPORT_BYTES)
+        .sort((a, b) => a.path.split("/").length - b.path.split("/").length || a.path.localeCompare(b.path))[0];
+      if (!file) continue;
+      const text = (await cachedFile(repo, inst, sha, file.path)).toString("utf8");
+      reports.push(parseReport(kind, file.path, text));
+    }
+    return { sha, sources, truncated, reports };
   }
 
   // ---------- 一般檔案（知識庫匯入 Markdown、KiCad 元件庫；KB-55、PRJ-11） ----------

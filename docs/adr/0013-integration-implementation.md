@@ -36,7 +36,7 @@ ADR 0004 要求以事件表驅動整合，ADR 0010 把佇列列為「pg-boss，�
 - 以 GitHub App 存取 repo，使用 `fetch` 與 `node:crypto` 實作，不引入 octokit。
 - webhook 以 `X-Hub-Signature-256` 驗證，以投遞 id 去重；worker 每 10 分鐘完整同步一次，補上遺漏的 webhook。
 - 在 SuperGrid 建立或修改的 Issue 寫成事件，由 GitHub adapter 送到 GitHub。
-- CKT-4 的結果格式：repo 的 workflow 以提交狀態（commit status）回報，context 為 `supergrid/drc`、`supergrid/erc`，描述為 `errors=N warnings=M`。範本在 `docs/templates/kicad-checks.yml`。
+- CKT-4 的結果格式：已被 ADR 0040 取代（原為 repo 的 workflow 以提交狀態回報；現改為讀取 repo 內的 `.rpt` 報告）。
 
 ### 知識庫協作服務
 

@@ -38,7 +38,6 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App（
 | Metadata | Read-only | 必要 |
 | Pull requests | Read-only | PR 清單與審查者（COD-1） |
 | Actions | Read-only | CI 結果與失敗的 job（COD-2） |
-| Commit statuses | Read-only | DRC/ERC 結果（CKT-4） |
 
 其他權限一律不要開。
 
@@ -60,7 +59,7 @@ Issues、Pull request、Push、Create、Delete、Workflow run、Release、Status
 
 1. 把 App 安裝到要使用的 repo（或整個組織）。
 2. 在 SuperGrid 專案設定的「Repo」新增 `owner/name`。worker 會自動連結並做第一次同步；之後由 webhook 增量更新，並每 10 分鐘校正一次。
-3. 電路 repo 若要顯示 DRC/ERC，把 [docs/templates/kicad-checks.yml](../templates/kicad-checks.yml) 放到 `.github/workflows/`。
+3. 電路 repo 若要顯示 ERC/DRC，在 KiCad 匯出報告（檔名 `ERC.rpt`、`DRC.rpt`，不分大小寫）並和電路檔一起提交；SuperGrid 直接讀取，不需要 workflow（ADR 0040）。
 
 ## 已知限制
 

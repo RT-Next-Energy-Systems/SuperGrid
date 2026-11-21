@@ -17,7 +17,7 @@
 | [0009](./0009-new-backend-not-based-on-kaneo.md) | 後端全新建立，不以 Kaneo 為底座 | 已採納 |
 | [0010](./0010-backend-stack.md) | 後端與專案結構的技術選擇 | 已採納 |
 | [0011](./0011-role-and-permission-model.md) | 角色與權限模型：權限鍵決定操作，權重只用於管理，分頁編輯由分組決定 | 已採納 |
-| [0012](./0012-drc-erc-from-ci.md) | DRC 與 ERC 結果由 repo 的 CI 產生，SuperGrid 只讀取與顯示 | 已採納 |
+| [0012](./0012-drc-erc-from-ci.md) | DRC 與 ERC 結果由 repo 的 CI 產生，SuperGrid 只讀取與顯示 | 已被 0040 取代 |
 | [0013](./0013-integration-implementation.md) | 整合的實作方式：自建事件分發器、webhook 推播、最小權限的日曆、協作服務與 API 同行程 | 提議中 |
 | [0014](./0014-circle-as-ui-base.md) | 以 Circle 作為介面的視覺與元件基礎 | 已採納 |
 | [0015](./0015-notion-style-databases.md) | 知識庫的資料庫：架構、功能與操作對齊 Notion，以頁面為基礎自行實作 | 提議中 |
@@ -44,6 +44,7 @@
 | [0037](./0037-special-projects-and-kicad-library.md) | 特殊專案（一般→特殊單向、設定鎖定）與 KiCad 元件庫專案（KiCanvas 包裝、three.js 與 occt-import-js 的 3D 預覽） | 已採納 |
 | [0038](./0038-kiutils-symbol-parsing.md) | KiCad 元件庫符號解析改用 kiutils（Python 子程序，失敗退回自寫解析器） | 已被 0039 取代 |
 | [0039](./0039-kicad-library-svg-rendering.md) | KiCad 元件庫：kicadts（MIT）解析，伺服器端把符號與封裝畫成 SVG（取代 KiCanvas 包裝與 kiutils） | 已採納 |
+| [0040](./0040-erc-drc-from-rpt.md) | ERC 與 DRC 改讀 repo 內提交的 .rpt 報告，取代 CI | 已採納 |
 
 ## 新增 ADR
 

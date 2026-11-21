@@ -187,24 +187,6 @@ export const releases = pgTable(
   (t) => [primaryKey({ columns: [t.repoId, t.tag] })],
 );
 
-// CKT-4、ADR 0012：DRC/ERC 結果由 repo 的 GitHub Actions 產生，SuperGrid 只讀取。
-export const checkResults = pgTable(
-  "check_results",
-  {
-    repoId: uuid("repo_id")
-      .notNull()
-      .references(() => repos.id, { onDelete: "cascade" }),
-    sha: text("sha").notNull(),
-    kind: text("kind", { enum: ["drc", "erc"] }).notNull(),
-    passed: boolean("passed").notNull(),
-    errors: integer("errors").notNull().default(0),
-    warnings: integer("warnings").notNull().default(0),
-    url: text("url"),
-    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.repoId, t.sha, t.kind] })],
-);
-
 export const kicadFileCache = pgTable(
   "kicad_file_cache",
   {

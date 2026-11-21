@@ -16,7 +16,6 @@
 | [docs/adr/](./docs/adr/README.md) | 架構決策紀錄 |
 | [docs/references/](./docs/references/README.md) | 外部專案的整理資料 |
 | [docs/operations/](./docs/operations/deploy.md) | 部署、備份與還原、GitHub App 設定 |
-| [docs/templates/](./docs/templates/kicad-checks.yml) | 電路 repo 的 DRC/ERC workflow 範本 |
 | [CLAUDE.md](./CLAUDE.md) | 給 Claude Code 的專案指引 |
 
 ## 授權

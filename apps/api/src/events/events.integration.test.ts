@@ -7,7 +7,7 @@ import { createApp } from "../app.js";
 import { calendarAdapter } from "../calendar/adapter.js";
 import { loadConfig } from "../config.js";
 import { createCipher } from "../crypto.js";
-import { calendarSync, calendarTargets, checkResults, commits, gitRefs, integrationConnections, notificationChannels, pullRequests } from "../db/schema-integrations.js";
+import { calendarSync, calendarTargets, commits, gitRefs, integrationConnections, notificationChannels, pullRequests } from "../db/schema-integrations.js";
 import { kbPageLinks, kbPages } from "../db/schema-kb.js";
 import { accounts, eventDeliveries, events, repos, users, workItems } from "../db/schema.js";
 import { GoogleAuthError } from "../calendar/google.js";
@@ -408,17 +408,12 @@ describe("GitHub (TSK-3, GIT, COD, CKT-4)", () => {
     expect(row!.title).toBe("new");
   });
 
-  it("caches PRs, statuses and emits review requests (COD-1, CKT-4, NTF-4)", async () => {
+  it("caches PRs and emits review requests (COD-1, NTF-4)", async () => {
     const pr = { number: 3, title: "Add PWM", state: "open", draft: false, user: { login: "x" }, requested_reviewers: [{ login: "octo-admin" }], head: { sha: "a".repeat(40), ref: "pwm" }, html_url: "https://github.com/acme/fw/pull/3", updated_at: "2026-11-12T05:00:00Z" };
     await webhook("pull_request", { action: "review_requested", repository, pull_request: pr, requested_reviewer: { login: "octo-admin" }, sender: { login: "x" } });
     expect(await db.select().from(pullRequests)).toHaveLength(1);
     const [ev] = await db.select().from(events).where(eq(events.type, "pr.review_requested"));
     expect(ev!.payload).toMatchObject({ userId: admin, url: pr.html_url });
-
-    await webhook("status", { repository, sha: "a".repeat(40), context: "supergrid/drc", state: "failure", description: "errors=3 warnings=5", target_url: "https://x" });
-    const checks = await call(admin, "GET", `/projects/${projectId}/repos/${repoId}/checks/${"a".repeat(40)}`);
-    expect(checks.json.results).toEqual([{ kind: "drc", passed: false, errors: 3, warnings: 5, url: "https://x" }]);
-    expect((await call(admin, "GET", `/projects/${projectId}/repos/${repoId}/checks/${"b".repeat(40)}`)).json.results).toEqual([]);
   });
 
   it("serves the laid-out graph with refs (GIT-1, GIT-2)", async () => {
@@ -522,7 +517,6 @@ describe("knowledge base (KB)", () => {
 });
 
 describe("unused import guards", () => {
-  it("has checkResults table", () => expect(checkResults).toBeDefined());
 });
 
 describe("member mentions (NTF-4)", () => {

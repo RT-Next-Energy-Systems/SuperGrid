@@ -1,9 +1,10 @@
-// KiCanvas 預覽（CKT-1、CKT-2、CKT-4、ADR 0006）。KiCad 檔案由後端向 GitHub 取得並快取，瀏覽器不直連 GitHub。
+// KiCanvas 預覽與 ERC／DRC 報告（CKT-1、CKT-2、CKT-4、ADR 0006）。KiCad 檔案由後端向 GitHub 取得並快取，瀏覽器不直連 GitHub。
 // KiCanvas 沒有 npm 套件；script 位址可用 VITE_KICANVAS_SRC 改為自行託管的檔案。
 import { G } from "../../components/app/glyphs";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ErrorText, Skeleton } from "../../components/app/ui";
+import { EmptyState } from "../../components/app/StateView";
 import { Segmented } from "../../components/app/Segmented";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -17,13 +18,32 @@ interface Source {
   content: string;
 }
 
-interface CheckResult {
-  kind: "drc" | "erc";
-  passed: boolean;
+interface ReportLocation {
+  x: number | null;
+  y: number | null;
+  text: string;
+}
+
+interface ReportItem {
+  rule: string;
+  title: string;
+  severity: "error" | "warning" | "info";
+  section: string | null;
+  locations: ReportLocation[];
+}
+
+/** ERC／DRC 報告（.rpt，由後端解析，CKT-4）。 */
+interface Report {
+  kind: "erc" | "drc";
+  name: string;
+  createdAt: string | null;
   errors: number;
   warnings: number;
-  url: string | null;
+  items: ReportItem[];
+  truncated: boolean;
 }
+
+type View = "schematic" | "board" | "erc" | "drc";
 
 let scriptPromise: Promise<void> | null = null;
 function loadKicanvas() {
@@ -89,57 +109,91 @@ function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "boa
   return <KicanvasEmbed files={files} controls={files.filter((f) => f.type !== "project").length > 1 ? "full" : "basic"} />;
 }
 
-function Checks({ results }: { results: CheckResult[] | null }) {
-  if (!results) return null;
-  if (results.length === 0) return <span className="text-xs text-muted-foreground">{t("kicad.noResults")}</span>;
+function ReportView({ kind, report }: { kind: "erc" | "drc"; report: Report | undefined }) {
+  const [filter, setFilter] = useState<"all" | "error" | "warning">("all");
+  if (!report) {
+    return <EmptyState>{t("kicad.noReport", { kind: t(`kicad.${kind}`), file: `${kind.toUpperCase()}.rpt` })}</EmptyState>;
+  }
+  const shown = report.items.filter((i) => filter === "all" || i.severity === filter);
+  const groups = new Map<string, ReportItem[]>();
+  for (const item of shown) {
+    const key = item.section ?? "";
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  const time = report.createdAt ? report.createdAt.replace("T", " ").slice(0, 16) : "";
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {(["erc", "drc"] as const).map((kind) => {
-        const r = results.find((x) => x.kind === kind);
-        if (!r) return null;
-        const Icon = r.passed ? G.ok : G.fail;
-        const body = (
-          <span className={`inline-flex items-center gap-1 text-xs ${r.passed ? "text-ok" : "text-danger"}`}>
-            <Icon size={16} strokeWidth={1.5} aria-hidden />
-            {t(`kicad.${kind}`)} {r.passed ? t("kicad.passed") : t("kicad.failed")}
-            <span className="text-muted-foreground">（{t("kicad.counts", { errors: r.errors, warnings: r.warnings })}）</span>
-          </span>
-        );
-        return r.url ? (
-          <a key={kind} href={r.url} target="_blank" rel="noreferrer" className="hover:underline">
-            {body}
-          </a>
-        ) : (
-          <span key={kind}>{body}</span>
-        );
-      })}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Segmented
+          label={t("kicad.reportFilter")}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("kicad.reportAll") },
+            { value: "error", label: `${t("kicad.reportErrors")} ${report.errors}` },
+            { value: "warning", label: `${t("kicad.reportWarnings")} ${report.warnings}` },
+          ]}
+        />
+        <span className="font-mono text-xs text-muted-foreground">{time ? t("kicad.reportFile", { name: report.name, time }) : report.name}</span>
+      </div>
+      {report.items.length === 0 && <EmptyState>{t("kicad.reportClean")}</EmptyState>}
+      {report.items.length > 0 && shown.length === 0 && <EmptyState>{t("kicad.reportNone")}</EmptyState>}
+      {[...groups].map(([section, items]) => (
+        <section key={section} className="flex flex-col gap-1">
+          {section && <h3 className="text-xs font-medium text-muted-foreground">{section}</h3>}
+          <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+            {items.map((item, i) => {
+              const Icon = item.severity === "error" ? G.fail : G.warning;
+              return (
+                <li key={i} className="flex gap-2 px-3 py-2">
+                  <Icon size={16} strokeWidth={1.5} aria-hidden className={`mt-0.5 shrink-0 ${item.severity === "error" ? "text-danger" : "text-warn"}`} />
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <p className="text-sm">
+                      {item.title} <span className="font-mono text-xs text-muted-foreground">{item.rule}</span>
+                    </p>
+                    {item.locations.map((l, j) => (
+                      <p key={j} className="break-words font-mono text-xs text-muted-foreground">
+                        {l.x !== null && l.y !== null ? `(${l.x}, ${l.y}) ` : ""}
+                        {l.text}
+                      </p>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {report.truncated && <p className="text-xs text-warn">{t("kicad.reportTruncated")}</p>}
     </div>
   );
 }
 
-/** `toolbarSlot`：有的話，原理圖／PCB 切換、版本與檢查結果放進頁面頂列的這個位置（與檢視分頁同一列），否則顯示在預覽上方。 */
+/** `toolbarSlot`：有的話，原理圖／PCB／ERC／DRC 切換與版本放進頁面頂列的這個位置（與檢視分頁同一列），否則顯示在預覽上方。 */
 export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { projectId: string; repoId: string; sha: string | null; toolbarSlot?: HTMLElement | null }) {
-  const [view, setView] = useState<"schematic" | "board">("schematic");
-  const [data, setData] = useState<{ sha: string; sources: Source[]; truncated: boolean } | null>(null);
+  const [view, setView] = useState<View>("schematic");
+  const [data, setData] = useState<{ sha: string; sources: Source[]; truncated: boolean; reports: Report[] } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const [checks, setChecks] = useState<CheckResult[] | null>(null);
 
   useEffect(() => {
     setData(null);
     setError(null);
-    setChecks(null);
     const q = sha ? `?sha=${sha}` : "";
-    void api<{ sha: string; sources: Source[]; truncated: boolean }>("GET", `/projects/${projectId}/repos/${repoId}/kicad${q}`).then(async (res) => {
+    void api<{ sha: string; sources: Source[]; truncated: boolean; reports: Report[] }>("GET", `/projects/${projectId}/repos/${repoId}/kicad${q}`).then((res) => {
       if (!res.ok) return setError(res.error);
       setData(res.data);
-      const c = await api<{ results: CheckResult[] }>("GET", `/projects/${projectId}/repos/${repoId}/checks/${res.data.sha}`);
-      setChecks(c.ok ? c.data.results : []);
     });
   }, [projectId, repoId, sha]);
 
   const hasSchematic = data?.sources.some((s) => s.type === "schematic");
   const hasBoard = data?.sources.some((s) => s.type === "board");
   const nonLatin = data?.sources.some((s) => s.type !== "project" && NON_LATIN.test(s.content));
+  const report = (kind: "erc" | "drc") => data?.reports.find((r) => r.kind === kind);
+  const isReport = view === "erc" || view === "drc";
+  const count = (kind: "erc" | "drc") => {
+    const r = report(kind);
+    return r && r.errors > 0 ? ` ${r.errors}` : "";
+  };
 
   const controls = (
     <>
@@ -150,10 +204,11 @@ export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { p
         options={[
           { value: "schematic", label: t("kicad.schematic") },
           { value: "board", label: t("kicad.board") },
+          { value: "erc", label: `${t("kicad.erc")}${count("erc")}` },
+          { value: "drc", label: `${t("kicad.drc")}${count("drc")}` },
         ]}
       />
       {data && <span className="font-mono text-xs text-muted-foreground">{data.sha.slice(0, 7)}</span>}
-      <Checks results={checks} />
     </>
   );
 
@@ -162,10 +217,11 @@ export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { p
       {toolbarSlot ? createPortal(controls, toolbarSlot) : <div className="flex flex-wrap items-center gap-2">{controls}</div>}
       {error && <ErrorText error={error} />}
       {!data && !error && <Skeleton rows={1} height="h-[min(70dvh,640px)]" />}
-      {data && (view === "schematic" ? hasSchematic : hasBoard) && <Viewer sources={data.sources} view={view} />}
-      {data && !(view === "schematic" ? hasSchematic : hasBoard) && <p className="text-sm text-muted-foreground">{t("kicad.noFiles")}</p>}
+      {data && isReport && <ReportView kind={view} report={report(view)} />}
+      {data && !isReport && (view === "schematic" ? hasSchematic : hasBoard) && <Viewer sources={data.sources} view={view} />}
+      {data && !isReport && !(view === "schematic" ? hasSchematic : hasBoard) && <p className="text-sm text-muted-foreground">{t("kicad.noFiles")}</p>}
       {data?.truncated && <p className="text-xs text-warn">{t("kicad.truncated")}</p>}
-      {nonLatin && (
+      {nonLatin && !isReport && (
         <p className="inline-flex items-center gap-1 text-xs text-warn">
           <G.warning size={16} strokeWidth={1.5} aria-hidden />
           {t("kicad.unsupportedText")}

@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
-import { checkResults, ciRuns, commits, gitRefs, githubWebhookDeliveries, pullRequests, releases } from "../db/schema-integrations.js";
+import { ciRuns, commits, gitRefs, githubWebhookDeliveries, pullRequests, releases } from "../db/schema-integrations.js";
 import { repos, users } from "../db/schema.js";
 import { layoutGraph, reachableFrom } from "../git/graph.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
@@ -154,19 +154,6 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
     const list = await db.select().from(releases).where(eq(releases.repoId, repo.id)).orderBy(sql`${releases.publishedAt} desc nulls last`);
     const tags = await db.select().from(gitRefs).where(and(eq(gitRefs.repoId, repo.id), eq(gitRefs.kind, "tag"))).orderBy(desc(gitRefs.name));
     return c.json({ releases: list, tags: tags.map((t) => ({ name: t.name, sha: t.sha })) });
-  });
-
-  app.get("/:repoId/checks/:sha", async (c) => {
-    const repo = await repoOf(c.get("project").project.id, c.req.param("repoId"));
-    const sha = shaParam.safeParse(c.req.param("sha"));
-    if (!repo) return c.json({ error: "not_found" }, 404);
-    if (!sha.success) return c.json({ error: "invalid_input" }, 400);
-    const rows = await db
-      .select()
-      .from(checkResults)
-      .where(and(eq(checkResults.repoId, repo.id), sql`${checkResults.sha} like ${`${sha.data}%`}`));
-    // CKT-4：沒有結果時回空陣列，介面顯示「無檢查結果」。
-    return c.json({ results: rows.map((r) => ({ kind: r.kind, passed: r.passed, errors: r.errors, warnings: r.warnings, url: r.url })) });
   });
 
   app.get("/:repoId/kicad", async (c) => {

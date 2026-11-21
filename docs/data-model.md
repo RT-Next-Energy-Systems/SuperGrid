@@ -664,7 +664,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `work_item_assignees` | 新增 `id` 主鍵；唯一（工作項、user_id）與（工作項、github_login） | `user_id` 與 `github_login` 擇一，不能當主鍵 |
 | `events` | 新增 `dispatched_at` | 事件分發器的 fan-out 狀態（ADR 0013） |
 | `event_deliveries` | 新增 `id`、`next_attempt_at` | 指數退避重試 |
-| `check_results`（新增） | `repo_id`、`sha`、`kind`（drc、erc）、`passed`、`errors`、`warnings`、`url`；主鍵（repo、sha、kind） | CKT-4：由提交狀態 `supergrid/drc`、`supergrid/erc` 解析（ADR 0012、0013） |
+| `check_results`（已移除） | — | 已在遷移 0015 刪除；ERC/DRC 改為即時解析 repo 內的 `.rpt`，不存資料表（ADR 0040） |
 | `kb_spaces` | 團隊空間唯一 | 團隊空間只有一筆 |
 | `system_settings` | `kb.max_editors`、`permissions.seeded_keys` | KB-3 的同時編輯上限；權限鍵預設授予的紀錄（ADR 0011） |
 
