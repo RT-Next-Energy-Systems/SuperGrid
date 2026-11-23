@@ -328,7 +328,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         </>
       )}
       {list.status === "ready" && view === "list" && (canQuickAdd || items.length > 0) && (
-        <ul className="overflow-hidden rounded-md border bg-card">
+        <ul className="rounded-md border bg-card [&>li:first-child]:rounded-t-md [&>li:last-child]:rounded-b-md">
           {canQuickAdd && (
             <li className="border-b last:border-b-0">{quickAddForm}</li>
           )}

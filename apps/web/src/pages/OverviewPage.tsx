@@ -120,7 +120,7 @@ function Stat({ label, value, tone = "default", active = false, onClick }: { lab
 
 function Panel({ id, title, count, action, children }: { id: string; title: string; count?: number; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col overflow-hidden rounded-md border bg-card">
+    <section aria-labelledby={id} className="flex flex-col rounded-md border bg-card [&_li:last-child]:rounded-b-md">
       <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-1">
         <h2 id={id} className="text-sm font-medium">
           {title}
