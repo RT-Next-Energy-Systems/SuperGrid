@@ -442,13 +442,12 @@ function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; 
 function SettingsJump({ sections }: { sections: { id: string; label: string }[] }) {
   if (sections.length < 3) return null;
   return (
-    <nav aria-label={t("nav.settings")} className="no-scrollbar flex gap-1 overflow-x-auto md:sticky md:top-2 md:z-10 md:w-40 md:shrink-0 md:flex-col md:self-start md:overflow-visible">
+    <nav aria-label={t("nav.settings")} className="no-scrollbar sticky top-[var(--pagebar-h,44px)] z-[5] -mx-4 flex gap-1 overflow-x-auto border-b border-border bg-container px-4 py-1 md:top-[calc(var(--pagebar-h,44px)+8px)] md:mx-0 md:w-40 md:shrink-0 md:flex-col md:self-start md:overflow-visible md:border-0 md:bg-transparent md:p-0">
       {sections.map((s) => (
         <button
           key={s.id}
           type="button"
-          onClick={() => document.getElementById(s.id)?.scrollIntoView({ block: "start" })}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md px-3 text-left text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          onClick={() => document.getElementById(s.id)?.scrollIntoView({ block: "start" })}          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md px-3 text-left text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           {s.label}
         </button>
@@ -518,7 +517,7 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
       {project.access.canManage && <NotificationSettings project={project} />}
       {!locked && project.access.canManage && <SpecialProjectSettings project={project} onSaved={onSaved} />}
       {project.access.canManage && (
-        <section id="advanced" className="flex scroll-mt-14 flex-wrap items-center gap-2">
+        <section id="advanced" className="flex scroll-mt-[calc(var(--pagebar-h,44px)+48px)] flex-wrap items-center gap-2">
           {!locked && (
             <button
               type="button"

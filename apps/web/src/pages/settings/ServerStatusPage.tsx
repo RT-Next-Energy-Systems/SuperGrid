@@ -187,7 +187,7 @@ export function ServerStatusPage({ me }: { me: Me }) {
 
   return (
     <SettingsPage me={me}>
-      <PageBar secondary frozen bare>
+      <PageBar secondary frozen bare className="md:mx-0! md:px-0!">
         <TabBar tab={tab} onChange={setTab} />
       </PageBar>
       <div id="server-panel" role="tabpanel" aria-labelledby={`server-tab-${tab}`} className="@container flex flex-col gap-4">
