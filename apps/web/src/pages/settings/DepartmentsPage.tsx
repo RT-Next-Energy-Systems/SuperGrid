@@ -12,7 +12,7 @@ import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { notifyTreeChanged } from "../../lib/tree-events";
 import { useApi } from "../../lib/use-api";
-import { SettingsNav } from "./SettingsNav";
+import { SettingsPage } from "./SettingsNav";
 
 interface Department {
   id: string;
@@ -139,10 +139,9 @@ export function DepartmentsPage({ me }: { me: Me }) {
 
   if (!allowed) {
     return (
-      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-        <SettingsNav me={me} />
+      <SettingsPage me={me}>
         <Forbidden>{t("dept.forbidden")}</Forbidden>
-      </main>
+      </SettingsPage>
     );
   }
 
@@ -164,10 +163,9 @@ export function DepartmentsPage({ me }: { me: Me }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-      <SettingsNav me={me} />
+    <SettingsPage me={me}>
       <div className="flex items-center gap-2">
-        <h2 className="text-lg font-medium">{t("settings.departments")}</h2>
+        <h2 className="text-base font-medium">{t("settings.departments")}</h2>
         <button type="button" className={`${button.sm.primary} ml-auto`} onClick={() => setDrawer({ department: null })}>
           <G.add size={16} aria-hidden />
           {t("dept.new")}
@@ -226,6 +224,6 @@ export function DepartmentsPage({ me }: { me: Me }) {
           await changed();
         }}
       />
-    </main>
+    </SettingsPage>
   );
 }

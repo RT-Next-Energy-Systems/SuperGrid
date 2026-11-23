@@ -15,7 +15,7 @@ import { clearAppData, promptInstall, usePwa } from "../../lib/pwa";
 import { useSearch } from "../../lib/router";
 import { type Theme, useTheme } from "../../lib/theme";
 import { useApi } from "../../lib/use-api";
-import { SettingsNav } from "./SettingsNav";
+import { SettingsPage } from "./SettingsNav";
 
 interface DeviceInfo {
   id: string;
@@ -270,8 +270,7 @@ export function AccountPage({ me }: { me: Me }) {
   const deviceName = { phone: t("display.phone"), tablet: t("display.tablet"), desktop: t("display.desktop") }[detected];
 
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-      <SettingsNav me={me} />
+    <SettingsPage me={me}>
       <SectionCard title={t("account.display")} actions={mode === "auto" ? <span className="text-xs text-muted-foreground" data-testid="auto-detected">{t("account.display.detected", { device: deviceName })}</span> : undefined}>
         <div className="no-scrollbar max-w-full overflow-x-auto">
           <Segmented
@@ -348,6 +347,6 @@ export function AccountPage({ me }: { me: Me }) {
           </button>
         </div>
       </SectionCard>
-    </main>
+    </SettingsPage>
   );
 }

@@ -11,7 +11,7 @@ import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { useApi } from "../../lib/use-api";
-import { SettingsNav } from "./SettingsNav";
+import { SettingsPage } from "./SettingsNav";
 
 type Provider = "slack" | "discord" | "zulip";
 
@@ -112,18 +112,16 @@ export function IntegrationsPage({ me }: { me: Me }) {
 
   if (!allowed) {
     return (
-      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-        <SettingsNav me={me} />
+      <SettingsPage me={me}>
         <Forbidden permission="system.integrations.manage" />
-      </main>
+      </SettingsPage>
     );
   }
 
   const connections = state.status === "ready" ? state.data.connections : [];
 
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-      <SettingsNav me={me} />
+    <SettingsPage me={me}>
       <SectionCard
         title={t("integrations.notifications")}
         actions={
@@ -197,6 +195,6 @@ export function IntegrationsPage({ me }: { me: Me }) {
           await reload();
         }}
       />
-    </main>
+    </SettingsPage>
   );
 }

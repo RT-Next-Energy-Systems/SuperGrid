@@ -9,7 +9,7 @@ import { StatusDot } from "../../components/app/ui";
 import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
-import { SettingsNav } from "./SettingsNav";
+import { SettingsPage } from "./SettingsNav";
 
 type Effect = "allow" | "deny";
 
@@ -106,10 +106,7 @@ export function MembersRolesPage({ me }: { me: Me }) {
 
 function Page({ children, me }: { children: React.ReactNode; me: Me }) {
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-6 px-4 pb-6">
-      <SettingsNav me={me} />
-      {children}
-    </main>
+    <SettingsPage me={me}>{children}</SettingsPage>
   );
 }
 

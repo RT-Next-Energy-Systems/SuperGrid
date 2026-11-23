@@ -11,7 +11,7 @@ import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { formatDate, formatFullDate } from "../../lib/format";
 import { useApi } from "../../lib/use-api";
-import { SettingsNav } from "./SettingsNav";
+import { SettingsPage } from "./SettingsNav";
 
 type Status = "active" | "expired" | "revoked" | "used_up";
 interface Invitation {
@@ -44,10 +44,9 @@ export function InvitationsPage({ me }: { me: Me }) {
 
   if (!allowed) {
     return (
-      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-        <SettingsNav me={me} />
+      <SettingsPage me={me}>
         <Forbidden permission="system.invitations.manage" />
-      </main>
+      </SettingsPage>
     );
   }
 
@@ -61,8 +60,7 @@ export function InvitationsPage({ me }: { me: Me }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-      <SettingsNav me={me} />
+    <SettingsPage me={me}>
       {state.status === "loading" && <Skeleton rows={5} />}
       {state.status === "error" && <LoadError error={state.error} />}
       {state.status === "ready" && (
@@ -172,6 +170,6 @@ export function InvitationsPage({ me }: { me: Me }) {
           await reload();
         }}
       />
-    </main>
+    </SettingsPage>
   );
 }

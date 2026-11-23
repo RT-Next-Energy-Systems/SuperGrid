@@ -11,12 +11,15 @@ export function PageBar({
   children,
   bare = false,
   secondary = false,
+  frozen = false,
   className = "",
 }: {
   children: ReactNode;
   bare?: boolean;
   /** 疊在第一層頂列下方的次要工具列：黏在第一層的實際高度之下，手機不黏頂。 */
   secondary?: boolean;
+  /** 次要列在手機也凍結（黏在第一層之下）；設定頁的分頁用。 */
+  frozen?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -39,7 +42,7 @@ export function PageBar({
       ref={ref}
       data-pagebar
       className={`z-10 print:hidden -mx-4 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 bg-container px-4 py-1.5 ${
-        secondary ? "relative md:sticky md:top-[var(--pagebar-h,44px)]" : "sticky top-0"
+        secondary ? (frozen ? "sticky top-[var(--pagebar-h,44px)]" : "relative md:sticky md:top-[var(--pagebar-h,44px)]") : "sticky top-0"
       } ${bare ? "" : "border-b border-border"} ${className}`}
     >
       {children}

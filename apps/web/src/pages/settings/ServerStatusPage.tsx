@@ -12,7 +12,7 @@ import { useDevice } from "../../lib/device";
 import { formatRelative } from "../../lib/format";
 import { useApi, useInterval } from "../../lib/use-api";
 import { FanControl } from "./FanControl";
-import { SettingsNav } from "./SettingsNav";
+import { SettingsPage } from "./SettingsNav";
 
 interface Build {
   running: { version: string | null; commit: string | null; builtAt: string | null };
@@ -179,17 +179,15 @@ export function ServerStatusPage({ me }: { me: Me }) {
 
   if (!allowed) {
     return (
-      <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
-        <SettingsNav me={me} />
+      <SettingsPage me={me}>
         <Forbidden permission="system.server.view" />
-      </main>
+      </SettingsPage>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-6">
-      <SettingsNav me={me} />
-      <PageBar secondary bare>
+    <SettingsPage me={me}>
+      <PageBar secondary frozen bare>
         <TabBar tab={tab} onChange={setTab} />
       </PageBar>
       <div id="server-panel" role="tabpanel" aria-labelledby={`server-tab-${tab}`} className="@container flex flex-col gap-4">
@@ -197,7 +195,7 @@ export function ServerStatusPage({ me }: { me: Me }) {
         {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} />}
         {data && <Body s={data} tab={tab} history={history} />}
       </div>
-    </main>
+    </SettingsPage>
   );
 }
 

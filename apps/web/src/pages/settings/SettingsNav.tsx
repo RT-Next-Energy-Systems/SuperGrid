@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { Tabs } from "../../components/app/Tabs";
 import { t } from "../../i18n";
@@ -13,6 +14,16 @@ export function orgSettingsHref(me: Me): string | null {
   if (has("system.invitations.manage")) return "/settings/invitations";
   if (has("system.server.view")) return "/settings/server";
   return null;
+}
+
+/** 所有設定頁共用的外框：同一個寬度、間距，頂部是凍結的分頁列。 */
+export function SettingsPage({ me, children }: { me: Me; children: ReactNode }) {
+  return (
+    <main className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 pb-6">
+      <SettingsNav me={me} />
+      {children}
+    </main>
+  );
 }
 
 /** 設定頁頂部：「個人設定」與「組織設定」是兩個分開的頁面，組織設定下再分子頁。只顯示有權限的項目。 */
