@@ -25,10 +25,9 @@ FROM node:24-alpine
 ARG SG_VERSION=dev
 ARG SG_COMMIT=unknown
 ARG SG_BUILT_AT=unknown
-# NODE_OPTIONS：Node 24 的新生代（semi-space）預設可長到 128MB，api 與 worker 的存活 heap 只有約 30MB，
-# 多出來的是空的新生代保留記憶體。上限 16MB（新生代 32MB）實測每個行程少約 90MB RSS、各項工作耗時不變（NFR-6，見 docs/operations/memory.md）。
+# 不設定 V8 的 heap 參數：Node 依容器的 mem_limit 自動決定 heap 與新生代大小，在 Pi 上已經是合適的值；
+# 固定 --max-semi-space-size 在 384MB 的 worker 反而會放大新生代（見 docs/operations/memory.md 第 1 節）。
 ENV SG_VERSION=$SG_VERSION     SG_COMMIT=$SG_COMMIT     SG_BUILT_AT=$SG_BUILT_AT     NODE_ENV=production \
-    NODE_OPTIONS=--max-semi-space-size=16 \
     PORT=3000 \
     MIGRATE_ON_START=true \
     WEB_DIST=/app/web \
