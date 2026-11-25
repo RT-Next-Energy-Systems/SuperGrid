@@ -1,19 +1,10 @@
 {
   "name": "supergrid",
-  "version": "1.0.0",
-  "description": "讓 Claude Code 透過 MCP 操作 SuperGrid（任務、知識庫、待辦、收件匣），權限不超過你本人，危險操作要你在 SuperGrid 核准。",
+  "version": "1.1.0",
+  "description": "讓 Claude Code 透過 MCP 操作 SuperGrid（任務、知識庫、待辦、收件匣）。第一次使用時在瀏覽器登入 SuperGrid 並同意，權限不超過你本人，危險操作要你在 SuperGrid 核准。",
   "author": {
     "name": "Ryan"
   },
   "homepage": "https://github.com/RT-Next-Energy-Systems/SuperGrid/tree/main/plugins/supergrid",
-  "userConfig": {
-    "token": {
-      "type": "string",
-      "title": "SuperGrid AI token",
-      "description": "在 SuperGrid「設定 → AI 存取」建立的 token（sgai_ 開頭，只顯示一次）。",
-      "sensitive": true,
-      "required": true
-    }
-  },
   "repository": "https://github.com/RT-Next-Energy-Systems/SuperGrid"
 }

@@ -1,11 +1,9 @@
-// 個人設定的 AI 存取（AI-3、AI-5、AI-6，ADR 0041）：token、待核准、操作紀錄與復原；管理員另看所有成員的 token。
-import { useEffect, useRef, useState } from "react";
+// 個人設定的 AI 存取（ADR 0041、0042）：連接 Claude（OAuth）、連線的 App、待核准、操作紀錄與復原、個人 token；管理員另看所有成員的連線。
+import { type ReactNode, useEffect, useState } from "react";
+import { AiScopeFields, type AiScopeValue } from "../../components/app/AiScopeFields";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
-import { MenuItem, Popover } from "../../components/app/Popover";
-import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
-import { Switch } from "../../components/app/Switch";
 import { button, input } from "../../components/app/styles";
 import { Badge, ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
@@ -26,6 +24,8 @@ interface Token {
   mode: Mode;
   projectIds: string[];
   kb: boolean;
+  kind: "pat" | "oauth";
+  clientHost: string | null;
   status: "active" | "expired" | "revoked";
   expiresAt: string;
   lastUsedAt: string | null;
@@ -56,10 +56,9 @@ interface AdminToken extends Token {
   writes: number;
 }
 
-const MODES: Mode[] = ["read", "write", "delete"];
-const DAYS = ["7", "30", "90", "365"] as const;
 const UNUSED_MS = 14 * 24 * 60 * 60_000;
-// Claude Code plugin（plugins/supergrid）：token 在啟用時輸入，不放進指令。
+const MCP_URL = `${window.location.origin}/api/mcp`;
+// Claude Code plugin（plugins/supergrid）：連線走 OAuth（ADR 0042），第一次使用時在瀏覽器登入並同意。
 const PLUGIN_CMD = ["/plugin marketplace add RT-Next-Energy-Systems/SuperGrid", "/plugin install supergrid@supergrid"].join("\n");
 const TONE = { active: "ok", expired: "idle", revoked: "idle" } as const;
 
@@ -82,59 +81,8 @@ export function AiAccessPage({ me }: { me: Me }) {
     <SettingsPage me={me}>
       <p className="text-sm text-muted-foreground">{t("ai.intro")}</p>
       <Approvals state={approvals.state} onChange={reloadAll} />
-      <CreateToken projects={projects.state.status === "ready" ? projects.state.data.projects : []} onCreated={reloadAll} />
-
-      <SectionCard title={t("ai.tokens")}>
-        {tokens.state.status === "loading" && <Skeleton rows={3} />}
-        {tokens.state.status === "error" && <LoadError error={tokens.state.error} />}
-        {tokens.state.status === "ready" &&
-          (tokens.state.data.tokens.length === 0 ? (
-            <EmptyState>{t("ai.tokens.empty")}</EmptyState>
-          ) : (
-            <ul className="flex flex-col">
-              {tokens.state.data.tokens.map((tk) => (
-                <li key={tk.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0">
-                  <span className="text-sm font-medium">{tk.name}</span>
-                  <span className="font-mono text-xs text-muted-foreground">{tk.prefix}…</span>
-                  <StatusDot tone={TONE[tk.status]}>{t(`ai.status.${tk.status}`)}</StatusDot>
-                  <span className="text-xs text-muted-foreground">{scopeText(tk, projectName)}</span>
-                  <span className="text-xs text-muted-foreground">{tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")}</span>
-                  {tk.status === "active" && Date.now() - new Date(tk.lastUsedAt ?? tk.createdAt).getTime() > UNUSED_MS && <Badge tone="warn">{t("ai.unusedHint")}</Badge>}
-                  <span className="flex-1" />
-                  {tk.status !== "revoked" && (
-                    <button
-                      type="button"
-                      className={button.sm.ghost}
-                      onClick={async () => {
-                        await api("PATCH", `/ai/tokens/${tk.id}`, { expiresInDays: 30 });
-                        await tokens.reload();
-                      }}
-                    >
-                      {t("ai.extend")}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={button.sm.ghost}
-                    onClick={async () => {
-                      const res = await api<{ undone: number; failed: unknown[] }>("POST", `/ai/tokens/${tk.id}/undo-all`);
-                      if (!res.ok) return showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
-                      showToast({ message: res.data.failed.length ? t("ai.undoAll.partial", { n: res.data.undone, failed: res.data.failed.length }) : t("ai.undoAll.done", { n: res.data.undone }) });
-                      await actions.reload();
-                    }}
-                  >
-                    {t("ai.undoAll")}
-                  </button>
-                  {tk.status !== "revoked" && (
-                    <button type="button" className={button.sm.danger} onClick={() => setRevoking(tk)}>
-                      {t("ai.revoke")}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ))}
-      </SectionCard>
+      <ConnectCard />
+      <TokenList title={t("ai.apps")} empty={t("ai.apps.empty")} state={tokens.state} kind="oauth" projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll} />
 
       <SectionCard title={t("ai.actions")}>
         {actions.state.status === "loading" && <Skeleton rows={4} />}
@@ -177,6 +125,10 @@ export function AiAccessPage({ me }: { me: Me }) {
           ))}
       </SectionCard>
 
+      <TokenList title={t("ai.tokens")} empty={t("ai.tokens.empty")} state={tokens.state} kind="pat" projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll}>
+        <CreateToken projects={projects.state.status === "ready" ? projects.state.data.projects : []} onCreated={reloadAll} />
+      </TokenList>
+
       {isAdmin && <AdminTokens key={adminKey} />}
 
       <ConfirmDialog
@@ -192,6 +144,84 @@ export function AiAccessPage({ me }: { me: Me }) {
         }}
       />
     </SettingsPage>
+  );
+}
+
+/** 連線的 App（OAuth）與個人 token 共用同一種清單。 */
+function TokenList({
+  title,
+  empty,
+  state,
+  kind,
+  projectName,
+  onRevoke,
+  onChanged,
+  children,
+}: {
+  title: string;
+  empty: string;
+  state: ReturnType<typeof useApi<{ tokens: Token[] }>>["state"];
+  kind: Token["kind"];
+  projectName: Map<string, string>;
+  onRevoke: (token: Token) => void;
+  onChanged: () => Promise<unknown>;
+  children?: ReactNode;
+}) {
+  const list = state.status === "ready" ? state.data.tokens.filter((tk) => tk.kind === kind && !(kind === "oauth" && tk.status === "revoked")) : [];
+  return (
+  <SectionCard title={title}>
+    {children}
+      {state.status === "loading" && <Skeleton rows={3} />}
+      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "ready" &&
+        (list.length === 0 ? (
+          <EmptyState>{empty}</EmptyState>
+        ) : (
+          <ul className="flex flex-col">
+            {list.map((tk) => (
+              <li key={tk.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0">
+                <span className="text-sm font-medium">{tk.name}</span>
+                {tk.kind === "oauth" ? <span className="text-xs text-muted-foreground">{tk.clientHost}</span> : <span className="font-mono text-xs text-muted-foreground">{tk.prefix}…</span>}
+                <StatusDot tone={TONE[tk.status]}>{t(`ai.status.${tk.status}`)}</StatusDot>
+                <span className="text-xs text-muted-foreground">{scopeText(tk, projectName)}</span>
+                <span className="text-xs text-muted-foreground">{tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")}</span>
+                {tk.status === "active" && Date.now() - new Date(tk.lastUsedAt ?? tk.createdAt).getTime() > UNUSED_MS && <Badge tone="warn">{t("ai.unusedHint")}</Badge>}
+                <span className="flex-1" />
+                {tk.status !== "revoked" && (
+                  <button
+                    type="button"
+                    className={button.sm.ghost}
+                    onClick={async () => {
+                      await api("PATCH", `/ai/tokens/${tk.id}`, { expiresInDays: 30 });
+                      await onChanged();
+                    }}
+                  >
+                    {t("ai.extend")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={button.sm.ghost}
+                  onClick={async () => {
+                    const res = await api<{ undone: number; failed: unknown[] }>("POST", `/ai/tokens/${tk.id}/undo-all`);
+                    if (!res.ok) return showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
+                    showToast({ message: res.data.failed.length ? t("ai.undoAll.partial", { n: res.data.undone, failed: res.data.failed.length }) : t("ai.undoAll.done", { n: res.data.undone }) });
+                    await onChanged();
+                  }}
+                >
+                  {t("ai.undoAll")}
+                </button>
+                {tk.status !== "revoked" && (
+                  <button type="button" className={button.sm.danger} onClick={() => onRevoke(tk)}>
+                    {t("ai.revoke")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ))}
+    </SectionCard>
+
   );
 }
 
@@ -266,14 +296,52 @@ function Approvals({ state, onChange }: { state: ReturnType<typeof useApi<{ appr
 
 const show = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : Array.isArray(v) ? v.join("、") || "—" : String(v));
 
+/** 主要的連線方式（ADR 0042）：在 Claude 貼上網址，跳出 SuperGrid 的登入與同意頁。 */
+function ConnectCard() {
+  const [copied, setCopied] = useState<string | null>(null);
+  async function copy(key: string, text: string) {
+    if (await copyText(text)) {
+      setCopied(key);
+      setTimeout(() => setCopied((c) => (c === key ? null : c)), 2000);
+    }
+  }
+  const rows: [string, string, string][] = [
+    ["url", t("ai.connect.url"), MCP_URL],
+    ["code", t("ai.connect.claudeCode"), `claude mcp add --transport http supergrid ${MCP_URL}`],
+    ["plugin", t("ai.connect.plugin"), PLUGIN_CMD],
+  ];
+  return (
+    <SectionCard title={t("ai.connect")}>
+      <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground">
+        <li>{t("ai.connect.step1")}</li>
+        <li>{t("ai.connect.step2")}</li>
+        <li>{t("ai.connect.step3")}</li>
+      </ol>
+      {rows.map(([key, label, text]) => (
+        <div key={key} className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">{label}</span>
+            <button type="button" className={button.sm.ghost} onClick={() => void copy(key, text)}>
+              <G.copy size={14} aria-hidden />
+              {copied === key ? t("ai.copied") : t("ai.copy")}
+            </button>
+          </div>
+          <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all">{text}</pre>
+        </div>
+      ))}
+    </SectionCard>
+  );
+}
+
+const EMPTY_SCOPE: AiScopeValue = { mode: "read", projectIds: [], kb: false, days: "30" };
+
+/** 個人 token（進階）：給腳本或不支援 OAuth 的客戶端。 */
 function CreateToken({ projects, onCreated }: { projects: { id: string; name: string }[]; onCreated: () => Promise<unknown> }) {
-  const [form, setForm] = useState({ name: "", mode: "read" as Mode, projectIds: [] as string[], kb: false, days: "30" });
+  const [name, setName] = useState("");
+  const [scope, setScope] = useState<AiScopeValue>(EMPTY_SCOPE);
   const [error, setError] = useState<ApiError | null>(null);
   const [created, setCreated] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [pickOpen, setPickOpen] = useState(false);
-  const pickRef = useRef<HTMLButtonElement>(null);
-  const endpoint = `${window.location.origin}/api/mcp`;
 
   async function copy(key: string, text: string) {
     if (await copyText(text)) {
@@ -282,113 +350,69 @@ function CreateToken({ projects, onCreated }: { projects: { id: string; name: st
     }
   }
 
-  const claudeCmd = created ? `claude mcp add --transport http supergrid ${endpoint} --header "Authorization: Bearer ${created}"` : "";
-  const json = created ? JSON.stringify({ mcpServers: { supergrid: { type: "http", url: endpoint, headers: { Authorization: `Bearer ${created}` } } } }, null, 2) : "";
-  const picked = form.projectIds.length === 0 ? t("ai.projects.none") : form.projectIds.length === 1 ? (projects.find((p) => p.id === form.projectIds[0])?.name ?? "") : t("ai.projects.count", { n: form.projectIds.length });
+  const claudeCmd = created ? `claude mcp add --transport http supergrid ${MCP_URL} --header "Authorization: Bearer ${created}"` : "";
+  const json = created ? JSON.stringify({ mcpServers: { supergrid: { type: "http", url: MCP_URL, headers: { Authorization: `Bearer ${created}` } } } }, null, 2) : "";
+
+  if (created) {
+    return (
+      <div className="flex flex-col gap-3 rounded-md border p-3">
+        <p className="text-sm text-warn">{t("ai.created")}</p>
+        <div className="flex items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs">{created}</code>
+          <button type="button" className={button.sm.secondary} onClick={() => void copy("token", created)}>
+            {copied === "token" ? t("ai.copied") : t("ai.copy")}
+          </button>
+        </div>
+        {[
+          ["claude", t("ai.setup.claude"), claudeCmd],
+          ["json", t("ai.setup.json"), json],
+        ].map(([key, label, text]) => (
+          <div key={key} className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">{label}</span>
+              <button type="button" className={button.sm.ghost} onClick={() => void copy(key!, text!)}>
+                {copied === key ? t("ai.copied") : t("ai.copy")}
+              </button>
+            </div>
+            <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all">{text}</pre>
+          </div>
+        ))}
+        <div>
+          <button type="button" className={button.sm.primary} onClick={() => setCreated(null)}>
+            {t("ai.hide")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <SectionCard title={t("ai.new")}>
-      {created ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-warn">{t("ai.created")}</p>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs">{created}</code>
-            <button type="button" className={button.sm.secondary} onClick={() => void copy("token", created)}>
-              {copied === "token" ? t("ai.copied") : t("ai.copy")}
-            </button>
-          </div>
-          <p className="text-sm font-medium">{t("ai.setup")}</p>
-          {[
-            ["plugin", t("ai.setup.plugin"), PLUGIN_CMD],
-            ["claude", t("ai.setup.claude"), claudeCmd],
-            ["json", t("ai.setup.json"), json],
-          ].map(([key, label, text]) => (
-            <div key={key} className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">{label}</span>
-                <button type="button" className={button.sm.ghost} onClick={() => void copy(key!, text!)}>
-                  {copied === key ? t("ai.copied") : t("ai.copy")}
-                </button>
-              </div>
-              <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all">{text}</pre>
-            </div>
-          ))}
-          <div>
-            <button type="button" className={button.sm.primary} onClick={() => setCreated(null)}>
-              {t("ai.hide")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError(null);
-            const res = await api<{ token: string }>("POST", "/ai/tokens", { name: form.name, mode: form.mode, projectIds: form.projectIds, kb: form.kb, expiresInDays: Number(form.days) });
-            if (!res.ok) return setError(res.error);
-            setCreated(res.data.token);
-            setForm({ name: "", mode: "read", projectIds: [], kb: false, days: "30" });
-            await onCreated();
-          }}
-        >
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label={t("ai.name")} htmlFor="ai-name" required>
-              <input id="ai-name" required className={`${input} w-48`} placeholder={t("ai.namePlaceholder")} value={form.name} maxLength={60} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </Field>
-            <Field label={t("ai.mode")} htmlFor="ai-mode">
-              <Select id="ai-mode" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value as Mode })}>
-                {MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {t(`ai.mode.${m}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t("ai.projects")}>
-              <button ref={pickRef} type="button" aria-haspopup="menu" aria-expanded={pickOpen} className={`${button.sm.secondary} h-9 max-w-56`} onClick={() => setPickOpen((o) => !o)}>
-                <span className="truncate">{picked}</span>
-                <G.chevronDown size={14} aria-hidden />
-              </button>
-            </Field>
-            <Field label={t("ai.expires")} htmlFor="ai-days">
-              <Select id="ai-days" value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })}>
-                {DAYS.map((d) => (
-                  <option key={d} value={d}>
-                    {t("ai.days", { n: d })}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t("ai.kb")}>
-              <div className="flex h-9 items-center">
-                <Switch checked={form.kb} onChange={(kb) => setForm({ ...form, kb })} label={t("ai.kb")} />
-              </div>
-            </Field>
-            <button type="submit" className={button.sm.primary}>
-              {t("ai.create")}
-            </button>
-          </div>
-          <p className="text-xs text-muted-foreground">{t("ai.scopeHint")}</p>
-          <ErrorText error={error} />
-          <Popover anchor={pickRef.current} open={pickOpen} onClose={() => setPickOpen(false)} label={t("ai.projects")} width={260}>
-            {projects.map((p) => {
-              const on = form.projectIds.includes(p.id);
-              return (
-                <MenuItem
-                  key={p.id}
-                  active={on}
-                  icon={on ? <G.check size={14} /> : <span />}
-                  onClick={() => setForm({ ...form, projectIds: on ? form.projectIds.filter((x) => x !== p.id) : [...form.projectIds, p.id] })}
-                >
-                  {p.name}
-                </MenuItem>
-              );
-            })}
-          </Popover>
-        </form>
-      )}
-    </SectionCard>
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setError(null);
+        const res = await api<{ token: string }>("POST", "/ai/tokens", { name, mode: scope.mode, projectIds: scope.projectIds, kb: scope.kb, expiresInDays: Number(scope.days) });
+        if (!res.ok) return setError(res.error);
+        setCreated(res.data.token);
+        setName("");
+        setScope(EMPTY_SCOPE);
+        await onCreated();
+      }}
+    >
+      <p className="text-xs text-muted-foreground">{t("ai.tokens.hint")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t("ai.name")} htmlFor="ai-name" required>
+          <input id="ai-name" required className={`${input} w-48`} placeholder={t("ai.namePlaceholder")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <AiScopeFields idPrefix="ai" value={scope} onChange={setScope} projects={projects} />
+        <button type="submit" className={button.sm.primary}>
+          {t("ai.create")}
+        </button>
+      </div>
+      <p className="text-xs text-muted-foreground">{t("ai.scopeHint")}</p>
+      <ErrorText error={error} />
+    </form>
   );
 }
 

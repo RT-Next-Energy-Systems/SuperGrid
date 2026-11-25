@@ -92,14 +92,23 @@
 
 ## 7. 連線方式
 
-在「設定 → AI 存取」建立 token（只顯示一次），然後：
+**主要：標準 MCP OAuth（ADR 0042），與 Notion、GitHub 等官方連接器相同。** 連接器網址：`https://<網址>/api/mcp`。
 
-- **建議：Claude Code plugin `supergrid`**（本 repo 的 `plugins/supergrid`，marketplace 在根目錄 `.claude-plugin/marketplace.json`）：`/plugin marketplace add RT-Next-Energy-Systems/SuperGrid`、`/plugin install supergrid@supergrid`，啟用時輸入 token（`userConfig` 的 sensitive 欄位，存在系統安全儲存）。附 `today`、`notes`、`tasks-from-text`、`setup` 四個指令與自動套用的 `guide`（本文件第 4 節的守則）。**新增或改名工具時，同步更新 `plugins/supergrid/skills/guide/SKILL.md` 的工具對照表並升版本**（見該 plugin 的 README）。
+- **claude.ai、Claude 桌面、Claude 手機**：設定 → 連接器 → 新增自訂連接器 → 貼上網址 → 開啟 SuperGrid 的授權頁 → 選範圍 → 允許。Team、Enterprise 方案由管理員在組織設定新增，成員各自完成授權。
+- **Claude Code**：`claude mcp add --transport http supergrid https://<網址>/api/mcp`，或安裝本 repo 的 plugin `supergrid`（`/plugin marketplace add RT-Next-Energy-Systems/SuperGrid`、`/plugin install supergrid@supergrid`，附 `today`、`notes`、`tasks-from-text`、`setup` 指令與自動套用的 `guide`）。之後 `/mcp` → Authenticate，在瀏覽器授權。
+- 撤銷或改範圍：設定 → AI 存取 →「連線的 App」撤銷，再重新授權。
 
-- Claude Code：`claude mcp add --transport http supergrid https://<網址>/api/mcp --header "Authorization: Bearer <token>"`
-- 其他支援 Streamable HTTP 的 MCP 客戶端：URL `https://<網址>/api/mcp`，標頭 `Authorization: Bearer <token>`。
+**進階：個人 token（`sgai_`）**，給腳本或不支援 OAuth 的客戶端：設定 → AI 存取 →「個人 token」建立，加上標頭 `Authorization: Bearer <token>`。
 
-端點只用 POST、每次回 JSON（無 SSE、無工作階段），符合 MCP Streamable HTTP 規格的無狀態用法；支援的協定版本見 `ai/mcp.ts` 的 `SUPPORTED_VERSIONS`。
+技術細節（端點、客戶端識別、token 生命週期）見 ADR 0042。端點只用 POST、每次回 JSON（無 SSE、無工作階段）。
+
+**新增或改名工具時，同步更新 `plugins/supergrid/skills/guide/SKILL.md` 的工具對照表並升 plugin 版本**（見該 plugin 的 README）。
+
+### 部署注意
+
+- Claude 的連接器從 `160.79.104.0/21` 連線（含 OAuth 的中繼資料與 token 請求）；Cloudflare 的 WAF、Bot 管理、限流不能擋這個網段，否則 claude.ai 會顯示「Couldn't reach the MCP server」。
+- `/.well-known/oauth-protected-resource*`、`/.well-known/oauth-authorization-server` 必須直接回 200 JSON，不能被轉址或加驗證；`/api/mcp` 不能被轉址（轉到別的主機時 Authorization 標頭會被丟掉）。
+- token 端點要在 10 秒內回應。
 
 ## 8. 驗證紀錄
 

@@ -31,6 +31,7 @@ const PROJECT_PATH = new RegExp(`^/projects/(${UUID})(/.*)?$`, "i");
 // AI 永遠碰不到的部分（AI-7）：成員與權限、整合、token 本身、專案的成員與 repo 設定、頁面權限與鎖定。
 const DENIED = [
   /^\/ai(\/|$)/,
+  /^\/oauth(\/|$)/,
   /^\/permissions?/,
   /^\/roles/,
   /^\/members/,

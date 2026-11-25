@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { type AiRuntime, toolAllowedFor } from "./runtime.js";
+import { ACCESS_PREFIX, authenticateAccessToken, DEFAULT_SCOPE, type OauthUrls } from "./oauth.js";
 import { authenticateToken, scopeOf, touchToken } from "./tokens.js";
 import { TOOLS } from "./tools.js";
 
@@ -41,14 +42,25 @@ function jsonSchema(schema: z.ZodType) {
 
 const getApprovalTool = {
   name: "get_approval",
+  title: "查詢核准結果",
   description: `${LEVEL_TAG[1]} 查詢待核准操作的狀態（pending、approved、rejected、expired、failed）與執行結果。`,
   inputSchema: jsonSchema(z.object({ approvalId: z.uuid() })),
-  annotations: { readOnlyHint: true },
+  annotations: { title: "查詢核准結果", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 
-export function mcpRoutes(db: Db, runtime: AiRuntime, appUrl?: string) {
+/** 個人 token（sgai_）或 OAuth access token（sgat_，ADR 0042）。其他任何 token 都不收（不轉傳）。 */
+async function authenticate(db: Db, header: string | undefined) {
+  const bearer = /^Bearer\s+(\S+)$/i.exec(header ?? "")?.[1];
+  if (bearer?.startsWith(ACCESS_PREFIX)) return authenticateAccessToken(db, bearer);
+  return authenticateToken(db, header);
+}
+
+export function mcpRoutes(db: Db, runtime: AiRuntime, urls: OauthUrls) {
   const app = new Hono();
-  const allowedOrigin = appUrl ? new URL(appUrl).origin : null;
+  const allowedOrigin = urls.issuer;
+  // MCP 授權規格：401 帶 resource_metadata 與建議的 scope，客戶端據此開始 OAuth。
+  const challenge = (invalid: boolean) =>
+    `Bearer ${invalid ? 'error="invalid_token", error_description="The access token is invalid or expired", ' : ""}resource_metadata="${urls.resourceMetadata}", scope="${DEFAULT_SCOPE}"`;
   const lastTouch = new Map<string, number>();
 
   app.on(["GET", "DELETE"], "/mcp", (c) => c.body(null, 405, { allow: "POST" }));
@@ -58,8 +70,9 @@ export function mcpRoutes(db: Db, runtime: AiRuntime, appUrl?: string) {
     const origin = c.req.header("origin");
     if (origin && origin !== allowedOrigin) return c.json(rpcError(null, -32600, "Origin not allowed"), 403);
 
-    const auth = await authenticateToken(db, c.req.header("authorization"));
-    if (!auth) return c.json(rpcError(null, -32001, "Invalid or expired SuperGrid AI token"), 401, { "www-authenticate": 'Bearer realm="supergrid"' });
+    const header = c.req.header("authorization");
+    const auth = await authenticate(db, header);
+    if (!auth) return c.json(rpcError(null, -32001, header ? "Invalid or expired SuperGrid token" : "Authorization required"), 401, { "www-authenticate": challenge(Boolean(header)) });
     const { token, user } = auth;
     const now = Date.now();
     if (now - (lastTouch.get(token.id) ?? 0) > 60_000) {
@@ -99,9 +112,11 @@ export function mcpRoutes(db: Db, runtime: AiRuntime, appUrl?: string) {
             .filter((t) => toolAllowedFor(t, scope))
             .map((t) => ({
               name: t.name,
+              title: t.title,
               description: `${LEVEL_TAG[t.level]} ${t.description}`,
               inputSchema: jsonSchema(t.input),
-              annotations: { readOnlyHint: t.level === 1, destructiveHint: t.level === 3, idempotentHint: t.level === 1 },
+              // Claude 依這些標註決定哪些工具要逐次確認（與官方連接器相同，ADR 0042）。
+              annotations: { title: t.title, readOnlyHint: t.level === 1, destructiveHint: t.level > 1, idempotentHint: t.level === 1, openWorldHint: false },
             }));
           return rpcResult(id, { tools: [...tools, getApprovalTool] });
         }

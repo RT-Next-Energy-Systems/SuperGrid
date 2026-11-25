@@ -15,7 +15,7 @@ metadata:
 
 1. `my_agenda` 取得 `today`、`myTasks`、`upcoming`。
 2. `list_notifications`（`filter: "unread"`）取得未讀通知；其中 `kind` 為 `ai.approval_requested` 的是等他核准的 AI 操作。
-3. 使用者有指定專案（`$ARGUMENTS`）時，用 `list_projects` 找到 id，只保留那個專案的項目；找不到就說明 token 範圍內有哪些專案。
+3. 使用者有指定專案（`$ARGUMENTS`）時，用 `list_projects` 找到 id，只保留那個專案的項目；找不到就說明授權範圍內有哪些專案。
 
 ## 輸出格式
 

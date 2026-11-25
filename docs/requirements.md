@@ -281,6 +281,12 @@ SuperGrid 要從乾淨的資料模型重新建立一套系統，整合專案追�
 | AI-7 | 回傳的使用者內容（留言、頁面、issue）放在標明為資料的欄位；AI 不能管理 token、成員與權限；系統管理（成員、部門、風扇、伺服器狀態）第一版不開放 | 測試：沒有可建立或修改 token 與權限的工具；回傳結構的內容欄位有資料標記 | 【預設】2026/11/25 |
 | AI-8 | 每個 token 每分鐘有請求上限（預設 60，超過回 429），單次回傳有筆數上限；一次影響超過 N 筆（預設 10）的修改視為 L3 | 測試：超過限額回 429；批次超過 N 筆轉為待核准 | 【預設】2026/11/25 |
 | AI-9 | 之後新增或修改功能時，必須依 docs/ai-access.md 第 3 節的檢查清單決定是否提供 AI 工具，並更新能力登記表；AI 操作 SuperGrid 時遵守該文件第 4 節的操作守則 | 提交說明有檢查清單結果；能力登記表與已註冊的工具一致（自動檢查，實作時補上） | 【預設】2026/11/25 |
+| AI-10 | AI 客戶端以標準 MCP OAuth 連線（ADR 0042）：在 claude.ai、Claude 桌面與手機、Claude Code 貼上 `<網址>/api/mcp` → SuperGrid 登入與同意頁 → 完成，不需要複製 token；MCP 端點沒有或無效的 token 回 401 並帶 `WWW-Authenticate` 的 `resource_metadata` 與 `scope` | 以 Claude 實際新增自訂連接器完成授權並呼叫工具；整合測試涵蓋 401 標頭 | 【預設】2026/11/25 |
+| AI-11 | 提供受保護資源中繼資料（`/.well-known/oauth-protected-resource/api/mcp` 與根目錄）與授權伺服器中繼資料（`/.well-known/oauth-authorization-server`），宣告 CIMD、`none` 認證、S256、`iss` 回應參數 | 單元測試檢查欄位；正式站以 curl 取得 200 | 【預設】2026/11/25 |
+| AI-12 | 客戶端識別：CIMD（抓取時有 SSRF 防護、文件 client_id 必須與網址相同、快取）為主，DCR 相容；只支援 public client；redirect_uri 完全比對，只有 loopback 忽略埠號；client 或 redirect 不合法時不轉址 | 整合測試：未知客戶端、文件不符、redirect 不符都不轉址；Claude Code 的隨機埠可用 | 【預設】2026/11/25 |
+| AI-13 | PKCE 只收 S256；`resource` 必須是本站 MCP 網址；授權碼 5 分鐘一次性，重用即撤銷授權；access token 1 小時，refresh token 輪替、重用即撤銷整個授權；撤銷端點（RFC 7009）；只接受本站簽發的 token | 整合測試涵蓋每一項 | 【預設】2026/11/25 |
+| AI-14 | 同意頁顯示客戶端身分的主機、回傳網址的主機（loopback 另加警告）、登入的成員；成員選動作（不超過客戶端要求的 scope）、專案、知識庫、有效期（預設 90 天）；一次授權 = 一列 `ai_tokens`（kind = oauth），權限、核准、稽核、復原沿用 AI-2 至 AI-8；設定頁分開列「連線的 App」與「個人 token」 | 三種裝置檢查同意頁與設定頁；撤銷連線後 MCP 立即 401 | 【預設】2026/11/25 |
+| AI-15 | 每個工具帶 `title`、`readOnlyHint`、`destructiveHint`（寫入工具為 true），讓 Claude 依使用者與組織設定決定是否逐次確認；全站回應禁止被其他網站嵌入（`frame-ancestors 'self'`） | 單元測試檢查註冊必須有 title；整合測試檢查標註 | 【預設】2026/11/25 |
 
 ## 6. 非功能需求
 

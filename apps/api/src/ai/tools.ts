@@ -49,6 +49,8 @@ export class ToolError extends Error {
 
 export interface ToolDef<S extends z.ZodType = z.ZodType> {
   name: string;
+  /** 給人看的名稱（Claude 的工具清單與權限設定會顯示，ADR 0042）。 */
+  title: string;
   level: Level;
   description: string;
   input: S;
@@ -66,6 +68,7 @@ export function defineTools(list: ToolDef<any>[]): Map<string, ToolDef<any>> {
   const map = new Map<string, ToolDef<any>>();
   for (const t of list) {
     if (![1, 2, 3].includes(t.level)) throw new Error(`AI tool ${t.name} has no level`);
+    if (!t.title) throw new Error(`AI tool ${t.name} has no title`);
     if ((t.level === 3 || t.levelFor) && !t.preview) throw new Error(`AI tool ${t.name} can be L3 but has no preview`);
     if (t.level > 1 && !t.mode) throw new Error(`AI tool ${t.name} writes but declares no mode`);
     if (!/^[a-z][a-z0-9_]{1,63}$/.test(t.name)) throw new Error(`AI tool name ${t.name} is invalid`);
@@ -183,6 +186,7 @@ export const TOOLS = defineTools([
   // ---------- L1 讀 ----------
   {
     name: "whoami",
+    title: "查看身分與範圍",
     level: 1,
     description: "目前代表的成員與這個 token 的範圍（可操作的專案、知識庫、動作）。",
     input: z.object({}),
@@ -193,6 +197,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "list_projects",
+    title: "列出專案",
     level: 1,
     description: "列出這個 token 範圍內、成員看得到的專案。",
     input: z.object({ archived: z.boolean().default(false) }),
@@ -206,6 +211,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "list_members",
+    title: "列出成員",
     level: 1,
     description: "列出成員的 id 與名字（指派任務時用）。",
     input: z.object({}),
@@ -216,6 +222,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "list_tasks",
+    title: "列出任務",
     level: 1,
     description: "列出專案的任務。tab：general 是一般任務，circuit、code 是 GitHub Issue。",
     input: z.object({ projectId: uuid, tab: tab.default("general"), state: z.enum(["open", "completed", "all"]).default("open"), assignee: z.enum(["me"]).optional() }),
@@ -229,6 +236,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "get_task",
+    title: "讀取任務",
     level: 1,
     description: "讀取一個任務的完整內容。",
     input: z.object({ projectId: uuid, taskId: uuid }),
@@ -239,6 +247,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "my_agenda",
+    title: "我的待辦",
     level: 1,
     description: "成員的待辦與即將到期的任務（個人日曆的內容來源）。",
     input: z.object({}),
@@ -250,6 +259,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "search",
+    title: "全站搜尋",
     level: 1,
     description: "全站搜尋任務、PR、知識庫頁面（只回傳 token 範圍內的結果）。",
     input: z.object({ q: z.string().trim().min(1).max(200), limit: z.number().int().min(1).max(50).default(20) }),
@@ -263,6 +273,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "list_kb_spaces",
+    title: "列出知識庫空間",
     level: 1,
     description: "列出知識庫空間（團隊空間與範圍內專案的空間）。",
     input: z.object({}),
@@ -272,6 +283,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "list_kb_pages",
+    title: "列出知識庫頁面",
     level: 1,
     description: "列出一個知識庫空間的頁面樹。",
     input: z.object({ spaceId: uuid }),
@@ -284,6 +296,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "read_kb_page",
+    title: "讀取知識庫頁面",
     level: 1,
     description: "讀取知識庫頁面的標題與純文字內容。",
     input: z.object({ pageId: uuid }),
@@ -298,6 +311,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "list_notifications",
+    title: "讀取收件匣",
     level: 1,
     description: "讀取成員的站內收件匣。",
     input: z.object({ filter: z.enum(["unread", "all"]).default("unread"), limit: z.number().int().min(1).max(100).default(30) }),
@@ -310,6 +324,7 @@ export const TOOLS = defineTools([
   // ---------- L2 可復原的寫 ----------
   {
     name: "create_task",
+    title: "新增任務",
     level: 2,
     mode: "write",
     description: "在專案的一般任務新增一個任務。復原：刪除這個任務。",
@@ -331,6 +346,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "update_task",
+    title: "修改任務",
     level: 2,
     mode: "write",
     description: "修改一個任務的標題、內文、狀態、優先度、到期日或負責人。復原：改回原本的值。",
@@ -349,6 +365,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "update_tasks",
+    title: "批次修改任務",
     level: 2,
     mode: "write",
     description: "一次修改多個任務。超過門檻（預設 10 筆）時需要成員在收件匣核准。",
@@ -367,6 +384,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "create_kb_page",
+    title: "新增知識庫頁面",
     level: 2,
     mode: "write",
     description: "在知識庫空間新增頁面，內容以 Markdown 撰寫。團隊空間的頁面必須放在部門頁底下（parentId 填部門頁的 id，可用 list_kb_pages 查）；專案空間可以放最上層。復原：移到垃圾桶。",
@@ -381,6 +399,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "append_kb_page",
+    title: "追加知識庫內容",
     level: 2,
     mode: "write",
     description: "在知識庫頁面最後追加 Markdown 內容。復原：還原到追加前的版本。",
@@ -397,6 +416,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "trash_kb_page",
+    title: "把頁面移到垃圾桶",
     level: 2,
     mode: "write",
     description: "把知識庫頁面移到垃圾桶（可從垃圾桶還原）。復原：從垃圾桶還原。",
@@ -409,6 +429,7 @@ export const TOOLS = defineTools([
   },
   {
     name: "mark_notifications_read",
+    title: "標記通知已讀",
     level: 2,
     mode: "write",
     description: "把收件匣的通知標成已讀（不給 id 則全部）。不需要復原。",
@@ -422,6 +443,7 @@ export const TOOLS = defineTools([
   // ---------- L3 需人工核准 ----------
   {
     name: "delete_task",
+    title: "刪除任務",
     level: 3,
     mode: "delete",
     description: "刪除任務（不可復原，需要成員在收件匣核准）。",

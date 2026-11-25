@@ -12,6 +12,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { AccountPage } from "./pages/settings/AccountPage";
 import { AiAccessPage } from "./pages/settings/AiAccessPage";
+import { OAuthConsentPage } from "./pages/OAuthConsentPage";
 import { DepartmentsPage } from "./pages/settings/DepartmentsPage";
 import { IntegrationsPage } from "./pages/settings/IntegrationsPage";
 import { ServerStatusPage } from "./pages/settings/ServerStatusPage";
@@ -68,6 +69,8 @@ export function App() {
   }
 
   const { me } = result;
+  // OAuth 同意頁（ADR 0042）：從 AI 客戶端開啟的獨立頁面，不套外框。
+  if (path === "/oauth/authorize") return <OAuthConsentPage me={me} />;
   let page: React.ReactNode = null;
   let params: Record<string, string> | null;
 

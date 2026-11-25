@@ -45,7 +45,8 @@
 | [0038](./0038-kiutils-symbol-parsing.md) | KiCad 元件庫符號解析改用 kiutils（Python 子程序，失敗退回自寫解析器） | 已被 0039 取代 |
 | [0039](./0039-kicad-library-svg-rendering.md) | KiCad 元件庫：kicadts（MIT）解析，伺服器端把符號與封裝畫成 SVG（取代 KiCanvas 包裝與 kiutils） | 已採納 |
 | [0040](./0040-erc-drc-from-rpt.md) | ERC 與 DRC 改讀 repo 內提交的 .rpt 報告，取代 CI | 已採納 |
-| [0041](./0041-ai-access.md) | AI 存取：MCP 伺服器、成員的受限分身、三級動作與人工核准 | 提議中 |
+| [0041](./0041-ai-access.md) | AI 存取：MCP 伺服器、成員的受限分身、三級動作與人工核准（連線方式部分被 0042 取代） | 提議中 |
+| [0042](./0042-mcp-oauth-connector.md) | AI 連線改成標準 MCP OAuth：SuperGrid 自己當授權伺服器，跟 Notion、GitHub 連接器同一種方式 | 提議中 |
 
 ## 新增 ADR
 

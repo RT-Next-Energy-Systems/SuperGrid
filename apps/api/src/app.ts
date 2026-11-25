@@ -34,6 +34,8 @@ import { mcpRoutes } from "./ai/mcp.js";
 import { aiRoutes } from "./ai/routes.js";
 import { createAiRuntime } from "./ai/runtime.js";
 import type { createRateLimiter } from "./ai/tokens.js";
+import { createClientResolver, type FetchJson, oauthUrls } from "./ai/oauth.js";
+import { oauthPublicRoutes, oauthSessionRoutes } from "./ai/oauth-routes.js";
 
 export interface AppDeps {
   auth: AuthService;
@@ -56,6 +58,13 @@ export interface AppDeps {
   serverStatus?: ServerStatusService;
   /** AI 的限流（AI-8）；測試時可替換。 */
   aiLimiter?: ReturnType<typeof createRateLimiter>;
+  /** OAuth 抓 CIMD 文件用（ADR 0042）；測試時以假的取代。 */
+  oauthFetch?: FetchJson;
+}
+
+/** 站台網址（OAuth 的 issuer 與 MCP 的 resource）；測試與未設定時用開發網址。 */
+export function appOauthUrls(config?: Config) {
+  return oauthUrls(config?.BETTER_AUTH_URL ?? "http://localhost:5173");
 }
 
 export function createApp(deps: AppDeps) {
@@ -76,7 +85,11 @@ export function createApp(deps: AppDeps) {
 
   // MCP（AI-1，ADR 0041）：以 AI token 驗證，工具以內部請求呼叫下面的 route（權限檢查與介面相同）。
   const ai = createAiRuntime(db, (request, env) => app.fetch(request, env), { limiter: deps.aiLimiter });
-  app.route("/", mcpRoutes(db, ai, config?.BETTER_AUTH_URL));
+  const urls = appOauthUrls(config);
+  const resolveClient = createClientResolver(db, deps.oauthFetch);
+  app.route("/", mcpRoutes(db, ai, urls));
+  // OAuth（ADR 0042）：token、動態註冊、撤銷不需要登入；同意頁的 API 在下面需要登入的區塊。
+  app.route("/", oauthPublicRoutes(db, urls));
 
   // 其餘 route 都需要登入（AUTH-1、ADR 0008）。
   const protectedRoutes = new Hono<AuthEnv>();
@@ -91,6 +104,7 @@ export function createApp(deps: AppDeps) {
 
   protectedRoutes.route("/", deviceRoutes(db));
   protectedRoutes.route("/", aiRoutes(db, ai));
+  protectedRoutes.route("/", oauthSessionRoutes(db, urls, resolveClient));
   protectedRoutes.route("/", inboxRoutes(db));
   protectedRoutes.route("/", searchRoutes(db));
   protectedRoutes.route("/", permissionRoutes(db));

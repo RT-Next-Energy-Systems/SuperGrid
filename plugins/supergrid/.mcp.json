@@ -2,10 +2,7 @@
   "mcpServers": {
     "supergrid": {
       "type": "http",
-      "url": "${SUPERGRID_URL:-https://supergrid.rtnexen.com}/api/mcp",
-      "headers": {
-        "Authorization": "Bearer ${user_config.token}"
-      }
+      "url": "${SUPERGRID_URL:-https://supergrid.rtnexen.com}/api/mcp"
     }
   }
 }

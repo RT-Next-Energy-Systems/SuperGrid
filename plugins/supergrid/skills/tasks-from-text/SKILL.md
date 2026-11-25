@@ -11,7 +11,7 @@ metadata:
 
 ## 1. 準備
 
-1. `list_projects` 確認目標專案（`$ARGUMENTS` 或對話中提到的）；不在 token 範圍內就說明並停下。
+1. `list_projects` 確認目標專案（`$ARGUMENTS` 或對話中提到的）；不在授權範圍內就說明並停下（可用 `/supergrid:setup` 說明怎麼重新授權）。
 2. 需要指派時 `list_members` 對照名字與 id；同名或找不到就問，不要猜。
 3. `list_tasks`（`state: "open"`）看專案已有的任務，標出可能重複的項目。
 

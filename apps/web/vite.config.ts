@@ -10,6 +10,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": "http://localhost:3000",
+      // OAuth 中繼資料在站台根目錄（ADR 0042）。
+      "/.well-known": "http://localhost:3000",
       // 知識庫即時協作（ADR 0003）。
       "/collab": { target: "ws://localhost:3000", ws: true },
     },

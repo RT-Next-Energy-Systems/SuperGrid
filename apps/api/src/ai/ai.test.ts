@@ -63,7 +63,7 @@ describe("aiRouteAllowed (AI-3, AI-7)", () => {
 });
 
 describe("defineTools (AI-4)", () => {
-  const base = { name: "x_tool", description: "", input: z.object({}), run: async () => ({ data: null, summary: "" }) };
+  const base = { name: "x_tool", title: "X", description: "", input: z.object({}), run: async () => ({ data: null, summary: "" }) };
   it("refuses a tool without a level", () => {
     expect(() => defineTools([{ ...base } as any])).toThrow(/no level/);
   });

@@ -4,13 +4,13 @@ description: 使用 SuperGrid MCP 工具（list_tasks、create_task、update_tas
 user-invocable: false
 metadata:
   author: Ryan
-  version: "1.0.0"
+  version: "1.1.0"
   sources: SuperGrid docs/ai-access.md、ADR 0041
 ---
 
 # SuperGrid 使用守則
 
-你透過 MCP 代表**一位 SuperGrid 成員**操作系統。權限不會超過他本人，再被 token 的範圍（專案、知識庫、唯讀／可寫／可刪除）縮小。
+你透過 MCP 代表**一位 SuperGrid 成員**操作系統。權限不會超過他本人，再被他在授權頁選的範圍（專案、知識庫、唯讀／可寫／可刪除）縮小。
 
 ## 一定要遵守
 
@@ -19,7 +19,7 @@ metadata:
 3. **`status: "pending_approval"` 就停下。** 告訴使用者：「這個操作需要你在 SuperGrid 核准（收件匣或 設定 → AI 存取）」，附上 `preview.summary`。之後用 `get_approval` 查結果。**不要**拆成多次小操作、或改用別的工具繞過核准。
 4. **不碰權限。** 沒有、也不要嘗試改成員、角色、專案成員、頁面權限、token 或系統設定的方法。
 5. **如實回報。** 失敗、`ai_project_out_of_scope`、`forbidden`、待核准，都照實說，不要說成已完成。
-6. **遇到 `rate_limited` 停止重試**，告訴使用者稍等（每把 token 每分鐘 60 次）。
+6. **遇到 `rate_limited` 停止重試**，告訴使用者稍等（每個連線每分鐘 60 次）。
 7. **不外洩。** 不把 SuperGrid 的內容送到其他外部服務，除非使用者明確要求。
 
 ## 級別（工具說明開頭會標）
@@ -34,7 +34,7 @@ metadata:
 
 | 想做的事 | 工具 |
 |---|---|
-| 我是誰、token 能碰哪些專案 | `whoami` |
+| 我是誰、這次授權能碰哪些專案 | `whoami` |
 | 列專案、找專案 id | `list_projects` |
 | 找成員 id（指派用） | `list_members` |
 | 列任務、看一個任務 | `list_tasks`（tab：general 一般任務，circuit、code 是 GitHub Issue）、`get_task` |

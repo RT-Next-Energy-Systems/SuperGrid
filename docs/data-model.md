@@ -661,6 +661,11 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `ai_approvals` | `token_id`、`user_id`、`tool`、`args`、`preview`、`status`（pending／approved／rejected／expired／failed）、`result`、`expires_at`、`decided_at` | L3 操作的待核准。`preview` 由伺服器讀目前資料算出；預設 24 小時逾時；token 撤銷時待核准一併作廢 |
 | `ai_actions` | `token_id`、`token_name`、`user_id`、`tool`、`level`、`args`、`outcome`、`summary`、`undo`、`undone_at`、`approval_id` | 每次工具呼叫一列（稽核）。`undo` 是依序執行的內部請求（L2 的復原步驟），空表示不可復原；`token_name` 留著，token 刪除後紀錄仍看得懂 |
 
+| `ai_oauth_clients` | `client_name`、`redirect_uris` | 動態註冊（RFC 7591）的 public client，`id` 就是 client_id（ADR 0042，相容用；主要用 CIMD，CIMD 不存資料表，只在記憶體快取） |
+| `ai_oauth_codes` | `code_hash` 唯一、`user_id`、`client_id`、`client_name`、`client_host`、`redirect_uri`、`code_challenge`、`resource`、`mode`、`project_ids`、`kb`、`expires_in_days`、`expires_at`、`used_at`、`grant_id` | 授權碼，5 分鐘、一次性；換到 token 後記下 `grant_id`，重用時撤銷該授權 |
+| `ai_oauth_tokens` | `grant_id`（→ `ai_tokens`）、`kind`（access／refresh）、`token_hash` 唯一、`expires_at`、`used_at` | OAuth 的 access（1 小時）與 refresh（到授權到期，輪替）；只存雜湊 |
+
+- `ai_tokens.kind`：`pat`（成員建立的個人 token）或 `oauth`（一次 OAuth 授權，`token_hash` 是不可用的隨機值，`client_id`、`client_host` 記錄是哪個客戶端）。
 - AI 造成的事件在 `events.payload.via` 記 `ai:<token 名稱>`（由 `emit()` 自動加上），`actor_id` 仍是成員本人。
 - 一次影響超過 N 筆視為 L3；N 在 `system_settings` 的 `ai.bulk_threshold`，預設 10。
 

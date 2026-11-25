@@ -5,7 +5,8 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Hono } from "hono";
-import { createApp } from "./app.js";
+import { appOauthUrls, createApp } from "./app.js";
+import { wellKnownRoutes } from "./ai/oauth-routes.js";
 import { createAuth, toAuthService } from "./auth/auth.js";
 import { loadConfig } from "./config.js";
 import { createCipher } from "./crypto.js";
@@ -33,12 +34,19 @@ await ensureTeamSpace(db);
 
 const api = createApp({ auth, db, config, cipher, github, kb: collab.service });
 
-// 正式環境由 API 提供前端靜態檔（ADR 0001：前端打包為靜態檔，由 Pi 直接提供）。
-let fetchHandler = api.fetch;
+// 站台根目錄：OAuth 的 .well-known（ADR 0042）＋ API；正式環境再加前端靜態檔（ADR 0001）。
+const site = new Hono();
+// 其他網站不能嵌入本站（OAuth 同意頁的點擊劫持防護，ADR 0042）；已有 CSP 的回應附加，不覆蓋。
+site.use("*", async (c, next) => {
+  await next();
+  c.header("x-frame-options", "SAMEORIGIN");
+  const csp = c.res.headers.get("content-security-policy");
+  if (!csp?.includes("frame-ancestors")) c.header("content-security-policy", csp ? `${csp}; frame-ancestors 'self'` : "frame-ancestors 'self'");
+});
+site.route("/", wellKnownRoutes(appOauthUrls(config)));
+site.route("/", api);
 if (config.WEB_DIST && existsSync(config.WEB_DIST)) {
   const root = config.WEB_DIST;
-  const site = new Hono();
-  site.route("/", api);
   site.use("/assets/*", serveStatic({ root, onFound: (_p, c) => c.header("cache-control", "public, max-age=31536000, immutable") }));
   // service worker 與 manifest 不能被瀏覽器長期快取，否則更新不會生效。
   site.use("/sw.js", serveStatic({ root, onFound: (_p, c) => c.header("cache-control", "no-cache") }));
@@ -49,8 +57,8 @@ if (config.WEB_DIST && existsSync(config.WEB_DIST)) {
   site.use("*", serveStatic({ root }));
   // 前端路由：其餘路徑都回 index.html。
   site.get("*", serveStatic({ root, path: "index.html", onFound: (_p, c) => c.header("cache-control", "no-cache") }));
-  fetchHandler = site.fetch;
 }
+const fetchHandler = site.fetch;
 
 const server = serve({ fetch: fetchHandler, port: config.PORT }, (info) => {
   console.log(`API listening on http://localhost:${info.port}`);

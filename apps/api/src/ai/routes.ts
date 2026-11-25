@@ -30,6 +30,8 @@ const view = (t: TokenRow) => ({
   mode: t.mode,
   projectIds: t.projectIds,
   kb: t.kb,
+  kind: t.kind,
+  clientHost: t.clientHost,
   status: tokenStatus(t),
   expiresAt: t.expiresAt.toISOString(),
   lastUsedAt: t.lastUsedAt?.toISOString() ?? null,
