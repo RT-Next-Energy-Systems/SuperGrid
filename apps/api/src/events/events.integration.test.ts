@@ -516,9 +516,6 @@ describe("knowledge base (KB)", () => {
   });
 });
 
-describe("unused import guards", () => {
-});
-
 describe("member mentions (NTF-4)", () => {
   it("emits member.mentioned once for new @mentions in tasks and KB pages", async () => {
     const [bob] = await db.insert(users).values({ name: "Bob", email: "bob.lin@example.com", githubLogin: "bobgh" }).returning();

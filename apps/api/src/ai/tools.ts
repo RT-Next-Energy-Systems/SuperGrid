@@ -369,7 +369,7 @@ export const TOOLS = defineTools([
     name: "create_kb_page",
     level: 2,
     mode: "write",
-    description: "在知識庫空間新增頁面，內容以 Markdown 撰寫。復原：移到垃圾桶。",
+    description: "在知識庫空間新增頁面，內容以 Markdown 撰寫。團隊空間的頁面必須放在部門頁底下（parentId 填部門頁的 id，可用 list_kb_pages 查）；專案空間可以放最上層。復原：移到垃圾桶。",
     input: z.object({ spaceId: uuid, parentId: uuid.nullable().default(null), title: z.string().trim().min(1).max(200), markdown: z.string().max(200_000).default("") }),
     async run(ctx, args) {
       if (!(await kbSpaces(ctx)).some((s) => s.id === args.spaceId)) throw new ToolError("not_found", { spaceId: args.spaceId });

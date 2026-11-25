@@ -265,9 +265,14 @@ describe("L3 approval (AI-5, AI-8)", () => {
 describe("knowledge base", () => {
   it("creates a page, appends to it, reads it back, trashes it and undoes the trash", async () => {
     const { token } = await newToken(director, { mode: "write", projectIds: [projectId], kb: true });
+    // 專案的知識庫空間第一次開啟時建立。
+    const space = (await call(director, "GET", `/projects/${projectId}/kb-space`)).json;
     const spaces = (await tool(token, "list_kb_spaces")).out.data.spaces;
+    expect(spaces.map((s: any) => s.id)).toContain(space.id);
+    // 團隊空間的頁面必須放在部門底下（ADR 0022）。
     const team = spaces.find((s: any) => s.kind === "team");
-    const created = await tool(token, "create_kb_page", { spaceId: team.id, title: "AI 筆記", markdown: "第一段" });
+    expect((await tool(token, "create_kb_page", { spaceId: team.id, title: "x" })).out.error).toBe("invalid_input");
+    const created = await tool(token, "create_kb_page", { spaceId: space.id, title: "AI 筆記", markdown: "第一段" });
     expect(created.out.ok).toBe(true);
     const pageId = created.out.data.page.id;
 
