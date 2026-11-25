@@ -380,7 +380,7 @@ export function PageView({
       )}
 
       <div className={`relative ${p.smallText ? "kb-small" : ""}`}>
-      <div ref={setContentEl} className={`mx-auto flex w-full ${p.fullWidth ? "max-w-none" : "max-w-[860px]"} flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
+      <div ref={setContentEl} className={`mx-auto flex w-full ${p.fullWidth ? "max-w-none" : "max-w-[860px]"} flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:px-12`}>
         {p.cover && p.kind === "page" && (
           <div className="-mt-8">
             <CoverBanner cover={p.cover} canEdit={p.canEdit} onChange={(cover) => patchAppearance({ cover })} />
@@ -527,9 +527,11 @@ function onTreeChanged_(fn: () => void) {
 
 export function KbLayout({ tree, children }: { tree: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid min-h-[60vh] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
+    // 視窗夠寬（≥1536px，2xl）時右邊放一欄與頁面樹等寬的空白，文字欄才會和 Notion 一樣置中在整個視窗；較窄時沒有多餘空間，維持兩欄。
+    <div className="grid min-h-[60vh] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6 2xl:grid-cols-[260px_minmax(0,1fr)_260px]">
       <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--pagebar-h,44px)+8px)] lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto">{tree}</aside>
       <div className="min-w-0">{children}</div>
+      <div aria-hidden className="hidden 2xl:block" />
     </div>
   );
 }

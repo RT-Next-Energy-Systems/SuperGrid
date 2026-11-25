@@ -64,7 +64,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const current: DetailTab = tabs.includes(wantedTab as DetailTab) ? (wantedTab as DetailTab) : (tabs[0] ?? "settings");
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 px-4 pb-6">
+    <main className={`mx-auto flex w-full ${current === "kb" ? "max-w-none" : "max-w-[1200px]"} flex-col gap-3 px-4 pb-6`}>
       <PageBar>
         <PageTitle>{project.name}</PageTitle>
         {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
