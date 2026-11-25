@@ -145,6 +145,21 @@ Pi 上的 heap 大小取決於 Node 是依主機的 4GB 還是容器的 `mem_lim
 | 延遲載入 kicad 解析、better-auth 以外的大型模組 | 數 MB heap | 第一次使用該功能時變慢 |
 | api 與 worker 合併成一個行程 | 一份 Node 與相依套件（約 60～80MB） | 改變現行架構（`worker.ts` 與 compose 把背景工作與 API 分開執行）；GitHub 同步等背景工作會與請求搶同一個事件迴圈，請求延遲可能變長 |
 
+### 6.1 唯一「功能不變」的候選：精簡 Glances（需要在 Pi 上操作，這次沒有做）
+
+伺服器狀態只讀 Glances 的 11 個外掛（`apps/api/src/server-status/service.ts` 的 `PLUGINS`：system、cpu、percpu、load、mem、memswap、fs、sensors、uptime、network、diskio）。Glances 預設還會收集其他外掛，最重的是行程清單（`pid: host`，每次更新都走過主機上的每個行程）與每個外掛的歷史資料。關掉 SuperGrid 沒有讀的部分，伺服器狀態的內容不變，Glances 的記憶體與 CPU 會下降（容器上限 128MB，實際可省多少要量）。
+
+這次沒有做，因為無法保證不出錯：
+
+- compose 用的是 `nicolargo/glances:latest`，4.x 與 5.x 的參數行為不同。5.x 遇到不認得的外掛名稱會直接結束（exit 2），`--disable-process` 只是隱藏、不停止收集（要用 `--disable-plugin processcount`）；4.x 則會忽略打錯的名稱。參數寫錯，伺服器狀態頁就沒有資料。
+- 自動更新只換映像，不更新 `compose.prod.yml`（pi.md），要在 Pi 上複製 compose 再 `up -d`；這次 SSH 主機金鑰改變，沒有連線。
+
+要做時的步驟（在 Pi 上）：
+
+1. `docker compose -f compose.prod.yml exec glances glances -V` 確認版本；`glances --modules-list` 列出這個版本的外掛名稱。
+2. 先固定映像版本（不要用 `latest`），再依實際名稱在 `GLANCES_OPT` 加上 `--disable-plugin <SuperGrid 沒讀的外掛>`；5.x 可以加 `--disable-history`。
+3. 前後各存一次 `/api/server-status` 比對（數值會變，比的是欄位與來源都還在），並用 `docker stats` 看 `glances` 的記憶體。
+
 ## 7. Pi 上的實測（v0.5.18 → v0.5.21，2026/11/25）
 
 **驗證流程**：推上 main 後 CI 在 PostgreSQL 17 上跑完全部測試（單元 307＋55、整合 282，全部通過），才推 tag 上線。
