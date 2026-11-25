@@ -63,8 +63,13 @@ export const inboxAdapter: Adapter = {
     return inboxRecipients(ctx.db, event);
   },
   async deliver(ctx: AdapterContext, event: EventRow, userId: string) {
-    const message = await buildMessage(ctx.db, event, ctx.config.BETTER_AUTH_URL);
+    // 訊息與站內連結互不相依，同時計算；錯誤依原本的順序處理（先訊息、再連結），重試與否和原本相同。
+    const [m, h] = await Promise.allSettled([buildMessage(ctx.db, event, ctx.config.BETTER_AUTH_URL), inboxHref(ctx.db, event)]);
+    if (m.status === "rejected") throw m.reason;
+    const message = m.value;
     if (!message) throw new PermanentError(`No inbox message for ${event.type}`);
+    if (h.status === "rejected") throw h.reason;
+    const href = h.value;
     await ctx.db
       .insert(userNotifications)
       .values({
@@ -73,7 +78,7 @@ export const inboxAdapter: Adapter = {
         kind: event.type,
         title: message.text,
         body: message.title,
-        href: await inboxHref(ctx.db, event),
+        href,
         projectId: event.projectId,
         createdAt: event.createdAt,
       })

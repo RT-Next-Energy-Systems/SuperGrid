@@ -1,5 +1,5 @@
 // 知識庫（KB-1 至 KB-13、ADR 0003）：空間、頁面樹、權限、搜尋、反向連結、版本、附件。
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import * as Y from "yjs";
 import type { Db } from "../db/client.js";
 import { attachments, kbPageLinks, kbPages, kbPageVersions, kbSpaces, kbWorkItemLinks } from "../db/schema-kb.js";
@@ -95,6 +95,20 @@ export async function pageAccessOnly(db: Db, pageId: string, actor: KbActor) {
     .where(and(eq(kbPages.id, pageId), isNull(kbPages.deletedAt)));
   if (!row) return null;
   return { kind: row.kind, access: await accessOf(db, row.space, pageId, row.locked, actor) };
+}
+
+// 頁面的所有欄位，但不含內容（ydoc 可達數 MB、text_content、search_vector）。
+const { ydoc: _ydoc, textContent: _textContent, searchVector: _searchVector, ...pageMetaColumns } = getTableColumns(kbPages);
+
+/** 與 pageWithAccess 相同，但 page 不含內容欄位：給只顯示頁面資訊的地方（開啟頁面時的資訊、連結來源的標題）。 */
+export async function pageMetaWithAccess(db: Db, pageId: string, actor: KbActor) {
+  const [row] = await db
+    .select({ page: pageMetaColumns, space: kbSpaces })
+    .from(kbPages)
+    .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
+    .where(and(eq(kbPages.id, pageId), isNull(kbPages.deletedAt)));
+  if (!row) return null;
+  return { ...row, access: await accessOf(db, row.space, pageId, row.page.locked, actor) };
 }
 
 /** `visible`：呼叫端已經算好的可見專案（全站搜尋），傳入就不再查一次。 */
@@ -208,9 +222,13 @@ export async function backlinks(db: Db, pageId: string, actor: KbActor) {
     .where(and(eq(kbPageLinks.targetPageId, pageId), isNull(kbPages.deletedAt)));
   const out = [];
   const visible = await viewableIds(db, actor, rows.map((r) => r.id));
+  // 同一個空間只算一次權限（每次要 3 個查詢）；同一個請求內結果相同。
+  const bySpace = new Map<string, Promise<SpaceAccess>>();
   for (const row of rows) {
     // KB-9：無權限的頁面不洩漏標題。
-    const access = await spaceAccess(db, row.space, actor);
+    let pending = bySpace.get(row.space.id);
+    if (!pending) bySpace.set(row.space.id, (pending = spaceAccess(db, row.space, actor)));
+    const access = await pending;
     out.push(access.canView && visible.has(row.id) ? { id: row.id, title: row.title, forbidden: false } : { id: row.id, title: null, forbidden: true });
   }
   return out;

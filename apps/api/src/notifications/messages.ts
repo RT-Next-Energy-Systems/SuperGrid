@@ -29,15 +29,16 @@ export async function buildMessage(db: Db, event: EventRow, appUrl: string): Pro
   const userIds = [event.actorId, payload.userId, event.subjectType === "user" ? event.subjectId : null].filter(
     (v): v is string => typeof v === "string",
   );
-  const userRows = userIds.length > 0 ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : [];
-  const name = (id: unknown) => userRows.find((u) => u.id === id)?.name ?? "某位成員";
-  const [project] = event.projectId ? await db.select({ name: projects.name }).from(projects).where(eq(projects.id, event.projectId)) : [];
-
   let title = String(payload.title ?? "");
-  if (!title && event.subjectType === "work_item") {
-    const [item] = await db.select({ title: workItems.title }).from(workItems).where(eq(workItems.id, event.subjectId));
-    title = item?.title ?? "";
-  }
+  const needItemTitle = !title && event.subjectType === "work_item";
+  // 成員名稱、專案名稱、工作項標題三個查詢互不相依，同時送出（每個事件、每個通道都會呼叫）。
+  const [userRows, [project], [item]] = await Promise.all([
+    userIds.length > 0 ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : [],
+    event.projectId ? db.select({ name: projects.name }).from(projects).where(eq(projects.id, event.projectId)) : [],
+    needItemTitle ? db.select({ title: workItems.title }).from(workItems).where(eq(workItems.id, event.subjectId)) : [],
+  ]);
+  const name = (id: unknown) => userRows.find((u) => u.id === id)?.name ?? "某位成員";
+  if (needItemTitle) title = item?.title ?? "";
   const subject =
     event.type === "project.member_added" ? name(event.subjectId) : typeof payload.userId === "string" ? name(payload.userId) : String(payload.login ?? "");
   const extra =

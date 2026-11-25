@@ -34,6 +34,7 @@ import {
   listVersions,
   loadDocumentState,
   maxEditors,
+  pageMetaWithAccess,
   pageWithAccess,
   resolvePages,
   searchPages,
@@ -174,10 +175,18 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
   }
 
   app.get("/kb/pages/:pageId", async (c) => {
-    const p = await page(c);
+    // 開啟頁面時的資訊：不讀頁面內容（內容由協作連線載入）；與 page() 相同，看不到就回 404。
+    const id = uuidParam.safeParse(c.req.param("pageId"));
+    const found = id.success ? await pageMetaWithAccess(db, id.data, actor(c)) : null;
+    const p = found?.access.canView ? found : null;
     if (!p) return c.json({ error: "not_found" }, 404);
-    const [fav] = await db.select({ id: kbFavorites.pageId }).from(kbFavorites).where(and(eq(kbFavorites.userId, c.get("user").id), eq(kbFavorites.pageId, p.page.id)));
-    const [editor] = p.page.lastEditedBy ? await db.select({ name: users.name }).from(users).where(eq(users.id, p.page.lastEditedBy)) : [];
+    // 收藏、最後編輯者、連結來源、反向連結互不相依，同時查詢。
+    const [[fav], [editor], link, back] = await Promise.all([
+      db.select({ id: kbFavorites.pageId }).from(kbFavorites).where(and(eq(kbFavorites.userId, c.get("user").id), eq(kbFavorites.pageId, p.page.id))),
+      p.page.lastEditedBy ? db.select({ name: users.name }).from(users).where(eq(users.id, p.page.lastEditedBy)) : [],
+      linkInfo(db, p.page, actor(c)),
+      backlinks(db, p.page.id, actor(c)),
+    ]);
     return c.json({
       id: p.page.id,
       favorite: Boolean(fav),
@@ -200,10 +209,10 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
       canManageAccess: canManageAccess(c, p),
       restricted: p.access.governedBy ? p.access.governedBy.mode : null,
       // 連結其他頁面（KB-54）與 repo 匯入來源（KB-55）。
-      link: await linkInfo(db, p.page, actor(c)),
+      link,
       importSource: p.page.importSource ? { path: p.page.importSource.path } : null,
       updatedAt: p.page.updatedAt,
-      backlinks: await backlinks(db, p.page.id, actor(c)),
+      backlinks: back,
     });
   });
 
@@ -287,7 +296,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
   });
 
   // KB-44：單頁權限。看與改都限建立者與有「覆寫單頁權限」的人（其他人只看得到結果：頁面能不能開）。
-  function canManageAccess(c: any, p: NonNullable<Awaited<ReturnType<typeof page>>>) {
+  function canManageAccess(c: any, p: { page: { createdBy: string | null } }) {
     return canOverride(c.get("access")) || p.page.createdBy === c.get("user").id;
   }
 

@@ -553,7 +553,8 @@ async function syncReverse(db: Db, prop: PropertyDef, rowId: string, before: str
   const added = after.filter((id) => !before.includes(id));
   const removed = before.filter((id) => !after.includes(id));
   for (const id of [...added, ...removed]) {
-    const [target] = await db.select().from(kbPages).where(and(eq(kbPages.id, id), isNull(kbPages.deletedAt)));
+    // 只需要對方列的 cells，不讀它的頁面內容。
+    const [target] = await db.select({ cells: kbPages.cells }).from(kbPages).where(and(eq(kbPages.id, id), isNull(kbPages.deletedAt)));
     if (!target) continue;
     const current = Array.isArray(target.cells[reverseId]) ? (target.cells[reverseId] as string[]) : [];
     const next = added.includes(id) ? [...new Set([...current, rowId])] : current.filter((x) => x !== rowId);

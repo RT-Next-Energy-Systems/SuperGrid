@@ -14,7 +14,7 @@ import { GitHubDisabledError, type GitHubService } from "../github/service.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadProjectContext } from "../projects/access.js";
 import { blocksToYDoc, parseMarkdown, titleFromPath } from "./markdown.js";
-import { createPage, extractFromDoc, type KbService, loadDocumentState, pageWithAccess, spaceAccess } from "./service.js";
+import { createPage, extractFromDoc, type KbService, loadDocumentState, pageMetaWithAccess, pageWithAccess, spaceAccess } from "./service.js";
 
 export const MAX_IMPORT_FILES = 30;
 export const MAX_IMPORT_BYTES = 1024 * 1024;
@@ -235,10 +235,11 @@ export function kbImportRoutes(db: Db, kb: KbService | undefined, github: GitHub
 }
 
 /** 頁面詳情要附上的連結資訊：來源是否還在、看不看得到（看不到不洩漏標題）。 */
-export async function linkInfo(db: Db, page: typeof kbPages.$inferSelect, who: { id: string; access: any }) {
+export async function linkInfo(db: Db, page: Pick<typeof kbPages.$inferSelect, "linkMode" | "linkSourceId">, who: { id: string; access: any }) {
   if (!page.linkMode) return null;
   if (!page.linkSourceId) return { mode: page.linkMode, sourceId: null, sourceTitle: null, status: "deleted" as const };
-  const src = await pageWithAccess(db, page.linkSourceId, who);
+  // 只需要來源頁的標題、空間與權限，不讀它的內容。
+  const src = await pageMetaWithAccess(db, page.linkSourceId, who);
   if (!src) return { mode: page.linkMode, sourceId: page.linkSourceId, sourceTitle: null, status: "deleted" as const };
   if (!src.access.canView) return { mode: page.linkMode, sourceId: page.linkSourceId, sourceTitle: null, status: "forbidden" as const };
   return { mode: page.linkMode, sourceId: page.linkSourceId, sourceTitle: src.page.title, spaceId: src.space.id, projectId: src.space.projectId, status: "ok" as const };
