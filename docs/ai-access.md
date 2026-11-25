@@ -114,4 +114,5 @@
 
 - 2026/11/25：CI（PostgreSQL 17）跑 `ai.integration.test.ts` 17 項全數通過。
 - 2026/11/25：v0.5.13 部署到 Pi（supergrid.rtnexen.com）實測，token 範圍為「[測試] 驗證專案」＋知識庫：initialize（2025-11-25）、tools/list、範圍外專案被拒、建立與修改任務、L3 刪除進收件匣、拒絕後任務仍在、核准後才刪除、`get_approval` 查得到結果、知識庫建立／追加（開著的編輯器即時出現）／讀取／復原追加／移到垃圾桶、活動紀錄帶 `via`、撤銷後立即 401；設定頁在 375、768 寬度無水平溢出。
+- 2026/11/25：v0.5.16、v0.5.17 部署到 Pi 實測 OAuth（ADR 0042）：三份 `.well-known` 中繼資料回 200 JSON 與 CORS；`/api/mcp` 的 401 帶 `resource_metadata` 與 `scope`；以 Claude Code 真實的 CIMD（`https://claude.ai/oauth/claude-code-client-metadata`）跑完整流程：同意頁顯示「Claude Code」「來自 claude.ai」與 localhost 警告 → 選唯讀＋測試專案 → 回傳帶 `state` 與 `iss` → token（scope `supergrid.read`）→ MCP initialize（2025-11-25）、`whoami` 範圍正確、只列 9 個讀取工具且都有 title → refresh 輪替 → 重用舊 refresh 回 `invalid_grant` 並撤銷整個授權（access token 立即 401 `invalid_token`）。v0.5.16 時 Pi 抓 CIMD 失敗，原因是 Node 24 以 `{ all: true }` 呼叫自訂 lookup（v0.5.17 修正，知識庫書籤抓取一併修好）。
 - 用 Windows Git Bash 的 curl 送中文參數會以 Big5 傳出而變成亂碼（客戶端問題）；測 MCP 請用會送 UTF-8 的客戶端（Node、正式的 MCP 客戶端）。
