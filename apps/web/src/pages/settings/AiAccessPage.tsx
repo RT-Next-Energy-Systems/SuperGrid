@@ -59,6 +59,8 @@ interface AdminToken extends Token {
 const MODES: Mode[] = ["read", "write", "delete"];
 const DAYS = ["7", "30", "90", "365"] as const;
 const UNUSED_MS = 14 * 24 * 60 * 60_000;
+// Claude Code plugin（plugins/supergrid）：token 在啟用時輸入，不放進指令。
+const PLUGIN_CMD = ["/plugin marketplace add RT-Next-Energy-Systems/SuperGrid", "/plugin install supergrid@supergrid"].join("\n");
 const TONE = { active: "ok", expired: "idle", revoked: "idle" } as const;
 
 export function AiAccessPage({ me }: { me: Me }) {
@@ -297,6 +299,7 @@ function CreateToken({ projects, onCreated }: { projects: { id: string; name: st
           </div>
           <p className="text-sm font-medium">{t("ai.setup")}</p>
           {[
+            ["plugin", t("ai.setup.plugin"), PLUGIN_CMD],
             ["claude", t("ai.setup.claude"), claudeCmd],
             ["json", t("ai.setup.json"), json],
           ].map(([key, label, text]) => (

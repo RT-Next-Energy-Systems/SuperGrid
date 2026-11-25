@@ -1,0 +1,17 @@
+{
+  "name": "supergrid",
+  "owner": {
+    "name": "RT Next-Energy Systems"
+  },
+  "metadata": {
+    "description": "SuperGrid 的 Claude Code plugin（AI 存取，ADR 0041）"
+  },
+  "plugins": [
+    {
+      "name": "supergrid",
+      "source": "./plugins/supergrid",
+      "version": "1.0.0",
+      "description": "透過 MCP 操作 SuperGrid：待辦、任務、知識庫、收件匣"
+    }
+  ]
+}

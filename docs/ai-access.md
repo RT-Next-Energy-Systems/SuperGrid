@@ -94,7 +94,7 @@
 
 在「設定 → AI 存取」建立 token（只顯示一次），然後：
 
-- **建議：Claude Code plugin `supergrid`**（marketplace `rtnexen-tools`，repo `Ryan970714/Claude_Code` 的 `plugins/supergrid`）：`/plugin install supergrid@rtnexen-tools`，啟用時輸入 token（`userConfig` 的 sensitive 欄位，存在系統安全儲存）。附 `today`、`notes`、`tasks-from-text`、`setup` 四個指令與自動套用的 `guide`（本文件第 4 節的守則）。**新增或改名工具時，同步更新 plugin 的 `skills/guide/SKILL.md` 工具對照表。**
+- **建議：Claude Code plugin `supergrid`**（本 repo 的 `plugins/supergrid`，marketplace 在根目錄 `.claude-plugin/marketplace.json`）：`/plugin marketplace add RT-Next-Energy-Systems/SuperGrid`、`/plugin install supergrid@supergrid`，啟用時輸入 token（`userConfig` 的 sensitive 欄位，存在系統安全儲存）。附 `today`、`notes`、`tasks-from-text`、`setup` 四個指令與自動套用的 `guide`（本文件第 4 節的守則）。**新增或改名工具時，同步更新 `plugins/supergrid/skills/guide/SKILL.md` 的工具對照表並升版本**（見該 plugin 的 README）。
 
 - Claude Code：`claude mcp add --transport http supergrid https://<網址>/api/mcp --header "Authorization: Bearer <token>"`
 - 其他支援 Streamable HTTP 的 MCP 客戶端：URL `https://<網址>/api/mcp`，標頭 `Authorization: Bearer <token>`。

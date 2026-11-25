@@ -35,7 +35,7 @@
 | 知識庫進階（KB-41 至 KB-53、TSK-8，ADR 0032、0033） | `kb/page-access.ts`（鎖定與單頁權限）、`kb/synced.ts`、`kb/templates.ts`、`kb/task-links.ts`、`kb/bookmark.ts`（SSRF 防護） | `pages/kb`：`technical.tsx`、`layout.ts`、`media.tsx`、`syncedBlock.tsx`、`taskChip.tsx`、`Templates.tsx`、`VersionDiff.tsx` |
 | 知識庫的匯入與連結（KB-54、KB-55，ADR 0036） | `kb/import.ts`（匯入本機／repo 的 Markdown、重新同步、連結、解除連結）、`kb/markdown.ts`（Markdown → Yjs） | `pages/kb/ImportLink.tsx`（匯入與連結抽屜，由頁面樹「＋」選單開啟）、`SourceBanner.tsx`；編輯器的 `roomId` 讓雙向同步的連結頁連到來源頁的協作房間 |
 | 特殊專案、KiCad 元件庫（PRJ-11、PRJ-12，ADR 0037） | `projects/kinds.ts`（特殊專案種類登記）、`projects/service.ts` 的 `convertProject`、`lockSpecialProject`（設定鎖定）、`kicad/`（元件庫：kicadts 解析、`render.ts` 畫成 SVG，ADR 0039；kicadts 隨 repo 附帶於 `apps/api/vendor/kicadts`） | 專案設定的「特殊專案」（`SettingsTab.tsx`，可「不啟用」切回一般）、「元件庫」分頁（`pages/project/ComponentLibrary.tsx`、`DrawingViewer.tsx`、`Model3D.tsx`，three.js 與 occt-import-js 動態載入） |
-| AI 存取（AI-1 至 AI-9，ADR 0041 提議中） | `ai`（`mcp.ts` MCP 端點 `/api/mcp`、`tools.ts` 工具與級別、`runtime.ts` 核准與復原、`principal.ts` token 範圍檢查）；`kb/routes.ts` 的 `/text`、`/append` | `/settings/ai`（`pages/settings/AiAccessPage.tsx`）；總覽與專案活動標示「由 AI 執行」 |
+| AI 存取（AI-1 至 AI-9，ADR 0041 提議中） | `ai`（`mcp.ts` MCP 端點 `/api/mcp`、`tools.ts` 工具與級別、`runtime.ts` 核准與復原、`principal.ts` token 範圍檢查）；`kb/routes.ts` 的 `/text`、`/append` | `/settings/ai`（`pages/settings/AiAccessPage.tsx`）；總覽與專案活動標示「由 AI 執行」；Claude Code plugin 在 `plugins/supergrid`（marketplace：根目錄 `.claude-plugin/marketplace.json`） |
 | 總覽（OVR） | `overview` | `/` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 

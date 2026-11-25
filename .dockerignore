@@ -12,3 +12,6 @@ data
 **/data-test
 coverage
 *.log
+# Claude Code plugin 與 marketplace（docs/ai-access.md），不進映像
+plugins
+.claude-plugin
