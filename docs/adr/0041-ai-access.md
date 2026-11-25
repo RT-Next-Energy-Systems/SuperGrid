@@ -68,6 +68,14 @@
 
 **10. 持續維護規則**：之後每個新增或修改的功能，都必須依 `docs/ai-access.md` 決定是否提供 MCP 工具、屬於哪一級、權限怎麼檢查，並更新該文件的「能力登記表」。AI（包含 Claude Code）操作 SuperGrid 時，也依該文件的操作守則。
 
+## 實作（2026/11/25）
+
+- 不引入 MCP SDK：協定自行實作（`apps/api/src/ai/mcp.ts`），只用 POST＋JSON 回應的無狀態形式，不需常駐連線。
+- 「工具只呼叫既有 service 層」的做法是**內部請求**：工具以 `app.fetch(request, { principal })` 呼叫既有 route，`requireUser` 認得 Hono env 裡的身分（HTTP 無法設定），所以權限檢查、驗證與事件和介面完全相同；`aiRouteAllowed` 再依 token 範圍拒絕。
+- `via` 由 `AsyncLocalStorage` 帶到 `emit()`，所有事件自動標記，不必改每個業務函式。
+- 新增兩個 route：`GET /kb/pages/:id/text`、`POST /kb/pages/:id/append`（`KbService.append` 先存版本再以 CRDT 追加）。
+- 資料表：`ai_tokens`、`ai_approvals`、`ai_actions`（遷移 0016）。
+
 ## 後果
 
 ### 正面

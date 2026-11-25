@@ -16,7 +16,7 @@ import {
   loadDocumentState,
   maxEditors,
   pageWithAccess,
-  replaceContent,
+  appendContent, replaceContent,
   storeDocument,
   VERSION_IDLE_MS,
 } from "./service.js";
@@ -202,6 +202,16 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
         // 先把還原前的內容留成一個版本，之後想反悔也找得回來。
         await createVersion(db, pageId, connection.document as unknown as Y.Doc, userId);
         await connection.transact((doc) => replaceContent(doc, new Uint8Array(snapshot)));
+      } finally {
+        await connection.disconnect();
+      }
+    },
+    async append(pageId, content, userId = null) {
+      const connection = await hocuspocus.openDirectConnection(`${PREFIX}${pageId}`);
+      try {
+        const versionId = await createVersion(db, pageId, connection.document as unknown as Y.Doc, userId);
+        await connection.transact((doc) => appendContent(doc, content));
+        return versionId;
       } finally {
         await connection.disconnect();
       }

@@ -107,6 +107,8 @@ async function activity(db: Db, projectIds: string[], limit: number) {
       subjectUser: subjectUserId ? (names.get(subjectUserId) ?? null) : null,
       to: typeof payload.to === "string" ? payload.to : null,
       login: typeof payload.login === "string" ? payload.login : null,
+      // AI 代成員執行的變更（AI-6，ADR 0041）：例如 "ai:Claude Code"。
+      via: typeof payload.via === "string" ? payload.via : null,
       ...hrefOf(r),
       createdAt: r.createdAt,
     };

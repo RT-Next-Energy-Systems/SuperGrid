@@ -1,6 +1,7 @@
 // 業務邏輯只把事件寫入事件表，不呼叫外部服務（ADR 0004）。分發器見 events/dispatcher.ts。
 import type { Db } from "../db/client.js";
 import { events } from "../db/schema.js";
+import { aiContext } from "../ai/principal.js";
 
 /** 交易內也可使用：傳入 tx 即可。 */
 type Writer = Pick<Db, "insert">;
@@ -52,6 +53,8 @@ export interface NewEvent {
 export async function emit(db: Writer, event: NewEvent | NewEvent[]) {
   const list = Array.isArray(event) ? event : [event];
   if (list.length === 0) return;
+  // AI 代成員執行時，事件帶上 via（AI-6）：活動紀錄與通知看得出是 AI 做的。
+  const via = aiContext.getStore()?.via;
   await db.insert(events).values(
     list.map((e) => ({
       type: e.type,
@@ -59,7 +62,7 @@ export async function emit(db: Writer, event: NewEvent | NewEvent[]) {
       actorId: e.actorId ?? null,
       subjectType: e.subjectType,
       subjectId: e.subjectId,
-      payload: e.payload ?? {},
+      payload: via ? { ...e.payload, via } : (e.payload ?? {}),
     })),
   );
 }

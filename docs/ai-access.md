@@ -60,28 +60,41 @@
 
 ## 6. 能力登記表
 
-新增或修改功能時更新本表。狀態：規劃（只寫了設計）、已實作、不提供。
+新增或修改功能時更新本表，並與 `apps/api/src/ai/tools.ts` 的 `TOOLS` 保持一致。狀態：已實作、規劃、不提供。
 
-| 模組 | 工具（暫定名稱） | 級別 | 權限檢查 | 狀態 |
+實作位置：MCP 端點 `POST /api/mcp`（`ai/mcp.ts`）、工具（`ai/tools.ts`）、執行與核准（`ai/runtime.ts`）、範圍檢查（`ai/principal.ts` 的 `aiRouteAllowed`）、設定頁 `/settings/ai`。工具透過內部請求呼叫既有 route，權限檢查與介面相同。
+
+| 模組 | 工具 | 級別 | 權限檢查 | 狀態 |
 |---|---|---|---|---|
-| 專案（PRJ） | `projects.list`、`projects.get` | L1 | `projects/access.ts` | 規劃 |
-| 專案（PRJ） | `projects.update`（名稱、說明） | L2 | `projects/access.ts` | 規劃 |
-| 專案（PRJ） | `projects.delete`、成員與權限變更 | L3 | `projects/access.ts` | 規劃 |
-| 任務（TSK） | `tasks.list`、`tasks.get`、`tasks.search` | L1 | 專案存取 | 規劃 |
-| 任務（TSK） | `tasks.create`、`tasks.update`（狀態、優先度、指派、標題）、`tasks.comment` | L2 | 專案存取 | 規劃 |
-| 任務（TSK） | `tasks.delete`、批次修改超過 N 筆 | L3 | 專案存取 | 規劃 |
-| 知識庫（KB） | `kb.list`、`kb.read`、`kb.search` | L1 | `kb/page-access.ts` | 規劃 |
-| 知識庫（KB） | `kb.append`、`kb.replace_block`、`kb.create_page` | L2 | `kb/page-access.ts`（鎖定頁拒絕） | 規劃 |
-| 知識庫（KB） | `kb.delete_page`（永久）、改頁面權限 | L3 | `kb/page-access.ts` | 規劃 |
-| 資料庫（KB-14 起） | `kb.db.query`、`kb.db.get_row` | L1 | `kb/page-access.ts` | 規劃 |
-| 資料庫（KB-14 起） | `kb.db.upsert_row` | L2 | `kb/page-access.ts` | 規劃 |
-| 日曆（CAL） | `calendar.list_events` | L1 | 本人 | 規劃 |
-| 日曆（CAL） | `calendar.create_event`、`calendar.update_event` | L2 | 本人 | 規劃 |
-| 日曆（CAL） | `calendar.delete_event`（含外部日曆） | L3 | 本人 | 規劃 |
-| 通知（NTF） | `inbox.list`、`inbox.mark_read` | L1／L2 | 本人 | 規劃 |
+| 身分 | `whoami` | L1 | token | 已實作 |
+| 專案（PRJ） | `list_projects` | L1 | `GET /projects`，再依 token 範圍過濾 | 已實作 |
+| 專案（PRJ） | 改名、刪除、成員、repo、群組、轉換 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
+| 成員 | `list_members` | L1 | `GET /users` | 已實作 |
+| 任務（TSK） | `list_tasks`、`get_task` | L1 | `withProject`＋token 範圍 | 已實作 |
+| 任務（TSK） | `create_task`、`update_task` | L2 | `withProject`、分頁編輯權限；復原：刪除／改回舊值 | 已實作 |
+| 任務（TSK） | `update_tasks`（≤N 筆 L2，>N 筆 L3） | L2／L3 | 同上；L3 的 preview 列出每筆的欄位差異 | 已實作 |
+| 任務（TSK） | `delete_task` | L3 | 同上，token 需「可刪除」 | 已實作 |
+| 任務（TSK） | 留言 | — | — | 規劃 |
+| 知識庫（KB） | `list_kb_spaces`、`list_kb_pages`、`read_kb_page` | L1 | `pageWithAccess`；專案空間另需專案在範圍內 | 已實作 |
+| 知識庫（KB） | `create_kb_page`、`append_kb_page`、`trash_kb_page` | L2 | 編輯權限，鎖定頁 423、連結頁 409；復原：移到垃圾桶／還原追加前的版本／從垃圾桶還原 | 已實作 |
+| 知識庫（KB） | 永久刪除、頁面權限、鎖定 | — | `aiRouteAllowed` 拒絕 | 不提供 |
+| 資料庫（KB-14 起） | 查詢與寫入列 | — | — | 規劃 |
+| 日曆（CAL） | `my_agenda`（待辦與即將到期，個人日曆的來源） | L1 | `GET /overview`，依範圍過濾 | 已實作 |
+| 日曆（CAL） | 日曆事件的建立與刪除 | — | SuperGrid 沒有獨立的事件，日曆由任務到期日同步 | 不提供 |
+| 通知（NTF） | `list_notifications` | L1 | 本人 | 已實作 |
+| 通知（NTF） | `mark_notifications_read` | L2 | 本人；不需要復原 | 已實作 |
 | 通知（NTF） | 對外發送（Zulip、Discord、Slack 等） | L3 | 專案設定 | 規劃 |
-| 核准 | `approvals.get`（查自己的待核准狀態） | L1 | 本人 | 規劃 |
-| 全站搜尋（OVR-5） | `search.query` | L1 | 依各結果的權限過濾 | 規劃 |
-| 系統（SYS）、成員、部門、風扇、伺服器狀態 | 不提供 | — | — | 不提供（第一版） |
-| token 管理 | 不提供（只能由本人在介面操作） | — | — | 不提供 |
+| 核准 | `get_approval` | L1 | 只限同一把 token | 已實作 |
+| 全站搜尋（OVR-5） | `search` | L1 | 依各結果的權限，再依 token 範圍過濾 | 已實作 |
+| 系統（SYS）、成員、部門、風扇、伺服器狀態、整合、邀請 | 不提供 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
+| token 管理、核准、復原 | 不提供（只能由本人在介面操作） | — | `aiRouteAllowed` 拒絕 `/ai/*` | 不提供 |
 | 電路、程式、Git（CKT、COD、GIT） | 尚未決定，第二版再評估（只讀為主） | — | — | 規劃 |
+
+## 7. 連線方式
+
+在「設定 → AI 存取」建立 token（只顯示一次），然後：
+
+- Claude Code：`claude mcp add --transport http supergrid https://<網址>/api/mcp --header "Authorization: Bearer <token>"`
+- 其他支援 Streamable HTTP 的 MCP 客戶端：URL `https://<網址>/api/mcp`，標頭 `Authorization: Bearer <token>`。
+
+端點只用 POST、每次回 JSON（無 SSE、無工作階段），符合 MCP Streamable HTTP 規格的無狀態用法；支援的協定版本見 `ai/mcp.ts` 的 `SUPPORTED_VERSIONS`。

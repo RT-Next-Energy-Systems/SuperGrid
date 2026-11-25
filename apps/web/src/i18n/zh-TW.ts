@@ -3,6 +3,7 @@ import { dbMessages } from "./db";
 import { r2Messages } from "./r2";
 import { r3Messages } from "./r3";
 import { r4Messages } from "./r4";
+import { aiMessages } from "./ai";
 
 export const zhTW = {
   "app.name": "SuperGrid",
@@ -465,6 +466,7 @@ export const zhTW = {
   ...r2Messages,
   ...r3Messages,
   ...r4Messages,
+  ...aiMessages,
 } as const;
 
 export type MessageKey = keyof typeof zhTW;

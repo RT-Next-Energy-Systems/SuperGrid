@@ -335,13 +335,17 @@ export async function loadDocumentState(db: Db, pageId: string) {
 /** KB-10：建立版本，每頁保留最近 50 個。 */
 export async function createVersion(db: Db, pageId: string, doc: Y.Doc, userId: string | null) {
   const [page] = await db.select({ title: kbPages.title }).from(kbPages).where(eq(kbPages.id, pageId));
-  if (!page) return;
-  await db.insert(kbPageVersions).values({ pageId, title: page.title, snapshot: Buffer.from(Y.encodeStateAsUpdate(doc)), createdBy: userId });
+  if (!page) return null;
+  const [row] = await db
+    .insert(kbPageVersions)
+    .values({ pageId, title: page.title, snapshot: Buffer.from(Y.encodeStateAsUpdate(doc)), createdBy: userId })
+    .returning({ id: kbPageVersions.id });
   await db.execute(sql`
     delete from kb_page_versions where page_id = ${pageId} and id not in (
       select id from kb_page_versions where page_id = ${pageId} order by created_at desc limit ${VERSIONS_KEPT}
     )
   `);
+  return row?.id ?? null;
 }
 
 export async function listVersions(db: Db, pageId: string) {
@@ -410,4 +414,23 @@ export async function projectNames(db: Db, ids: string[]) {
 export interface KbService {
   /** 還原前先把目前的內容存成一個版本（KB-45：還原本身也會留下版本，可以再還原回來）。 */
   restore(pageId: string, snapshot: Uint8Array, userId?: string | null): Promise<void>;
+  /**
+   * 在頁面最後追加內容（AI 的 append_kb_page，ADR 0041）：先存一個版本（回傳其 id，復原就是還原它），
+   * 再以 CRDT 追加，線上協作者即時看到，不覆蓋其他人的修改。
+   */
+  append(pageId: string, content: Uint8Array, userId?: string | null): Promise<string | null>;
+}
+
+/** 把一份文件的內容追加到另一份最後（純函式，測試用）。 */
+export function appendContent(target: Y.Doc, content: Uint8Array) {
+  const source = new Y.Doc();
+  Y.applyUpdate(source, content);
+  const from = source.getXmlFragment("default");
+  const to = target.getXmlFragment("default");
+  target.transact(() => {
+    to.insert(
+      to.length,
+      from.toArray().map((node) => (node as Y.XmlElement | Y.XmlText).clone()),
+    );
+  });
 }

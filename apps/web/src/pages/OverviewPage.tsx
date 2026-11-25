@@ -28,6 +28,8 @@ interface Activity {
   subjectUser: string | null;
   to: string | null;
   login: string | null;
+  /** AI 代成員執行（AI-6）：例如 "ai:Claude Code"。 */
+  via?: string | null;
   /** 事件的目標頁面（任務開抽屜、PR 到 GitHub、知識庫頁面）。 */
   href: string;
   external: boolean;
@@ -79,6 +81,7 @@ export function ActivityList({ items }: { items: Activity[] }) {
               <span className="text-xs text-muted-foreground">
                 {a.projectName}
                 <span> {formatRelative(a.createdAt)}</span>
+                {a.via?.startsWith("ai:") && <span> · {t("activity.viaAi", { name: a.via.slice(3) })}</span>}
               </span>
             </div>
             {a.external && <G.external size={14} aria-hidden className="mt-1 shrink-0 text-muted-foreground" />}

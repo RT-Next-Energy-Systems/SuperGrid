@@ -1,6 +1,7 @@
 import { createMiddleware } from "hono/factory";
 import type { PermissionKey } from "../permissions/keys.js";
 import type { Access } from "../permissions/rules.js";
+import { aiRouteAllowed, type InternalEnv } from "../ai/principal.js";
 import type { AuthService, CurrentUser } from "./auth.js";
 
 export type AuthEnv = { Variables: { user: CurrentUser; access: Access } };
@@ -13,6 +14,17 @@ export type AccessLoader = (userId: string) => Promise<Access>;
  */
 export function requireUser(auth: AuthService, loadAccess: AccessLoader) {
   return createMiddleware<AuthEnv>(async (c, next) => {
+    // MCP 工具的內部請求（ADR 0041）：身分由同一行程傳入，HTTP 請求無法設定 env。
+    const principal = (c.env as InternalEnv | undefined)?.principal;
+    if (principal) {
+      if (principal.ai) {
+        const guard = aiRouteAllowed(principal.ai, c.req.method, c.req.path.replace(/^\/api/, ""));
+        if (!guard.ok) return c.json({ error: "forbidden", reason: guard.reason }, 403);
+      }
+      c.set("user", principal.user);
+      c.set("access", await loadAccess(principal.user.id));
+      return next();
+    }
     const user = await auth.getUser(c.req.raw.headers);
     if (!user || !user.isActive) {
       return c.json({ error: "unauthenticated" }, 401);

@@ -30,6 +30,10 @@ import { serverStatusRoutes } from "./server-status/routes.js";
 import { createFanService, type FanService } from "./server-status/fan.js";
 import { createServerStatusService, type ServerStatusService } from "./server-status/service.js";
 import { workItemRoutes } from "./work-items/routes.js";
+import { mcpRoutes } from "./ai/mcp.js";
+import { aiRoutes } from "./ai/routes.js";
+import { createAiRuntime } from "./ai/runtime.js";
+import type { createRateLimiter } from "./ai/tokens.js";
 
 export interface AppDeps {
   auth: AuthService;
@@ -50,6 +54,8 @@ export interface AppDeps {
   build?: BuildService;
   /** 伺服器狀態（SYS-2）；測試時可替換。預設依 GLANCES_URL、PI_METRICS_FILE 建立。 */
   serverStatus?: ServerStatusService;
+  /** AI 的限流（AI-8）；測試時可替換。 */
+  aiLimiter?: ReturnType<typeof createRateLimiter>;
 }
 
 export function createApp(deps: AppDeps) {
@@ -68,6 +74,10 @@ export function createApp(deps: AppDeps) {
   app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
   app.route("/", webhookRoutes(db, config, github));
 
+  // MCP（AI-1，ADR 0041）：以 AI token 驗證，工具以內部請求呼叫下面的 route（權限檢查與介面相同）。
+  const ai = createAiRuntime(db, (request, env) => app.fetch(request, env), { limiter: deps.aiLimiter });
+  app.route("/", mcpRoutes(db, ai, config?.BETTER_AUTH_URL));
+
   // 其餘 route 都需要登入（AUTH-1、ADR 0008）。
   const protectedRoutes = new Hono<AuthEnv>();
   protectedRoutes.use("*", requireUser(auth, load));
@@ -80,6 +90,7 @@ export function createApp(deps: AppDeps) {
   });
 
   protectedRoutes.route("/", deviceRoutes(db));
+  protectedRoutes.route("/", aiRoutes(db, ai));
   protectedRoutes.route("/", inboxRoutes(db));
   protectedRoutes.route("/", searchRoutes(db));
   protectedRoutes.route("/", permissionRoutes(db));

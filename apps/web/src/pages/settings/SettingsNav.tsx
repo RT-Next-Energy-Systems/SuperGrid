@@ -20,7 +20,10 @@ export function orgSettingsHref(me: Me): string | null {
 /** 只顯示有權限的項目：第一組是個人，其後是組織。 */
 function useSettingsItems(me: Me) {
   const has = (p: string) => me.permissions.includes(p);
-  const personal = [{ href: "/settings/account", label: t("settings.personal") }];
+  const personal = [
+    { href: "/settings/account", label: t("settings.personal") },
+    { href: "/settings/ai", label: t("settings.ai") },
+  ];
   const org = [
     ...(has("system.roles.manage") || has("system.members.manage") ? [{ href: "/settings/members", label: t("settings.membersRoles") }] : []),
     ...(has("kb.departments.manage") ? [{ href: "/settings/departments", label: t("settings.departments") }] : []),

@@ -653,6 +653,17 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 - 停用（`users.is_active = false`）後不能建立新的工作階段，既有工作階段在下一次請求就失效。
 - 不限制 Email 網域（AUTH-6）。環境變數 `AUTH_ALLOWED_EMAIL_DOMAINS` 保留作為日後限制的開關，預設留空。
 
+## 8. AI 存取（AI-1 至 AI-9，ADR 0041）
+
+| 資料表 | 主要欄位 | 說明 |
+|---|---|---|
+| `ai_tokens` | `user_id`、`name`、`token_hash` 唯一、`prefix`、`mode`（read／write／delete）、`project_ids` uuid[]、`kb`、`expires_at`、`last_used_at`、`revoked_at`、`revoked_by` | 成員的 AI token，只存 SHA-256 雜湊；`prefix` 是開頭幾個字，讓清單認得是哪一把。有效權限 = 成員權限 ∩ 範圍；成員停用即失效。使用者刪除時一併刪除 |
+| `ai_approvals` | `token_id`、`user_id`、`tool`、`args`、`preview`、`status`（pending／approved／rejected／expired／failed）、`result`、`expires_at`、`decided_at` | L3 操作的待核准。`preview` 由伺服器讀目前資料算出；預設 24 小時逾時；token 撤銷時待核准一併作廢 |
+| `ai_actions` | `token_id`、`token_name`、`user_id`、`tool`、`level`、`args`、`outcome`、`summary`、`undo`、`undone_at`、`approval_id` | 每次工具呼叫一列（稽核）。`undo` 是依序執行的內部請求（L2 的復原步驟），空表示不可復原；`token_name` 留著，token 刪除後紀錄仍看得懂 |
+
+- AI 造成的事件在 `events.payload.via` 記 `ai:<token 名稱>`（由 `emit()` 自動加上），`actor_id` 仍是成員本人。
+- 一次影響超過 N 筆視為 L3；N 在 `system_settings` 的 `ai.bulk_threshold`，預設 10。
+
 ## 實作時的補充（2026/11/12）
 
 實作第一階段時，對上述定義做了以下補充。資料表定義的唯一來源是 `apps/api/src/db/schema*.ts`。

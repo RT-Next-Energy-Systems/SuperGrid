@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { createApp } from "../app.js";
+import type { AuthService, CurrentUser } from "../auth/auth.js";
+import type { Db } from "../db/client.js";
+import { type AiScope, aiRouteAllowed } from "./principal.js";
+import { toolAllowedFor } from "./runtime.js";
+import { createRateLimiter, generateToken, hashAiToken, tokenStatus } from "./tokens.js";
+import { defineTools, TOOLS } from "./tools.js";
+
+const P1 = "11111111-1111-4111-8111-111111111111";
+const P2 = "22222222-2222-4222-8222-222222222222";
+const PAGE = "33333333-3333-4333-8333-333333333333";
+const scope = (over: Partial<AiScope> = {}): AiScope => ({ tokenId: "t", tokenName: "test", mode: "write", projectIds: [P1], kb: true, ...over });
+
+describe("aiRouteAllowed (AI-3, AI-7)", () => {
+  it("rejects projects outside the token scope", () => {
+    expect(aiRouteAllowed(scope(), "GET", `/projects/${P1}/work-items`).ok).toBe(true);
+    expect(aiRouteAllowed(scope(), "GET", `/projects/${P2}/work-items`)).toEqual({ ok: false, reason: "ai_project_out_of_scope" });
+  });
+
+  it("keeps a read-only token to GET (and database queries)", () => {
+    const ro = scope({ mode: "read" });
+    expect(aiRouteAllowed(ro, "GET", `/projects/${P1}/work-items`).ok).toBe(true);
+    expect(aiRouteAllowed(ro, "POST", `/projects/${P1}/work-items`)).toEqual({ ok: false, reason: "ai_read_only" });
+    expect(aiRouteAllowed(ro, "POST", `/kb/databases/${PAGE}/query`).ok).toBe(true);
+  });
+
+  it("needs a delete token for deletes, except moving a page to the trash", () => {
+    expect(aiRouteAllowed(scope(), "DELETE", `/projects/${P1}/work-items/${PAGE}`)).toEqual({ ok: false, reason: "ai_delete_not_allowed" });
+    expect(aiRouteAllowed(scope({ mode: "delete" }), "DELETE", `/projects/${P1}/work-items/${PAGE}`).ok).toBe(true);
+    expect(aiRouteAllowed(scope(), "DELETE", `/kb/pages/${PAGE}`).ok).toBe(true);
+  });
+
+  it("never reaches permissions, tokens, members, settings or page access", () => {
+    const all = scope({ mode: "delete" });
+    for (const [m, p] of [
+      ["GET", "/ai/tokens"],
+      ["POST", "/ai/tokens"],
+      ["PUT", "/permissions/roles"],
+      ["GET", "/invitations"],
+      ["POST", "/integrations"],
+      ["GET", "/server/status"],
+      ["PUT", `/projects/${P1}/members`],
+      ["PUT", `/projects/${P1}/groups/general`],
+      ["POST", `/projects/${P1}/repos`],
+      ["PATCH", `/projects/${P1}`],
+      ["DELETE", `/projects/${P1}`],
+      ["POST", "/projects"],
+      ["PUT", `/kb/pages/${PAGE}/access`],
+      ["PUT", `/kb/pages/${PAGE}/lock`],
+      ["DELETE", `/kb/pages/${PAGE}/permanent`],
+      ["PUT", "/kb/settings"],
+    ] as const) {
+      expect(aiRouteAllowed(all, m, p).ok, `${m} ${p}`).toBe(false);
+    }
+  });
+
+  it("needs the kb flag for the knowledge base", () => {
+    expect(aiRouteAllowed(scope({ kb: false }), "GET", "/kb/spaces")).toEqual({ ok: false, reason: "ai_kb_out_of_scope" });
+    expect(aiRouteAllowed(scope({ kb: false }), "GET", `/projects/${P1}/kb-space`)).toEqual({ ok: false, reason: "ai_kb_out_of_scope" });
+  });
+});
+
+describe("defineTools (AI-4)", () => {
+  const base = { name: "x_tool", description: "", input: z.object({}), run: async () => ({ data: null, summary: "" }) };
+  it("refuses a tool without a level", () => {
+    expect(() => defineTools([{ ...base } as any])).toThrow(/no level/);
+  });
+  it("refuses an L3 tool without a server-side preview", () => {
+    expect(() => defineTools([{ ...base, level: 3, mode: "delete" }])).toThrow(/no preview/);
+  });
+  it("refuses a writing tool without a mode", () => {
+    expect(() => defineTools([{ ...base, level: 2 }])).toThrow(/no mode/);
+  });
+  it("registers every built-in tool with a level", () => {
+    expect(TOOLS.size).toBeGreaterThan(10);
+    for (const t of TOOLS.values()) expect([1, 2, 3]).toContain(t.level);
+  });
+  it("hides writing tools from a read-only token and kb tools without kb", () => {
+    expect(toolAllowedFor(TOOLS.get("create_task")!, scope({ mode: "read" }))).toBe(false);
+    expect(toolAllowedFor(TOOLS.get("delete_task")!, scope({ mode: "write" }))).toBe(false);
+    expect(toolAllowedFor(TOOLS.get("delete_task")!, scope({ mode: "delete" }))).toBe(true);
+    expect(toolAllowedFor(TOOLS.get("read_kb_page")!, scope({ kb: false }))).toBe(false);
+  });
+});
+
+describe("tokens (AI-2, AI-8)", () => {
+  it("stores only a hash and shows a short prefix", () => {
+    const { token, hash, prefix } = generateToken();
+    expect(token.startsWith("sgai_")).toBe(true);
+    expect(hash).toBe(hashAiToken(token));
+    expect(hash).not.toContain(token);
+    expect(token.startsWith(prefix)).toBe(true);
+    expect(prefix.length).toBeLessThan(token.length / 3);
+  });
+
+  it("reports revoked and expired tokens", () => {
+    const now = new Date("2026-11-25T00:00:00Z");
+    expect(tokenStatus({ revokedAt: null, expiresAt: new Date("2026-12-01") }, now)).toBe("active");
+    expect(tokenStatus({ revokedAt: null, expiresAt: new Date("2026-11-01") }, now)).toBe("expired");
+    expect(tokenStatus({ revokedAt: now, expiresAt: new Date("2026-12-01") }, now)).toBe("revoked");
+  });
+
+  it("limits calls per token per minute", () => {
+    let t = 0;
+    const limiter = createRateLimiter(3, 60_000, () => t);
+    expect([limiter.take("a"), limiter.take("a"), limiter.take("a")]).toEqual([null, null, null]);
+    expect(limiter.take("a")).toBe(60);
+    expect(limiter.take("b")).toBeNull();
+    t = 60_001;
+    expect(limiter.take("a")).toBeNull();
+  });
+});
+
+describe("internal principal", () => {
+  const alice: CurrentUser = { id: "00000000-0000-4000-8000-000000000001", name: "Alice", email: "a@example.com", isActive: true };
+  const auth: AuthService = { handler: vi.fn(), getUser: vi.fn(async () => null) };
+  const app = createApp({ auth, db: {} as Db, loadAccess: async () => ({ level: 0, permissions: new Set() }) });
+
+  it("cannot be set from an HTTP request", async () => {
+    const res = await app.request("/api/me", { headers: { "x-principal": JSON.stringify({ user: alice }) } });
+    expect(res.status).toBe(401);
+  });
+
+  it("is accepted from the same process and still limited by the token scope", async () => {
+    const ok = await app.fetch(new Request("http://internal/api/me"), { principal: { user: alice, ai: scope() } });
+    expect(ok.status).toBe(200);
+    const denied = await app.fetch(new Request("http://internal/api/invitations"), { principal: { user: alice, ai: scope({ mode: "delete" }) } });
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toEqual({ error: "forbidden", reason: "ai_route_denied" });
+  });
+});
+
+describe("POST /api/mcp", () => {
+  const app = createApp({ auth: { handler: vi.fn(), getUser: vi.fn(async () => null) }, db: {} as Db });
+  it("rejects requests from another origin", async () => {
+    const res = await app.request("/api/mcp", { method: "POST", headers: { origin: "https://evil.example" }, body: "{}" });
+    expect(res.status).toBe(403);
+  });
+  it("only accepts POST", async () => {
+    expect((await app.request("/api/mcp")).status).toBe(405);
+  });
+});

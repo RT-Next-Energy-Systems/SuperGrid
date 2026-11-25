@@ -17,6 +17,10 @@ import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadProjectContext } from "../projects/access.js";
 import { DEPARTMENT_PERMISSION, registerDepartmentRoutes } from "./departments.js";
+import * as Y from "yjs";
+import { blocksToYDoc, parseMarkdown } from "./markdown.js";
+
+const MAX_TEXT_CHARS = 100_000;
 import {
   attachmentWithAccess,
   backlinks,
@@ -199,6 +203,31 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
       updatedAt: p.page.updatedAt,
       backlinks: await backlinks(db, p.page.id, actor(c)),
     });
+  });
+
+  // 頁面的純文字（AI 的 read_kb_page，ADR 0041）：與搜尋用的副本相同，不含格式。
+  app.get("/kb/pages/:pageId/text", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    const text = p.page.textContent ?? "";
+    return c.json({ id: p.page.id, title: p.page.title, text: text.slice(0, MAX_TEXT_CHARS), truncated: text.length > MAX_TEXT_CHARS });
+  });
+
+  // 在頁面最後追加 Markdown（AI 的 append_kb_page）：權限與編輯相同，鎖定的頁面拒絕；先留版本，復原就是還原那個版本。
+  app.post("/kb/pages/:pageId/append", async (c) => {
+    const p = await page(c);
+    if (!p) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEdit) return editDenied(c, p);
+    if (p.page.kind === "database") return c.json({ error: "invalid_input", field: "pageId" }, 400);
+    // 雙向同步的連結頁連到來源頁的房間（KB-54）；請改寫來源頁。
+    if (p.page.linkMode === "sync") return c.json({ error: "page_linked", sourcePageId: p.page.linkSourceId }, 409);
+    const input = await parseBody(c, z.object({ markdown: z.string().min(1).max(200_000) }));
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    if (!kb) return c.json({ error: "github_unavailable" }, 503);
+    const blocks = parseMarkdown(input.markdown).blocks;
+    if (blocks.length === 0) return c.json({ error: "invalid_input", field: "markdown" }, 400);
+    const versionId = await kb.append(p.page.id, Y.encodeStateAsUpdate(blocksToYDoc(blocks)), c.get("user").id);
+    return c.json({ ok: true, versionId, blocks: blocks.length });
   });
 
   app.patch("/kb/pages/:pageId", async (c) => {

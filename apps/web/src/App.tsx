@@ -11,6 +11,7 @@ import { InboxPage } from "./pages/InboxPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { AccountPage } from "./pages/settings/AccountPage";
+import { AiAccessPage } from "./pages/settings/AiAccessPage";
 import { DepartmentsPage } from "./pages/settings/DepartmentsPage";
 import { IntegrationsPage } from "./pages/settings/IntegrationsPage";
 import { ServerStatusPage } from "./pages/settings/ServerStatusPage";
@@ -83,6 +84,7 @@ export function App() {
   else if (path === "/settings/invitations") page = <InvitationsPage me={me} />;
   else if ((params = match("/invite/:token", path))) page = <InvitePage key={params.token} token={params.token!} />;
   else if (path === "/settings/account") page = <AccountPage me={me} />;
+  else if (path === "/settings/ai") page = <AiAccessPage me={me} />;
   else page = <NotFound />;
 
   return (
