@@ -98,3 +98,9 @@
 - 其他支援 Streamable HTTP 的 MCP 客戶端：URL `https://<網址>/api/mcp`，標頭 `Authorization: Bearer <token>`。
 
 端點只用 POST、每次回 JSON（無 SSE、無工作階段），符合 MCP Streamable HTTP 規格的無狀態用法；支援的協定版本見 `ai/mcp.ts` 的 `SUPPORTED_VERSIONS`。
+
+## 8. 驗證紀錄
+
+- 2026/11/25：CI（PostgreSQL 17）跑 `ai.integration.test.ts` 17 項全數通過。
+- 2026/11/25：v0.5.13 部署到 Pi（supergrid.rtnexen.com）實測，token 範圍為「[測試] 驗證專案」＋知識庫：initialize（2025-11-25）、tools/list、範圍外專案被拒、建立與修改任務、L3 刪除進收件匣、拒絕後任務仍在、核准後才刪除、`get_approval` 查得到結果、知識庫建立／追加（開著的編輯器即時出現）／讀取／復原追加／移到垃圾桶、活動紀錄帶 `via`、撤銷後立即 401；設定頁在 375、768 寬度無水平溢出。
+- 用 Windows Git Bash 的 curl 送中文參數會以 Big5 傳出而變成亂碼（客戶端問題）；測 MCP 請用會送 UTF-8 的客戶端（Node、正式的 MCP 客戶端）。

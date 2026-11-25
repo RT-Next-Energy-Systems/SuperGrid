@@ -68,7 +68,12 @@ export function AiAccessPage({ me }: { me: Me }) {
   const projects = useApi<{ projects: { id: string; name: string }[] }>("/projects");
   const isAdmin = me.permissions.includes("system.members.manage");
   const [revoking, setRevoking] = useState<Token | null>(null);
-  const reloadAll = () => Promise.all([tokens.reload(), approvals.reload(), actions.reload()]);
+  // 「所有成員」的清單也要跟著自己的建立與撤銷更新：換 key 重新載入。
+  const [adminKey, setAdminKey] = useState(0);
+  const reloadAll = () => {
+    setAdminKey((k) => k + 1);
+    return Promise.all([tokens.reload(), approvals.reload(), actions.reload()]);
+  };
   const projectName = new Map((projects.state.status === "ready" ? projects.state.data.projects : []).map((p) => [p.id, p.name]));
 
   return (
@@ -170,7 +175,7 @@ export function AiAccessPage({ me }: { me: Me }) {
           ))}
       </SectionCard>
 
-      {isAdmin && <AdminTokens />}
+      {isAdmin && <AdminTokens key={adminKey} />}
 
       <ConfirmDialog
         open={revoking !== null}
@@ -352,9 +357,11 @@ function CreateToken({ projects, onCreated }: { projects: { id: string; name: st
                 ))}
               </Select>
             </Field>
-            <div className="flex h-9 items-center">
-              <Switch checked={form.kb} onChange={(kb) => setForm({ ...form, kb })} label={t("ai.kb")} />
-            </div>
+            <Field label={t("ai.kb")}>
+              <div className="flex h-9 items-center">
+                <Switch checked={form.kb} onChange={(kb) => setForm({ ...form, kb })} label={t("ai.kb")} />
+              </div>
+            </Field>
             <button type="submit" className={button.sm.primary}>
               {t("ai.create")}
             </button>
