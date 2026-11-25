@@ -1,6 +1,6 @@
 // KB-14：公式、計算型屬性、篩選與排序（純函式，不需要資料庫）。
 import { describe, expect, it } from "vitest";
-import { checkExpression, run } from "./formula.js";
+import { checkExpression, evaluate, FormulaError, parse, run, toResult } from "./formula.js";
 import { Computer, type DbData, type FilterNode, compareRows, matchFilter, type RowData } from "./query.js";
 import { normalizeCell, type PropertyDef } from "./types.js";
 
@@ -217,5 +217,41 @@ describe("cell validation", () => {
     expect(normalizeCell(props[4]!, { start: "2026-11-13" })).toEqual({ start: "2026-11-13" });
     expect(normalizeCell(props[6]!, 1)).toBeUndefined();
     expect(normalizeCell(props[1]!, null)).toBeNull();
+  });
+});
+
+// NFR-6：剖析結果依原始碼快取後，結果必須與每次重新剖析相同。
+describe("formula parse cache", () => {
+  const formulas = [
+    `prop("n") * 2 + 1`,
+    `if(prop("n") > 3, "big", "small")`,
+    `map([1, 2, 3], current * prop("n"))`,
+    `sort(reverse([3, 1, 2]))`,
+    `filter([1, 2, 3, 4], current > prop("n"))`,
+    `concat("a", format(prop("n")))`,
+    `prop("missing")`,
+    `1 +`,
+    `(((`,
+    `unknownFn(1)`,
+  ];
+  it("gives the same result on every evaluation, with different inputs and for parse errors", () => {
+    for (const src of formulas) {
+      // 原本的 run：每次都重新剖析。
+      const uncached = (n: number) => {
+        try {
+          return JSON.stringify(toResult(evaluate(parse(src), ctx({ n }))));
+        } catch (e) {
+          return JSON.stringify({ type: "error", value: e instanceof FormulaError ? e.message : "公式無法計算" });
+        }
+      };
+      // 交錯不同的輸入跑兩輪（第二輪全部走快取），確認語法樹沒有被前一次求值改動。
+      for (const round of [1, 2]) for (const n of [0, 1, 5, 9]) expect(JSON.stringify(run(src, ctx({ n }))), `${src} n=${n} round ${round}`).toBe(uncached(n));
+    }
+  });
+  it("does not let one evaluation's list leak into the next", () => {
+    const a = run(`sort([3, 1, 2])`, ctx());
+    const b = run(`sort([3, 1, 2])`, ctx());
+    expect(b).toEqual(a);
+    expect(a.value).not.toBe(b.value);
   });
 });

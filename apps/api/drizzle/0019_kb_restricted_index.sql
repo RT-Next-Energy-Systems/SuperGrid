@@ -1,0 +1,1 @@
+CREATE INDEX "kb_pages_restricted_idx" ON "kb_pages" USING btree ("id") WHERE "kb_pages"."access" <> 'inherit';

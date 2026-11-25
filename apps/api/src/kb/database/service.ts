@@ -6,7 +6,7 @@ import { rm } from "node:fs/promises";
 import { attachments, kbDbProperties, kbDbTemplates, kbDbViews, kbPages, kbSpaces } from "../../db/schema-kb.js";
 import { users } from "../../db/schema.js";
 import { fail, ok, type Result } from "../../http.js";
-import { type KbActor, pageWithAccess, spaceAccess } from "../service.js";
+import { type KbActor, pageAccessOnly, pageWithAccess, spaceAccess } from "../service.js";
 import { checkExpression } from "./formula.js";
 import {
   Computer,
@@ -44,7 +44,7 @@ type PropRow = typeof kbDbProperties.$inferSelect;
 type ViewRow = typeof kbDbViews.$inferSelect;
 
 const toDef = (p: PropRow): PropertyDef => ({ id: p.id, name: p.name, type: p.type as PropertyType, config: p.config, position: p.position });
-const toRow = (r: PageRow): RowData => ({
+const toRow = (r: Pick<PageRow, "id" | "title" | "cells" | "position" | "createdAt" | "updatedAt" | "createdBy" | "lastEditedBy">): RowData => ({
   id: r.id,
   title: r.title,
   cells: r.cells ?? {},
@@ -61,8 +61,18 @@ export async function loadProps(db: Db, databaseId: string): Promise<PropertyDef
 }
 
 export async function loadRows(db: Db, databaseId: string): Promise<RowData[]> {
+  // 表格每 5 秒輪詢一次（KB-30）：只取列需要的欄位，不讀每一列的 ydoc、text_content、search_vector。
   const rows = await db
-    .select()
+    .select({
+      id: kbPages.id,
+      title: kbPages.title,
+      cells: kbPages.cells,
+      position: kbPages.position,
+      createdAt: kbPages.createdAt,
+      updatedAt: kbPages.updatedAt,
+      createdBy: kbPages.createdBy,
+      lastEditedBy: kbPages.lastEditedBy,
+    })
     .from(kbPages)
     .where(and(eq(kbPages.parentId, databaseId), eq(kbPages.kind, "row"), isNull(kbPages.deletedAt)))
     .orderBy(asc(kbPages.position), asc(kbPages.createdAt))
@@ -877,11 +887,13 @@ async function preload(db: Db, actor: KbActor, rootId: string) {
     for (const id of frontier) {
       if (loaded.has(id)) continue;
       if (id !== rootId) {
-        const access = await databaseWithAccess(db, id, actor);
-        if (!access) continue;
+        // 只需要權限（條件與 databaseWithAccess 相同），不讀資料庫頁面的內容。
+        const p = await pageAccessOnly(db, id, actor);
+        if (!p || p.kind !== "database" || !p.access.canView) continue;
       }
-      const props = await loadProps(db, id);
-      loaded.set(id, { id, props, rows: await loadRows(db, id) });
+      // 屬性與列互不相依，同時查詢（表格每 5 秒輪詢一次，KB-30）。
+      const [props, rows] = await Promise.all([loadProps(db, id), loadRows(db, id)]);
+      loaded.set(id, { id, props, rows });
       for (const p of props) if (p.type === "relation" && typeof p.config.targetDatabaseId === "string") nextFrontier.push(p.config.targetDatabaseId);
     }
     frontier = nextFrontier;
@@ -889,10 +901,23 @@ async function preload(db: Db, actor: KbActor, rootId: string) {
   return loaded;
 }
 
+/** 依 id 找關聯目標的列：每個資料庫第一次用到時建索引，不在每個關聯值上線性搜尋（每個資料庫最多 5000 列）。列 id 是主鍵，不會重複。 */
+function rowIndex() {
+  const byDb = new Map<string, Map<string, RowData>>();
+  return (target: DbData, id: string) => {
+    let m = byDb.get(target.id);
+    if (!m) byDb.set(target.id, (m = new Map(target.rows.map((x) => [x.id, x]))));
+    return m.get(id);
+  };
+}
+
 export async function queryDatabase(db: Db, actor: KbActor, database: PageRow, input: QueryInput, timezone: string) {
-  const loaded = await preload(db, actor, database.id);
+  // 資料庫內容與成員名單互不相依，同時查詢。
+  const [loaded, userRows] = await Promise.all([
+    preload(db, actor, database.id),
+    db.select({ id: users.id, name: users.name, image: users.image }).from(users).where(eq(users.isActive, true)),
+  ]);
   const data = loaded.get(database.id)!;
-  const userRows = await db.select({ id: users.id, name: users.name, image: users.image }).from(users).where(eq(users.isActive, true));
   const names = new Map(userRows.map((u) => [u.id, u.name]));
   const now = new Date();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -941,6 +966,7 @@ export async function queryDatabase(db: Db, actor: KbActor, database: PageRow, i
   // 輸出：每列的儲存格與需要顯示的參照（人員、關聯的列）。
   const refUsers = new Set<string>();
   const refRows = new Map<string, { title: string; databaseId: string; icon: string | null }>();
+  const rowById = rowIndex();
   const out = rows.map((r) => {
     const get = cellOf(r);
     const cells: Record<string, unknown> = {};
@@ -951,7 +977,7 @@ export async function queryDatabase(db: Db, actor: KbActor, database: PageRow, i
       if (p.type === "relation" && Array.isArray(v)) {
         const target = loaded.get(String(p.config.targetDatabaseId));
         for (const id of v as string[]) {
-          const t = target?.rows.find((x) => x.id === id);
+          const t = target && rowById(target, id);
           if (t) refRows.set(id, { title: t.title, databaseId: target!.id, icon: null });
         }
       }
@@ -976,13 +1002,14 @@ export async function rowDetail(db: Db, actor: KbActor, database: PageRow, rowId
   const computer = new Computer({ loadDb: (id) => loaded.get(id), userName: (id) => names.get(id) ?? null, now, today });
   const cells: Record<string, unknown> = {};
   const refRows: Record<string, { title: string; databaseId: string; icon: string | null }> = {};
+  const rowById = rowIndex();
   for (const p of data.props) {
     const v = computer.cell(data, row, p);
     cells[p.id] = v;
     if (p.type === "relation" && Array.isArray(v)) {
       const target = loaded.get(String(p.config.targetDatabaseId));
       for (const id of v as string[]) {
-        const t = target?.rows.find((x) => x.id === id);
+        const t = target && rowById(target, id);
         if (t) refRows[id] = { title: t.title, databaseId: target!.id, icon: null };
       }
     }

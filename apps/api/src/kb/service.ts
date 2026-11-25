@@ -34,13 +34,18 @@ export const VERSION_IDLE_MS = 10 * 60_000;
 export const VERSIONS_KEPT = 50;
 export const DEFAULT_MAX_EDITORS = 10;
 
+// 兩個 ensure 都在讀取路徑上（空間清單、搜尋、專案知識庫）：空間幾乎都已存在，先查，不存在才寫入。
 export async function ensureTeamSpace(db: Db) {
+  const [existing] = await db.select().from(kbSpaces).where(eq(kbSpaces.kind, "team"));
+  if (existing) return existing;
   await db.insert(kbSpaces).values({ kind: "team" }).onConflictDoNothing();
   const [space] = await db.select().from(kbSpaces).where(eq(kbSpaces.kind, "team"));
   return space!;
 }
 
 export async function ensureProjectSpace(db: Db, projectId: string) {
+  const [existing] = await db.select().from(kbSpaces).where(eq(kbSpaces.projectId, projectId));
+  if (existing) return existing;
   await db.insert(kbSpaces).values({ kind: "project", projectId }).onConflictDoNothing();
   const [space] = await db.select().from(kbSpaces).where(eq(kbSpaces.projectId, projectId));
   return space!;
@@ -68,15 +73,33 @@ export async function pageWithAccess(db: Db, pageId: string, actor: KbActor) {
     .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
     .where(and(eq(kbPages.id, pageId), isNull(kbPages.deletedAt)));
   if (!row) return null;
-  const base = await spaceAccess(db, row.space, actor);
-  if (!base.canView) return { ...row, access: { canView: false, canEdit: false } as SpaceAccess };
-  const rule = (await pageRulesFor(db, actor, [pageId])).get(pageId) ?? UNRESTRICTED;
-  return { ...row, access: combineAccess(base, rule, row.page.locked) };
+  return { ...row, access: await accessOf(db, row.space, pageId, row.page.locked, actor) };
 }
 
-export async function listSpaces(db: Db, actor: KbActor) {
-  const team = await ensureTeamSpace(db);
-  const visible = await visibleProjectIds(db, actor.id, actor.access);
+async function accessOf(db: Db, space: SpaceRow, pageId: string, locked: boolean, actor: KbActor): Promise<SpaceAccess> {
+  // 空間權限與單頁權限互不相依，同時查詢；沒有空間權限時不使用單頁結果，結果與依序查詢相同。
+  const [base, rules] = await Promise.all([spaceAccess(db, space, actor), pageRulesFor(db, actor, [pageId])]);
+  if (!base.canView) return { canView: false, canEdit: false };
+  return combineAccess(base, rules.get(pageId) ?? UNRESTRICTED, locked);
+}
+
+/**
+ * 只需要權限、不需要頁面內容時（協作連線與每 5 秒的權限重新檢查、資料庫關聯）：與 pageWithAccess 的 access 相同，
+ * 但不讀 ydoc、text_content 等大欄位。
+ */
+export async function pageAccessOnly(db: Db, pageId: string, actor: KbActor) {
+  const [row] = await db
+    .select({ kind: kbPages.kind, locked: kbPages.locked, space: kbSpaces })
+    .from(kbPages)
+    .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
+    .where(and(eq(kbPages.id, pageId), isNull(kbPages.deletedAt)));
+  if (!row) return null;
+  return { kind: row.kind, access: await accessOf(db, row.space, pageId, row.locked, actor) };
+}
+
+/** `visible`：呼叫端已經算好的可見專案（全站搜尋），傳入就不再查一次。 */
+export async function listSpaces(db: Db, actor: KbActor, known?: { id: string; name: string }[]) {
+  const [team, visible] = await Promise.all([ensureTeamSpace(db), known ?? visibleProjectIds(db, actor.id, actor.access)]);
   const spaces = visible.length
     ? await db.select().from(kbSpaces).where(inArray(kbSpaces.projectId, visible.map((p) => p.id)))
     : [];
@@ -196,16 +219,20 @@ export async function backlinks(db: Db, pageId: string, actor: KbActor) {
 /** 解析頁面引用（KB-6、KB-9）：有權限回傳標題，否則只回傳「無權限」。 */
 export async function resolvePages(db: Db, ids: string[], actor: KbActor) {
   if (ids.length === 0) return [];
-  const rows = await db
-    .select({ page: kbPages, space: kbSpaces })
-    .from(kbPages)
-    .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
-    .where(inArray(kbPages.id, ids));
+  // 只取回應用到的欄位（不讀每個被引用頁面的 ydoc 與內文）；兩個查詢互不相依，同時送出。
+  const [rows, visible] = await Promise.all([
+    db
+      .select({ page: { id: kbPages.id, title: kbPages.title, deletedAt: kbPages.deletedAt }, space: kbSpaces })
+      .from(kbPages)
+      .innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId))
+      .where(inArray(kbPages.id, ids)),
+    viewableIds(db, actor, ids),
+  ]);
   const cache = new Map<string, SpaceAccess>();
-  const visible = await viewableIds(db, actor, ids);
+  const byId = new Map(rows.map((r) => [r.page.id, r]));
   const result = [];
   for (const id of ids) {
-    const row = rows.find((r) => r.page.id === id);
+    const row = byId.get(id);
     if (!row || row.page.deletedAt) {
       result.push({ id, status: "missing" as const });
       continue;

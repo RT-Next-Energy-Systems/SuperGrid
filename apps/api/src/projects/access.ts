@@ -59,17 +59,20 @@ export async function loadProjectContext(
   userId: string,
   access: Access,
 ): Promise<ProjectContext | null> {
-  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  // 三個查詢都只依賴 projectId 與 userId，同時送出（每個專案 route 都會經過這裡）。
+  const [[project], [member], groups] = await Promise.all([
+    db.select().from(projects).where(eq(projects.id, projectId)),
+    db
+      .select({ userId: projectMembers.userId })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId))),
+    db
+      .select({ kind: projectGroups.kind })
+      .from(projectGroupMembers)
+      .innerJoin(projectGroups, eq(projectGroups.id, projectGroupMembers.groupId))
+      .where(and(eq(projectGroups.projectId, projectId), eq(projectGroupMembers.userId, userId))),
+  ]);
   if (!project) return null;
-  const [member] = await db
-    .select({ userId: projectMembers.userId })
-    .from(projectMembers)
-    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
-  const groups = await db
-    .select({ kind: projectGroups.kind })
-    .from(projectGroupMembers)
-    .innerJoin(projectGroups, eq(projectGroups.id, projectGroupMembers.groupId))
-    .where(and(eq(projectGroups.projectId, projectId), eq(projectGroupMembers.userId, userId)));
   const evaluated = evaluateProjectAccess({
     userId,
     access,

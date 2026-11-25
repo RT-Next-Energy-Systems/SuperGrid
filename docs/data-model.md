@@ -368,7 +368,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 沿頁面路徑逐層收緊、不放寬（ADR 0032）；有效權限 = 空間權限 ∩ 路徑上每層的限制，建立者與有 `kb.pages.override` 者只豁免該層自己的限制。
 
-索引：`title`、`text_content` 各有 `gin_trgm_ops` 的 GIN 索引（OVR-5，ADR 0034），與原本的 `search_vector` 並存。
+索引：`title`、`text_content` 各有 `gin_trgm_ops` 的 GIN 索引（OVR-5，ADR 0034），與原本的 `search_vector` 並存。部分索引 `kb_pages_restricted_idx`（`id`，`where access <> 'inherit'`）：每次檢查單頁權限前先確認「有沒有任何頁面設過限制」，不必掃整張表（NFR-6）。
 
 ### kb_db_properties
 

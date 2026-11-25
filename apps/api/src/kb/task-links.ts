@@ -15,7 +15,8 @@ import { type KbActor, spaceAccess } from "./service.js";
 /** 這個使用者能看到的頁面 id（空間權限與單頁權限都通過）。 */
 export async function viewablePageIds(db: Db, actor: KbActor, pageIds: string[]) {
   if (pageIds.length === 0) return new Set<string>();
-  const rows = await db.select({ page: kbPages, space: kbSpaces }).from(kbPages).innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId)).where(and(inArray(kbPages.id, pageIds), isNull(kbPages.deletedAt)));
+  // 只需要頁面 id 與空間，不讀頁面內容。
+  const rows = await db.select({ page: { id: kbPages.id }, space: kbSpaces }).from(kbPages).innerJoin(kbSpaces, eq(kbSpaces.id, kbPages.spaceId)).where(and(inArray(kbPages.id, pageIds), isNull(kbPages.deletedAt)));
   const spaceOk = new Map<string, boolean>();
   const pages: string[] = [];
   for (const r of rows) {
@@ -38,9 +39,10 @@ export function kbTaskLinkRoutes(db: Db) {
       .from(workItems)
       .leftJoin(repos, eq(repos.id, workItems.repoId))
       .where(inArray(workItems.id, ids));
+    const byId = new Map(rows.map((r) => [r.id, r]));
     return c.json({
       items: ids.map((id) => {
-        const r = rows.find((x) => x.id === id);
+        const r = byId.get(id);
         if (!r) return { id, status: "missing" as const };
         if (!visible.has(r.projectId)) return { id, status: "forbidden" as const };
         return { id, status: "ok" as const, title: r.title, state: r.status, isCompleted: r.isCompleted, projectId: r.projectId, tab: r.source === "native" ? "general" : r.category };

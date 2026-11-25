@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
-import { events, projectGroupMembers, projectGroups, projectMembers, projects, repos, users, workItems } from "../db/schema.js";
+import { events, type GroupKind, projectGroupMembers, projectGroups, projectMembers, projects, repos, users, workItems } from "../db/schema.js";
 import { localDate } from "../events/scheduler.js";
 import { evaluateProjectAccess } from "../projects/access.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
@@ -11,15 +11,27 @@ import { myOpenWorkItems, upcomingWorkItems } from "../work-items/service.js";
 
 /** 目前使用者看得到的專案 id（AUTH-5）。 */
 export async function visibleProjectIds(db: Db, userId: string, access: AuthEnv["Variables"]["access"]) {
-  const rows = await db.select().from(projects).where(isNull(projects.archivedAt));
-  const memberships = new Set(
-    (await db.select({ projectId: projectMembers.projectId }).from(projectMembers).where(eq(projectMembers.userId, userId))).map((m) => m.projectId),
-  );
-  const groups = await db
-    .select({ projectId: projectGroups.projectId, kind: projectGroups.kind })
-    .from(projectGroupMembers)
-    .innerJoin(projectGroups, eq(projectGroups.id, projectGroupMembers.groupId))
-    .where(eq(projectGroupMembers.userId, userId));
+  // 三個查詢互不相依，同時送出；只取判斷可見性用到的欄位。
+  const [rows, memberRows, groups] = await Promise.all([
+    db
+      .select({ id: projects.id, name: projects.name, ownerId: projects.ownerId, visibility: projects.visibility })
+      .from(projects)
+      .where(isNull(projects.archivedAt)),
+    db.select({ projectId: projectMembers.projectId }).from(projectMembers).where(eq(projectMembers.userId, userId)),
+    db
+      .select({ projectId: projectGroups.projectId, kind: projectGroups.kind })
+      .from(projectGroupMembers)
+      .innerJoin(projectGroups, eq(projectGroups.id, projectGroupMembers.groupId))
+      .where(eq(projectGroupMembers.userId, userId)),
+  ]);
+  const memberships = new Set(memberRows.map((m) => m.projectId));
+  const kindsByProject = new Map<string, Set<GroupKind>>();
+  for (const g of groups) {
+    const kinds = kindsByProject.get(g.projectId);
+    if (kinds) kinds.add(g.kind);
+    else kindsByProject.set(g.projectId, new Set([g.kind]));
+  }
+  const none: ReadonlySet<GroupKind> = new Set();
   return rows
     .filter(
       (p) =>
@@ -28,7 +40,7 @@ export async function visibleProjectIds(db: Db, userId: string, access: AuthEnv[
           access,
           project: p,
           isMember: memberships.has(p.id),
-          groupKinds: new Set(groups.filter((g) => g.projectId === p.id).map((g) => g.kind)),
+          groupKinds: kindsByProject.get(p.id) ?? none,
         }).canView,
     )
     .map((p) => ({ id: p.id, name: p.name }));
@@ -69,20 +81,22 @@ async function activity(db: Db, projectIds: string[], limit: number) {
   const subjectUserIds = rows
     .map((r) => (r.type === "project.member_added" ? r.subjectId : (r.payload as { userId?: string }).userId))
     .filter((v): v is string => typeof v === "string");
-  const names = subjectUserIds.length
-    ? new Map((await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, subjectUserIds))).map((u) => [u.id, u.name]))
-    : new Map<string, string>();
   // OVR-3：每個事件都帶目標頁面的連結。任務要知道所在分頁（通用為 native，其餘取 repo 類別）。
   const itemIds = rows.filter((r) => r.subjectType === "work_item").map((r) => r.subjectId);
+  // 名稱與任務分頁兩個查詢互不相依，同時送出。
+  const [nameRows, found] = await Promise.all([
+    subjectUserIds.length ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, subjectUserIds)) : [],
+    itemIds.length
+      ? db
+          .select({ id: workItems.id, source: workItems.source, category: repos.category })
+          .from(workItems)
+          .leftJoin(repos, eq(repos.id, workItems.repoId))
+          .where(inArray(workItems.id, itemIds))
+      : [],
+  ]);
+  const names = new Map(nameRows.map((u) => [u.id, u.name]));
   const itemTabs = new Map<string, string>();
-  if (itemIds.length) {
-    const found = await db
-      .select({ id: workItems.id, source: workItems.source, category: repos.category })
-      .from(workItems)
-      .leftJoin(repos, eq(repos.id, workItems.repoId))
-      .where(inArray(workItems.id, itemIds));
-    for (const w of found) itemTabs.set(w.id, w.source === "native" ? "general" : (w.category ?? "code"));
-  }
+  for (const w of found) itemTabs.set(w.id, w.source === "native" ? "general" : (w.category ?? "code"));
   const hrefOf = (r: (typeof rows)[number]) => {
     const payload = r.payload as Record<string, unknown>;
     if (r.subjectType === "work_item" && itemTabs.has(r.subjectId)) return { href: `/projects/${r.projectId}?tab=${itemTabs.get(r.subjectId)}&item=${r.subjectId}`, external: false };
@@ -120,8 +134,10 @@ export function overviewRoutes(db: Db, timeZone: string) {
 
   app.get("/overview", async (c) => {
     const user = c.get("user");
-    const [me] = await db.select({ githubLogin: users.githubLogin }).from(users).where(eq(users.id, user.id));
-    const visible = await visibleProjectIds(db, user.id, c.get("access"));
+    const [[me], visible] = await Promise.all([
+      db.select({ githubLogin: users.githubLogin }).from(users).where(eq(users.id, user.id)),
+      visibleProjectIds(db, user.id, c.get("access")),
+    ]);
     const ids = visible.map((p) => p.id);
     const names = new Map(visible.map((p) => [p.id, p.name]));
     const today = localDate(new Date(), timeZone);

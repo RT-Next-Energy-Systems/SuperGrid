@@ -68,6 +68,8 @@ export const kbPages = pgTable(
     index("kb_pages_search_idx").using("gin", t.searchVector),
     index("kb_pages_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
     index("kb_pages_text_trgm_idx").using("gin", t.textContent.op("gin_trgm_ops")),
+    // 每次檢查單頁權限都先問「有沒有任何頁面設過限制」（page-access.ts 的 anyRestricted）；沒有這個部分索引時要掃整張表。
+    index("kb_pages_restricted_idx").on(t.id).where(sql`${t.access} <> 'inherit'`),
     check("kb_pages_kind", sql`${t.kind} in ('page', 'department', 'database', 'row')`),
     check("kb_pages_access", sql`${t.access} in ('inherit', 'private', 'read', 'custom')`),
     check("kb_pages_link", sql`(${t.linkMode} is null) or (${t.linkMode} in ('sync', 'copy'))`),

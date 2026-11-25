@@ -99,6 +99,18 @@ export async function hydrate(db: Db, rows: WorkItemRow[]) {
       .where(inArray(repos.id, rows.map((r) => r.repoId).filter((id): id is string => Boolean(id)))),
   ]);
   const repoById = new Map(repoRows.map((r) => [r.id, r]));
+  // 依工作項分組（保留原本順序），不在每一列重新 filter 整份清單（清單最多 1000 列）。
+  const group = <T extends { workItemId: string }>(list: T[]) => {
+    const out = new Map<string, T[]>();
+    for (const x of list) {
+      const arr = out.get(x.workItemId);
+      if (arr) arr.push(x);
+      else out.set(x.workItemId, [x]);
+    }
+    return out;
+  };
+  const assigneesOf = group(assignees);
+  const labelsOf = group(labels);
   return rows.map((r) => {
     const repo = r.repoId ? repoById.get(r.repoId) : undefined;
     return {
@@ -121,10 +133,8 @@ export async function hydrate(db: Db, rows: WorkItemRow[]) {
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
       closedAt: r.closedAt,
-      assignees: assignees
-        .filter((a) => a.workItemId === r.id)
-        .map((a) => ({ userId: a.userId, githubLogin: a.githubLogin, name: a.name ?? a.githubLogin, avatarUrl: a.avatarUrl ?? null })),
-      labels: labels.filter((l) => l.workItemId === r.id).map((l) => ({ name: l.name, color: l.color })),
+      assignees: (assigneesOf.get(r.id) ?? []).map((a) => ({ userId: a.userId, githubLogin: a.githubLogin, name: a.name ?? a.githubLogin, avatarUrl: a.avatarUrl ?? null })),
+      labels: (labelsOf.get(r.id) ?? []).map((l) => ({ name: l.name, color: l.color })),
     };
   });
 }

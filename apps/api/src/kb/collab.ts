@@ -8,6 +8,7 @@ import * as Y from "yjs";
 import type { AuthService } from "../auth/auth.js";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
+import { users } from "../db/schema.js";
 import { kbSyncedBlocks } from "../db/schema-kb.js";
 import { loadAccess } from "../permissions/access.js";
 import {
@@ -15,7 +16,7 @@ import {
   type KbService,
   loadDocumentState,
   maxEditors,
-  pageWithAccess,
+  pageAccessOnly,
   appendContent, replaceContent,
   storeDocument,
   VERSION_IDLE_MS,
@@ -88,7 +89,7 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
       const user = await auth.getUser(data.requestHeaders);
       if (!user?.isActive) throw new Error("unauthenticated");
       const access = await loadAccess(db, user.id);
-      const page = await pageWithAccess(db, pageId, { id: user.id, access });
+      const page = await pageAccessOnly(db, pageId, { id: user.id, access });
       if (!page?.access.canView) throw new Error("forbidden");
 
       let reason: CollabContext["reason"] = "editor";
@@ -144,6 +145,30 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
 
   /** KB-12：定期重新檢查權限，被移除權限的連線在數秒內中斷。 */
   async function recheck() {
+    // 同一輪檢查內，同一個人（多個分頁、多份文件）只查一次身分與權限，同一個人對同一頁只查一次頁面權限。
+    const accessOf = new Map<string, Promise<Awaited<ReturnType<typeof loadAccess>> | null>>();
+    const pageAccessOf = new Map<string, Promise<Awaited<ReturnType<typeof pageAccessOnly>> | null>>();
+    const userAccess = (userId: string) => {
+      let p = accessOf.get(userId);
+      if (!p) {
+        p = db
+          .select({ isActive: users.isActive })
+          .from(users)
+          .where(eq(users.id, userId))
+          .then(([u]) => (u?.isActive ? loadAccess(db, userId) : null));
+        accessOf.set(userId, p);
+      }
+      return p;
+    };
+    const pageAccess = (userId: string, pageId: string) => {
+      const key = `${userId}:${pageId}`;
+      let p = pageAccessOf.get(key);
+      if (!p) {
+        p = userAccess(userId).then((access) => (access ? pageAccessOnly(db, pageId, { id: userId, access }) : null));
+        pageAccessOf.set(key, p);
+      }
+      return p;
+    };
     for (const [name, document] of hocuspocus.documents) {
       const pageId = await permissionPageOf(db, name);
       if (!pageId) {
@@ -155,9 +180,7 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
         const ctx = connection.context as CollabContext | undefined;
         if (!ctx) continue;
         try {
-          const user = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, ctx.userId) });
-          const access = user?.isActive ? await loadAccess(db, ctx.userId) : null;
-          const page = access ? await pageWithAccess(db, pageId, { id: ctx.userId, access }) : null;
+          const page = await pageAccess(ctx.userId, pageId);
           const lostView = !page?.access.canView;
           const lostEdit = !connection.readOnly && !page?.access.canEdit;
           // 失去編輯權限也中斷：重新連線後會以唯讀方式進入。

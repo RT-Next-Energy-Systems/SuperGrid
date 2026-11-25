@@ -36,6 +36,9 @@ export function retryDelayMs(attempts: number) {
 }
 
 export async function fanOut(ctx: AdapterContext, adapters: Adapter[], batch = 100) {
+  // worker 每 2 秒呼叫一次，大部分時候沒有事件：先用部分索引確認有沒有，沒有就不開交易（省下 BEGIN／COMMIT 兩次往返）。
+  const [pending] = await ctx.db.select({ id: events.id }).from(events).where(isNull(events.dispatchedAt)).limit(1);
+  if (!pending) return 0;
   return ctx.db.transaction(async (tx) => {
     const rows = await tx
       .select()
@@ -72,6 +75,13 @@ export async function fanOut(ctx: AdapterContext, adapters: Adapter[], batch = 1
 export async function deliverDue(ctx: AdapterContext, adapters: Adapter[], batch = 20) {
   const byName = new Map(adapters.map((a) => [a.name, a]));
   let processed = 0;
+  // 同 fanOut：沒有到期的投遞就不開交易。
+  const [due] = await ctx.db
+    .select({ id: eventDeliveries.id })
+    .from(eventDeliveries)
+    .where(and(eq(eventDeliveries.status, "pending"), lte(eventDeliveries.nextAttemptAt, ctx.now())))
+    .limit(1);
+  if (!due) return 0;
   // 一次取一筆並在同一個交易內完成，避免其他 worker 重複投遞。
   for (let i = 0; i < batch; i++) {
     const done = await ctx.db.transaction(async (tx) => {

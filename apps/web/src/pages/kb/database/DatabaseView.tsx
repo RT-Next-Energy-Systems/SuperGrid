@@ -11,6 +11,7 @@ import { errorMessage, t } from "../../../i18n";
 import { type ApiError, api } from "../../../lib/api";
 import type { Me } from "../../../lib/auth-client";
 import { navigate } from "../../../lib/router";
+import { sameJson } from "../../../lib/sameJson";
 import { showToast } from "../../../lib/toast";
 import { useApi } from "../../../lib/use-api";
 import { KbEditor } from "../Editor";
@@ -102,12 +103,13 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     const id = ++seq.current;
     const res = await api<QueryResult>("POST", `/kb/databases/${databaseId}/query`, { viewId: view.id, filter: config.filter ?? EMPTY_FILTER, sorts: config.sorts ?? [], search: search || undefined });
     if (id !== seq.current) return;
-    if (res.ok) { setResult(res.data); setLoadError(null); } else setLoadError({ error: res.error, status: res.status });
+    // 每 5 秒輪詢：內容沒變就沿用原本的 state，整張表不必重新繪製。
+    if (res.ok) { setResult((prev) => (sameJson(prev, res.data) ? prev : res.data)); setLoadError(null); } else setLoadError({ error: res.error, status: res.status });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [databaseId, queryKey]);
 
   useEffect(() => { void reloadRows(); }, [reloadRows]);
-  // 其他人的修改：每 20 秒、或視窗重新取得焦點時更新。
+  // 其他人的修改：每 5 秒、或視窗重新取得焦點時更新（KB-30）。
   useEffect(() => {
     const tick = () => { if (!document.hidden) void reloadRows(); };
     const id = setInterval(tick, 5_000);

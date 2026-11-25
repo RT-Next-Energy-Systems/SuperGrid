@@ -26,100 +26,103 @@ export async function searchAll(db: Db, actor: KbActor, rawQuery: string, limit 
   const visibleIds = visible.map((p) => p.id);
   const projectName = new Map(visible.map((p) => [p.id, p.name]));
 
-  const tasks = visibleIds.length
-    ? await db
-        .select({
-          id: workItems.id,
-          title: workItems.title,
-          status: workItems.status,
-          isCompleted: workItems.isCompleted,
-          projectId: workItems.projectId,
-          source: workItems.source,
-          number: workItems.githubIssueNumber,
-          repoName: repos.displayName,
-          repoCategory: repos.category,
-          repoRepo: repos.name,
-        })
-        .from(workItems)
-        .leftJoin(repos, eq(repos.id, workItems.repoId))
-        .where(
-          and(
-            inArray(workItems.projectId, visibleIds),
-            sql`(${workItems.title} ilike ${pat} escape '\\' or ${workItems.body} ilike ${pat} escape '\\' or ${workItems.title} % ${q})`,
-          ),
-        )
-        .orderBy(
-          sql`(${workItems.title} ilike ${pat} escape '\\') desc`,
-          sql`similarity(${workItems.title}, ${q}) desc`,
-          desc(workItems.updatedAt),
-        )
-        .limit(limit)
-    : [];
-
-  const pulls = visibleIds.length
-    ? await db
-        .select({
-          repoId: pullRequests.repoId,
-          number: pullRequests.number,
-          title: pullRequests.title,
-          state: pullRequests.state,
-          url: pullRequests.url,
-          projectId: repos.projectId,
-          repoName: repos.displayName,
-          repoRepo: repos.name,
-        })
-        .from(pullRequests)
-        .innerJoin(repos, eq(repos.id, pullRequests.repoId))
-        .where(and(inArray(repos.projectId, visibleIds), sql`(${pullRequests.title} ilike ${pat} escape '\\' or ${pullRequests.title} % ${q})`))
-        .orderBy(sql`(${pullRequests.title} ilike ${pat} escape '\\') desc`, sql`similarity(${pullRequests.title}, ${q}) desc`, desc(pullRequests.githubUpdatedAt))
-        .limit(limit)
-    : [];
-
-  const spaces = await listSpaces(db, actor);
+  // 任務、Pull request、空間清單互不相依，同時查詢；空間清單沿用已算好的可見專案。
+  const [tasks, pulls, spaces] = await Promise.all([
+    visibleIds.length
+      ? db
+          .select({
+            id: workItems.id,
+            title: workItems.title,
+            status: workItems.status,
+            isCompleted: workItems.isCompleted,
+            projectId: workItems.projectId,
+            source: workItems.source,
+            number: workItems.githubIssueNumber,
+            repoName: repos.displayName,
+            repoCategory: repos.category,
+            repoRepo: repos.name,
+          })
+          .from(workItems)
+          .leftJoin(repos, eq(repos.id, workItems.repoId))
+          .where(
+            and(
+              inArray(workItems.projectId, visibleIds),
+              sql`(${workItems.title} ilike ${pat} escape '\\' or ${workItems.body} ilike ${pat} escape '\\' or ${workItems.title} % ${q})`,
+            ),
+          )
+          .orderBy(
+            sql`(${workItems.title} ilike ${pat} escape '\\') desc`,
+            sql`similarity(${workItems.title}, ${q}) desc`,
+            desc(workItems.updatedAt),
+          )
+          .limit(limit)
+      : [],
+    visibleIds.length
+      ? db
+          .select({
+            repoId: pullRequests.repoId,
+            number: pullRequests.number,
+            title: pullRequests.title,
+            state: pullRequests.state,
+            url: pullRequests.url,
+            projectId: repos.projectId,
+            repoName: repos.displayName,
+            repoRepo: repos.name,
+          })
+          .from(pullRequests)
+          .innerJoin(repos, eq(repos.id, pullRequests.repoId))
+          .where(and(inArray(repos.projectId, visibleIds), sql`(${pullRequests.title} ilike ${pat} escape '\\' or ${pullRequests.title} % ${q})`))
+          .orderBy(sql`(${pullRequests.title} ilike ${pat} escape '\\') desc`, sql`similarity(${pullRequests.title}, ${q}) desc`, desc(pullRequests.githubUpdatedAt))
+          .limit(limit)
+      : [],
+    listSpaces(db, actor, visible),
+  ]);
   const spaceIds = spaces.map((s) => s.id);
   const spaceName = new Map(spaces.map((s) => [s.id, s.kind === "team" ? null : s.name]));
 
-  const pageRows = spaceIds.length
-    ? await db
-        .select({ id: kbPages.id, title: kbPages.title, kind: kbPages.kind, spaceId: kbPages.spaceId, snippet: sql<string>`left(${kbPages.textContent}, 160)` })
-        .from(kbPages)
-        .where(
-          and(
-            inArray(kbPages.spaceId, spaceIds),
-            isNull(kbPages.deletedAt),
-            inArray(kbPages.kind, ["page", "database"]),
-            sql`(${kbPages.title} ilike ${pat} escape '\\' or ${kbPages.textContent} ilike ${pat} escape '\\' or ${kbPages.title} % ${q})`,
-          ),
-        )
-        .orderBy(sql`(${kbPages.title} ilike ${pat} escape '\\') desc`, sql`similarity(${kbPages.title}, ${q}) desc`, desc(kbPages.updatedAt))
-        .limit(limit * 3)
-    : [];
-
-  // 資料庫列：標題或任一文字型屬性值包含關鍵字（屬性值在 jsonb 裡，沒有索引；每個資料庫上限 5000 列，加 LIMIT）。
-  // 子查詢裡的欄位要寫明表名：drizzle 在單表查詢會省略表名，欄位會被內層的別名 db 搶走。
+  // 頁面與資料庫列兩個搜尋互不相依，同時查詢。
   const rowParent = sql.raw('"kb_pages"."parent_id"');
-  const rowRows = spaceIds.length
-    ? await db
-        .select({
-          id: kbPages.id,
-          title: kbPages.title,
-          spaceId: kbPages.spaceId,
-          databaseId: kbPages.parentId,
-          databaseTitle: sql<string>`(select db.title from "kb_pages" as db where db.id = ${rowParent})`,
-        })
-        .from(kbPages)
-        .where(
-          and(
-            inArray(kbPages.spaceId, spaceIds),
-            isNull(kbPages.deletedAt),
-            eq(kbPages.kind, "row"),
-            sql`exists (select 1 from "kb_pages" as db where db.id = ${rowParent} and db.deleted_at is null)`,
-            sql`(${kbPages.title} ilike ${pat} escape '\\' or exists (select 1 from jsonb_each_text(${sql.raw('"kb_pages"."cells"')}) e where e.value ilike ${pat} escape '\\'))`,
-          ),
-        )
-        .orderBy(sql`(${kbPages.title} ilike ${pat} escape '\\') desc`, desc(kbPages.updatedAt))
-        .limit(limit * 3)
-    : [];
+  const [pageRows, rowRows] = await Promise.all([
+    spaceIds.length
+      ? db
+          .select({ id: kbPages.id, title: kbPages.title, kind: kbPages.kind, spaceId: kbPages.spaceId, snippet: sql<string>`left(${kbPages.textContent}, 160)` })
+          .from(kbPages)
+          .where(
+            and(
+              inArray(kbPages.spaceId, spaceIds),
+              isNull(kbPages.deletedAt),
+              inArray(kbPages.kind, ["page", "database"]),
+              sql`(${kbPages.title} ilike ${pat} escape '\\' or ${kbPages.textContent} ilike ${pat} escape '\\' or ${kbPages.title} % ${q})`,
+            ),
+          )
+          .orderBy(sql`(${kbPages.title} ilike ${pat} escape '\\') desc`, sql`similarity(${kbPages.title}, ${q}) desc`, desc(kbPages.updatedAt))
+          .limit(limit * 3)
+      : [],
+    // 資料庫列：標題或任一文字型屬性值包含關鍵字（屬性值在 jsonb 裡，沒有索引；每個資料庫上限 5000 列，加 LIMIT）。
+    // 子查詢裡的欄位要寫明表名：drizzle 在單表查詢會省略表名，欄位會被內層的別名 db 搶走。
+    spaceIds.length
+      ? db
+          .select({
+            id: kbPages.id,
+            title: kbPages.title,
+            spaceId: kbPages.spaceId,
+            databaseId: kbPages.parentId,
+            databaseTitle: sql<string>`(select db.title from "kb_pages" as db where db.id = ${rowParent})`,
+          })
+          .from(kbPages)
+          .where(
+            and(
+              inArray(kbPages.spaceId, spaceIds),
+              isNull(kbPages.deletedAt),
+              eq(kbPages.kind, "row"),
+              sql`exists (select 1 from "kb_pages" as db where db.id = ${rowParent} and db.deleted_at is null)`,
+              sql`(${kbPages.title} ilike ${pat} escape '\\' or exists (select 1 from jsonb_each_text(${sql.raw('"kb_pages"."cells"')}) e where e.value ilike ${pat} escape '\\'))`,
+            ),
+          )
+          .orderBy(sql`(${kbPages.title} ilike ${pat} escape '\\') desc`, desc(kbPages.updatedAt))
+          .limit(limit * 3)
+      : [],
+  ]);
   // 單頁權限（KB-44）：私人與被限制的頁面、資料庫列不出現在搜尋；多取一些再過濾，才湊得滿筆數。
   const viewable = await viewableIds(db, actor, [...pageRows.map((p) => p.id), ...rowRows.map((r) => r.id)]);
 

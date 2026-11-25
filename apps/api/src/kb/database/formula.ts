@@ -534,10 +534,30 @@ export function checkExpression(src: string): string | null {
   }
 }
 
+// 同一個公式欄位會對每一列求值（表格每 5 秒輪詢，最多 5000 列）：剖析結果依原始碼快取。evaluate 不修改語法樹，
+// 剖析失敗也快取同一個錯誤再丟出，結果與每次重新剖析相同。
+const PARSE_CACHE_MAX = 500;
+const parsed = new Map<string, { node: Node } | { error: unknown }>();
+
+function parseCached(src: string): Node {
+  let hit = parsed.get(src);
+  if (!hit) {
+    try {
+      hit = { node: parse(src) };
+    } catch (error) {
+      hit = { error };
+    }
+    if (parsed.size >= PARSE_CACHE_MAX) parsed.delete(parsed.keys().next().value!);
+    parsed.set(src, hit);
+  }
+  if ("error" in hit) throw hit.error;
+  return hit.node;
+}
+
 export function run(src: string, ctx: FormulaContext): FormulaResult {
   if (!src.trim()) return { type: "empty", value: null };
   try {
-    return toResult(evaluate(parse(src), ctx));
+    return toResult(evaluate(parseCached(src), ctx));
   } catch (e) {
     return { type: "error", value: e instanceof FormulaError ? e.message : "公式無法計算" };
   }

@@ -30,14 +30,18 @@ export function inboxRoutes(db: Db) {
     const query = parseQuery(c, listQuery);
     if (!query) return c.json({ error: "invalid_input" }, 400);
     const userId = c.get("user").id;
-    const rows = await db
-      .select()
-      .from(userNotifications)
-      .where(and(eq(userNotifications.userId, userId), query.filter === "unread" ? isNull(userNotifications.readAt) : undefined))
-      .orderBy(desc(userNotifications.createdAt), desc(userNotifications.id))
-      .limit(query.limit);
+    // 清單與未讀數互不相依，同時查詢。
+    const [rows, unread] = await Promise.all([
+      db
+        .select()
+        .from(userNotifications)
+        .where(and(eq(userNotifications.userId, userId), query.filter === "unread" ? isNull(userNotifications.readAt) : undefined))
+        .orderBy(desc(userNotifications.createdAt), desc(userNotifications.id))
+        .limit(query.limit),
+      unreadCount(userId),
+    ]);
     return c.json({
-      unread: await unreadCount(userId),
+      unread,
       items: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, href: r.href, projectId: r.projectId, read: r.readAt !== null, createdAt: r.createdAt.toISOString() })),
     });
   });

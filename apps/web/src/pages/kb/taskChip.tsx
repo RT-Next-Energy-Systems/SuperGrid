@@ -12,21 +12,50 @@ import { navigate } from "../../lib/router";
 
 type Resolved = { id: string; status: "missing" } | { id: string; status: "forbidden" } | { id: string; status: "ok"; title: string; state: "todo" | "in_progress" | "done" | "open" | "closed"; isCompleted: boolean; projectId: string; tab: string };
 
+// 同一頁的所有晶片共用一個 20 秒輪詢，合併成一個請求（API 一次最多 100 個 id）；新掛上的晶片在同一個 microtask 內合併後立即查詢。
+type Listener = (task: Resolved) => void;
+const POLL_MS = 20_000;
+const BATCH = 100;
+const listeners = new Map<string, Set<Listener>>();
+let poller: ReturnType<typeof setInterval> | null = null;
+let immediate: Set<string> | null = null;
+
+function resolveTasks(ids: string[]) {
+  for (let i = 0; i < ids.length; i += BATCH) {
+    void api<{ items: Resolved[] }>("GET", `/kb/work-items/resolve?ids=${ids.slice(i, i + BATCH).join(",")}`).then((r) => {
+      if (!r.ok) return;
+      for (const item of r.data.items) for (const l of listeners.get(item.id) ?? []) l(item);
+    });
+  }
+}
+
+export function subscribeTask(id: string, listener: Listener) {
+  let set = listeners.get(id);
+  if (!set) listeners.set(id, (set = new Set()));
+  set.add(listener);
+  if (!immediate) {
+    immediate = new Set();
+    queueMicrotask(() => {
+      const ids = [...immediate!];
+      immediate = null;
+      resolveTasks(ids);
+    });
+  }
+  immediate.add(id);
+  poller ??= setInterval(() => resolveTasks([...listeners.keys()]), POLL_MS);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) listeners.delete(id);
+    if (listeners.size === 0 && poller) {
+      clearInterval(poller);
+      poller = null;
+    }
+  };
+}
+
 function useTask(id: string) {
   const [task, setTask] = useState<Resolved | null>(null);
-  useEffect(() => {
-    let stale = false;
-    const load = () =>
-      void api<{ items: Resolved[] }>("GET", `/kb/work-items/resolve?ids=${id}`).then((r) => {
-        if (!stale && r.ok && r.data.items[0]) setTask(r.data.items[0]);
-      });
-    load();
-    const timer = setInterval(load, 20_000);
-    return () => {
-      stale = true;
-      clearInterval(timer);
-    };
-  }, [id]);
+  useEffect(() => subscribeTask(id, setTask), [id]);
   return task;
 }
 

@@ -81,8 +81,10 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   async function syncCommits(repo: RepoRow, inst: number, branches: { name: string; sha: string }[]) {
     // 每個分支往回讀，遇到已存在的提交就停止（增量）。
+    // 已知的 SHA 只在上一個分支寫入過提交後才重新查詢；沒有寫入時資料庫內容相同，查詢結果也相同。
+    let known: Set<string> | null = null;
     for (const branch of branches) {
-      const known = new Set(
+      known ??= new Set(
         (
           await db.execute<{ sha: string }>(
             sql`select sha from commits where repo_id = ${repo.id} order by committed_at desc limit 5000`,
@@ -92,9 +94,10 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
       if (known.has(branch.sha)) continue;
       const list = await gh().paginate<GhCommit>(inst, path(repo, `/commits?sha=${encodeURIComponent(branch.sha)}`), {
         maxPages: 30,
-        stop: (items) => items.some((c) => known.has(c.sha)),
+        stop: (items) => items.some((c) => known!.has(c.sha)),
       });
       await upsertCommits(db, repo, list);
+      if (list.length > 0) known = null;
     }
   }
 
