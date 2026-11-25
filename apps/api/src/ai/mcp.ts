@@ -82,9 +82,10 @@ export function mcpRoutes(db: Db, runtime: AiRuntime, urls: OauthUrls) {
 
     let body: unknown;
     try {
-      body = await c.req.json();
+      // 嚴格 UTF-8：用其他編碼（例如 Windows 的 ANSI）送出的位元組不能悄悄變成 U+FFFD 存進資料庫（會顯示成亂碼）。
+      body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await c.req.arrayBuffer()));
     } catch {
-      return c.json(rpcError(null, -32700, "Parse error"), 400);
+      return c.json(rpcError(null, -32700, "Parse error: body must be valid UTF-8 JSON"), 400);
     }
     const batch = Array.isArray(body);
     const messages = (batch ? body : [body]) as JsonRpcMessage[];

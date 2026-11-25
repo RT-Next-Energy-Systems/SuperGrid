@@ -84,6 +84,19 @@ describe("MCP protocol (AI-1)", () => {
     expect((await mcp(token, "nope")).json.error.code).toBe(-32601);
   });
 
+  it("rejects non-UTF-8 bodies instead of storing U+FFFD, accepts UTF-8 Chinese (AI-1)", async () => {
+    const { token } = await newToken(director, { projectIds: [projectId] });
+    const post = (body: Uint8Array) => app.request("/api/mcp", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body });
+    const enc = new TextEncoder();
+    const ok = await post(enc.encode(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { t: "驗證" } })));
+    expect(ok.status).toBe(200);
+    // Big5 的「驗證」不是合法 UTF-8
+    const bad = new Uint8Array([...enc.encode('{"jsonrpc":"2.0","id":1,"method":"ping","params":{"t":"'), 0xc5, 0xe7, 0xc3, 0xd2, ...enc.encode('"}}')]);
+    const res = await post(bad);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe(-32700);
+  });
+
   it("rejects missing, revoked and expired tokens and deactivated members (AI-2)", async () => {
     expect((await mcp("sgai_wrong", "ping")).status).toBe(401);
     const a = await newToken(director, { projectIds: [projectId] });
