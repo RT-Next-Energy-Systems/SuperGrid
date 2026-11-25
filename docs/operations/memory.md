@@ -7,7 +7,8 @@
 - **在 Pi 上閒置時的常駐記憶體，三個版本都一樣（主機約 900MB），沒有量到可以再降的部分。** api 載入全部模組後存活的 heap 只有約 28MB；其餘是 Node 本身、better-auth 等相依套件與 V8 的保留空間。
 - **V8 新生代上限（`--max-semi-space-size=16`）不採用。** 在這台 64GB 的筆電上可以少約 100MB RSS，但在 Pi 上，有這個參數（v0.5.19）與沒有（v0.5.18、v0.5.20）閒置時的主機記憶體相同（第 7 節）。更新後的數分鐘內兩者不同，但那段時間同時有更新流程的備份與拉映像，只有主機總量無法分辨原因。沒有證據顯示它在 Pi 上省記憶體，又會改變 GC 行為，所以維持 V8 預設。要再評估，需要各容器的數字（第 7 節的指令）。
 - 過程紀錄：v0.5.19 加上這個參數；v0.5.20 依「Node 依容器 `mem_limit` 決定 heap」的推論拿掉；之後曾依更新後數分鐘的差距判斷要恢復，但 v0.5.20 約 10 分鐘後也回到 900MB，那個差距不能歸因於這個參數，所以沒有恢復。兩個推論都沒有被各容器的數字證實。
-- 真正做到的是**減少重複的工作與暫時配置**：表格每 5 秒輪詢不再讀每一列的文件內容、公式不再每列重新剖析（快 13 倍）、權限檢查不再掃整張頁面表、互不相依的查詢同時送出等（第 4 節）。這些降低的是 CPU、資料庫負載與暫時性的記憶體尖峰，不是常駐記憶體。
+- 真正做到的是**減少重複的工作與暫時配置**：表格每 5 秒輪詢不再讀每一列的文件內容、開啟頁面與權限檢查不再讀頁面內容、公式不再每列重新剖析（快 13 倍）、權限檢查不再掃整張頁面表、互不相依的查詢同時送出等（第 4 節）。這些降低的是 CPU、資料庫負載與處理請求時的暫時記憶體，不是閒置時的常駐記憶體。
+- **評估的答案**：在「功能與性能 100% 相同」的條件下，Pi 閒置時的常駐記憶體量不到可以再降的部分。能再降的選項都有代價（第 6 節：PostgreSQL 快取變小會變慢、延遲載入會讓第一次使用變慢、合併 api 與 worker 會讓背景工作與請求搶同一個事件迴圈）。
 - 程式碼本身沒有發現記憶體洩漏；長駐的 Map 都有上限或清理（見第 5 節）。
 
 ## 2. 量測方法
@@ -93,6 +94,35 @@ Pi 上的 heap 大小取決於 Node 是依主機的 4GB 還是容器的 `mem_lim
 | `inbox/routes.ts` | 通知清單與未讀數同時查詢 | 結果相同 |
 | `DatabaseView.tsx`（前端） | 每 5 秒的輪詢結果與畫面上的相同時沿用原本的 state（`lib/sameJson.ts`），整張表不重新繪製 | 畫面相同；資料有變才重繪 |
 
+### 第三輪：只需要頁面資訊的地方不讀內容
+
+| 項目 | 內容 | 行為 |
+|---|---|---|
+| `kb/routes.ts` `GET /kb/pages/:id`（每次開啟頁面） | 改用 `pageMetaWithAccess`（除了 `ydoc`、`text_content`、`search_vector` 以外的所有欄位，權限計算與 `pageWithAccess` 共用）；收藏、最後編輯者、連結來源、反向連結同時查詢 | 回應相同；內容本來就由協作連線載入 |
+| `kb/import.ts` `linkInfo` | 連結來源頁只讀標題、空間與權限 | 結果相同 |
+| `kb/service.ts` `backlinks` | 同一個空間只算一次權限（原本每個反向連結頁各 3 個查詢） | 結果相同 |
+| `kb/database/service.ts` `syncReverse` | 雙向關聯只讀對方列的 `cells` | 結果相同 |
+| `notifications/messages.ts`、`inbox/adapter.ts`（worker，每個事件） | 成員、專案、工作項三個查詢同時送出；收件匣的訊息與連結同時計算，錯誤依原本的順序處理（先訊息錯誤，再「沒有訊息」不重試，再連結錯誤） | 結果與重試行為相同 |
+
+## 4.1 全部模組的檢查結果
+
+| 範圍 | 結果 |
+|---|---|
+| `auth`、`permissions`、`projects/access` | 每個請求的路徑：一次工作階段查詢、一次權限查詢、裝置更新每分鐘最多一次。`loadProjectContext` 已改為同時查詢；其餘不需要改 |
+| `projects/service` | 清單已經批次、同時查詢；不需要改 |
+| `work-items` | `hydrate` 已改；清單上限 1000 列、查詢已批次 |
+| `overview`、`search`、`inbox` | 已改（同時查詢、可見專案只算一次） |
+| `github`（routes、service、sync、client、adapter） | 樹狀圖快取與 `syncCommits` 已改；`upsertIssue` 見 5.1；client 的 token 快取以 installation 為鍵 |
+| `git/graph` | 已改（共用欄位陣列，24,000 組隨機圖比對相同） |
+| `kb`（service、routes、collab、tree、templates、synced、import、page-access、departments、bookmark、markdown、export） | 頁面內容的讀取、權限檢查、協作重新檢查已改；頁面排序是逐列更新，但每列的 `updatedAt` 取各自的時間，合併成一個語句會改變存下的值，且只在使用者拖曳時發生，不改 |
+| `kb/database`（service、query、formula、routes） | 列的欄位、關聯索引、公式剖析快取、同時查詢已改；`query.ts` 的 `Computer` 原本就有列索引與儲存格快取 |
+| `events`（dispatcher、scheduler、emit、mentions） | dispatcher 已改；到期提醒每 15 分鐘一次、一個查詢 |
+| `notifications`、`calendar`、`integrations`、`inbox/adapter` | 每個事件的查詢已改為同時送出；其餘是外部 API 呼叫，順序有意義 |
+| `ai`（mcp、runtime、tools、oauth、tokens、principal） | 核准、記錄、復原必須依序；每次呼叫只多一個設定查詢；正規表示式在載入時建立一次。不需要改 |
+| `devices`、`invitations`、`server-status`、`kicad` | 都只在設定頁或元件庫使用；伺服器狀態有 5 秒快取、KiCad 解析與 SVG 有上限快取。不需要改 |
+| `worker.ts` 的載入 | 只載入用得到的模組（35 個本地模組；better-auth 給日曆權杖、zod 給 GitHub 回寫），沒有可以不載入的 |
+| 前端 | 輪詢：任務晶片已合併、資料庫表格已避免重繪；其餘輪詢（收件匣 30 秒、伺服器狀態、等待 GitHub 回寫時的 4 秒）是需要的。各頁的 `find`／`filter` 都在小清單上（選項、篩選條件、負責人）。大型套件（mermaid、three、katex、elk）原本就是動態載入 |
+
 ## 5. 檢查過、不需要改的
 
 - 長駐的 Map：`devices/routes.ts` 的 `lastTouched`（上限 5000、登出時刪）與 `pendingKeys`（10 分鐘過期）、`ai/tokens.ts` 的速率限制（上限 10,000）、`ai/oauth.ts` 的 client 快取（上限 200）、`kb/routes.ts` 的書籤快取（上限 500）、`kicad/routes.ts`（解析結果 4 份、SVG 300 份）、`kb/collab.ts` 的計時器（觸發後刪除）。都有上限或清理，沒有洩漏。
@@ -113,6 +143,7 @@ Pi 上的 heap 大小取決於 Node 是依主機的 4GB 還是容器的 `mem_lim
 | PostgreSQL `shared_buffers` 256MB → 128MB | 約 128MB | 資料量變大後，快取命中率下降、查詢變慢 |
 | 前端 katex 去重：mermaid 帶了 katex 0.18.10，知識庫用 0.19.1，打包成兩份各 253KB | 同時出現數學與圖表的頁面少載入一份 | 需要用 npm overrides 讓 mermaid 改用 0.19.1，圖表裡的數學算式由不同版本繪製，輸出可能有差異 |
 | 延遲載入 kicad 解析、better-auth 以外的大型模組 | 數 MB heap | 第一次使用該功能時變慢 |
+| api 與 worker 合併成一個行程 | 一份 Node 與相依套件（約 60～80MB） | 改變現行架構（`worker.ts` 與 compose 把背景工作與 API 分開執行）；GitHub 同步等背景工作會與請求搶同一個事件迴圈，請求延遲可能變長 |
 
 ## 7. Pi 上的實測（v0.5.18 → v0.5.19 → v0.5.20，2026/11/25）
 
