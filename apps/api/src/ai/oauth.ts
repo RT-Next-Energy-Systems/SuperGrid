@@ -2,13 +2,12 @@
 // resource 綁定、refresh 輪替與重用偵測）。權限沿用 ADR 0041：一次授權 = 一列 ai_tokens（kind = oauth）。
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { request as httpsRequest } from "node:https";
-import { isIP } from "node:net";
 import { and, eq, isNull, lt } from "drizzle-orm";
 import type { CurrentUser } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import { aiOauthClients, aiOauthCodes, aiOauthTokens, aiTokens } from "../db/schema-ai.js";
 import { users } from "../db/schema.js";
-import { isBlockedAddress, type Lookup, systemLookup } from "../kb/bookmark.js";
+import { guardedLookup, type Lookup, systemLookup } from "../kb/bookmark.js";
 import type { AiMode } from "./principal.js";
 import { tokenStatus, type TokenRow } from "./tokens.js";
 
@@ -126,15 +125,7 @@ export function safeFetchJson(lookup: Lookup = systemLookup): FetchJson {
         {
           method: "GET",
           headers: { accept: "application/json", "user-agent": "SuperGrid-OAuth/1.0" },
-          lookup: (hostname, _opts, callback) => {
-            void lookup(hostname).then(
-              (addrs) => {
-                if (addrs.length === 0 || addrs.some(isBlockedAddress)) return callback(new Error("blocked address") as NodeJS.ErrnoException, "", 4);
-                callback(null, addrs[0]!, isIP(addrs[0]!));
-              },
-              (err) => callback(err as NodeJS.ErrnoException, "", 4),
-            );
-          },
+          lookup: guardedLookup(lookup) as never,
         },
         (res) => {
           const chunks: Buffer[] = [];
@@ -187,14 +178,21 @@ export function createClientResolver(db: Db, fetchJson: FetchJson = safeFetchJso
     let maxAge = 0;
     try {
       const res = await fetchJson(new URL(clientId));
-      if (res.status !== 200) return null;
+      if (res.status !== 200) {
+        console.warn(`[oauth] client metadata ${clientId} returned HTTP ${res.status}`);
+        return null;
+      }
       doc = JSON.parse(res.body);
       maxAge = res.maxAge;
-    } catch {
+    } catch (err) {
+      console.warn(`[oauth] client metadata ${clientId} failed: ${(err as Error).message}`);
       return null;
     }
     // 文件的 client_id 必須與網址完全相同；redirect_uris 必須存在且合法。
-    if (!doc || typeof doc !== "object" || doc.client_id !== clientId) return null;
+    if (!doc || typeof doc !== "object" || doc.client_id !== clientId) {
+      console.warn(`[oauth] client metadata ${clientId} has a different client_id`);
+      return null;
+    }
     const uris = Array.isArray(doc.redirect_uris) ? doc.redirect_uris.filter((u: unknown): u is string => typeof u === "string" && validRedirectUri(u)) : [];
     if (uris.length === 0) return null;
     const method = doc.token_endpoint_auth_method;

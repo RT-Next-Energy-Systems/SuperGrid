@@ -109,3 +109,20 @@ describe("POST /api/mcp challenge (MCP authorization)", () => {
     expect(res.headers.get("www-authenticate")).toContain('error="invalid_token"');
   });
 });
+
+describe("guardedLookup (CIMD and bookmark fetches)", () => {
+  it("answers both the single-address and the { all: true } form Node 24 uses, IPv4 first", async () => {
+    const { guardedLookup } = await import("../kb/bookmark.js");
+    const lookup = guardedLookup(async () => ["2606:4700::6810:1", "104.18.1.1"]);
+    const single = await new Promise<unknown[]>((r) => lookup("claude.ai", {}, (...a) => r(a)));
+    expect(single).toEqual([null, "104.18.1.1", 4]);
+    const all = await new Promise<unknown[]>((r) => lookup("claude.ai", { all: true }, (...a) => r(a)));
+    expect(all).toEqual([null, [{ address: "104.18.1.1", family: 4 }, { address: "2606:4700::6810:1", family: 6 }]]);
+  });
+  it("refuses private and loopback addresses in either form", async () => {
+    const { guardedLookup } = await import("../kb/bookmark.js");
+    const lookup = guardedLookup(async () => ["104.18.1.1", "10.0.0.5"]);
+    const [err] = await new Promise<unknown[]>((r) => lookup("evil.example", { all: true }, (...a) => r(a)));
+    expect((err as Error).message).toBe("blocked address");
+  });
+});

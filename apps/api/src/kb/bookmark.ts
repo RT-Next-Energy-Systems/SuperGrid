@@ -121,6 +121,28 @@ export type Lookup = (hostname: string) => Promise<string[]>;
 export const systemLookup: Lookup = (hostname) =>
   new Promise((resolve, reject) => dnsLookup(hostname, { all: true, verbatim: true }, (err, addrs) => (err ? reject(err) : resolve(addrs.map((a) => a.address)))));
 
+type LookupCallback = (err: NodeJS.ErrnoException | null, address: string | { address: string; family: number }[], family?: number) => void;
+
+/**
+ * 給 http／https 的 `lookup`：連線當下才解析，任何一個位址不安全就拒絕（SSRF 防護）。
+ * Node 20 起預設 autoSelectFamily，會以 `{ all: true }` 呼叫並期待位址陣列；兩種形式都要支援，
+ * 否則會出現「Invalid IP address: undefined」。IPv4 排前面（容器常沒有 IPv6 路由）。
+ */
+export function guardedLookup(lookup: Lookup) {
+  return (hostname: string, opts: { all?: boolean } | number | undefined, callback: LookupCallback) => {
+    const all = typeof opts === "object" && opts !== null && opts.all === true;
+    void lookup(hostname).then(
+      (addrs) => {
+        if (addrs.length === 0 || addrs.some(isBlockedAddress)) return callback(Object.assign(new Error("blocked address"), { code: "EBLOCKED" }), all ? [] : "", 4);
+        const sorted = [...addrs].sort((a, b) => isIP(a) - isIP(b));
+        if (all) return callback(null, sorted.map((address) => ({ address, family: isIP(address) })));
+        callback(null, sorted[0]!, isIP(sorted[0]!));
+      },
+      (err) => callback(err as NodeJS.ErrnoException, all ? [] : "", 4),
+    );
+  };
+}
+
 export interface RawResponse {
   status: number;
   headers: Record<string, string | string[] | undefined>;
@@ -140,16 +162,7 @@ export const defaultRequest: RequestFn = (url, { lookup, timeoutMs, maxBytes }) 
         method: "GET",
         headers: { accept: "text/html,application/xhtml+xml", "accept-encoding": "identity", "user-agent": "SuperGrid-Bookmark/1.0" },
         // 連線當下才解析，結果有任何一個不安全就拒絕；回傳安全位址讓 socket 連到「檢查過的那一個」。
-        lookup: (hostname, _opts, callback) => {
-          void lookup(hostname).then(
-            (addrs) => {
-              if (addrs.length === 0 || addrs.some(isBlockedAddress)) return callback(new Error("blocked address") as NodeJS.ErrnoException, "", 4);
-              const first = addrs[0]!;
-              callback(null, first, isIP(first));
-            },
-            (err) => callback(err as NodeJS.ErrnoException, "", 4),
-          );
-        },
+        lookup: guardedLookup(lookup),
       },
       (res) => {
         const type = String(res.headers["content-type"] ?? "");
