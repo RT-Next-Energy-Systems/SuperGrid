@@ -19,6 +19,7 @@ export interface GraphRow {
   lanesOut: (string | null)[];
 }
 
+/** 去掉尾端的空欄，回傳新陣列（slice 本身就是複本，不必先展開）。 */
 function trimTrailing(lanes: (string | null)[]) {
   let end = lanes.length;
   while (end > 0 && lanes[end - 1] === null) end--;
@@ -43,6 +44,9 @@ export function layoutGraph(commits: GraphCommit[], mainTip: string | null = nul
   // 第 0 欄保留給主線：主線最新提交出現之前，第 0 欄就在等它。
   const lanes: (string | null)[] = mainTip && known.has(mainTip) ? [mainTip] : [null];
   const rows: GraphRow[] = [];
+  // 本列頂端等於上一列底端（中間沒有改動 lanes），共用同一個陣列：排版結果會被快取，少存一半的欄位陣列。
+  // 回傳的列不會被修改（只序列化成 JSON）。
+  let prevOut = trimTrailing(lanes);
 
   const freeLane = (preferZero: boolean) => {
     if (preferZero && lanes[0] === null) return 0;
@@ -53,7 +57,7 @@ export function layoutGraph(commits: GraphCommit[], mainTip: string | null = nul
   };
 
   for (const commit of commits) {
-    const lanesIn = trimTrailing([...lanes]);
+    const lanesIn = prevOut;
     const isMain = main.has(commit.sha);
 
     // 找出所有等待此提交的欄位；第一個（主線則為第 0 欄）成為節點欄位，其餘在此合流後關閉。
@@ -86,7 +90,8 @@ export function layoutGraph(commits: GraphCommit[], mainTip: string | null = nul
       }
     }
 
-    rows.push({ sha: commit.sha, lane, lanesIn, lanesOut: trimTrailing([...lanes]) });
+    prevOut = trimTrailing(lanes);
+    rows.push({ sha: commit.sha, lane, lanesIn, lanesOut: prevOut });
   }
   return rows;
 }

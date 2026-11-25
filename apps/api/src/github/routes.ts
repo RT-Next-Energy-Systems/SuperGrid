@@ -56,8 +56,16 @@ const graphQuery = z.object({
 
 const shaParam = z.string().regex(/^[0-9a-f]{7,40}$/i);
 
+/** 樹狀圖每列需要的提交資訊：只留回應用到的欄位（訊息只留第一行），不保留整列提交。 */
+interface GraphCommitInfo {
+  message: string;
+  author: string;
+  committedAt: Date;
+  parents: string[];
+}
+
 // 排版結果以 refs 的指紋快取在記憶體；refs 不變時不重算。
-const graphCache = new Map<string, { key: string; rows: ReturnType<typeof layoutGraph>; commits: (typeof commits.$inferSelect)[] }>();
+const graphCache = new Map<string, { key: string; rows: ReturnType<typeof layoutGraph>; bySha: Map<string, GraphCommitInfo> }>();
 
 /** 專案內 repo 的唯讀檢視。 */
 export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
@@ -81,7 +89,12 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
     const cacheKey = `${repo.id}:${q.data.branch ?? "*"}`;
     let cached = graphCache.get(cacheKey);
     if (!cached || cached.key !== key) {
-      let list = await db.select().from(commits).where(eq(commits.repoId, repo.id)).orderBy(desc(commits.committedAt), desc(commits.authoredAt));
+      // 只取排版與回應用到的欄位。
+      let list = await db
+        .select({ sha: commits.sha, parentShas: commits.parentShas, message: commits.message, authorName: commits.authorName, authorLogin: commits.authorLogin, committedAt: commits.committedAt })
+        .from(commits)
+        .where(eq(commits.repoId, repo.id))
+        .orderBy(desc(commits.committedAt), desc(commits.authoredAt));
       const graphInput = list.map((cm) => ({ sha: cm.sha, parents: cm.parentShas }));
       let filtered = graphInput;
       if (q.data.branch) {
@@ -92,13 +105,21 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
         list = list.filter((cm) => keep.has(cm.sha));
       }
       const mainTip = refs.find((r) => r.kind === "branch" && r.name === (q.data.branch ?? repo.defaultBranch))?.sha ?? null;
-      cached = { key, rows: layoutGraph(filtered, mainTip), commits: list };
+      const bySha = new Map<string, GraphCommitInfo>();
+      for (const cm of list) {
+        bySha.set(cm.sha, { message: cm.message.split("\n")[0]!, author: cm.authorLogin ?? cm.authorName, committedAt: cm.committedAt, parents: cm.parentShas });
+      }
+      cached = { key, rows: layoutGraph(filtered, mainTip), bySha };
       graphCache.set(cacheKey, cached);
     }
     const refsBySha = new Map<string, { kind: string; name: string }[]>();
-    for (const r of refs) refsBySha.set(r.sha, [...(refsBySha.get(r.sha) ?? []), { kind: r.kind, name: r.name }]);
+    for (const r of refs) {
+      const atSha = refsBySha.get(r.sha);
+      if (atSha) atSha.push({ kind: r.kind, name: r.name });
+      else refsBySha.set(r.sha, [{ kind: r.kind, name: r.name }]);
+    }
     const slice = cached.rows.slice(q.data.offset, q.data.offset + q.data.limit);
-    const bySha = new Map(cached.commits.map((cm) => [cm.sha, cm]));
+    const { bySha } = cached;
     return c.json({
       total: cached.rows.length,
       defaultBranch: repo.defaultBranch,
@@ -108,10 +129,10 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
         return {
           ...row,
           shortSha: row.sha.slice(0, 7),
-          message: cm.message.split("\n")[0],
-          author: cm.authorLogin ?? cm.authorName,
+          message: cm.message,
+          author: cm.author,
           committedAt: cm.committedAt,
-          parents: cm.parentShas,
+          parents: cm.parents,
           refs: refsBySha.get(row.sha) ?? [],
         };
       }),

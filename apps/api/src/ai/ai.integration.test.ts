@@ -86,7 +86,7 @@ describe("MCP protocol (AI-1)", () => {
 
   it("rejects non-UTF-8 bodies instead of storing U+FFFD, accepts UTF-8 Chinese (AI-1)", async () => {
     const { token } = await newToken(director, { projectIds: [projectId] });
-    const post = (body: Uint8Array) => app.request("/api/mcp", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body });
+    const post = (body: Uint8Array<ArrayBuffer>) => app.request("/api/mcp", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body });
     const enc = new TextEncoder();
     const ok = await post(enc.encode(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { t: "驗證" } })));
     expect(ok.status).toBe(200);

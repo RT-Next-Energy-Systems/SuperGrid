@@ -121,4 +121,5 @@
   - 核准處理過（核准、拒絕、逾時、撤銷）後，收件匣的核准通知仍是未讀。修正：`ai/approvals.ts` 一併收掉；遷移 0018 收掉舊的。
   - `read_kb_page` 只回純文字，標題、清單、勾選、表格都不見。修正：回傳 Markdown（與匯出共用 `kb/export-markdown.ts`）。
   - `my_agenda` 回傳整筆資料（含頭像網址）；改為與 `get_task` 相同的欄位。
+- 2026/11/25：v0.5.18 部署到 Pi，用同一條 claude.ai 連線重測：搜尋不再回範圍外的頁面；`read_kb_page` 回傳 Markdown（標題、清單、勾選、表格、程式碼）；舊的核准通知已由遷移 0018 收掉；`update_tasks` 11 筆變成待核准、任務未被修改、AI 標記已讀時跳過核准通知。
 - 用 Windows Git Bash 的 curl 送中文參數會以 Big5 傳出而變成亂碼（客戶端問題）；測 MCP 請用會送 UTF-8 的客戶端（Node、正式的 MCP 客戶端）。
