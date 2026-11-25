@@ -130,3 +130,17 @@ export function useDevice() {
   const spanned = s.fold.hinge === "horizontal" && s.mode !== "phone";
   return { device, mode: s.mode, detected: s.detected, fold: s.fold, spanned, folded: s.fold.posture === "folded", isPhone: device === "phone", isTablet: device === "tablet", isDesktop: device === "desktop", touch: device !== "desktop" };
 }
+
+/** 視窗寬度是否至少 px（例如桌面大螢幕釘選側邊欄）；只有這個檔案監聽寬度 media query（responsive-guard）。 */
+export function useMinWidth(px: number): boolean {
+  const q = `(min-width: ${px}px)`;
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(q);
+      mq.addEventListener?.("change", cb);
+      return () => mq.removeEventListener?.("change", cb);
+    },
+    () => window.matchMedia(q).matches,
+    () => false,
+  );
+}

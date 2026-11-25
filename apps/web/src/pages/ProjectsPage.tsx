@@ -4,8 +4,9 @@ import { Select } from "../components/app/Select";
 import { useEffect, useState } from "react";
 import { Avatar } from "../components/app/Avatar";
 import { PageBar, PageTitle } from "../components/app/PageBar";
+import { Segmented } from "../components/app/Segmented";
 import { button, input, textarea } from "../components/app/styles";
-import { Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
+import { Badge, Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
 import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";
 import type { Me } from "../lib/auth-client";
@@ -51,6 +52,46 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
           <Countdown date={project.dueDate} />
         </span>
       </div>
+    </Link>
+  );
+}
+
+/** 精簡列表（PRJ-5）：一專案一列，桌機單行、手機自動換行；資訊與卡片相同。 */
+function ProjectRow({ project }: { project: ProjectSummary }) {
+  const overdue = (daysUntil(project.dueDate) ?? 1) < 0 && project.status !== "done";
+  const parts = (["general", "circuit", "code"] as const).filter((tab) => (project.progress[tab]?.total ?? 0) > 0);
+  return (
+    <Link
+      href={`/projects/${project.id}`}
+      className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2 transition-colors duration-120 ease-out last:border-b-0 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none pointer-coarse:min-h-14"
+    >
+      <span className="flex min-w-0 basis-full items-center gap-2 md:basis-56 md:flex-1">
+        <span className="min-w-0 truncate text-sm font-medium">{project.name}</span>
+        {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
+        {project.kind !== "standard" && <Badge>{t(`project.kind.${project.kind}`)}</Badge>}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 md:flex-none">
+        {parts.map((tab) => {
+          const pr = project.progress[tab]!;
+          const pct = Math.round((pr.done / pr.total) * 100);
+          return (
+            <span key={tab} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span>{t(`tab.${tab}`)}</span>
+              <span role="progressbar" aria-label={t(`tab.${tab}`)} aria-valuemin={0} aria-valuemax={pr.total} aria-valuenow={pr.done} className="h-1.5 w-12 overflow-hidden rounded-full bg-border">
+                <span className={`block h-full rounded-full ${overdue ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+              </span>
+              <span className="tabular-nums">{pr.done}/{pr.total}</span>
+            </span>
+          );
+        })}
+      </span>
+      <span className="ml-auto flex shrink-0 items-center gap-3">
+        {project.owner && <Avatar name={project.owner.name} src={project.owner.avatarUrl} />}
+        <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{tx(`project.status.${project.status}`, project.status)}</StatusDot>
+        <span className="min-w-20 text-right">
+          <Countdown date={project.dueDate} />
+        </span>
+      </span>
     </Link>
   );
 }
@@ -123,6 +164,8 @@ export function ProjectsPage({ me }: { me: Me }) {
   const status = search.get("status") ?? "";
   const group = search.get("group") ?? "";
   const archived = search.get("archived") === "true";
+  // 排列方式放網址（參數叫 layout，不是 view）。
+  const layout = search.get("layout") === "list" ? "list" : "grid";
   const query = new URLSearchParams();
   if (status) query.set("status", status);
   if (group) query.set("group", group);
@@ -166,6 +209,15 @@ export function ProjectsPage({ me }: { me: Me }) {
             </option>
           ))}
         </Select>
+        <Segmented
+          label={t("project.layout")}
+          value={layout}
+          onChange={(v) => setFilter("layout", v === "list" ? "list" : "")}
+          options={[
+            { value: "grid", label: t("project.layout.grid") },
+            { value: "list", label: t("project.layout.list") },
+          ]}
+        />
         <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
           <input type="checkbox" className="size-4 accent-primary" checked={archived} onChange={(e) => setFilter("archived", e.target.checked ? "true" : "")} />
           {t("project.filter.archived")}
@@ -189,6 +241,12 @@ export function ProjectsPage({ me }: { me: Me }) {
               </button>
             </div>
           ) : null
+        ) : layout === "list" ? (
+          <div className="overflow-hidden rounded-md border border-border bg-card">
+            {state.data.projects.map((p) => (
+              <ProjectRow key={p.id} project={p} />
+            ))}
+          </div>
         ) : (
           <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
             {state.data.projects.map((p) => (

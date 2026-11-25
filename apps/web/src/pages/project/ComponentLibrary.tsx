@@ -1,6 +1,7 @@
 // KiCad 元件庫的「元件」頁面（PRJ-12、ADR 0037、ADR 0039：符號與封裝由後端畫成 SVG）：左邊是元件清單（可搜尋），右邊預覽符號、封裝與 3D 模型。
 // 它是特殊專案知識庫裡唯一的內建子頁面，其餘頁面與一般專案一致。
 import { Suspense, lazy, useMemo, useState } from "react";
+import { ExpandPanel } from "../../components/app/ExpandPanel";
 import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
 import { G } from "../../components/app/glyphs";
@@ -106,9 +107,13 @@ function PartDetail({ projectId, name, onBack }: { projectId: string; name: stri
       {current === "model3d" && part.model && (
         <>
           {part.model.size > 5 * 1024 * 1024 && <p className="text-xs text-muted-foreground">{t("kicad.model3dBig", { size: mb(part.model.size) })}</p>}
-          <Suspense fallback={<Skeleton rows={1} height="h-[min(70dvh,640px)]" />}>
-            <Model3D key={part.model.path} url={`/api/projects/${projectId}/kicad-library/model?path=${encodeURIComponent(part.model.path)}`} ext={part.model.ext} />
-          </Suspense>
+          <ExpandPanel title={part.model.name}>
+            {(expanded) => (
+              <Suspense fallback={<Skeleton rows={1} height="h-[min(70dvh,640px)]" />}>
+                <Model3D key={part.model!.path} fill={expanded} url={`/api/projects/${projectId}/kicad-library/model?path=${encodeURIComponent(part.model!.path)}`} ext={part.model!.ext} />
+              </Suspense>
+            )}
+          </ExpandPanel>
         </>
       )}
       {!part.footprint && <p className="text-xs text-muted-foreground">{t("kicad.noFootprint")}</p>}

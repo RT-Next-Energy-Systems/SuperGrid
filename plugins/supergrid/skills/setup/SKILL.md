@@ -23,7 +23,7 @@ SuperGrid 的 MCP 用 OAuth 連線（與 Notion、GitHub 連接器相同）：�
 1. 在對話框打 `/mcp`，選 `supergrid`。
 2. 狀態是需要驗證（needs authentication）時選「Authenticate」，瀏覽器會開 SuperGrid 的授權頁。
 3. 還沒登入 SuperGrid 會先要求 Google 登入，登入後回到授權頁。
-4. 選專案、是否含知識庫、動作（建議先選「可寫」，要讓 AI 刪除任務才選「可刪除」）、有效期，按「允許」。
+4. 選專案、是否含知識庫、動作（建議先選「可寫」，要讓 AI 刪除任務才選「完整」）、有效期，按「允許」。
 5. 回到 Claude Code；若剛裝好 plugin 或改了設定，打 `/reload-plugins`。
 
 瀏覽器沒有自動回到 Claude Code 時，把瀏覽器網址列的完整網址貼回 Claude Code 跳出的輸入框。

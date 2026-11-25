@@ -1,0 +1,124 @@
+// 防止「之後改功能或加功能，手機與平板的版面就亂掉」（design.md 6.4、ADR 0016、NFR-5）。
+// 每一條都對應 design.md 6.4 的一條不變條件；要放寬任何一條，先改文件並說明原因，再改這裡的例外清單。
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const SRC = import.meta.dirname;
+const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
+
+function files(dir: string, ext = /\.tsx?$/): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? files(p, ext) : ext.test(name) && !/\.test\./.test(name) ? [p] : [];
+  });
+}
+const rel = (p: string) => p.slice(SRC.length + 1).replaceAll("\\", "/");
+const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+
+/** 所有 className 字串（"..."、{`...`}、以及 class 常數字串）。 */
+function classStrings(text: string): string[] {
+  return [...text.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})|=\s*`([^`]*)`|=\s*"([^"]*)"/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? "");
+}
+
+function offenders(test: (text: string, file: string) => boolean, allow: string[] = []) {
+  return files(SRC)
+    .map(rel)
+    .filter((f) => !allow.includes(f))
+    .filter((f) => test(strip(read(f)), f));
+}
+
+describe("全畫面禁止縮放（NFR-5、design.md 6.2）", () => {
+  it("viewport 維持禁止縮放、鋪到安全區", () => {
+    const html = readFileSync(join(SRC, "../index.html"), "utf8");
+    expect(html).toContain('content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"');
+  });
+
+  it("html, body 擋捏合；手機與平板的輸入框 16px", () => {
+    const css = read("index.css");
+    expect(css).toMatch(/html, body \{\s*touch-action: pan-x pan-y;/);
+    expect(css).toMatch(/html\[data-device="phone"\][^{]*,\s*html\[data-device="tablet"\][^{]*\{\s*font-size: 16px;/);
+  });
+});
+
+describe("觸控尺寸（design.md 6.4）", () => {
+  it("觸控裝置的按鈕、輸入框至少 40px（index.css 的 pointer: coarse 規則還在）", () => {
+    const css = read("index.css");
+    expect(css).toMatch(/@media \(pointer: coarse\)[\s\S]*?min-height: 40px;[\s\S]*?min-width: 40px;/);
+  });
+
+  it("不是 <button> 的選項（role=option、menuitem）用固定高度時要有觸控高度（pointer-coarse:h-…）", () => {
+    const bad: string[] = [];
+    for (const f of files(SRC).map(rel)) {
+      // 開頭標籤裡常有 onClick={() => …}，`=>` 的 > 不能當成標籤結尾。
+      for (const m of strip(read(f)).matchAll(/<(\w+)\b(?:=>|[^<>])*?role="(option|menuitem)"(?:=>|[^<>])*>/g)) {
+        const tag = m[0];
+        if (m[1] === "button") continue; // 全域規則已讓觸控裝置的按鈕 ≥ 40px
+        if (/\b(h|min-h)-(6|7|8|9)\b/.test(tag) && !/pointer-coarse:(min-)?h-/.test(tag)) bad.push(f);
+      }
+    }
+    expect(bad, "這些選項在手機與平板上太矮，手指點不準").toEqual([]);
+  });
+});
+
+describe("沒有 hover 的裝置（design.md 6.2、6.4）", () => {
+  it("游標移上去才出現的東西（opacity-0 + hover:opacity-100），觸控裝置一律常駐（pointer-coarse:opacity-100）", () => {
+    const bad = offenders((t) => classStrings(t).some((c) => /\bopacity-0\b/.test(c) && /hover[^\s]*:opacity-100/.test(c) && !c.includes("pointer-coarse:opacity-100")));
+    expect(bad).toEqual([]);
+  });
+
+  it("游標移上去才顯示的區塊（hidden + group-hover:flex／block）不能是唯一入口", () => {
+    const bad = offenders((t) => classStrings(t).some((c) => /\b(hidden|invisible)\b/.test(c) && /group-hover[^\s]*:(flex|block|inline-flex|visible)/.test(c) && !/pointer-coarse:(flex|block|inline-flex|visible)/.test(c)));
+    expect(bad).toEqual([]);
+  });
+});
+
+describe("視窗與鍵盤（design.md 6.4）", () => {
+  it("不用 100vh／h-screen：手機瀏覽器的網址列與 iOS 主畫面 App 會讓它比實際螢幕高或矮", () => {
+    const bad = files(SRC, /\.(tsx?|css)$/)
+      .map(rel)
+      .filter((f) => /\b(min-h|max-h|h)-screen\b|100vh/.test(strip(read(f))));
+    expect(bad).toEqual([]);
+  });
+
+  it("只有 lib/device.ts、lib/pwa.ts、lib/viewport.ts 讀視窗尺寸與 user agent；浮層用 placeFloating 定位（螢幕鍵盤開著時才不會被蓋住）", () => {
+    const bad = offenders((t) => /\bwindow\.inner(Height|Width)\b|\binnerHeight\b|navigator\.userAgent/.test(t), ["lib/device.ts", "lib/pwa.ts", "lib/viewport.ts"]);
+    expect(bad).toEqual([]);
+  });
+
+  it("Popover、「/」指令、「@」提及都經過 placeFloating", () => {
+    for (const f of ["components/app/Popover.tsx", "pages/kb/SlashCommand.tsx", "pages/kb/PageMention.tsx"]) expect(read(f), f).toContain("placeFloating(");
+  });
+});
+
+describe("手機的底部分頁列（design.md 6.4）", () => {
+  it("Shell 把底部分頁列的實際高度寫進 --bottom-nav-h", () => {
+    expect(read("components/app/Shell.tsx")).toMatch(/setProperty\("--bottom-nav-h"/);
+  });
+
+  it("貼著視窗底部的 fixed 元素（提示等）要停在底部分頁列上方", () => {
+    const bad = offenders((t, f) => f !== "components/app/Shell.tsx" && classStrings(t).some((c) => /\bfixed\b/.test(c) && /\bbottom-/.test(c) && !c.includes("--bottom-nav-h")));
+    expect(bad, "這些元素在手機上會蓋住底部分頁列").toEqual([]);
+    expect(read("components/app/Toaster.tsx")).toContain("var(--bottom-nav-h");
+  });
+});
+
+describe("放不下的列改橫向捲動（design.md 6.1、6.4）", () => {
+  it("橫向捲動列都用 useScrollStrip（目前項目捲進畫面、可捲的一側淡出）", () => {
+    // 例外：SettingsJump（專案設定的區塊跳轉）是自帶底色的黏頂列，淡出會連底色一起淡掉；它沒有「目前項目」。
+    const bad = offenders((t) => classStrings(t).some((c) => /\bno-scrollbar\b/.test(c) && /\boverflow-x-auto\b/.test(c)) && !/useScrollStrip|<ScrollStrip\b/.test(t), ["pages/project/SettingsTab.tsx"]);
+    expect(bad).toEqual([]);
+  });
+
+  it("index.css 依 data-overflow 淡出邊緣", () => {
+    const css = read("index.css");
+    for (const edge of ["end", "start", "both"]) expect(css).toContain(`.no-scrollbar[data-overflow="${edge}"]`);
+  });
+});
+
+describe("用 useDevice 判斷裝置（design.md 6.2）", () => {
+  it("只有 lib/device.ts 監聽 pointer／寬度的 media query；其他地方用 useDevice() 或 Tailwind 的 pointer-coarse:", () => {
+    const bad = offenders((t) => /matchMedia\(\s*["'`]\((pointer|any-pointer|hover|min-width|max-width)/.test(t), ["lib/device.ts"]);
+    expect(bad).toEqual([]);
+  });
+});

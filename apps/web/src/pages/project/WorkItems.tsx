@@ -6,7 +6,7 @@ import { MarkdownField } from "../../components/app/MarkdownField";
 import { shrinkImage } from "../kb/images";
 import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input } from "../../components/app/styles";
@@ -21,6 +21,7 @@ import { showToast } from "../../lib/toast";
 import { navigate, useSearch } from "../../lib/router";
 import { useApi, useInterval } from "../../lib/use-api";
 import { DueBadge } from "../OverviewPage";
+import { optimisticPatch } from "./optimistic";
 import type { ProjectDetail, Repo, WorkItem } from "./types";
 
 type ListTab = "general" | "circuit" | "code";
@@ -146,7 +147,16 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   // Issue 一定要屬於某個 repo；沒有連結 repo 時無法快速新增。
   const canQuickAdd = editable && (isNative || repos.length > 0) && (view === "board" || state !== "completed");
 
-  const items = list.status === "ready" ? list.data.items : [];
+  // 樂觀覆寫：改狀態、優先級時先在畫面上生效，伺服器回應並重新載入後清除；失敗就回滾（TSK-7）。
+  const [optimistic, setOptimistic] = useState<Record<string, Partial<WorkItem>>>({});
+  const serverItems = list.status === "ready" ? list.data.items : [];
+  const items = useMemo(() => serverItems.map((i) => (optimistic[i.id] ? { ...i, ...optimistic[i.id] } : i)), [serverItems, optimistic]);
+  const clearOptimistic = (id: string, mine?: Partial<WorkItem>) =>
+    setOptimistic((prev) => {
+      if (!(id in prev) || (mine && prev[id] !== mine)) return prev;
+      const { [id]: _drop, ...rest } = prev;
+      return rest;
+    });
   // 等待 GitHub 建立 Issue 或同步日曆時，定期重新整理。
   const waiting = items.some((i) => i.pending) || (sync.status === "ready" && sync.data.items.some((s) => s.status === "pending"));
   useInterval(() => {
@@ -169,13 +179,16 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
 
   async function patch(item: WorkItem, changes: Record<string, unknown>, undo?: Record<string, unknown>) {
     setActionError(null);
+    const mine = { ...optimistic[item.id], ...optimisticPatch(changes) };
+    setOptimistic((prev) => ({ ...prev, [item.id]: mine }));
     const res = await api("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
     if (!res.ok) {
+      clearOptimistic(item.id, mine);
       showToast({ tone: "error", message: errorMessage(res.error) });
       return;
     }
-    await reload();
-    await reloadSync();
+    // 背景同步最新資料，載入完成才清除覆寫，畫面不會閃回舊值。
+    void Promise.all([reload(), reloadSync()]).then(() => clearOptimistic(item.id, mine));
     // 完成後項目會從「未完成」消失，給一個復原（design.md 第 7 節：可復原的操作）。
     if (undo) {
       showToast({
@@ -183,10 +196,12 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         action: {
           label: t("toast.undo"),
           run: async () => {
-            const back = await api("PATCH", `/projects/${project.id}/work-items/${item.id}`, undo);
-            if (!back.ok) showToast({ tone: "error", message: errorMessage(back.error) });
-            await reload();
-            await reloadSync();
+            const back = { ...optimisticPatch(undo) };
+            setOptimistic((prev) => ({ ...prev, [item.id]: back }));
+            const res2 = await api("PATCH", `/projects/${project.id}/work-items/${item.id}`, undo);
+            if (!res2.ok) showToast({ tone: "error", message: errorMessage(res2.error) });
+            await Promise.all([reload(), reloadSync()]);
+            clearOptimistic(item.id, back);
           },
         },
       });
@@ -205,6 +220,22 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     setQuickTitle("");
     await reload();
     await reloadSync();
+  }
+
+  /** 看板欄底新增：依欄位帶入狀態或優先級；失敗時提示並丟出錯誤，讓輸入框保留文字。 */
+  async function boardQuickAdd(groupKey: string, title: string, repoId?: string) {
+    const extra: Record<string, unknown> = {};
+    if (group === "priority") {
+      if (groupKey !== "none") extra.priority = groupKey;
+    } else if (isNative) {
+      extra.status = groupKey;
+    }
+    const res = await api("POST", `/projects/${project.id}/work-items`, { title, tab, ...extra, ...(isNative ? {} : { repoId: repoId ?? quickRepo }) });
+    if (!res.ok) {
+      showToast({ tone: "error", message: errorMessage(res.error) });
+      throw new Error(res.error.error);
+    }
+    await Promise.all([reload(), reloadSync()]);
   }
 
   const newLabel = isNative ? t("task.new") : t("task.newIssue");
@@ -323,7 +354,9 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
             statusOptions={statusOptions}
             priorityOptions={priorityOptions}
             onOpen={(item) => setOpen(item.id)}
-            onPatch={(item, changes) => void patch(item, changes)}
+            onPatch={(item, changes) => void patch(item, changes, changes.status === "done" || changes.status === "closed" ? { status: item.status } : undefined)}
+            onQuickAdd={editable && (isNative || repos.length > 0) ? boardQuickAdd : undefined}
+            repos={repos}
           />
         </>
       )}
@@ -386,7 +419,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                     <Avatar key={a.userId ?? a.githubLogin} name={a.name ?? "?"} src={a.avatarUrl} />
                   ))}
                 </span>
-                <span className="min-w-12 text-right">
+                <span className="text-right empty:hidden sm:min-w-12 sm:empty:block">
                   <DueBadge date={item.dueDate} />
                 </span>
               </span>
@@ -418,36 +451,73 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           }}
         />
       </Drawer>
-      <Drawer
-        open={Boolean(open)}
-        title={open?.title ?? ""}
-        dirty={dirty}
-        onClose={() => {
-          setDirty(false);
-          setOpen(null);
+      <WorkItemDrawer
+        project={project}
+        tab={tab}
+        repos={repos}
+        item={open ?? null}
+        onClose={() => setOpen(null)}
+        onChanged={async () => {
+          await Promise.all([reload(), reloadSync()]);
         }}
-      >
-        {open && (
-          <WorkItemForm
-            key={open.id}
-            project={project}
-            tab={tab}
-            repos={repos}
-            item={open}
-            editable={editable}
-            onDirtyChange={setDirty}
-            onDone={async (close) => {
-              if (close) {
-                setDirty(false);
-                setOpen(null);
-              }
-              await reload();
-              await reloadSync();
-            }}
-          />
-        )}
-      </Drawer>
+      />
     </section>
+  );
+}
+
+/**
+ * 任務詳情抽屜（專案頁與總覽共用）。傳 project 時直接使用；只傳 projectId 時自己載入專案（總覽用）。
+ * item 為 null 時關閉。修改、刪除後呼叫 onChanged（呼叫端重新載入自己的清單）。
+ */
+export function WorkItemDrawer({
+  item,
+  project,
+  projectId,
+  tab,
+  repos,
+  onClose,
+  onChanged,
+  headerAction,
+}: {
+  item: WorkItem | null;
+  project?: ProjectDetail;
+  projectId?: string;
+  tab?: ListTab;
+  repos?: Repo[];
+  onClose: () => void;
+  onChanged: () => Promise<void> | void;
+  headerAction?: ReactNode;
+}) {
+  const [dirty, setDirty] = useState(false);
+  const loaded = useApi<ProjectDetail>(!project && item && projectId ? `/projects/${projectId}` : null);
+  const detail = project ?? (loaded.state.status === "ready" ? loaded.state.data : undefined);
+  const itemTab = (tab ?? (item?.tab as ListTab | undefined) ?? "general") as ListTab;
+  const itemRepos = repos ?? (detail ? detail.repos.filter((r) => r.category === itemTab) : []);
+  const editable = detail ? detail.access.editableTabs.includes(itemTab) : false;
+  const close = () => {
+    setDirty(false);
+    onClose();
+  };
+  return (
+    <Drawer open={Boolean(item)} title={item?.title ?? ""} dirty={dirty} onClose={close} headerAction={headerAction}>
+      {item && !detail && loaded.state.status === "error" && <LoadError error={loaded.state.error} />}
+      {item && !detail && loaded.state.status !== "error" && <Skeleton rows={6} height="h-9" />}
+      {item && detail && (
+        <WorkItemForm
+          key={item.id}
+          project={detail}
+          tab={itemTab}
+          repos={itemRepos}
+          item={item}
+          editable={editable}
+          onDirtyChange={setDirty}
+          onDone={async (shouldClose) => {
+            if (shouldClose) close();
+            await onChanged();
+          }}
+        />
+      )}
+    </Drawer>
   );
 }
 

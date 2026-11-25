@@ -1,4 +1,5 @@
 // 個人設定：顯示、安裝為應用程式、登入的裝置（AUTH-8）、Google 日曆（CAL-2）、GitHub 帳號（OVR-2）與主題。
+import { ScrollStrip } from "../../components/app/ScrollStrip";
 import { useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -272,7 +273,7 @@ export function AccountPage({ me }: { me: Me }) {
   return (
     <SettingsPage me={me}>
       <SectionCard title={t("account.display")} actions={mode === "auto" ? <span className="text-xs text-muted-foreground" data-testid="auto-detected">{t("account.display.detected", { device: deviceName })}</span> : undefined}>
-        <div className="no-scrollbar max-w-full overflow-x-auto">
+        <ScrollStrip active={mode}>
           <Segmented
             label={t("account.display")}
             value={mode}
@@ -284,7 +285,7 @@ export function AccountPage({ me }: { me: Me }) {
               { value: "desktop", label: t("display.desktop") },
             ]}
           />
-        </div>
+        </ScrollStrip>
       </SectionCard>
       <Install />
       <Devices />

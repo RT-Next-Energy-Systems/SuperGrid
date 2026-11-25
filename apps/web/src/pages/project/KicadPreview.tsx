@@ -3,6 +3,7 @@
 import { G } from "../../components/app/glyphs";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ExpandPanel } from "../../components/app/ExpandPanel";
 import { ErrorText, Skeleton } from "../../components/app/ui";
 import { EmptyState } from "../../components/app/StateView";
 import { Segmented } from "../../components/app/Segmented";
@@ -71,7 +72,7 @@ function loadKicanvas() {
 const NON_LATIN = /[^\u0000-ɏ -⁯←-⏿■-◿°±µΩ]/;
 
 /** KiCanvas 嵌入：一組 KiCad 檔案（原理圖、PCB、單一符號或封裝）。元件庫預覽（PRJ-12）也用它。 */
-export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", controls }: { files: { name: string; content: string }[]; className?: string; /** 省略時：多於一個檔案用完整控制。 */ controls?: "basic" | "full" }) {
+export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", controls, title }: { files: { name: string; content: string }[]; className?: string; /** 省略時：多於一個檔案用完整控制。 */ controls?: "basic" | "full"; /** 全螢幕展開後頂列顯示的名稱；省略時用檔名。 */ title?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -101,12 +102,15 @@ export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", contr
   }, [files.map((f) => `${f.name}:${f.content.length}`).join("|"), controls]);
 
   if (failed) return <ErrorText error={{ error: "network" }} />;
-  return <div ref={host} className={`${className} w-full overflow-hidden rounded-md border border-border bg-card`} />;
+  // 展開、收合只換容器的 class，host 元素不變，KiCanvas 不會重新載入檔案。
+  const label = title ?? files.map((f) => f.name.split("/").pop() ?? f.name).join("、");
+  return <ExpandPanel title={label}>{(expanded) => <div ref={host} className={`${expanded ? "h-full" : className} w-full overflow-hidden rounded-md border border-border bg-card`} />}</ExpandPanel>;
 }
 
-function Viewer({ sources, view }: { sources: Source[]; view: "schematic" | "board" }) {
+function Viewer({ sources, view, sha }: { sources: Source[]; view: "schematic" | "board"; sha: string }) {
   const files = sources.filter((s) => s.type === view || s.type === "project");
-  return <KicanvasEmbed files={files} controls={files.filter((f) => f.type !== "project").length > 1 ? "full" : "basic"} />;
+  const names = files.filter((f) => f.type !== "project").map((f) => f.name.split("/").pop() ?? f.name);
+  return <KicanvasEmbed files={files} controls={files.filter((f) => f.type !== "project").length > 1 ? "full" : "basic"} title={`${names.join("、")} · ${sha.slice(0, 7)}`} />;
 }
 
 function ReportView({ kind, report }: { kind: "erc" | "drc"; report: Report | undefined }) {
@@ -218,7 +222,7 @@ export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { p
       {error && <ErrorText error={error} />}
       {!data && !error && <Skeleton rows={1} height="h-[min(70dvh,640px)]" />}
       {data && isReport && <ReportView kind={view} report={report(view)} />}
-      {data && !isReport && (view === "schematic" ? hasSchematic : hasBoard) && <Viewer sources={data.sources} view={view} />}
+      {data && !isReport && (view === "schematic" ? hasSchematic : hasBoard) && <Viewer sources={data.sources} view={view} sha={data.sha} />}
       {data && !isReport && !(view === "schematic" ? hasSchematic : hasBoard) && <p className="text-sm text-muted-foreground">{t("kicad.noFiles")}</p>}
       {data?.truncated && <p className="text-xs text-warn">{t("kicad.truncated")}</p>}
       {nonLatin && !isReport && (

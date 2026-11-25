@@ -30,6 +30,7 @@ import { EmptyState } from "../../components/app/StateView";
 import { exportFileName, toMarkdown } from "./exportMarkdown";
 import { OutlineButton, OutlineRail, useOutline } from "./OutlineRail";
 import { SourceBanner } from "./SourceBanner";
+import { useScrollStrip } from "../../lib/scrollStrip";
 
 // 資料庫的介面較大，只在開啟資料庫或列時才載入。
 const DatabaseView = lazy(() => import("./database/DatabaseView").then((m) => ({ default: m.DatabaseView })));
@@ -117,16 +118,19 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   if (space?.kind === "project") items.push({ key: "space", label: space.label, href: space.rootHref, icon: <G.project size={14} aria-hidden /> });
   for (const c of crumbs) items.push({ key: c.id, label: c.title || t("kb.untitled"), href: hrefFor(c.id), icon: <PageIcon page={c} /> });
   items.push({ key: page.id, label: page.title || t("kb.untitled"), href: null, icon: <PageIcon page={page} /> });
+  // 手機（design.md 6.4）：只留上一層與目前頁面；上一層最寬 96px，目前頁面可以縮短（截斷），
+  // 不能被擠成 0 寬——之前 `shrink-0` 與 `shrink` 同時出現，目前頁面的名稱在手機上完全看不到。
+  const stripRef = useScrollStrip<HTMLElement>(page.id);
   return (
-    <nav aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto text-sm">
+    <nav ref={stripRef} aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto text-sm">
       <ol className="flex min-w-0 items-center">
         {items.map((it, i) => {
           const last = i === items.length - 1;
           const hide = i < items.length - 2 ? "hidden sm:flex" : "flex";
           return (
-            <li key={it.key} className={`${hide} min-w-0 shrink-0 items-center ${last ? "shrink" : ""}`}>
+            <li key={it.key} className={`${hide} min-w-0 items-center ${last ? "shrink" : "shrink-0"}`}>
               {it.href ? (
-                <Link href={it.href} className="inline-flex h-7 max-w-40 items-center gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                <Link href={it.href} className="inline-flex h-7 max-w-24 items-center gap-1 sm:max-w-40 rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                   {it.icon}
                   <span className="truncate">{it.label}</span>
                 </Link>

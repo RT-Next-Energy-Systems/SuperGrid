@@ -20,7 +20,7 @@ export const aiMessages = {
   "ai.mode": "動作",
   "ai.mode.read": "唯讀",
   "ai.mode.write": "可寫",
-  "ai.mode.delete": "可刪除",
+  "ai.mode.delete": "完整",
   "ai.projects": "專案",
   "ai.projects.none": "未選擇",
   "ai.projects.count": "{n} 個專案",

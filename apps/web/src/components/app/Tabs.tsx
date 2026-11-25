@@ -1,7 +1,8 @@
 // 分頁（design.md 7.2、ADR 0035）：全站唯一的分頁元件——膠囊底色的選中項、滑動的指示器、窄螢幕橫向捲動。
 // 項目有 href 就是連結（路由切換，aria-current），沒有就是按鈕（頁面內切換，role=tab）。
 // 設定、專案、Repo 與伺服器狀態都用它；不要在頁面另刻分頁樣式。
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback } from "react";
+import { useScrollStrip } from "../../lib/scrollStrip";
 import { useIndicator } from "./useIndicator";
 import { Link } from "./ui";
 
@@ -30,7 +31,16 @@ export function Tabs<T extends string>({
   label: string;
   className?: string;
 }) {
-  const { ref, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-accent" });
+  const { ref: indicatorRef, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-accent" });
+  // 窄螢幕橫向捲動時，目前分頁捲進畫面、可捲的一側淡出（design.md 6.4）。
+  const stripRef = useScrollStrip<HTMLElement>(value);
+  const ref = useCallback(
+    (node: HTMLElement | null) => {
+      indicatorRef(node);
+      stripRef(node);
+    },
+    [indicatorRef, stripRef],
+  );
   const linked = items.some((i) => i.href);
   const cls = (active: boolean) =>
     `relative inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out ${ring} pointer-coarse:h-10 ${
@@ -59,7 +69,7 @@ export function Tabs<T extends string>({
       {body}
     </nav>
   ) : (
-    <div ref={ref as never} role="tablist" aria-label={label} className={shared}>
+    <div ref={ref} role="tablist" aria-label={label} className={shared}>
       {body}
     </div>
   );

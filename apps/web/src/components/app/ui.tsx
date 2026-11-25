@@ -102,7 +102,7 @@ export function LoadError({ error, httpStatus }: { error: ApiError; httpStatus?:
 }
 
 /** 抽屜：用於檢視與編輯詳情（design.md 第 7 節）。原生 dialog 提供焦點鎖定與 Esc。 */
-export function Drawer({ open, title, onClose, dirty = false, children }: { open: boolean; title: string; onClose: () => void; /** 有未儲存的修改時，關閉前先確認。 */ dirty?: boolean; children: ReactNode }) {
+export function Drawer({ open, title, onClose, dirty = false, headerAction, children }: { open: boolean; title: string; onClose: () => void; /** 有未儲存的修改時，關閉前先確認。 */ dirty?: boolean; /** 標題列右側、關閉鈕左邊的動作（例如「前往專案」）。 */ headerAction?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [asking, setAsking] = useState(false);
   const requestClose = () => (dirty ? setAsking(true) : onClose());
@@ -120,7 +120,8 @@ export function Drawer({ open, title, onClose, dirty = false, children }: { open
       className=" m-0 ml-auto h-dvh max-h-dvh w-full max-w-[560px] border-l border-border bg-card p-0 pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] text-foreground shadow-lg backdrop:bg-black/30"
     >
       <div className="flex h-12 items-center justify-between border-b border-border px-4">
-        <h2 className="truncate text-base font-medium">{title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-base font-medium">{title}</h2>
+        {headerAction}
         <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={requestClose}>
           <G.close size={16} strokeWidth={1.5} aria-hidden />
         </button>

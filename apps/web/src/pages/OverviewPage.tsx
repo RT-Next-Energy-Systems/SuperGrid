@@ -1,9 +1,10 @@
 // 總覽（OVR-1、OVR-2，版型參考 Linear、Plane、Jira）：問候與摘要數字、我的任務、專案進度、依日期分組的即將到期、近期活動。
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { EmptyState } from "../components/app/StateView";
 import { G } from "../components/app/glyphs";
 import { PickerMenu } from "../components/app/PickerMenu";
 import { type ApiError, api } from "../lib/api";
+import { optimisticPatch } from "./project/optimistic";
 import { errorMessage } from "../i18n";
 import { navigate } from "../lib/router";
 import { showToast } from "../lib/toast";
@@ -17,6 +18,10 @@ import { Segmented } from "../components/app/Segmented";
 import { button } from "../components/app/styles";
 import { Badge, Link, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../components/app/ui";
 import type { ProjectSummary, WorkItem } from "./project/types";
+
+// 任務詳情抽屜與專案頁共用；點任務才載入（含 Markdown 編輯器，不拖慢總覽）。
+const WorkItemDrawer = lazy(() => import("./project/WorkItems").then((m) => ({ default: m.WorkItemDrawer })));
+type OverviewItem = WorkItem & { projectName: string };
 
 interface Activity {
   id: number;
@@ -140,13 +145,22 @@ const NATIVE_STATUSES = ["todo", "in_progress", "done"] as const;
 const GITHUB_STATUSES = ["open", "closed"] as const;
 const PRIORITIES = [null, "low", "medium", "high", "urgent"] as const;
 
-function TaskRow({ item, today, onChanged }: { item: WorkItem & { projectName: string }; today: string; onChanged: () => void }) {
+function TaskRow({ item: serverItem, today, onChanged, onOpen }: { item: OverviewItem; today: string; onChanged: () => Promise<void> | void; onOpen: (item: OverviewItem) => void }) {
+  // 樂觀更新：先在畫面上生效，失敗回滾；重新載入完成後以伺服器資料為準。
+  const [local, setLocal] = useState<Partial<WorkItem>>({});
+  const item: OverviewItem = { ...serverItem, ...local };
   const overdue = item.dueDate !== null && item.dueDate < today;
   const statuses = item.source === "native" ? NATIVE_STATUSES : GITHUB_STATUSES;
   async function patch(changes: Record<string, unknown>) {
+    const mine = optimisticPatch(changes);
+    setLocal((prev) => ({ ...prev, ...mine }));
     const res = await api("PATCH", `/projects/${item.projectId}/work-items/${item.id}`, changes);
-    if (!res.ok) return void showToast({ tone: "error", message: errorMessage(res.error as ApiError) });
-    onChanged();
+    if (!res.ok) {
+      setLocal({});
+      return void showToast({ tone: "error", message: errorMessage(res.error as ApiError) });
+    }
+    await onChanged();
+    setLocal({});
   }
   return (
     <li className="flex h-10 items-center gap-1 border-b border-border px-3 last:border-b-0 hover:bg-muted">
@@ -166,17 +180,18 @@ function TaskRow({ item, today, onChanged }: { item: WorkItem & { projectName: s
       >
         <StatusIcon status={item.status} />
       </PickerMenu>
-      <Link
-        href={itemHref(item)}
-        className="flex h-10 min-w-0 flex-1 items-center gap-3 pl-1 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      <button
+        type="button"
+        onClick={() => onOpen(serverItem)}
+        className="flex h-10 min-w-0 flex-1 items-center gap-3 pl-1 text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
+        <span className={`min-w-0 flex-1 truncate text-sm ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
         <span className="hidden max-w-[160px] shrink-0 truncate text-xs text-muted-foreground @lg:inline">
           {item.projectName}
           {item.repo && <span className="font-mono"> {item.repo.displayName}#{item.number}</span>}
         </span>
         <span className={`w-16 shrink-0 text-right text-xs tabular-nums ${overdue ? "text-danger" : "text-muted-foreground"}`}>{item.dueDate ? formatDate(item.dueDate) : ""}</span>
-      </Link>
+      </button>
     </li>
   );
 }
@@ -192,6 +207,7 @@ export function OverviewPage() {
   type TaskFilter = "all" | "in_progress" | "todo" | "today" | "overdue";
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [showAll, setShowAll] = useState(false);
+  const [openItem, setOpenItem] = useState<OverviewItem | null>(null);
   const today = state.status === "ready" ? state.data.today : "";
   const projects = (projectState.status === "ready" ? projectState.data.projects : []).filter((p) => !p.archivedAt);
 
@@ -274,7 +290,7 @@ export function OverviewPage() {
                     ) : (
                       <ul>
                         {list.map((item) => (
-                          <TaskRow key={item.id} item={item} today={today} onChanged={() => void reload()} />
+                          <TaskRow key={item.id} item={item} today={today} onChanged={reload} onOpen={setOpenItem} />
                         ))}
                       </ul>
                     )}
@@ -338,10 +354,10 @@ export function OverviewPage() {
                               <ul>
                                 {items.map((i) => (
                                   <li key={i.id}>
-                                    <Link href={itemHref(i)} className="flex min-h-10 flex-col justify-center px-4 py-1.5 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                                    <button type="button" onClick={() => setOpenItem(i)} className="flex min-h-10 w-full flex-col justify-center px-4 py-1.5 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                                       <span className="truncate text-sm">{i.title}</span>
                                       <span className="truncate text-xs text-muted-foreground">{i.projectName}</span>
-                                    </Link>
+                                    </button>
                                   </li>
                                 ))}
                               </ul>
@@ -360,6 +376,21 @@ export function OverviewPage() {
             </>
           );
         })()}
+      {openItem && (
+        <Suspense fallback={null}>
+          <WorkItemDrawer
+            item={openItem}
+            projectId={openItem.projectId}
+            onClose={() => setOpenItem(null)}
+            onChanged={reload}
+            headerAction={
+              <Link href={itemHref(openItem)} className={`${button.sm.secondary} pointer-coarse:min-h-10`}>
+                {t("task.openProject")}
+              </Link>
+            }
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { dismissToast, useToasts } from "../../lib/toast";
 import { button } from "./styles";
 
-/** 右下角提示。不搶焦點，用 aria-live 通知螢幕閱讀器（WCAG）。 */
+/** 右下角提示。不搶焦點，用 aria-live 通知螢幕閱讀器（WCAG）。手機停在底部分頁列上方（--bottom-nav-h，design.md 6.4）。 */
 export function Toaster() {
   const toasts = useToasts();
   const ref = useRef<HTMLDivElement>(null);
@@ -21,7 +21,7 @@ export function Toaster() {
       ref={ref}
       popover="manual"
       aria-live="polite"
-      className="pointer-events-none print:hidden fixed inset-auto bottom-[max(16px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] m-0 flex w-[min(360px,calc(100vw-32px))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 [&:not(:popover-open)]:hidden"
+      className="pointer-events-none print:hidden fixed inset-auto bottom-[max(16px,env(safe-area-inset-bottom),calc(var(--bottom-nav-h,0px)+8px))] right-[max(16px,env(safe-area-inset-right))] m-0 flex w-[min(360px,calc(100vw-32px))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 [&:not(:popover-open)]:hidden"
     >
       {toasts.map((toast) => (
         <div

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { useOutsidePress } from "../../lib/dismiss";
 import { titlebarHeight } from "../../lib/pwa";
+import { onVisibleAreaChange, placeFloating, visibleArea } from "../../lib/viewport";
 
 export function Popover({
   anchor,
@@ -28,23 +29,18 @@ export function Popover({
   useLayoutEffect(() => {
     if (!open || !anchor) return;
     const place = () => {
-      const a = anchor.getBoundingClientRect();
+      // 以「看得到的區域」定位（design.md 6.4）：手機叫出鍵盤時不會被擺到鍵盤底下；頂端讓出視窗控制列（6.3）。
       const h = ref.current?.offsetHeight ?? 0;
       const w = ref.current?.offsetWidth ?? width ?? 240;
-      const below = a.bottom + 4;
-      // 視窗控制列覆蓋啟用時，頂端要讓出標題列，浮層不能蓋在視窗按鈕下。
-      const minTop = Math.max(8, titlebarHeight() + 4);
-      const top = below + h > window.innerHeight - 8 && a.top - 4 - h > minTop ? a.top - 4 - h : Math.max(minTop, Math.min(below, window.innerHeight - h - 8));
-      const left = Math.max(8, Math.min(a.left, window.innerWidth - w - 8));
-      setPos({ left, top });
+      setPos(placeFloating(anchor.getBoundingClientRect(), { w, h }, visibleArea(), titlebarHeight()));
     };
     place();
     const raf = requestAnimationFrame(place);
-    window.addEventListener("resize", place);
+    const off = onVisibleAreaChange(place);
     window.addEventListener("scroll", place, true);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("resize", place);
+      off();
       window.removeEventListener("scroll", place, true);
     };
   }, [open, anchor, width, children]);

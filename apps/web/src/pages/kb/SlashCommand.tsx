@@ -8,6 +8,7 @@ import { G } from "../../components/app/glyphs";
 import { type ComponentType, useEffect, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { t } from "../../i18n";
+import { placeFloating } from "../../lib/viewport";
 import type { ViewType } from "./database/types";
 import { insertColumns, insertToggleHeading } from "./layout";
 
@@ -180,10 +181,10 @@ function renderer() {
     host.style.display = "block";
     const rect = props.clientRect?.();
     if (rect) {
-      const height = Math.min(330, 56 * props.items.length + 40);
-      const below = rect.bottom + 4;
-      host.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 336))}px`;
-      host.style.top = `${below + height > window.innerHeight - 8 && rect.top - height - 4 > 8 ? rect.top - height - 4 : below}px`;
+      // 以看得到的區域定位（design.md 6.4）：手機的螢幕鍵盤開著時，選單不會落在鍵盤底下。
+      const { left, top } = placeFloating(rect, { w: 320, h: Math.min(330, 56 * props.items.length + 40) });
+      host.style.left = `${left}px`;
+      host.style.top = `${top}px`;
     }
     root.render(<SlashList items={props.items} active={active} onPick={(i) => props?.command(props.items[i]!)} />);
   };

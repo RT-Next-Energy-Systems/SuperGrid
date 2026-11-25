@@ -203,7 +203,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               aria-selected={i === active}
               onMouseEnter={() => setActive(i)}
               onClick={() => go(item)}
-              className={`flex h-9 cursor-pointer items-center gap-3 px-4 text-sm ${i === active ? "bg-muted" : ""}`}
+              className={`flex h-9 cursor-pointer items-center gap-3 px-4 text-sm pointer-coarse:h-11 ${i === active ? "bg-muted" : ""}`}
             >
               <item.icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
               <span className="truncate">{item.label}</span>

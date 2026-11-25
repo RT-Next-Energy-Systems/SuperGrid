@@ -2,12 +2,15 @@
 // 滑鼠拖曳卡片換欄；觸控裝置沒有 HTML5 拖曳，卡片上的狀態與優先級圖示是和清單同一個快速選單（PickerMenu）。唯讀成員不能拖。
 import { type ReactNode, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
+import { G } from "../../components/app/glyphs";
+import { Select } from "../../components/app/Select";
+import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { PickerMenu, type PickerOption } from "../../components/app/PickerMenu";
 import { EmptyState } from "../../components/app/StateView";
 import { t } from "../../i18n";
 import { DueBadge } from "../OverviewPage";
-import type { WorkItem } from "./types";
+import type { Repo, WorkItem } from "./types";
 
 export type BoardGroup = "status" | "priority";
 
@@ -34,6 +37,86 @@ export function moveChanges(group: BoardGroup, key: string): Record<string, unkn
   return group === "priority" ? { priority: key === "none" ? null : key } : { status: key };
 }
 
+/** 欄底的快速新增（TSK-7）：點「新增」變成單行輸入，Enter 送出、Esc 取消；多個 repo 的 GitHub Issue 要先選 repo。 */
+function ColumnAdd({ label, native, repos, onAdd }: { label: string; native: boolean; repos: Repo[]; onAdd: (title: string, repoId?: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [repoId, setRepoId] = useState(repos.length === 1 ? repos[0]!.id : "");
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    const text = title.trim();
+    if (!text || busy || (!native && !repoId)) return;
+    setBusy(true);
+    try {
+      await onAdd(text, native ? undefined : repoId);
+      setTitle("");
+    } catch {
+      /* 錯誤由呼叫端以提示顯示；保留輸入讓使用者重試 */
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!open)
+    return (
+      <button type="button" className={`${button.sm.ghost} w-full justify-start text-muted-foreground`} aria-label={t("task.board.addTo", { column: label })} onClick={() => setOpen(true)}>
+        <G.add size={16} aria-hidden />
+        {t("task.new")}
+      </button>
+    );
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <input
+        autoFocus
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            setOpen(false);
+            setTitle("");
+          }
+        }}
+        placeholder={t("task.board.addPlaceholder")}
+        aria-label={t("task.board.addTo", { column: label })}
+        maxLength={256}
+        readOnly={busy}
+        className="h-9 w-full rounded-md border bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      />
+      {!native && repos.length > 1 && (
+        <Select aria-label={t("task.repo")} value={repoId} onChange={(e) => setRepoId(e.target.value)} size="sm">
+          <option value="">{t("task.repo")}</option>
+          {repos.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.displayName}
+            </option>
+          ))}
+        </Select>
+      )}
+      <div className="flex items-center gap-2">
+        <button type="submit" disabled={busy || !title.trim() || (!native && !repoId)} className={button.sm.primary}>
+          {t("task.create")}
+        </button>
+        <button
+          type="button"
+          className={button.sm.ghost}
+          onClick={() => {
+            setOpen(false);
+            setTitle("");
+          }}
+        >
+          {t("task.board.cancelAdd")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function TaskBoard({
   items,
   native,
@@ -43,6 +126,8 @@ export function TaskBoard({
   priorityOptions,
   onOpen,
   onPatch,
+  onQuickAdd,
+  repos = [],
 }: {
   items: WorkItem[];
   native: boolean;
@@ -52,6 +137,10 @@ export function TaskBoard({
   priorityOptions: PickerOption<string>[];
   onOpen: (item: WorkItem) => void;
   onPatch: (item: WorkItem, changes: Record<string, unknown>) => void;
+  /** 欄底快速新增；groupKey 是欄的鍵（狀態或優先級）。沒有傳就不顯示新增鈕。 */
+  onQuickAdd?: (groupKey: string, title: string, repoId?: string) => Promise<void>;
+  /** GitHub Issue 可選的 repo（多個時才顯示選擇器）。 */
+  repos?: Repo[];
 }) {
   const columns = boardColumns(native, group);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -105,15 +194,13 @@ export function TaskBoard({
                 className={`flex cursor-pointer flex-col gap-2 rounded-md border bg-card p-3 text-sm hover:border-foreground/30 ${dragId === item.id ? "opacity-50" : ""}`}
               >
                 <div className="flex items-start gap-1">
-                  {group === "priority" ? (
-                    <PickerMenu label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onSelect={(v) => onPatch(item, { status: v })}>
-                      <StatusIcon status={item.status} />
-                    </PickerMenu>
-                  ) : (
-                    <PickerMenu label={t("task.priority")} value={item.priority ?? "none"} disabled={!editable} options={priorityOptions} onSelect={(v) => onPatch(item, { priority: v === "none" ? null : v })}>
-                      <PriorityIcon priority={item.priority} />
-                    </PickerMenu>
-                  )}
+                  {/* 觸控沒有拖曳：分欄依據的欄位（狀態或優先級）與另一個欄位都有快速選單，不開抽屜就能換欄。 */}
+                  <PickerMenu label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onSelect={(v) => onPatch(item, { status: v })}>
+                    <StatusIcon status={item.status} />
+                  </PickerMenu>
+                  <PickerMenu label={t("task.priority")} value={item.priority ?? "none"} disabled={!editable} options={priorityOptions} onSelect={(v) => onPatch(item, { priority: v === "none" ? null : v })}>
+                    <PriorityIcon priority={item.priority} />
+                  </PickerMenu>
                   <span className={`min-w-0 flex-1 break-words py-1 font-medium ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -132,6 +219,9 @@ export function TaskBoard({
                 </div>
               </article>
             ))}
+            {editable && onQuickAdd && (native || repos.length > 0) && !(group === "status" && !native && col.key === "closed") && (
+              <ColumnAdd label={col.label} native={native} repos={repos} onAdd={(title, repoId) => onQuickAdd(col.key, title, repoId)} />
+            )}
           </section>
         );
       })}

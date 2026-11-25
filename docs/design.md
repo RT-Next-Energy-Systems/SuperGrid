@@ -225,7 +225,7 @@
 +------------+----------------------------------------------+
 ```
 
-- 左側永遠留 52px 給收合的側邊欄（rail），內容從 52px 之後開始，不會因為展開而位移或被擠壓。展開（244px）時側邊欄蓋在內容上，下方有淡淡的遮罩；點遮罩、頂端的收合鈕、或再點一次目前所在頁面的按鈕，就收回。重新整理後一律從收合開始，不記住展開狀態。內容不做圓角殼與外框，只留側邊欄右緣 1px 分隔線。
+- 左側永遠留 52px 給收合的側邊欄（rail），內容從 52px 之後開始，不會因為展開而位移或被擠壓。展開（244px）時側邊欄蓋在內容上，下方有淡淡的遮罩；點遮罩、頂端的收合鈕、或再點一次目前所在頁面的按鈕，就收回。重新整理後一律從收合開始，不記住展開狀態。**例外：桌面（電腦類裝置）且視窗寬度 ≥ 1280px 時，展開的側邊欄頂部有「釘選」鈕（`G.pin`），釘選後側邊欄固定 244px、佔位並推開內容（不蓋住頁面），設定記在 `localStorage`（`sg:sidebar-pinned`）；視窗縮到 < 1280px 時暫時退回覆蓋式 rail。手機、平板與並排雙螢幕沒有釘選。** 內容不做圓角殼與外框，只留側邊欄右緣 1px 分隔線。
 - 側邊欄分三段：上方是工作區導覽（總覽、專案、知識庫，知識庫與它的頁面樹同一組）；底部由下往上是個人設定、搜尋。系統（組織）設定不放在側邊欄，從「設定」頁頂列的「組織」分頁進入；垃圾桶放在知識庫總覽頁頂列。
 - 收合時只移除文字、保留 icon（rail）；頂端的展開／收合鈕保留。在已經位於的頁面再點一次同一個按鈕，切換展開與收合（兩個方向都有效）。
 - 手機（見 6.2）不使用 rail，改為底部分頁列加抽屜，抽屜永遠顯示完整文字。
@@ -305,6 +305,7 @@
 3. 不要靠 `hover` 才能找到功能；用 `pointer-coarse:` 或 `useDevice().touch` 讓觸控裝置常駐。
 4. 手機底部有分頁列，內容最後要留出空間（`#main` 已處理，不要自己加 `100vh`）；用 `dvh` 而不是 `vh`。
 5. 在瀏覽器用 375×812（手機）、768×1024（平板）、1280×800（電腦）各看一次。
+6. 改既有功能或加新功能時，對照 6.4 的不變條件（M1–M10）；`responsive-guard.test.ts` 會抓到大部分違規，抓不到的照 6.4 的「交付前在瀏覽器檢查」做。
 
 **切換器（`Segmented`）的觸控尺寸：** 觸控裝置上所有按鈕最低 40px（`index.css`），所以切換器的外框在觸控裝置同步加高到 44px（`pointer-coarse:h-11`、選項 `pointer-coarse:h-10`），選中的方塊才不會比外框大。電腦版維持 32px 外框、28px 選項。
 
@@ -329,6 +330,32 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 - 視窗按鈕是疊在畫面右上角的，**最上層的元素會蓋過 Shell 的標題列**：原生 `<dialog>`（抽屜）若貼著視窗頂端，標題與關閉鈕就會被視窗按鈕壓住（2026/11/15 實際發生）。規則：貼著視窗頂端的最上層元素，頂端一律讓出 `var(--titlebar-h)`（`index.css` 定義；啟用 WCO 時為 `max(40px, env(titlebar-area-height))`，否則 0）；用 JS 定位的浮層用 `lib/pwa.ts` 的 `titlebarHeight()`。`Drawer`、`Popover` 已處理；新增貼頂的 dialog 或浮層照做，`src/overlay-guard.test.ts` 會在漏掉時失敗。
 - 手機不使用 WCO。新增放在標題列的元件，都要考慮不啟用 WCO 時的樣子。
 - 不啟用 WCO 的一般瀏覽器與手機，版面與原本相同。
+
+### 6.4 手機與平板的不變條件（改功能、加功能都不能破壞）
+
+6.2 說「怎麼排」，本節說「不管之後怎麼改，哪些事一定要成立」。每一條都有自動檢查（`apps/web/src/responsive-guard.test.ts`，`npm test` 會跑），漏掉就失敗；要放寬任何一條，先改本節並寫出原因，再改測試的例外清單。
+
+| # | 不變條件 | 為什麼 | 標準做法 |
+|---|---|---|---|
+| M1 | 三種裝置都不能縮放：viewport、`html, body` 的 `touch-action`、手機與平板輸入框 16px 都不能放寬 | NFR-5；iOS 聚焦小於 16px 的輸入框會自動放大，放大後版面就亂了 | 見 6.2「全畫面禁止縮放」 |
+| M2 | 觸控裝置可點的目標至少 40px；不是 `<button>` 的選項（`role="option"`、`menuitem`）用固定高度時，要加 `pointer-coarse:h-10`（或更高） | 手指點不準；`index.css` 的 `@media (pointer: coarse)` 只會撐高 `<button>`、`<input>`、`<select>` | `MenuItem`、`SuggestionOption`、`PickerMenu`、指令面板的選項都已處理 |
+| M3 | 沒有只靠 hover 才找得到的功能：`opacity-0` 搭配 `hover:`／`group-hover:opacity-100` 時，同一個 class 要有 `pointer-coarse:opacity-100`；`hidden` 搭配 `group-hover:flex` 也一樣 | 觸控裝置沒有游標 | 列的「⋯」「＋」、封面與圖示按鈕 |
+| M4 | 不用 `100vh`、`h-screen`；全高用外框（Shell 的 `fixed` + `--app-height`）或 `dvh` | 手機瀏覽器的網址列、iOS 主畫面 App 會讓 `vh` 比實際螢幕高或矮（ADR 0027） | `#main` 已是捲動容器，頁面不必自己算高度 |
+| M5 | 浮層（選單、「/」指令、「@」提及）一律用 `lib/viewport.ts` 的 `placeFloating()` 定位；元件不得自己讀 `window.innerHeight`／`innerWidth` 或 `navigator.userAgent`（只有 `lib/device.ts`、`lib/pwa.ts`、`lib/viewport.ts` 可以） | 螢幕鍵盤彈出時 iOS 不縮小 `innerHeight`，只縮小 `visualViewport`；用 `innerHeight` 判斷，選單會被擺到鍵盤底下看不到 | `placeFloating(錨點, { w, h })`：下方放不下就翻到上方，左右夾在看得到的區域內，頂端讓出 WCO 標題列；`onVisibleAreaChange()` 在鍵盤開關時重新定位 |
+| M6 | 手機的底部分頁列不能被蓋住：貼著視窗底部的 `fixed` 元素要用 `var(--bottom-nav-h)` 墊高 | 2026/11/25 發現提示（Toaster）蓋在底部分頁列上，「復原」與導覽互相擋住 | `Shell` 以 `ResizeObserver` 把底部分頁列的實際高度（含安全區）寫入 `--bottom-nav-h`；非手機時不存在，取 0 |
+| M7 | 放不下的分頁、麵包屑、切換器改橫向捲動時，用 `Tabs`（內建）、`ScrollStrip` 或 `useScrollStrip()`：目前項目自動捲進畫面，可捲的一側淡出 | 沒有捲軸，使用者看不出還有分頁；目前分頁停在被切掉的位置（2026/11/25 手機設定頁發生） | 例外：專案設定的 `SettingsJump` 是自帶底色的黏頂列，淡出會連底色一起淡掉，且沒有「目前項目」 |
+| M8 | 只有 `lib/device.ts` 監聽 `pointer`、寬度的 media query；其他地方用 `useDevice()`（行為）或 Tailwind 的 `sm:`／`md:`／`pointer-coarse:`（樣式） | 偵測規則只有一份，摺疊裝置、手動指定顯示模式才會一致（6.2） | — |
+| M9 | 在 flex 列裡要截斷的文字：可以縮的那一格用 `min-w-0 shrink`，不要同時寫 `shrink-0` 與 `shrink` | 兩個互相抵銷時結果取決於 CSS 產生順序；知識庫麵包屑因此在手機上把目前頁名擠成 0 寬（2026/11/25） | 父層 `min-w-0`，文字 `truncate`；手機上的上一層麵包屑最寬 96px（`max-w-24 sm:max-w-40`） |
+| M10 | 列表列尾端的欄位在手機不保留空白寬度：沒有內容時隱藏（`empty:hidden sm:empty:block`），把空間還給標題 | 手機只有 390px，空的 48px 日期欄會讓標題提早截斷 | 任務列的到期日（`WorkItems.tsx`） |
+
+**交付前在瀏覽器檢查（自動檢查抓不到的）：**
+
+1. 375×812、768×1024 兩種尺寸逐頁看：0 水平溢出（`document.documentElement.scrollWidth` 等於視窗寬、`#main` 沒有橫向捲動）、頂列沒有直立擠壓的文字。
+2. 用觸控模擬（瀏覽器開發工具的裝置模式，或 Claude 的內建瀏覽器 `resize_window` 的 mobile 預設）確認 hover 才出現的按鈕常駐、選單選項夠高。
+3. 叫出螢幕鍵盤（真機或模擬）時，「/」指令、「@」提及、篩選選單看得到。
+4. 觸發一個提示（例如刪除後的「復原」），手機上它停在底部分頁列上方。
+
+**2026/11/25 盤點：** 在正式站以 390×844、768×1024 檢查總覽、收件匣、專案列表、專案的通用（清單、看板）、程式、知識庫、設定、電路、元件庫、機構分頁、知識庫總覽與頁面、個人設定、成員、部門、外部整合、伺服器狀態、邀請、AI 存取，共 19 頁：全部 0 水平溢出。修正：M5（選單被鍵盤蓋住；`@` 提及原本完全不翻轉）、M6（提示蓋住底部分頁列）、M7（設定與專案分頁在手機被切掉、目前分頁不在畫面內）、M9（麵包屑看不到目前頁名）、M10（任務列空白日期欄）、M2（狀態快速選單與指令面板的選項在觸控裝置只有 32、36px，選單位置也寫死在 32px 的按鈕下方，按鈕在觸控裝置變 40px 後會蓋住按鈕）。
 
 ### 頁面範本
 
@@ -397,6 +424,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 收件匣 | `Inbox` | 全部標記已讀 | `CheckCheck` |
 | 元件（KiCad 元件庫） | `Cpu` | 3D 模型 | `Box` |
 | 放大、縮小（圖面檢視） | `ZoomIn`、`ZoomOut` | 符合視窗（圖面檢視） | `Maximize2` |
+| 釘選、取消釘選（側邊欄） | `Pin`、`PinOff` | 全螢幕展開、收合（KiCad、3D 模型） | `Expand`、`Shrink` |
 | Pull request | `GitPullRequest` | 任務（搜尋、總覽） | `ListTodo` |
 | 登出、撤銷裝置 | `LogOut` | 外部整合：Slack、Discord、Zulip | `Webhook`、`MessageSquare`、`Send`（以 `components/app/glyphs.ts` 的 `providerGlyph` 取得，不再自行判斷） |
 
@@ -419,12 +447,15 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | Markdown 文字欄位（任務內文） | `MarkdownField`（`components/app/MarkdownField.tsx`）＋預覽 `lib/markdown.tsx` | 編輯／預覽切換；輸入 @ 補全成員；通用任務可貼圖；預覽不執行 HTML |
 | 行內改名 | `InlineRename`（`components/app/InlineRename.tsx`） | Enter 儲存、Esc 取消、失焦儲存、空值還原、`maxLength` |
 | 篩選與排序列（頁面層級） | `PageBar` 內固定順序：`Segmented`（互斥狀態）→ `Select`（維度）→ 清除 | 篩選放網址；小螢幕換行不溢出。資料庫的「檢視設定」（篩選、排序、分組面板）是另一種能力，用 `DatabaseView` 的工具列 |
-| 列表列與卡片 | 列（44px）；卡片只用於專案卡片、總覽摘要與看板檢視（資料庫看板、任務看板 `TaskBoard`） | 見第 7 節；看板的卡片拖曳換欄，觸控用卡片上的快速選單 |
-| 新增入口 | 頁面級：頂列最右一個「＋ 新增 X」（primary）；列表連續新增：頂部快速列；樹內新增：游標移上去的「＋」 | 不再有第四種 |
+| 列表列與卡片 | 列（44px）；卡片只用於專案卡片、總覽摘要與看板檢視（資料庫看板、任務看板 `TaskBoard`） | 見第 7 節；看板的卡片拖曳換欄，觸控用卡片上的快速選單（狀態與優先級兩個 `PickerMenu` 都在卡片上，不開抽屜就能換欄）；專案列表可切換「卡片／列表」（`?layout=list`，`ProjectRow` 單列高密度）；任務改狀態、優先級是樂觀更新（先生效，失敗回滾並提示） |
+| 新增入口 | 頁面級：頂列最右一個「＋ 新增 X」（primary）；列表連續新增：頂部快速列；看板欄底的「新增」（單行輸入，Enter 送出、Esc 取消，帶入該欄的狀態或優先級）；樹內新增：游標移上去的「＋」 | 不再有第四種 |
 | 載入、空、錯誤、禁止 | `StateView`（`components/app/StateView.tsx`）：`Skeleton`、`EmptyState`、`LoadError`、`Forbidden` | 載入用 Skeleton；空狀態一句原因加可選動作；錯誤是原因與下一步各一句；禁止顯示鎖頭與一句原因，不洩漏內容 |
 | 圖面檢視（KiCad 符號、封裝等伺服器畫好的 SVG） | `DrawingViewer`（`pages/project/DrawingViewer.tsx`） | 以 `<img>` 顯示；拖曳平移、滾輪與雙指縮放、雙擊或按鈕符合視窗；右下角工具列（縮小、放大、符合視窗、下載）；無動畫 |
 | AI 存取範圍（動作、專案、有效期、知識庫） | `AiScopeFields`（`components/app/AiScopeFields.tsx`） | 建立個人 token 與 OAuth 同意頁共用（ADR 0041、0042）；專案多選用 `Popover`＋`MenuItem` |
 | 複製連結或文字 | `copyText()`（`lib/clipboard.ts`） | 失敗以錯誤 Toast 顯示，不用 `window.prompt` |
+| 橫向捲動列（窄螢幕放不下的切換器、按鈕列） | `ScrollStrip`（`components/app/ScrollStrip.tsx`）；自刻容器時用 `useScrollStrip()`（`lib/scrollStrip.ts`）。`Tabs` 與知識庫麵包屑已內建 | 目前項目捲進畫面、可捲的一側淡出；不顯示捲軸（6.4 M7） |
+| 浮層定位（fixed 的選單、建議選單） | `placeFloating()`、`onVisibleAreaChange()`（`lib/viewport.ts`） | 以 `visualViewport` 為準，螢幕鍵盤開著也看得到；下方放不下翻到上方；頂端讓出 WCO 標題列（6.4 M5） |
+| 全螢幕專注檢視（KiCad 預覽、3D 模型） | `ExpandPanel`（`components/app/ExpandPanel.tsx`） | 右上角展開鈕；展開後 `fixed inset-0 h-dvh`、頂端讓出 `--titlebar-h`，頂列顯示檔名與 commit 短 SHA，Esc 或關閉鈕收合；只改容器尺寸，內容不重新載入 |
 | 日期、人員、標籤等欄位選擇 | 見 8.6 資料庫的儲存格編輯器 | 只在資料庫內使用 |
 
 例外（已記錄）：裝置名稱是表單欄位（個人設定的抽屜內，有標籤與「改名」按鈕），不是行內改名；指令面板（Ctrl/Cmd+K）、資料庫儲存格的選項編輯器、Git 樹狀圖的提交清單各自有 `role="listbox"`，是獨立的能力；`BubbleToolbar` 的「轉換為」下拉需要不搶編輯器焦點，容器自刻，項目用 `MenuItem`；`RowPanel`（資料庫列的側邊預覽）可展開為整頁，與 `Drawer` 分開。
@@ -623,6 +654,7 @@ Circle 沒有「具有型別化屬性的資料表」這類版型（它的列表�
 - [ ] 長列表已虛擬化，重元件已延遲載入
 - [ ] 對比度已用工具驗證，不通過的 token 已調整
 - [ ] 手機（375×812）、平板（768×1024）、電腦（1280×800）各檢查過，依 6.2 沒有只靠 hover 的功能
+- [ ] 6.4 的不變條件（M1–M10）都成立，`responsive-guard.test.ts` 通過；新增例外時已先改 6.4 並寫出原因
 - [ ] 頁面頂部只有一條 44px 的頂列（必要時加一條次要工具列），且依 6.1 決定是否黏頂
 - [ ] 沒有使用本文件「不做」清單中的任何項目
 - [ ] 若複製了 Circle 程式碼，已更新 `THIRD_PARTY_NOTICES.md`

@@ -9,6 +9,7 @@
 | docs/requirements.md | 實作任何功能前。開頭說明需求狀態標記的處理方式，並用需求編號（例如 `TSK-3`）找到對應需求 |
 | docs/motion.md | 新增或修改任何動畫、轉場前（過度動畫規範，有自動檢查）。 |
 | docs/design.md 7.2 | 新增或修改任何選單、選擇器、改名、確認、空狀態前（同一種能力只有一套 UI，有自動檢查）。 |
+| docs/design.md 6.4 | 新增或修改任何介面前（手機與平板的不變條件 M1–M10，有自動檢查）。 |
 | docs/ai-access.md | 新增或修改任何功能前（要不要、怎麼讓 AI 操作，並更新能力登記表）；以及你自己要操作 SuperGrid 時（操作守則）。 |
 | docs/plans/ | 進行中的升級計畫與盤點（目前：2026-11-upgrade.md）。 |
 | docs/design.md | 實作任何介面前。設計介面時先查 Circle（ADR 0014） |
@@ -75,7 +76,7 @@
 6. 後端變更附測試，變更說明引用對應的需求編號。介面變更以 docs/design.md 第 15 節為準。
 7. 設計或實作任何介面前，先採用 Circle（https://github.com/ln-dev7/circle，MIT）：在專案目錄外的暫存資料夾 clone，找對應的版型與元件，依它的結構與尺寸做；沒有對應才自行設計並回寫 design.md。複製程式碼的規定見 ADR 0014 與 docs/design.md 第 0、13 節。
 8. 頁面頂部只留一條 44px 的頂列（標題、分頁、篩選、動作併同一列），並依 docs/design.md 6.1 決定哪些固定在最上方、不受捲動影響；用 `components/app/PageBar.tsx`，不要自己堆多列標題。
-9. 介面要依裝置類型（手機、平板、電腦）各自優化，不是只縮小電腦版：用 `lib/device.ts` 的 `useDevice()` 判斷，規則見 docs/design.md 6.2 與 ADR 0016；新頁面交付前三種裝置都要在瀏覽器檢查。
+9. 介面要依裝置類型（手機、平板、電腦）各自優化，不是只縮小電腦版：用 `lib/device.ts` 的 `useDevice()` 判斷，規則見 docs/design.md 6.2 與 ADR 0016；新頁面交付前三種裝置都要在瀏覽器檢查。**改任何介面都不能破壞 design.md 6.4 的手機與平板不變條件**（觸控 40px、不靠 hover、浮層用 `placeFloating()` 避開螢幕鍵盤、貼底元素墊 `--bottom-nav-h`、橫向捲動列用 `ScrollStrip`／`useScrollStrip()`、不用 `100vh`）；`apps/web/src/responsive-guard.test.ts` 會檢查，要放寬先改 6.4 寫出原因。
 10. 介面文字不要重複：上層已出現的詞，分頁、欄位、按鈕不再說一次（例如「設定」頁底下的分頁是「個人」「組織」，不是「個人設定」「組織設定」），規則見 docs/design.md 2.2；新增字串前先看同一畫面已有哪些詞。
 11. 圖示一律從 `components/app/glyphs.ts` 以語意名稱取用，不直接 import lucide-react、不用文字符號當圖示；對照表在 docs/design.md 7.1。
 

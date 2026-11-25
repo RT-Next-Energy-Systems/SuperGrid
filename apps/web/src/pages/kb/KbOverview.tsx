@@ -1,6 +1,7 @@
 // /kb：知識庫總覽（KB-35、KB-37、KB-38）。團隊知識（部門為第一層，由「設定 › 部門」管理）與專案知識用同一個可摺疊的頁面樹：
 // 部門與專案同一層，箭頭展開與摺疊，游標移上去可新增頁面或資料庫；含子頁的頁面都可展開摺疊。沒有資料夾。
 // 有搜尋時改成平面清單並顯示所在路徑。
+import { ScrollStrip } from "../../components/app/ScrollStrip";
 import { useMemo, useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
 import { TrashPopover } from "../../components/app/KbTrash";
@@ -71,7 +72,7 @@ export function KbOverview() {
           <G.search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("kb.searchPages")} aria-label={t("kb.searchPages")} className={`${input} !h-8 pl-8`} />
         </div>
-        <div className="no-scrollbar max-w-full overflow-x-auto">
+        <ScrollStrip active={kind}>
           <Segmented
             label={t("kb.filterType")}
             value={kind}
@@ -82,7 +83,7 @@ export function KbOverview() {
               { value: "database", label: t("kb.typeDatabase") },
             ]}
           />
-        </div>
+        </ScrollStrip>
         <button type="button" ref={setTrashEl} aria-haspopup="dialog" className={`${button.sm.ghost} ml-auto`} onClick={() => setShowTrash((v) => !v)}>
           <G.remove size={16} aria-hidden />
           {t("side.trash")}

@@ -12,6 +12,10 @@ import {
   BookOpen,
   Box,
   Maximize2,
+  Expand,
+  Shrink,
+  Pin,
+  PinOff,
   ZoomIn,
   ZoomOut,
   Cpu,
@@ -179,6 +183,12 @@ export const G = {
   zoomIn: ZoomIn,
   zoomOut: ZoomOut,
   fit: Maximize2,
+  /** 全螢幕專注檢視：展開、收合（KiCad、3D 模型）。 */
+  expandView: Expand,
+  collapseView: Shrink,
+  /** 釘選側邊欄（桌面大螢幕）。 */
+  pin: Pin,
+  unpin: PinOff,
   project: FolderKanban,
   kb: BookOpen,
   page: FileText,

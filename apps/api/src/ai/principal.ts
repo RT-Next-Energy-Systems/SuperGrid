@@ -63,7 +63,7 @@ export function aiRouteAllowed(scope: AiScope, method: string, path: string): Gu
 
   if (m !== "GET" && m !== "HEAD") {
     if (scope.mode === "read" && !READ_POSTS.some((re) => re.test(path))) return { ok: false, reason: "ai_read_only" };
-    // 可寫的 token 只能把知識庫頁面移到垃圾桶（可復原）；其餘刪除需要「可刪除」。
+    // 可寫的 token 只能把知識庫頁面移到垃圾桶（可復原）；其餘刪除需要「完整」。
     if (m === "DELETE" && scope.mode !== "delete" && !new RegExp(`^/kb/pages/${UUID}$`, "i").test(path)) return { ok: false, reason: "ai_delete_not_allowed" };
   }
 

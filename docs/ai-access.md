@@ -73,7 +73,7 @@
 | 任務（TSK） | `list_tasks`、`get_task` | L1 | `withProject`＋token 範圍 | 已實作 |
 | 任務（TSK） | `create_task`、`update_task` | L2 | `withProject`、分頁編輯權限；復原：刪除／改回舊值 | 已實作 |
 | 任務（TSK） | `update_tasks`（≤N 筆 L2，>N 筆 L3） | L2／L3 | 同上；L3 的 preview 列出每筆的欄位差異 | 已實作 |
-| 任務（TSK） | `delete_task` | L3 | 同上，token 需「可刪除」 | 已實作 |
+| 任務（TSK） | `delete_task` | L3 | 同上，token 需「完整」 | 已實作 |
 | 任務（TSK） | 留言 | — | — | 規劃 |
 | 知識庫（KB） | `list_kb_spaces`、`list_kb_pages`、`read_kb_page`（回傳 Markdown） | L1 | `pageWithAccess`；專案空間另需專案在範圍內 | 已實作 |
 | 知識庫（KB） | `create_kb_page`、`append_kb_page`、`trash_kb_page` | L2 | 編輯權限，鎖定頁 423、連結頁 409；復原：移到垃圾桶／還原追加前的版本／從垃圾桶還原 | 已實作 |

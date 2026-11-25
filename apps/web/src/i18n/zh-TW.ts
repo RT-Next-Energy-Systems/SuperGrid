@@ -3,6 +3,7 @@ import { dbMessages } from "./db";
 import { r2Messages } from "./r2";
 import { r3Messages } from "./r3";
 import { r4Messages } from "./r4";
+import { r5Messages } from "./r5";
 import { aiMessages } from "./ai";
 
 export const zhTW = {
@@ -466,6 +467,7 @@ export const zhTW = {
   ...r2Messages,
   ...r3Messages,
   ...r4Messages,
+  ...r5Messages,
   ...aiMessages,
 } as const;
 

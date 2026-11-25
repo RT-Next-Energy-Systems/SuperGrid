@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { navigate } from "../../lib/router";
+import { placeFloating } from "../../lib/viewport";
 
 type Resolved = { status: "ok"; title: string } | { status: "forbidden" } | { status: "missing" };
 
@@ -115,8 +116,10 @@ function suggestionRenderer() {
     if (!root || !props || !host) return;
     const rect = props.clientRect?.();
     if (rect) {
-      host.style.left = `${Math.min(rect.left, window.innerWidth - 300)}px`;
-      host.style.top = `${rect.bottom + 4}px`;
+      // 以看得到的區域定位（design.md 6.4）：下方放不下（例如手機鍵盤開著）時翻到上方。
+      const { left, top } = placeFloating(rect, { w: 320, h: host.offsetHeight || 330 });
+      host.style.left = `${left}px`;
+      host.style.top = `${top}px`;
     }
     root.render(<SuggestionList items={props.items} active={active} onPick={(i) => props?.command(props.items[i]!)} />);
   };

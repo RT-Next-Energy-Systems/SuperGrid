@@ -2,10 +2,10 @@
 // 依裝置類型（lib/device.ts）換版型（design.md 6.2）：
 // 電腦、平板：左側 52px 的 rail，展開時 244px 蓋在內容上；手機：頂端精簡列 + 底部分頁列 + 抽屜。
 import { G } from "./glyphs";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
-import { useDevice } from "../../lib/device";
+import { useDevice, useMinWidth } from "../../lib/device";
 import { usePwa } from "../../lib/pwa";
 import { useUnread } from "../../lib/inbox";
 import { useApi } from "../../lib/use-api";
@@ -22,6 +22,16 @@ const navItem = `flex h-8 items-center gap-2 rounded-md px-2 text-sm text-sideba
 const navActive = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
+const PIN_KEY = "sg:sidebar-pinned";
+const PIN_MIN_WIDTH = 1280;
+function readPinned() {
+  try {
+    return localStorage.getItem(PIN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function Shell({ me, path, children }: { me: Me; path: string; children: ReactNode }) {
   // 預設與重新整理後一律是 52px 的 rail；展開只是暫時蓋在內容上（design.md 第 6 節），所以不記住。
   const [collapsed, setCollapsed] = useState(true);
@@ -31,6 +41,20 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(true);
   const { isPhone, isTablet, touch, spanned: dual } = useDevice();
+  // 桌面大螢幕（≥1280px）可以釘選側邊欄：固定 244px 佔位、推開內容；視窗縮到 <1280px 時暫時退回覆蓋式 rail（設定仍保留）。
+  const wide = useMinWidth(PIN_MIN_WIDTH);
+  const [pinPref, setPinPref] = useState(readPinned);
+  const canPin = wide && !isPhone && !isTablet && !dual;
+  const docked = canPin && pinPref;
+  const togglePin = () =>
+    setPinPref((v) => {
+      try {
+        localStorage.setItem(PIN_KEY, v ? "0" : "1");
+      } catch {
+        /* 無痕模式：這次有效 */
+      }
+      return !v;
+    });
   // 並排雙螢幕（Surface Duo 等）：側邊欄放在左螢幕，內容放在右螢幕，鉸鏈不會切到內容。
   const spanned = dual && !isPhone;
   const asideRef = useRef<HTMLElement>(null);
@@ -67,16 +91,39 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
   // 展開的側邊欄蓋在內容上，按 Esc 收回（對話框自己處理 Esc 時不重複處理）。
   useEffect(() => {
-    if (collapsed) return;
+    if (collapsed || docked) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) setCollapsed(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [collapsed]);
+  }, [collapsed, docked]);
+
+  // 手機的底部分頁列實際高度（含安全區）寫進 --bottom-nav-h：提示（Toaster）等貼底的浮層停在它上方，
+  // 不蓋住導覽（design.md 6.4）。其他裝置沒有底部分頁列，變數不存在，取預設 0。
+  const bottomNav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = bottomNav.current;
+    const root = document.documentElement;
+    if (!isPhone || !el) return void root.style.removeProperty("--bottom-nav-h");
+    const set = () => root.style.setProperty("--bottom-nav-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--bottom-nav-h");
+    };
+  }, [isPhone]);
 
   const settingsActive = path.startsWith("/settings");
   const projectList = projects.status === "ready" ? projects.data.projects.slice(0, 8) : [];
+
+  const pinButton = (
+    <button type="button" className={sideIcon} aria-pressed={docked} aria-label={docked ? t("nav.unpin") : t("nav.pin")} title={docked ? t("nav.unpin") : t("nav.pin")} onClick={togglePin}>
+      {docked ? <G.unpin size={16} aria-hidden /> : <G.pin size={16} aria-hidden />}
+    </button>
+  );
 
   // 收合時只留 icon（rail）。已在目前頁面再點一次同一個按鈕，切換展開與收合。
   const renderSidebar = (rail: boolean) => {
@@ -84,7 +131,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     const item = (active: boolean) => `${navItem} ${tall} ${rail ? "justify-center px-0" : ""} ${active ? navActive : ""}`;
     // 已經在這一頁，再點一次同一個按鈕：收合的就展開，展開的就收合。
     const again = (active: boolean) => () => {
-      if (active && !spanned) setCollapsed((c) => !c);
+      if (active && !spanned && !docked) setCollapsed((c) => !c);
     };
     const label = (text: string) => (rail ? <span className="sr-only">{text}</span> : text);
     const homeActive = path === "/";
@@ -95,7 +142,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
         {!titlebar && (
           <div className={`flex h-12 shrink-0 items-center gap-2 ${rail ? "justify-center px-2" : "px-3"}`}>
             {!rail && <span className="flex-1 font-brand text-xl uppercase italic tracking-[0.22em]">{t("app.name")}</span>}
-            {!isPhone && !spanned && (
+            {!rail && canPin && pinButton}
+            {!isPhone && !spanned && !docked && (
               <button
                 type="button"
                 className={`${sideIcon}`}
@@ -223,7 +271,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
       {titlebar && (
         <div
-          className="wco-drag flex shrink-0 items-center gap-3 border-b border-sidebar-border bg-sidebar print:hidden"
+          className="wco-drag relative z-30 flex shrink-0 items-center gap-3 border-b border-sidebar-border bg-sidebar print:hidden"
           style={{
             height: "max(40px, env(titlebar-area-height, 40px))",
             paddingLeft: "max(12px, env(titlebar-area-x, 0px))",
@@ -231,15 +279,18 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           }}
         >
           <span className="font-brand text-lg uppercase italic tracking-[0.22em]">{t("app.name")}</span>
-          <button
-            type="button"
-            className={`wco-nodrag ${sideIcon}`}
-            aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
-            title={collapsed ? t("nav.expand") : t("nav.collapse")}
-            onClick={() => setCollapsed((c) => !c)}
-          >
-            {collapsed ? <G.sidebarOpen size={16} aria-hidden /> : <G.sidebarClose size={16} aria-hidden />}
-          </button>
+          {!docked && (
+            <button
+              type="button"
+              className={`wco-nodrag ${sideIcon}`}
+              aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
+              title={collapsed ? t("nav.expand") : t("nav.collapse")}
+              onClick={() => setCollapsed((c) => !c)}
+            >
+              {collapsed ? <G.sidebarOpen size={16} aria-hidden /> : <G.sidebarClose size={16} aria-hidden />}
+            </button>
+          )}
+          {canPin && <span className="wco-nodrag">{pinButton}</span>}
         </div>
       )}
       <div
@@ -256,9 +307,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {spanned && <aside className="min-w-0 overflow-hidden border-r border-sidebar-border bg-sidebar">{renderSidebar(false)}</aside>}
       {/* 電腦、平板：左側永遠留 52px 給 rail；展開時 244px 的側邊欄蓋在內容上，不擠壓內容。 */}
       {!isPhone && !spanned && (
-        <div className="relative w-[52px] shrink-0 print:hidden">
-          {sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-state={sidebarScrim.state} {...swipe} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
-          <aside ref={asideRef} {...swipe} className={`touch-pan-y absolute inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar ${collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(collapsed)}</aside>
+        <div className={`relative shrink-0 print:hidden ${docked ? "w-[244px]" : "w-[52px]"}`}>
+          {!docked && sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-state={sidebarScrim.state} {...swipe} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
+          <aside ref={asideRef} {...swipe} className={`touch-pan-y absolute inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar ${docked ? "w-[244px]" : collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(docked ? false : collapsed)}</aside>
         </div>
       )}
 
@@ -290,7 +341,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             {children}
           </div>
           {isPhone && (
-            <nav aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pt-2 pb-[max(0px,calc(env(safe-area-inset-bottom)_-_18px))] print:hidden">
+            <nav ref={bottomNav} aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pt-2 pb-[max(0px,calc(env(safe-area-inset-bottom)_-_18px))] print:hidden">
               {tabs.map(({ href, label, icon: Icon, active }) => (
                 <Link key={href} href={href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
                   <Icon size={20} aria-hidden />

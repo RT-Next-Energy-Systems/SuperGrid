@@ -82,7 +82,7 @@ export function PickerMenu<T extends string>({
               trigger.current?.focus();
             } else if (e.key === "Tab") setOpen(false);
           }}
-          className="absolute left-0 top-8 z-20 min-w-36 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg outline-none"
+          className="absolute left-0 top-full z-20 mt-1 min-w-36 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg outline-none"
         >
           {options.map((o, i) => (
             <li
@@ -91,7 +91,7 @@ export function PickerMenu<T extends string>({
               aria-selected={o.value === value}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o.value)}
-              className={`flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm ${i === active ? "bg-accent text-accent-foreground" : ""}`}
+              className={`flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm pointer-coarse:h-10 ${i === active ? "bg-accent text-accent-foreground" : ""}`}
             >
               {o.icon}
               <span className="flex-1 whitespace-nowrap">{o.label}</span>

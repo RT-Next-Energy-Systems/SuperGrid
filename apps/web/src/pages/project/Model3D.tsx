@@ -13,7 +13,7 @@ interface OcctMesh {
   index: { array: number[] };
 }
 
-export default function Model3D({ url, ext }: { url: string; ext: string }) {
+export default function Model3D({ url, ext, fill = false }: { url: string; ext: string; /** 填滿父層高度（全螢幕展開時）；容器尺寸改變由 ResizeObserver 重繪，不重新載入模型。 */ fill?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>("loading");
 
@@ -123,7 +123,7 @@ export default function Model3D({ url, ext }: { url: string; ext: string }) {
   }, [url, ext]);
 
   return (
-    <div className="relative h-[min(70dvh,640px)] w-full overflow-hidden rounded-md border border-border bg-card">
+    <div className={`relative ${fill ? "h-full" : "h-[min(70dvh,640px)]"} w-full overflow-hidden rounded-md border border-border bg-card`}>
       <div ref={host} className="absolute inset-0" />
       {state === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("kicad.loading3d")}</p>}
       {state === "failed" && (
