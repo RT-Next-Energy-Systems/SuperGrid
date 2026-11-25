@@ -1,5 +1,5 @@
 // AI 存取（AI-1 至 AI-8，ADR 0041）在真資料庫上的端到端行為：MCP 協定、範圍、三級動作、核准、稽核、復原。
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { aiActions, aiApprovals } from "../db/schema-ai.js";
 import { events, systemSettings, userNotifications, users, workItems } from "../db/schema.js";
@@ -120,6 +120,22 @@ describe("scope and permissions (AI-2, AI-3)", () => {
     expect(denied.out.error).toBe("ai_project_out_of_scope");
   });
 
+  it("keeps the inbox to the token's projects", async () => {
+    const notify = async (project: string | null, title: string) => {
+      const [event] = await db.insert(events).values({ type: "task.assigned", projectId: project, actorId: member, subjectType: "work_item", subjectId: title, dispatchedAt: new Date() }).returning({ id: events.id });
+      await db.insert(userNotifications).values({ userId: director, eventId: event!.id, kind: "task.assigned", title, href: "/", projectId: project });
+    };
+    await notify(projectId, "範圍內的通知");
+    await notify(otherProject, "範圍外的通知");
+    const { token } = await newToken(director, { mode: "write", projectIds: [projectId] });
+    const inbox = (await tool(token, "list_notifications")).out.data;
+    expect(inbox.items.map((i: any) => i.title)).toEqual(["範圍內的通知"]);
+    expect(inbox.unread).toBe(1);
+    expect((await tool(token, "mark_notifications_read")).out.data.marked).toBe(1);
+    const left = await db.select().from(userNotifications).where(isNull(userNotifications.readAt));
+    expect(left.map((n) => n.title)).toEqual(["範圍外的通知"]);
+  });
+
   it("cannot do what the member cannot do", async () => {
     // 成員被移出專案後，token 範圍內雖然還有這個專案，也讀不到（權限取交集，即時生效）。
     const { token } = await newToken(member, { projectIds: [projectId] });
@@ -208,8 +224,15 @@ describe("L3 approval (AI-5, AI-8)", () => {
     const pending = await call(director, "GET", "/ai/approvals");
     expect(pending.json.approvals[0].preview.summary).toBe("刪除任務「要刪除的任務」");
 
+    // AI 不能把核准通知標成已讀藏起來。
+    expect((await tool(write.token, "mark_notifications_read")).out.data.marked).toBe(0);
+    expect((await tool(write.token, "mark_notifications_read", { notificationId: note!.id })).out.error).toBe("not_found");
+
     const ok = await call(director, "POST", `/ai/approvals/${out.approvalId}/approve`);
     expect(ok.json.status).toBe("approved");
+    // 處理過的核准，收件匣的通知跟著收掉。
+    const [after] = await db.select().from(userNotifications).where(eq(userNotifications.id, note!.id));
+    expect(after!.readAt).not.toBeNull();
     expect(await db.select().from(workItems).where(eq(workItems.id, taskId))).toHaveLength(0);
     const status = await tool(del.token, "get_approval", { approvalId: out.approvalId });
     expect(status.out.status).toBe("approved");
@@ -230,6 +253,9 @@ describe("L3 approval (AI-5, AI-8)", () => {
     await call(director, "POST", `/ai/tokens/${del.id}/revoke`);
     expect((await call(director, "POST", `/ai/approvals/${b}/approve`)).status).toBe(404);
     expect(await db.select().from(workItems).where(eq(workItems.id, taskId))).toHaveLength(1);
+    // 逾時與撤銷後，兩則核准通知都不再是未讀。
+    const unread = await db.select().from(userNotifications).where(and(eq(userNotifications.kind, "ai.approval_requested"), isNull(userNotifications.readAt)));
+    expect(unread).toHaveLength(0);
   });
 
   it("turns a bulk change over the threshold into an approval", async () => {
@@ -279,14 +305,36 @@ describe("knowledge base", () => {
     const appended = await tool(token, "append_kb_page", { pageId, markdown: "## 追加\n\n第二段" });
     expect(appended.out.data.appendedBlocks).toBe(2);
     const read = await tool(token, "read_kb_page", { pageId });
-    expect(read.out.data.text).toContain("第一段");
-    expect(read.out.data.text).toContain("第二段");
+    // Markdown 保留結構：AI 讀得出哪裡是標題。
+    expect(read.out.data.markdown).toContain("第一段");
+    expect(read.out.data.markdown).toContain("## 追加\n\n第二段");
 
     await tool(token, "trash_kb_page", { pageId });
     expect((await call(director, "GET", `/kb/pages/${pageId}`)).status).toBe(404);
     const actions = (await call(director, "GET", "/ai/actions")).json.actions;
     await call(director, "POST", `/ai/actions/${actions.find((a: any) => a.tool === "trash_kb_page").id}/undo`);
     expect((await call(director, "GET", `/kb/pages/${pageId}`)).status).toBe(200);
+  });
+
+  it("reads a page as Markdown with lists, tasks, tables and code", async () => {
+    const { token } = await newToken(director, { mode: "write", projectIds: [projectId], kb: true });
+    const space = (await call(director, "GET", `/projects/${projectId}/kb-space`)).json;
+    const md = "## 小節\n\n- 項目\n- [x] 完成的\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n```ts\nconst x = 1;\n```";
+    const pageId = (await tool(token, "create_kb_page", { spaceId: space.id, title: "結構", markdown: md })).out.data.page.id;
+    const text = (await tool(token, "read_kb_page", { pageId })).out.data.markdown as string;
+    for (const part of ["## 小節", "- 項目", "- [x] 完成的", "| A | B |", "| 1 | 2 |", "```ts\nconst x = 1;\n```"]) expect(text, part).toContain(part);
+  });
+
+  it("never leaks search results from knowledge bases of projects outside the token (AI-3)", async () => {
+    const inside = (await call(director, "GET", `/projects/${projectId}/kb-space`)).json;
+    const outside = (await call(director, "GET", `/projects/${otherProject}/kb-space`)).json;
+    for (const [space, title] of [[inside, "範圍內 機密詞"], [outside, "範圍外 機密詞"]] as const) {
+      expect((await call(director, "POST", `/kb/spaces/${space.id}/pages`, { title })).status).toBe(201);
+    }
+    const { token } = await newToken(director, { projectIds: [projectId], kb: true });
+    const found = (await tool(token, "search", { q: "機密詞" })).out.data;
+    expect(found.pages.map((p: any) => p.title)).toEqual(["範圍內 機密詞"]);
+    expect(JSON.stringify(found)).not.toContain("範圍外");
   });
 
   it("hides the knowledge base when the token has no kb scope", async () => {

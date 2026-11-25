@@ -9,6 +9,7 @@ import { aiActions, aiApprovals, aiTokens } from "../db/schema-ai.js";
 import { users } from "../db/schema.js";
 import { parseBody, parseQuery, uuidParam } from "../http.js";
 import { visibleProjectIds } from "../overview/routes.js";
+import { settleTokenApprovals } from "./approvals.js";
 import type { AiRuntime } from "./runtime.js";
 import { DEFAULT_EXPIRES_DAYS, generateToken, MAX_EXPIRES_DAYS, tokenStatus, type TokenRow } from "./tokens.js";
 
@@ -98,8 +99,8 @@ export function aiRoutes(db: Db, runtime: AiRuntime) {
     const row = await ownToken(c.get("user").id, c.req.param("id"));
     if (!row) return c.json({ error: "not_found" }, 404);
     await db.update(aiTokens).set({ revokedAt: row.revokedAt ?? new Date(), revokedBy: c.get("user").id }).where(eq(aiTokens.id, row.id));
-    // 撤銷時，這把 token 尚未核准的操作一併作廢。
-    await db.update(aiApprovals).set({ status: "rejected", decidedAt: new Date() }).where(and(eq(aiApprovals.tokenId, row.id), eq(aiApprovals.status, "pending")));
+    // 撤銷時，這把 token 尚未核准的操作一併作廢，收件匣的核准通知也收掉。
+    await settleTokenApprovals(db, row.id);
     return c.json({ ok: true });
   });
 
@@ -209,7 +210,7 @@ export function aiRoutes(db: Db, runtime: AiRuntime) {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ error: "not_found" }, 404);
     const [row] = await db.update(aiTokens).set({ revokedAt: new Date(), revokedBy: c.get("user").id }).where(and(eq(aiTokens.id, id.data), isNull(aiTokens.revokedAt))).returning({ id: aiTokens.id });
-    if (row) await db.update(aiApprovals).set({ status: "rejected", decidedAt: new Date() }).where(and(eq(aiApprovals.tokenId, row.id), eq(aiApprovals.status, "pending")));
+    if (row) await settleTokenApprovals(db, row.id);
     return c.json({ ok: true });
   });
 

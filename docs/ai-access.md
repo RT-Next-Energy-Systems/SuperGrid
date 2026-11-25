@@ -75,17 +75,17 @@
 | 任務（TSK） | `update_tasks`（≤N 筆 L2，>N 筆 L3） | L2／L3 | 同上；L3 的 preview 列出每筆的欄位差異 | 已實作 |
 | 任務（TSK） | `delete_task` | L3 | 同上，token 需「可刪除」 | 已實作 |
 | 任務（TSK） | 留言 | — | — | 規劃 |
-| 知識庫（KB） | `list_kb_spaces`、`list_kb_pages`、`read_kb_page` | L1 | `pageWithAccess`；專案空間另需專案在範圍內 | 已實作 |
+| 知識庫（KB） | `list_kb_spaces`、`list_kb_pages`、`read_kb_page`（回傳 Markdown） | L1 | `pageWithAccess`；專案空間另需專案在範圍內 | 已實作 |
 | 知識庫（KB） | `create_kb_page`、`append_kb_page`、`trash_kb_page` | L2 | 編輯權限，鎖定頁 423、連結頁 409；復原：移到垃圾桶／還原追加前的版本／從垃圾桶還原 | 已實作 |
 | 知識庫（KB） | 永久刪除、頁面權限、鎖定 | — | `aiRouteAllowed` 拒絕 | 不提供 |
 | 資料庫（KB-14 起） | 查詢與寫入列 | — | — | 規劃 |
 | 日曆（CAL） | `my_agenda`（待辦與即將到期，個人日曆的來源） | L1 | `GET /overview`，依範圍過濾 | 已實作 |
 | 日曆（CAL） | 日曆事件的建立與刪除 | — | SuperGrid 沒有獨立的事件，日曆由任務到期日同步 | 不提供 |
-| 通知（NTF） | `list_notifications` | L1 | 本人 | 已實作 |
-| 通知（NTF） | `mark_notifications_read` | L2 | 本人；不需要復原 | 已實作 |
+| 通知（NTF） | `list_notifications` | L1 | 本人；只回不屬於專案或專案在範圍內的通知，沒有知識庫範圍時不回知識庫的通知 | 已實作 |
+| 通知（NTF） | `mark_notifications_read` | L2 | 同上的範圍；「要求核准」的通知只能由本人處理；不需要復原 | 已實作 |
 | 通知（NTF） | 對外發送（Zulip、Discord、Slack 等） | L3 | 專案設定 | 規劃 |
 | 核准 | `get_approval` | L1 | 只限同一把 token | 已實作 |
-| 全站搜尋（OVR-5） | `search` | L1 | 依各結果的權限，再依 token 範圍過濾 | 已實作 |
+| 全站搜尋（OVR-5） | `search` | L1 | 依各結果的權限，再依 token 範圍過濾（缺 `projectId`／`spaceId` 的結果一律丟掉） | 已實作 |
 | 系統（SYS）、成員、部門、風扇、伺服器狀態、整合、邀請 | 不提供 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
 | token 管理、核准、復原 | 不提供（只能由本人在介面操作） | — | `aiRouteAllowed` 拒絕 `/ai/*` | 不提供 |
 | 電路、程式、Git（CKT、COD、GIT） | 尚未決定，第二版再評估（只讀為主） | — | — | 規劃 |
@@ -115,4 +115,10 @@
 - 2026/11/25：CI（PostgreSQL 17）跑 `ai.integration.test.ts` 17 項全數通過。
 - 2026/11/25：v0.5.13 部署到 Pi（supergrid.rtnexen.com）實測，token 範圍為「[測試] 驗證專案」＋知識庫：initialize（2025-11-25）、tools/list、範圍外專案被拒、建立與修改任務、L3 刪除進收件匣、拒絕後任務仍在、核准後才刪除、`get_approval` 查得到結果、知識庫建立／追加（開著的編輯器即時出現）／讀取／復原追加／移到垃圾桶、活動紀錄帶 `via`、撤銷後立即 401；設定頁在 375、768 寬度無水平溢出。
 - 2026/11/25：v0.5.16、v0.5.17 部署到 Pi 實測 OAuth（ADR 0042）：三份 `.well-known` 中繼資料回 200 JSON 與 CORS；`/api/mcp` 的 401 帶 `resource_metadata` 與 `scope`；以 Claude Code 真實的 CIMD（`https://claude.ai/oauth/claude-code-client-metadata`）跑完整流程：同意頁顯示「Claude Code」「來自 claude.ai」與 localhost 警告 → 選唯讀＋測試專案 → 回傳帶 `state` 與 `iss` → token（scope `supergrid.read`）→ MCP initialize（2025-11-25）、`whoami` 範圍正確、只列 9 個讀取工具且都有 title → refresh 輪替 → 重用舊 refresh 回 `invalid_grant` 並撤銷整個授權（access token 立即 401 `invalid_token`）。v0.5.16 時 Pi 抓 CIMD 失敗，原因是 Node 24 以 `{ all: true }` 呼叫自訂 lookup（v0.5.17 修正，知識庫書籤抓取一併修好）。
+- 2026/11/25：在 claude.ai 新增自訂連接器（Customize → Connectors → Add custom connector，OAuth client 選 Claude's published identity）並授權成功，連線同步到 Claude Code。用這條連線逐一實測工具，找到並修正：
+  - `search` 把範圍外專案的知識庫頁面標題與摘要回給 AI（搜尋結果沒帶 `spaceId`，工具的過濾把缺欄位當成通過）。修正：搜尋結果帶 `spaceId`，工具的範圍檢查一律「缺欄位就拒絕」。
+  - `list_notifications`、`mark_notifications_read` 不看 token 範圍；AI 也能把「要求核准」的通知標成已讀。修正：依範圍過濾，核准通知只留給本人。
+  - 核准處理過（核准、拒絕、逾時、撤銷）後，收件匣的核准通知仍是未讀。修正：`ai/approvals.ts` 一併收掉；遷移 0018 收掉舊的。
+  - `read_kb_page` 只回純文字，標題、清單、勾選、表格都不見。修正：回傳 Markdown（與匯出共用 `kb/export-markdown.ts`）。
+  - `my_agenda` 回傳整筆資料（含頭像網址）；改為與 `get_task` 相同的欄位。
 - 用 Windows Git Bash 的 curl 送中文參數會以 Big5 傳出而變成亂碼（客戶端問題）；測 MCP 請用會送 UTF-8 的客戶端（Node、正式的 MCP 客戶端）。

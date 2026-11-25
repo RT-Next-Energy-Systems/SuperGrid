@@ -19,6 +19,7 @@ import { loadProjectContext } from "../projects/access.js";
 import { DEPARTMENT_PERMISSION, registerDepartmentRoutes } from "./departments.js";
 import * as Y from "yjs";
 import { blocksToYDoc, parseMarkdown } from "./markdown.js";
+import { docToJson, docToMarkdown, mentionedPageIds } from "./doc-json.js";
 
 const MAX_TEXT_CHARS = 100_000;
 import {
@@ -31,6 +32,7 @@ import {
   listPages,
   listSpaces,
   listVersions,
+  loadDocumentState,
   maxEditors,
   pageWithAccess,
   resolvePages,
@@ -209,8 +211,25 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
   app.get("/kb/pages/:pageId/text", async (c) => {
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
+    // Markdown 保留標題、清單、勾選、表格、程式碼等結構（AI 的 read_kb_page）；雙向同步的連結頁讀來源頁的內容（KB-54）。
+    const state = p.page.linkMode === "sync" && p.page.linkSourceId ? await loadDocumentState(db, p.page.linkSourceId) : p.page.ydoc;
+    let markdown = "";
+    if (state) {
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, new Uint8Array(state));
+      const ids = [...mentionedPageIds(docToJson(doc))];
+      const titles = ids.length ? await db.select({ id: kbPages.id, title: kbPages.title }).from(kbPages).where(inArray(kbPages.id, ids)) : [];
+      markdown = docToMarkdown(doc, new Map(titles.map((t) => [t.id, t.title])));
+      doc.destroy();
+    }
     const text = p.page.textContent ?? "";
-    return c.json({ id: p.page.id, title: p.page.title, text: text.slice(0, MAX_TEXT_CHARS), truncated: text.length > MAX_TEXT_CHARS });
+    return c.json({
+      id: p.page.id,
+      title: p.page.title,
+      markdown: markdown.slice(0, MAX_TEXT_CHARS),
+      text: text.slice(0, MAX_TEXT_CHARS),
+      truncated: markdown.length > MAX_TEXT_CHARS || text.length > MAX_TEXT_CHARS,
+    });
   });
 
   // 在頁面最後追加 Markdown（AI 的 append_kb_page）：權限與編輯相同，鎖定的頁面拒絕；先留版本，復原就是還原那個版本。

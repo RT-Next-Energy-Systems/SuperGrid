@@ -145,7 +145,8 @@ export async function searchAll(db: Db, actor: KbActor, rawQuery: string, limit 
       projectName: projectName.get(p.projectId) ?? "",
       repoName: p.repoName ?? p.repoRepo,
     })),
-    pages: pageRows.filter((p) => viewable.has(p.id)).slice(0, limit).map((p) => ({ id: p.id, title: p.title, kind: p.kind, snippet: p.snippet, spaceName: spaceName.get(p.spaceId) ?? null })),
-    rows: rowRows.filter((r) => viewable.has(r.id)).slice(0, limit).map((r) => ({ id: r.id, title: r.title, databaseId: r.databaseId, databaseTitle: r.databaseTitle, spaceName: spaceName.get(r.spaceId) ?? null })),
+    // spaceId 要回傳：AI 工具靠它把結果縮到 token 範圍內的空間（AI-3）。
+    pages: pageRows.filter((p) => viewable.has(p.id)).slice(0, limit).map((p) => ({ id: p.id, title: p.title, kind: p.kind, snippet: p.snippet, spaceId: p.spaceId, spaceName: spaceName.get(p.spaceId) ?? null })),
+    rows: rowRows.filter((r) => viewable.has(r.id)).slice(0, limit).map((r) => ({ id: r.id, title: r.title, databaseId: r.databaseId, databaseTitle: r.databaseTitle, spaceId: r.spaceId, spaceName: spaceName.get(r.spaceId) ?? null })),
   };
 }

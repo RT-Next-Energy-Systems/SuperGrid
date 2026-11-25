@@ -101,6 +101,11 @@ function inScope(scope: AiScope, projectId: string | null | undefined) {
   return !projectId || scope.projectIds.includes(projectId.toLowerCase());
 }
 
+/** 一定屬於某個專案的資料（任務、PR、專案本身）：缺 projectId 就拒絕，不像 inScope 把空值當成「不屬於專案」。 */
+function inProject(scope: AiScope, projectId: unknown) {
+  return typeof projectId === "string" && projectId.length > 0 && scope.projectIds.includes(projectId.toLowerCase());
+}
+
 function requireProject(scope: AiScope, projectId: string) {
   if (!inScope(scope, projectId)) throw new ToolError("ai_project_out_of_scope", { projectId });
 }
@@ -108,13 +113,28 @@ function requireProject(scope: AiScope, projectId: string) {
 /** 知識庫頁面：除了 kb 範圍，專案空間的頁面還要專案在範圍內。 */
 async function kbPage(ctx: ToolCtx, pageId: string) {
   const page = need(await ctx.call("GET", `/kb/pages/${pageId}`));
-  if (!inScope(ctx.scope, page.projectId)) throw new ToolError("ai_project_out_of_scope", { projectId: page.projectId });
+  // projectId 缺欄位時也拒絕；只有明確為 null（團隊空間）才算不屬於任何專案。
+  if (page.projectId === undefined || !inScope(ctx.scope, page.projectId)) throw new ToolError("ai_project_out_of_scope", { projectId: page.projectId });
   return page;
 }
 
 async function kbSpaces(ctx: ToolCtx) {
   const { spaces } = need(await ctx.call("GET", "/kb/spaces"));
   return (spaces as { id: string; kind: string; projectId: string | null; name: string | null }[]).filter((s) => inScope(ctx.scope, s.projectId));
+}
+
+const APPROVAL_KIND = "ai.approval_requested";
+
+type Notice = { id: string; kind: string; href: string; projectId: string | null; read: boolean };
+
+/** 收件匣：只留不屬於專案、或專案在 token 範圍內的通知（範圍外專案的標題不給 AI）。最近 100 則。 */
+async function scopedNotifications(ctx: ToolCtx, filter: "unread" | "all"): Promise<Notice[]> {
+  const r = need(await ctx.call("GET", `/me/notifications?filter=${filter}&limit=100`));
+  return (r.items as Notice[]).filter((n) => {
+    // 知識庫頁面的通知（提及）在 token 沒有知識庫範圍時不給。
+    if (!ctx.scope.kb && n.href.startsWith("/kb/")) return false;
+    return n.projectId === null || (typeof n.projectId === "string" && inScope(ctx.scope, n.projectId));
+  });
 }
 
 async function findTask(ctx: ToolCtx, projectId: string, taskId: string) {
@@ -175,7 +195,7 @@ async function applyUpdates(ctx: ToolCtx, args: z.infer<typeof updateManyInput>)
       continue;
     }
     undo.unshift({ method: "PATCH", path: `/projects/${args.projectId}/work-items/${u.taskId}`, body: previousFields(item, u.fields) });
-    results.push({ taskId: u.taskId, ok: true, title: item.title });
+    results.push({ taskId: u.taskId, ok: true, title: u.fields.title ?? item.title });
   }
   const done = results.filter((r) => r.ok).length;
   if (done === 0) throw new ToolError("update_failed", { results });
@@ -204,7 +224,7 @@ export const TOOLS = defineTools([
     async run(ctx, args) {
       const { projects } = need(await ctx.call("GET", `/projects?archived=${args.archived}`));
       const list = (projects as any[])
-        .filter((p) => inScope(ctx.scope, p.id) && ctx.scope.projectIds.length > 0)
+        .filter((p) => inProject(ctx.scope, p.id))
         .map((p) => ({ id: p.id, name: p.name, description: p.description ?? "", status: p.status ?? null, dueDate: p.dueDate ?? null }));
       return { data: { projects: list }, summary: `列出 ${list.length} 個專案` };
     },
@@ -253,7 +273,7 @@ export const TOOLS = defineTools([
     input: z.object({}),
     async run(ctx) {
       const o = need(await ctx.call("GET", "/overview"));
-      const keep = (list: any[]) => list.filter((i) => inScope(ctx.scope, i.projectId) && ctx.scope.projectIds.length > 0);
+      const keep = (list: any[]) => list.filter((i) => inProject(ctx.scope, i.projectId)).map((i) => ({ ...taskView(i), projectName: i.projectName ?? "" }));
       return { data: { today: o.today, myTasks: keep(o.myTasks ?? []), upcoming: keep(o.upcoming ?? []) }, summary: "查看待辦" };
     },
   },
@@ -266,8 +286,9 @@ export const TOOLS = defineTools([
     async run(ctx, args) {
       const r = need(await ctx.call("GET", `/search?${new URLSearchParams({ q: args.q, limit: String(args.limit) })}`));
       const spaces = ctx.scope.kb ? new Map((await kbSpaces(ctx)).map((s) => [s.id, s])) : new Map();
-      const keep = (list: any[]) => (list ?? []).filter((i) => inScope(ctx.scope, i.projectId) && ctx.scope.projectIds.length > 0);
-      const inKb = (list: any[]) => (ctx.scope.kb ? (list ?? []).filter((p) => !p.spaceId || spaces.has(p.spaceId)) : []);
+      const keep = (list: any[]) => (list ?? []).filter((i) => inProject(ctx.scope, i.projectId));
+      // 沒有 spaceId 的結果一律丟掉（預設拒絕）：曾因搜尋結果不帶 spaceId，範圍外專案的頁面標題與摘要漏給 AI。
+      const inKb = (list: any[]) => (ctx.scope.kb ? (list ?? []).filter((p) => typeof p.spaceId === "string" && spaces.has(p.spaceId)) : []);
       return { data: { tasks: keep(r.tasks), pulls: keep(r.pulls), pages: inKb(r.pages), rows: inKb(r.rows) }, summary: `搜尋「${args.q}」` };
     },
   },
@@ -298,13 +319,18 @@ export const TOOLS = defineTools([
     name: "read_kb_page",
     title: "讀取知識庫頁面",
     level: 1,
-    description: "讀取知識庫頁面的標題與純文字內容。",
+    description: "讀取知識庫頁面的標題與內容（Markdown，保留標題、清單、勾選、表格與程式碼）。",
     input: z.object({ pageId: uuid }),
     async run(ctx, args) {
       const page = await kbPage(ctx, args.pageId);
       const text = need(await ctx.call("GET", `/kb/pages/${args.pageId}/text`));
       return {
-        data: { page: { id: page.id, title: page.title, spaceId: page.spaceId, parentId: page.parentId, canEdit: page.canEdit, locked: page.locked, updatedAt: page.updatedAt }, text: text.text, truncated: text.truncated },
+        data: {
+          page: { id: page.id, title: page.title, spaceId: page.spaceId, parentId: page.parentId, canEdit: page.canEdit, locked: page.locked, updatedAt: page.updatedAt },
+          // 沒有協作內容（例如資料庫）時退回純文字。
+          markdown: text.markdown || text.text,
+          truncated: text.truncated,
+        },
         summary: `讀取頁面「${page.title}」`,
       };
     },
@@ -316,8 +342,9 @@ export const TOOLS = defineTools([
     description: "讀取成員的站內收件匣。",
     input: z.object({ filter: z.enum(["unread", "all"]).default("unread"), limit: z.number().int().min(1).max(100).default(30) }),
     async run(ctx, args) {
-      const r = need(await ctx.call("GET", `/me/notifications?filter=${args.filter}&limit=${args.limit}`));
-      return { data: { unread: r.unread, items: r.items }, summary: "讀取收件匣" };
+      const items = (await scopedNotifications(ctx, args.filter)).slice(0, args.limit);
+      const unread = args.filter === "unread" ? items.length : (await scopedNotifications(ctx, "unread")).length;
+      return { data: { unread, items }, summary: "讀取收件匣" };
     },
   },
 
@@ -432,11 +459,15 @@ export const TOOLS = defineTools([
     title: "標記通知已讀",
     level: 2,
     mode: "write",
-    description: "把收件匣的通知標成已讀（不給 id 則全部）。不需要復原。",
+    description: "把收件匣的通知標成已讀（不給 id 則全部）。核准請求的通知只能由成員本人處理，不會被標記。不需要復原。",
     input: z.object({ notificationId: uuid.optional() }),
     async run(ctx, args) {
-      need(await ctx.call("POST", args.notificationId ? `/me/notifications/${args.notificationId}/read` : "/me/notifications/read-all"));
-      return { data: { ok: true }, summary: "標記通知已讀", undo: null };
+      // 只碰範圍內的通知；「要求核准」的通知留給成員本人，AI 不能把它藏起來（AI-5）。
+      const markable = (await scopedNotifications(ctx, args.notificationId ? "all" : "unread")).filter((n) => n.kind !== APPROVAL_KIND);
+      const targets = args.notificationId ? markable.filter((n) => n.id === args.notificationId) : markable.filter((n) => !n.read);
+      if (args.notificationId && targets.length === 0) throw new ToolError("not_found", { notificationId: args.notificationId });
+      for (const n of targets) need(await ctx.call("POST", `/me/notifications/${n.id}/read`));
+      return { data: { marked: targets.length }, summary: `標記 ${targets.length} 則通知已讀`, undo: null };
     },
   },
 

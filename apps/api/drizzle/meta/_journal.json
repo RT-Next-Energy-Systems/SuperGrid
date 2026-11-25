@@ -127,6 +127,13 @@
       "when": 1795591894159,
       "tag": "0017_ai_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795602824713,
+      "tag": "0018_close_settled_approval_notices",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import type { Db } from "../db/client.js";
 import { aiOauthClients, aiOauthCodes, aiOauthTokens, aiTokens } from "../db/schema-ai.js";
 import { users } from "../db/schema.js";
 import { guardedLookup, type Lookup, systemLookup } from "../kb/bookmark.js";
+import { settleTokenApprovals } from "./approvals.js";
 import type { AiMode } from "./principal.js";
 import { tokenStatus, type TokenRow } from "./tokens.js";
 
@@ -288,6 +289,7 @@ export type TokenError = { error: string; error_description?: string; status?: 4
 async function revokeGrant(db: Db, grantId: string) {
   await db.update(aiTokens).set({ revokedAt: new Date() }).where(and(eq(aiTokens.id, grantId), isNull(aiTokens.revokedAt)));
   await db.delete(aiOauthTokens).where(eq(aiOauthTokens.grantId, grantId));
+  await settleTokenApprovals(db, grantId);
 }
 
 /** authorization_code：PKCE、redirect_uri、client_id、resource 都要對得上；授權碼只能用一次，重用就撤銷授權。 */

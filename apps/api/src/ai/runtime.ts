@@ -1,10 +1,11 @@
 // AI 工具的執行（ADR 0041）：範圍與限流 → 級別 → 直接執行或建立待核准 → 稽核與復原紀錄。
-import { and, desc, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { CurrentUser } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import { aiActions, aiApprovals, aiTokens } from "../db/schema-ai.js";
 import { events, userNotifications, users } from "../db/schema.js";
+import { closeApprovalNotices, expireApprovals as expirePending } from "./approvals.js";
 import { aiContext, type AiScope, type InternalEnv, type InternalPrincipal } from "./principal.js";
 import { APPROVAL_TTL_MS, bulkThreshold, createRateLimiter, scopeOf, tokenStatus, type TokenRow } from "./tokens.js";
 import { type CallResult, effectiveLevel, TOOLS, ToolError, type ToolCtx, type ToolDef, type UndoStep } from "./tools.js";
@@ -134,9 +135,7 @@ export function createAiRuntime(db: Db, dispatch: Dispatch, options: { limiter?:
     return { isError: false, payload: { ok: true, approvalId: row.id, status: row.status, preview: row.preview, result: row.result, decidedAt: row.decidedAt?.toISOString() ?? null, note: DATA_NOTE } };
   }
 
-  async function expireApprovals() {
-    await db.update(aiApprovals).set({ status: "expired" }).where(and(eq(aiApprovals.status, "pending"), lte(aiApprovals.expiresAt, new Date())));
-  }
+  const expireApprovals = () => expirePending(db);
 
   /** 成員在介面核准或拒絕（AI-5）：只有本人；逾時作廢；核准時 token 與成員必須仍有效。 */
   async function decide(userId: string, approvalId: string, decision: "approve" | "reject") {
@@ -147,6 +146,7 @@ export function createAiRuntime(db: Db, dispatch: Dispatch, options: { limiter?:
       .where(and(eq(aiApprovals.id, approvalId), eq(aiApprovals.userId, userId), eq(aiApprovals.status, "pending"), gt(aiApprovals.expiresAt, new Date())))
       .returning();
     if (!approval) return { ok: false as const, error: "not_found" };
+    await closeApprovalNotices(db, [approval.id]);
     if (decision === "reject") return { ok: true as const, status: "rejected" };
 
     const [row] = await db
