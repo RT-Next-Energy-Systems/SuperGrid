@@ -25,11 +25,9 @@ FROM node:24-alpine
 ARG SG_VERSION=dev
 ARG SG_COMMIT=unknown
 ARG SG_BUILT_AT=unknown
-# NODE_OPTIONS：Pi 上的 Node 依主機的 4GB（不是容器的 mem_limit）決定 heap，新生代可以長到 128MB；
-# api 與 worker 存活的 heap 只有約 30MB。上限 16MB（新生代 32MB）：Pi 實測主機記憶體少約 170MB、工作耗時不變
-# （NFR-6，v0.5.19～v0.5.21 的量測見 docs/operations/memory.md）。
+# 不設定 V8 的 heap 參數：Pi 上有無 --max-semi-space-size 閒置時的記憶體相同，沒有證據顯示它省記憶體
+# （NFR-6，v0.5.18～v0.5.20 的量測見 docs/operations/memory.md）。
 ENV SG_VERSION=$SG_VERSION     SG_COMMIT=$SG_COMMIT     SG_BUILT_AT=$SG_BUILT_AT     NODE_ENV=production \
-    NODE_OPTIONS=--max-semi-space-size=16 \
     PORT=3000 \
     MIGRATE_ON_START=true \
     WEB_DIST=/app/web \

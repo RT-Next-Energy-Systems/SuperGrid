@@ -62,7 +62,7 @@
 - GitHub App 未設定時，GitHub 相關功能停用，其餘功能照常；設定方式見 docs/operations/github-app.md。
 - 在這台電腦上以正式映像執行：`docker compose -f compose.local.yml up -d --build`，網址 http://localhost:8080，見 docs/operations/local.md。
 - 伺服器狀態的部署與驗證：docs/operations/server-status.md。
-- 記憶體評估與調整（新生代上限 `NODE_OPTIONS=--max-semi-space-size=16`、量測方法、Pi 上的實測、有取捨的選項）：docs/operations/memory.md。
+- 記憶體評估與調整（量測方法、Pi 上的實測、為什麼不調 V8 heap 參數、有取捨的選項）：docs/operations/memory.md。
 - 正式部署與備份：docs/operations/deploy.md、docs/operations/backup.md；Pi 的一鍵準備與自動更新：docs/operations/pi.md（`scripts/pi/`，ADR 0020）。
 
 ## 工作規則
