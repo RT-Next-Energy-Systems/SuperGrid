@@ -24,7 +24,7 @@ import { navigate } from "../../lib/router";
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
-const navActive = "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected";
+const navActive = "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!";
 const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
 const NAV_KEYS = ["home", "projects", "kb", "search", "me"] as const;
