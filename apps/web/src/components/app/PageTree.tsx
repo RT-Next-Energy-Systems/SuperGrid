@@ -389,10 +389,11 @@ function Rows({
                     e.preventDefault();
                     navigate(hrefFor(p.id));
                   }}
-                  className={`min-w-0 flex-1 truncate text-sm ${focusRing} rounded-sm`}
+                  // 連結撐滿整列高度（觸控裝置的列是 44px），點列上任何位置都能開頁，不只是文字那一行。
+                  className={`flex min-w-0 flex-1 items-center self-stretch text-sm ${focusRing} rounded-sm`}
                   title={p.title || t("kb.untitled")}
                 >
-                  {p.title || <span className="text-muted-foreground">{t("kb.untitled")}</span>}
+                  <span className="min-w-0 truncate">{p.title || <span className="text-muted-foreground">{t("kb.untitled")}</span>}</span>
                 </a>
               )}
               {favIds.has(p.id) && <G.favorite size={12} aria-label={t("side.favorite")} className="shrink-0 fill-current text-muted-foreground" />}
