@@ -588,47 +588,12 @@ function InfoTab({ s }: { s: Status }) {
 function BuildCard({ build }: { build: Build | null }) {
   const r = build?.running;
   const commit = r?.commit ? r.commit.slice(0, 7) : null;
-  const latest = build?.latest;
-  const runState = !latest ? "unknown" : latest.status !== "completed" ? "running" : (latest.conclusion ?? "unknown");
-  const runTone = runState === "success" ? "ok" : runState === "running" ? "progress" : runState === "failure" ? "danger" : "idle";
-  const up = build?.update;
-  const upTone = up?.state === "current" || up?.state === "updated" ? "ok" : up?.state === "updating" ? "progress" : up ? "danger" : "idle";
   return (
     <SectionCard title={t("server.version")}>
       <div className="grid grid-cols-1 gap-3 @lg:grid-cols-3">
         <Stat label={t("server.version.running")} value={r?.version ?? t("server.version.dev")} />
         <Stat label={t("server.version.commit")} value={commit ? <span className="font-mono">{commit}</span> : "—"} />
         <Stat label={t("server.version.builtAt")} value={r?.builtAt ? formatRelative(r.builtAt) : "—"} />
-      </div>
-      <div className="flex flex-col gap-2 border-t border-border pt-3">
-        <h3 className="text-sm font-medium">{t("server.build")}</h3>
-        {latest ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <StatusDot tone={runTone}>{tx(`server.build.state.${runState}`, runState)}</StatusDot>
-            <span className="text-xs text-muted-foreground">
-              {t("server.build.latest")} <span className="font-mono">{latest.commit.slice(0, 7)}</span>
-              {latest.createdAt && `　${formatRelative(latest.createdAt)}`}
-            </span>
-            {build?.isLatest === true && <StatusDot tone="ok">{t("server.build.isLatest")}</StatusDot>}
-            {build?.isLatest === false && <StatusDot tone="warn">{t("server.build.behind")}</StatusDot>}
-            {build?.isLatest === null && <StatusDot tone="idle">{t("server.build.compare")}</StatusDot>}
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t("server.build.unavailable")}</p>
-        )}
-      </div>
-      <div className="flex flex-col gap-2 border-t border-border pt-3">
-        <h3 className="text-sm font-medium">{t("server.update")}</h3>
-        {up ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <StatusDot tone={upTone}>{tx(`server.update.${up.state}`, up.state)}</StatusDot>
-            {up.message && <span className="text-xs text-muted-foreground">{up.message}</span>}
-            {up.checkedAt && <span className="text-xs text-muted-foreground">{t("server.update.checkedAt", { time: formatRelative(up.checkedAt) })}</span>}
-            {up.updatedAt && <span className="text-xs text-muted-foreground">{t("server.update.updatedAt", { time: formatRelative(up.updatedAt) })}</span>}
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t("server.update.unknown")}</p>
-        )}
       </div>
     </SectionCard>
   );
