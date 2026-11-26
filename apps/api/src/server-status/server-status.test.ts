@@ -7,7 +7,7 @@ import { createApp } from "../app.js";
 import type { AuthService, CurrentUser } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import type { PermissionKey } from "../permissions/keys.js";
-import { buildStatus, parseThrottled, parseUptime, pickFilesystems } from "./normalize.js";
+import { buildStatus, parsePower, parseThrottled, parseUptime, pickFilesystems } from "./normalize.js";
 import { createServerStatusService } from "./service.js";
 
 const GB = 1024 ** 3;
@@ -70,6 +70,40 @@ describe("parsers", () => {
   });
 });
 
+describe("parsePower", () => {
+  const raw = {
+    rails: [
+      { name: "EXT5V", volts: 4.9, amps: null },
+      { name: "VDD_CORE", volts: 0.8, amps: 2.5 },
+      { name: "3V3_SYS", volts: 3.3, amps: 0.1 },
+      { name: "junk", volts: null, amps: null },
+      5,
+    ],
+    pmicTempC: 47.2,
+    psuMaxCurrentMa: 5000,
+    usbMaxCurrentEnabled: 1,
+  };
+
+  it("derives 5V input, per-rail and total watts, USB limit", () => {
+    const p = parsePower(raw);
+    expect(p?.ext5vV).toBe(4.9);
+    expect(p?.rails.map((r) => [r.name, r.watts])).toEqual([["EXT5V", null], ["VDD_CORE", 2], ["3V3_SYS", 0.33]]);
+    expect(p?.totalWatts).toBe(2.33);
+    expect(p).toMatchObject({ pmicTempC: 47.2, psuMaxCurrentMa: 5000, usbCurrentLimitMa: 1600 });
+    expect(parsePower({ ...raw, usbMaxCurrentEnabled: 0 })?.usbCurrentLimitMa).toBe(600);
+  });
+
+  it("is null when nothing usable (non Pi 5)", () => {
+    expect(parsePower(null)).toBeNull();
+    expect(parsePower({ rails: null, pmicTempC: null, psuMaxCurrentMa: null, usbMaxCurrentEnabled: null })).toBeNull();
+  });
+
+  it("keeps partial data without a total", () => {
+    const p = parsePower({ rails: [{ name: "EXT5V", volts: 5.1, amps: null }] });
+    expect(p).toMatchObject({ ext5vV: 5.1, totalWatts: null, pmicTempC: null });
+  });
+});
+
 describe("buildStatus", () => {
   const glances = {
     system: { hostname: "pi", hr_name: "Debian 13 64bit / Linux 6.12" },
@@ -85,7 +119,7 @@ describe("buildStatus", () => {
     ],
     uptime: "1:00:00",
   };
-  const pi = { updatedAt: 1, model: "Raspberry Pi 5 Model B", uptimeSeconds: 7200, socTempC: 56.2, throttled: "0x0", clocks: { arm: 2400000000, v3d: 960000000 }, gpuMemMb: 76, coreVolts: 0.8, fanRpm: 3100 };
+  const pi = { updatedAt: 1, model: "Raspberry Pi 5 Model B", uptimeSeconds: 7200, socTempC: 56.2, throttled: "0x0", clocks: { arm: 2400000000, v3d: 960000000 }, gpuMemMb: 76, coreVolts: 0.8, fanRpm: 3100, power: { rails: [{ name: "EXT5V", volts: 5, amps: null }], pmicTempC: 45, psuMaxCurrentMa: 5000, usbMaxCurrentEnabled: 1 } };
 
   it("merges both sources", () => {
     const s = buildStatus(glances, pi, new Date("2026-11-14T00:00:00Z"));
@@ -97,6 +131,7 @@ describe("buildStatus", () => {
     expect(s.temperatures).toEqual([{ label: "cpu_thermal 0", celsius: 55, warning: null, critical: 85 }]);
     expect(s.gpu).toEqual({ tempC: 56.2, clockMHz: 960, memoryMB: 76, coreVolts: 0.8 });
     expect(s.fanRpm).toBe(3100);
+    expect(s.power).toMatchObject({ ext5vV: 5, pmicTempC: 45, psuMaxCurrentMa: 5000, usbCurrentLimitMa: 1600 });
     expect(s.storage).toHaveLength(1);
   });
 
@@ -104,6 +139,7 @@ describe("buildStatus", () => {
     const onlyGlances = buildStatus(glances, null);
     expect(onlyGlances.sources).toEqual({ glances: true, pi: false });
     expect(onlyGlances.gpu).toBeNull();
+    expect(onlyGlances.power).toBeNull();
     expect(onlyGlances.system.uptimeSeconds).toBe(3600);
     const onlyPi = buildStatus(null, pi);
     expect(onlyPi.sources).toEqual({ glances: false, pi: true });

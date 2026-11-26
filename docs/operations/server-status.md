@@ -1,12 +1,12 @@
 # 伺服器狀態（設定 → 組織 → 伺服器狀態）
 
-工作管理員風格：分類頁籤（總覽、CPU、記憶體、磁碟、網路、GPU、散熱、系統資訊），每 3 秒更新，前端保留近 60 筆畫即時折線圖。決策見 [ADR 0021](../adr/0021-server-status-glances.md)、[ADR 0029](../adr/0029-server-status-workbench.md)，需求 SYS-2、SYS-5。
+工作管理員風格：分類頁籤（總覽、CPU、記憶體、磁碟、網路、GPU、散熱、電源、系統資訊），每 3 秒更新，前端保留近 60 筆畫即時折線圖。決策見 [ADR 0021](../adr/0021-server-status-glances.md)、[ADR 0029](../adr/0029-server-status-workbench.md)，需求 SYS-2、SYS-5。
 
 ## 運作方式
 
 ```
 瀏覽器 ──3 秒輪詢──▶ api ──HTTP──▶ glances 容器（CPU、記憶體、磁碟與讀寫、網路、溫度）
-                      └──讀檔──▶ $DATA_ROOT/status/pi.json ◀── pi-metrics.sh（systemd，vcgencmd：GPU、降頻、風扇）
+                      └──讀檔──▶ $DATA_ROOT/status/pi.json ◀── pi-metrics.sh（systemd，vcgencmd：GPU、降頻、風扇、供電）
 ```
 
 | 項目 | 狀態 |
@@ -67,6 +67,22 @@ cat "$DR/status/fan.json"
 - 沒裝服務時，頁面仍顯示即時轉速，控制項停用並說明原因。
 - 溫度達 70°C 一律全速（狀態檔 `safety: true`）；溫度讀不到或服務停止時回退自動。
 - 第一次啟用要看風扇是否真的隨拉桿改變；這部分只用假的 `/sys` 測過，**沒在真實的 Pi 上驗證**。
+
+## 電源分頁（供電參數）
+
+所有供電參數集中在「電源」分頁（降頻旗標在總覽仍有摘要）。資料由 `pi-metrics.sh` 寫進 `pi.json` 的 `power`，只有 **Pi 5**（有 PMIC）讀得到；舊機型或腳本還是舊版時，頁面顯示說明。
+
+| 參數 | 來源 |
+|---|---|
+| 5V 輸入電壓（低於 4.63V 紅字，4.75V 以下黃字）與折線圖 | `vcgencmd pmic_read_adc` 的 `EXT5V_V` |
+| 各電源軌電壓、電流、功率（V×A） | 同上，同名的 `_V`、`_A` 併成一條軌；不收 `BATT_V`（RTC 電池） |
+| 估算功耗（W）與折線圖 | API 把各軌 V×A 加總。是 PMIC 內部量測，**低於電源供應器實際輸出**（不含轉換損耗與周邊） |
+| PMIC 溫度 | `vcgencmd measure_temp pmic` |
+| 電源供應器電流上限 | `/proc/device-tree/chosen/power/max_current`（mA）；低於 5A 會提示 |
+| USB 週邊電流上限 | `usb_max_current_enable`：1 為 1.6A，否則 0.6A（依 Raspberry Pi 文件） |
+| 降頻旗標（欠壓、時脈限制、降頻、溫度上限） | 原有的 `get_throttled`，搬到這一頁完整顯示 |
+
+驗證（Pi 5 上）：`vcgencmd pmic_read_adc` 有輸出；`cat $DATA_ROOT/status/pi.json` 的 `power.rails` 有資料。腳本只用假的 `vcgencmd` 測過格式，**沒在真實的 Pi 5 上驗證**；更新後要把 `scripts` 複製到 Pi 並重啟 `supergrid-metrics`。沒做的：RTC 電池電壓、欠壓次數、開機以來最低 5V。
 
 ## 版本與建置狀態（系統資訊分頁）
 

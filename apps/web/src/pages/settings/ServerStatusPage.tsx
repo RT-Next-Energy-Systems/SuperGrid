@@ -33,6 +33,14 @@ interface Status {
   storage: { device: string; mount: string; type: string; total: number; used: number; free: number; percent: number }[];
   gpu: { tempC: number | null; clockMHz: number | null; memoryMB: number | null; coreVolts: number | null } | null;
   throttle: Record<"underVoltage" | "freqCapped" | "throttled" | "softTempLimit" | "underVoltageSinceBoot" | "freqCappedSinceBoot" | "throttledSinceBoot" | "softTempLimitSinceBoot", boolean> | null;
+  power: {
+    ext5vV: number | null;
+    rails: { name: string; volts: number | null; amps: number | null; watts: number | null }[];
+    totalWatts: number | null;
+    pmicTempC: number | null;
+    psuMaxCurrentMa: number | null;
+    usbCurrentLimitMa: number | null;
+  } | null;
   fanRpm: number | null;
   network: { interfaces: { name: string; isUp: boolean; speedMbps: number | null; rxBps: number; txBps: number; rxTotal: number; txTotal: number }[]; rxBps: number; txBps: number } | null;
   diskIo: { disks: { name: string; readBps: number; writeBps: number }[]; readBps: number; writeBps: number } | null;
@@ -51,12 +59,14 @@ interface Sample {
   tx: number | null;
   read: number | null;
   write: number | null;
+  ext5v: number | null;
+  watts: number | null;
 }
 
 const REFRESH_MS = 3000;
 export const HISTORY = 60;
 
-const TABS = ["overview", "cpu", "memory", "disk", "network", "gpu", "cooling", "info"] as const;
+const TABS = ["overview", "cpu", "memory", "disk", "network", "gpu", "cooling", "power", "info"] as const;
 type Tab = (typeof TABS)[number];
 
 function bytes(n: number): string {
@@ -102,6 +112,8 @@ function toSample(s: Status): Sample {
     tx: s.network?.txBps ?? null,
     read: s.diskIo?.readBps ?? null,
     write: s.diskIo?.writeBps ?? null,
+    ext5v: s.power?.ext5vV ?? null,
+    watts: s.power?.totalWatts ?? null,
   };
 }
 
@@ -145,11 +157,11 @@ function Empty({ text }: { text?: string }) {
 const col = (history: Sample[], pick: (s: Sample) => number | null) => history.map(pick);
 const windowNote = () => t("server.chart.window", { count: HISTORY, seconds: REFRESH_MS / 1000 });
 
-function Chart({ history, label, series, format, max }: { history: Sample[]; label: string; series: { label: string; pick: (s: Sample) => number | null; color: string; area?: boolean }[]; format: (v: number) => string; max?: number }) {
+function Chart({ history, label, series, format, max, min }: { history: Sample[]; label: string; series: { label: string; pick: (s: Sample) => number | null; color: string; area?: boolean }[]; format: (v: number) => string; max?: number; min?: number }) {
   const data: ChartSeries[] = series.map((s) => ({ label: s.label, values: col(history, s.pick), color: s.color, area: s.area }));
   return (
     <div className="flex flex-col gap-1">
-      <LineChart label={label} series={data} capacity={HISTORY} format={format} max={max} />
+      <LineChart label={label} series={data} capacity={HISTORY} format={format} max={max} min={min} />
       <p className="pl-14 text-2xs text-muted-foreground">{windowNote()}</p>
     </div>
   );
@@ -215,6 +227,7 @@ function Body({ s, tab, history }: { s: Status; tab: Tab; history: Sample[] }) {
       {tab === "network" && <NetworkTab s={s} history={history} />}
       {tab === "gpu" && <GpuTab s={s} history={history} />}
       {tab === "cooling" && <CoolingTab s={s} history={history} />}
+      {tab === "power" && <PowerTab s={s} history={history} />}
       {tab === "info" && <InfoTab s={s} />}
     </>
   );
@@ -487,7 +500,70 @@ function CoolingTab({ s, history }: { s: Status; history: Sample[] }) {
       <SectionCard title={t("server.fan")}>
         <FanControl />
       </SectionCard>
-      <PowerCard s={s} anyFlag={Boolean(s.throttle && Object.values(s.throttle).some(Boolean))} />
+    </>
+  );
+}
+
+/** 5V 輸入：低於約 4.63V 會觸發欠壓旗標，4.75V 以下先警示。 */
+const voltTone = (v: number) => (v < 4.63 ? "text-danger" : v < 4.75 ? "text-warn" : "text-foreground");
+
+function PowerTab({ s, history }: { s: Status; history: Sample[] }) {
+  const p = s.power;
+  const anyFlag = Boolean(s.throttle && Object.values(s.throttle).some(Boolean));
+  const fmt = (n: number | null, digits: number, unit: string) => (n === null ? "—" : `${n.toFixed(digits)} ${unit}`);
+  return (
+    <>
+      {s.throttle && <PowerCard s={s} anyFlag={anyFlag} />}
+      {!p ? (
+        <SectionCard title={t("server.tab.power")}>
+          <Empty text={t(s.sources.pi ? "server.power.noPmic" : "server.piMissing")} />
+        </SectionCard>
+      ) : (
+        <>
+          <SectionCard title={t("server.power.input")}>
+            <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
+              <Stat label={t("server.power.ext5v")} value={p.ext5vV === null ? "—" : <span className={voltTone(p.ext5vV)}>{p.ext5vV.toFixed(2)} V</span>} />
+              <Stat label={t("server.power.total")} value={fmt(p.totalWatts, 2, "W")} />
+              <Stat label={t("server.power.psuMax")} value={p.psuMaxCurrentMa === null ? "—" : `${(p.psuMaxCurrentMa / 1000).toFixed(1)} A`} />
+              <Stat label={t("server.power.usbLimit")} value={p.usbCurrentLimitMa === null ? "—" : `${(p.usbCurrentLimitMa / 1000).toFixed(1)} A`} />
+              <Stat label={t("server.power.pmicTemp")} value={p.pmicTempC === null ? "—" : <span className={tempTone(p.pmicTempC, null, null)}>{p.pmicTempC.toFixed(1)}°C</span>} />
+            </div>
+            <p className="text-xs text-muted-foreground">{t("server.power.totalNote")}</p>
+            {p.psuMaxCurrentMa !== null && p.psuMaxCurrentMa < 5000 && <p className="text-xs text-warn">{t("server.power.psuLow", { amps: (p.psuMaxCurrentMa / 1000).toFixed(1) })}</p>}
+          </SectionCard>
+          <div className="grid items-start gap-4 grid-cols-1 @2xl:grid-cols-2">
+            <SectionCard title={t("server.power.ext5v")}>
+              <Chart history={history} label={t("server.power.ext5v")} min={4} max={5.5} format={(v) => `${v.toFixed(2)} V`} series={[{ label: t("server.power.ext5v"), pick: (x) => x.ext5v, color: "var(--primary)", area: true }]} />
+            </SectionCard>
+            <SectionCard title={t("server.power.total")}>
+              <Chart history={history} label={t("server.power.total")} format={(v) => `${v.toFixed(2)} W`} series={[{ label: t("server.power.total"), pick: (x) => x.watts, color: "var(--warn)", area: true }]} />
+            </SectionCard>
+          </div>
+          <SectionCard title={t("server.power.rails")}>
+            {p.rails.length === 0 ? (
+              <Empty />
+            ) : (
+              <ul className="flex flex-col">
+                <li aria-hidden className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem] gap-2 border-b border-border pb-2 text-xs text-muted-foreground">
+                  <span>{t("server.power.rail")}</span>
+                  <span className="text-right">{t("server.power.volts")}</span>
+                  <span className="text-right">{t("server.power.amps")}</span>
+                  <span className="text-right">{t("server.power.watts")}</span>
+                </li>
+                {p.rails.map((r) => (
+                  <li key={r.name} className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem] gap-2 border-b border-border py-2 text-sm tabular-nums last:border-b-0 last:pb-0">
+                    <span className="min-w-0 truncate font-mono text-xs leading-5">{r.name}</span>
+                    <span className="text-right">{r.volts === null ? "—" : r.volts.toFixed(3)}</span>
+                    <span className="text-right">{r.amps === null ? "—" : r.amps.toFixed(3)}</span>
+                    <span className="text-right">{r.watts === null ? "—" : r.watts.toFixed(2)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-muted-foreground">{t("server.power.railsNote")}</p>
+          </SectionCard>
+        </>
+      )}
     </>
   );
 }

@@ -15,7 +15,7 @@ export interface ChartSeries {
 const W = 300;
 const H = 80;
 
-function paths(values: (number | null)[], capacity: number, max: number) {
+function paths(values: (number | null)[], capacity: number, max: number, min: number) {
   const step = W / Math.max(1, capacity - 1);
   const offset = capacity - values.length; // 資料不滿時靠右對齊
   const segs: string[][] = [];
@@ -27,7 +27,7 @@ function paths(values: (number | null)[], capacity: number, max: number) {
       return;
     }
     const x = ((i + offset) * step).toFixed(1);
-    const y = (H - (Math.min(Math.max(v, 0), max) / max) * H).toFixed(1);
+    const y = (H - ((Math.min(Math.max(v, min), max) - min) / (max - min)) * H).toFixed(1);
     cur.push(`${x},${y}`);
   });
   if (cur.length) segs.push(cur);
@@ -46,6 +46,7 @@ export function LineChart({
   series,
   capacity = 60,
   max,
+  min = 0,
   format,
   label,
   height = "h-24",
@@ -55,6 +56,8 @@ export function LineChart({
   capacity?: number;
   /** Y 軸上限；沒給就依資料取好看的刻度。 */
   max?: number;
+  /** Y 軸下限，預設 0；電壓這類變動很小的量要和 max 一起給，否則線會貼在頂端。 */
+  min?: number;
   format: (v: number) => string;
   label: string;
   height?: string;
@@ -71,15 +74,15 @@ export function LineChart({
       <div className="flex min-w-0 gap-2">
         <div aria-hidden className="flex w-12 shrink-0 flex-col justify-between text-right text-2xs leading-none text-muted-foreground tabular-nums">
           <span>{format(top)}</span>
-          <span>{format(top / 2)}</span>
-          <span>{format(0)}</span>
+          <span>{format((top + min) / 2)}</span>
+          <span>{format(min)}</span>
         </div>
         <svg role="img" aria-label={`${label}：${lastText.join("，")}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={`${height} min-w-0 flex-1 overflow-visible rounded-sm bg-muted/40`}>
           {[0.25, 0.5, 0.75].map((f) => (
             <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="var(--border)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
           {series.map((s, i) => {
-            const segs = paths(s.values, capacity, top);
+            const segs = paths(s.values, capacity, top, min);
             return (
               <g key={`${id}-${i}`}>
                 {s.area &&

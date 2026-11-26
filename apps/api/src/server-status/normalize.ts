@@ -49,6 +49,27 @@ export interface DiskIo {
   writeBps: number;
 }
 
+/** 一條電源軌（Pi 5 PMIC 的 ADC）；功率 = 電壓 × 電流，缺任一就沒有。 */
+export interface PowerRail {
+  name: string;
+  volts: number | null;
+  amps: number | null;
+  watts: number | null;
+}
+
+export interface PowerStatus {
+  /** 5V 輸入電壓（EXT5V_V）；低於約 4.63V 會觸發欠壓旗標。 */
+  ext5vV: number | null;
+  rails: PowerRail[];
+  /** 各電源軌 V×A 加總。PMIC 內部量測，會低於電源供應器實際輸出（不含轉換損耗與周邊）。 */
+  totalWatts: number | null;
+  pmicTempC: number | null;
+  /** 電源供應器協商出的電流上限（mA），如 5A 電源為 5000。 */
+  psuMaxCurrentMa: number | null;
+  /** USB 週邊總電流上限（mA）：usb_max_current_enable 為 1 是 1600，否則 600（依 Raspberry Pi 文件）。 */
+  usbCurrentLimitMa: number | null;
+}
+
 export interface ServerStatus {
   fetchedAt: string;
   sources: { glances: boolean; pi: boolean };
@@ -61,6 +82,8 @@ export interface ServerStatus {
   /** Pi 的 GPU（VideoCore）：沒有使用率可讀，只提供溫度、時脈、記憶體分配與電壓。 */
   gpu: { tempC: number | null; clockMHz: number | null; memoryMB: number | null; coreVolts: number | null } | null;
   throttle: Throttle | null;
+  /** 供電（Pi 5 才有 PMIC；舊機型或沒有 pi.json 時為 null）。 */
+  power: PowerStatus | null;
   fanRpm: number | null;
   /** 網路介面（排除 lo 與容器的虛擬介面）與各介面加總的速率。 */
   network: { interfaces: NetInterface[]; rxBps: number; txBps: number } | null;
@@ -210,6 +233,39 @@ export interface PiMetrics {
   gpuMemMb: number | null;
   coreVolts: number | null;
   fanRpm: number | null;
+  power: PowerStatus | null;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** pi.json 的 power：rails 為 [{name, volts, amps}]。沒有任何可用欄位就當作沒有。 */
+export function parsePower(raw: unknown): PowerStatus | null {
+  if (!isObj(raw)) return null;
+  const rails: PowerRail[] = [];
+  if (Array.isArray(raw.rails)) {
+    for (const r of raw.rails) {
+      if (!isObj(r)) continue;
+      const name = str(r.name);
+      const volts = num(r.volts);
+      const amps = num(r.amps);
+      if (!name || (volts === null && amps === null)) continue;
+      rails.push({ name, volts, amps, watts: volts !== null && amps !== null ? round3(volts * amps) : null });
+    }
+  }
+  const ext5v = rails.find((r) => r.name === "EXT5V");
+  const paired = rails.filter((r) => r.watts !== null);
+  const usbEnabled = num(raw.usbMaxCurrentEnabled);
+  const power: PowerStatus = {
+    ext5vV: ext5v?.volts ?? null,
+    rails,
+    totalWatts: paired.length > 0 ? round2(paired.reduce((n, r) => n + (r.watts ?? 0), 0)) : null,
+    pmicTempC: num(raw.pmicTempC),
+    psuMaxCurrentMa: num(raw.psuMaxCurrentMa),
+    usbCurrentLimitMa: usbEnabled === null ? null : usbEnabled > 0 ? 1600 : 600,
+  };
+  const empty = rails.length === 0 && power.pmicTempC === null && power.psuMaxCurrentMa === null && power.usbCurrentLimitMa === null;
+  return empty ? null : power;
 }
 
 export function parsePi(raw: unknown): PiMetrics | null {
@@ -226,6 +282,7 @@ export function parsePi(raw: unknown): PiMetrics | null {
     gpuMemMb: num(raw.gpuMemMb),
     coreVolts: num(raw.coreVolts),
     fanRpm: num(raw.fanRpm),
+    power: parsePower(raw.power),
   };
 }
 
@@ -310,6 +367,7 @@ export function buildStatus(glances: GlancesRaw | null, piRaw: unknown, now = ne
     storage: pickFilesystems(g.fs),
     gpu,
     throttle,
+    power: pi?.power ?? null,
     fanRpm: pi?.fanRpm ?? null,
     network: pickNetwork(g.network),
     diskIo: pickDiskIo(g.diskio),
