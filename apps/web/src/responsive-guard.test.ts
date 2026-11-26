@@ -169,7 +169,7 @@ describe("側邊欄導覽列不被壓扁（design.md 6.4）", () => {
     // 內容比螢幕高時，flex 欄會把沒有 shrink-0 的列壓成 20px（v0.6.5 平板的「收件匣／總覽」）。
     expect(read("components/app/Shell.tsx")).toMatch(/const navItem = [\x60]flex h-8 shrink-0 /);
     expect(read("components/app/PageSidebar.tsx")).toMatch(/const rowBtn = [\x60]flex h-8 shrink-0 /);
-    expect(read("components/app/PageSidebar.tsx")).toMatch(/const groupLabel = "[^"]*!shrink-0/);
+    expect(read("components/app/PageSidebar.tsx")).toMatch(/const groupLabel = "[^"]*min-h-7[^"]*!shrink-0/);
     // 三顆圖示鈕併排，不能每顆都撐到 44px 寬把標題擠成「TP…」。
     expect(read("components/app/PageTree.tsx")).toContain("touch-compact");
     expect(read("index.css")).toMatch(/\.touch-compact \{ min-width: 2\.25rem/);
