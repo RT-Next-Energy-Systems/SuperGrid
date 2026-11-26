@@ -12,9 +12,11 @@ SuperGrid 的互動與狀態規範（ADR 0044）。改任何介面前先讀 [DES
 - 新增元件同時支援淺色與深色，用語意變數（`bg-background`、`text-muted-foreground`、`border-border`），不寫 `bg-white`、`text-black`。
 
 ## 3. 跨裝置
-- 電腦：固定或可收合的側邊欄，`Ctrl/Cmd+K` 全域搜尋。平板：預設收合為圖示欄或可切換抽屜。手機：側邊欄改抽屜；次要操作、篩選器、確認視窗用底部面板，不用置中對話框。
-- 觸控目標 ≥ 44×44px；貼底元素與頁尾留 `env(safe-area-inset-bottom)`。
+完整規範在 [docs/mobile-tablet.md](../../docs/mobile-tablet.md)（ADR 0047）；以下是動手前的速查。
+- 電腦：左側 52px rail（≥ 1280px 可釘選），`Ctrl/Cmd+K` 全域搜尋。平板：52px 圖示欄，展開時蓋在內容上，可左右滑動。手機：底部分頁列（永遠顯示）加側邊抽屜；次要操作、篩選器、確認視窗用底部面板（頂端有把手、一次一層），不用置中對話框。
+- 觸控點擊區 ≥ 44×44px（可見尺寸依 [component-sizing.md](../../docs/component-sizing.md)：M 40、S 32、L 48）；貼底元素與頁尾留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，橫放時左右讓出安全區。
 - 多欄資料表在手機：卡片列表，或明確的橫向捲動提示加首欄凍結。
+- 不靠 hover；手勢只是捷徑，所有功能都要有可點的按鈕。
 
 ## 4. 團隊管理系統的模式
 - 清單：超過 20 筆要分頁或虛擬捲動；搜尋、篩選、排序放網址 query；批次操作時顯示浮動操作列。

@@ -39,7 +39,7 @@
    - 提示：由 Sonner 自己的動畫（滑入）取代 `toast` 的「只淡入淡出」；時間與停留（5 秒、失敗不消失）、位置（避開 `--bottom-nav-h`）不變。
    - 觸控：Radix 的 `role="switch"`／`role="checkbox"` 很小，點擊區用偽元素向外延伸到 44px（`index.css`），不被全域的 `min-height` 規則撐大。
    - 點外面關閉：`AlertDialog` 不會因點遮罩而關閉（Radix 的 alertdialog 語意：必須明確選擇）；其他由 Radix 處理。
-   - 浮層定位：Popover 改由 Radix（floating-ui）定位，`collisionPadding` 讓出視窗控制列與螢幕鍵盤（design.md 6.4 M5）；「/」指令與「@」提及仍用 `placeFloating()`。
+   - 浮層定位：Popover 改由 Radix（floating-ui）定位，`collisionPadding` 讓出視窗控制列與螢幕鍵盤（mobile-tablet.md M5）；「/」指令與「@」提及仍用 `placeFloating()`。
 6. **自動檢查**：`ui-guard.test.ts` 檢查基礎元件來自 `components/ui`；`design-token-guard`、`motion-guard`、`overlay-guard`、`responsive-guard` 同樣掃描 `components/ui/`，所以 shadcn 的原始碼也要符合 token、動態與觸控規範。
 
 ## 後果

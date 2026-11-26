@@ -5,8 +5,8 @@
 | 狀態 | 已採納 |
 | 日期 | 2026/11/15 |
 | 決策者 | 郭又寧 |
-| 相關需求 | NFR-5（裝置版面）、design.md 6.2、6.3 |
-| 取代 | 無（補充 ADR 0016） |
+| 相關需求 | NFR-5（裝置版面）、docs/mobile-tablet.md、design.md 6.3 |
+| 取代 | 無（補充 ADR 0016）；決定 1（`useOutsidePress`）與決定 2（原生 `<dialog>` 的 `closeOnBackdrop`）的實作已被 ADR 0045（Radix）取代，決定 3、4（安全區、觸控細節）仍有效 |
 
 ## 背景
 

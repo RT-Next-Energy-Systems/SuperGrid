@@ -21,8 +21,8 @@
 | [0013](./0013-integration-implementation.md) | 整合的實作方式：自建事件分發器、webhook 推播、最小權限的日曆、協作服務與 API 同行程 | 提議中 |
 | [0014](./0014-circle-as-ui-base.md) | 以 Circle 作為介面的視覺與元件基礎 | 已採納 |
 | [0015](./0015-notion-style-databases.md) | 知識庫的資料庫：架構、功能與操作對齊 Notion，以頁面為基礎自行實作 | 提議中 |
-| [0016](./0016-device-modes.md) | 依裝置類型（手機、平板、電腦）換版型，裝置偵測自建，開源專案只參考結構 | 已採納 |
-| [0017](./0017-foldable-devices.md) | 摺疊裝置：用網頁標準直接偵測，不引入現成程式庫 | 已採納 |
+| [0016](./0016-device-modes.md) | 依裝置類型（手機、平板、電腦）換版型，裝置偵測自建，開源專案只參考結構（規範全文移到 docs/mobile-tablet.md，0047） | 已採納 |
+| [0017](./0017-foldable-devices.md) | 摺疊裝置：用網頁標準直接偵測，不引入現成程式庫（規範全文移到 docs/mobile-tablet.md 第 7 節，0047） | 已採納 |
 | [0018](./0018-zulip-integration.md) | Zulip 整合：REST API 與機器人，不引入 zulip-js | 已採納 |
 | [0019](./0019-invitations.md) | 邀請連結：自動給角色，不改變登入限制 | 已採納 |
 | [0020](./0020-pi-auto-update.md) | Pi 的自動更新：stable 標籤加每日排程腳本，先備份、失敗換回 | 已採納 |
@@ -31,8 +31,9 @@
 | [0023](./0023-fan-control.md) | 風扇控制：api 寫控制檔，主機上的 root 服務套用 | 已採納 |
 | [0024](./0024-pi-update-polling.md) | Pi 的更新改成每 2 分鐘檢查：推 tag 後幾分鐘內上線 | 已採納 |
 | [0025](./0025-incremental-calendar-consent.md) | 登入只要基本資料，日曆權限改在個人設定追加授權 | 已採納 |
-| [0026](./0026-touch-dismiss-safe-area.md) | 觸控裝置的關閉操作與 PWA 安全區 | 已採納 |
+| [0026](./0026-touch-dismiss-safe-area.md) | 觸控裝置的關閉操作與 PWA 安全區（決定 1、2 的實作已被 0045 的 Radix 取代；安全區仍有效） | 已採納 |
 | [0027](./0027-login-devices-and-fixes.md) | 登入裝置以 cookie 辨識並記住、iPhone 底部、深色按鈕、Pi 更新判斷（2026/11/15 補充：只列在線裝置，不留已登出的列） | 已採納 |
+| [0028](./0028-transitions.md) | 轉場動畫（進退場與換頁轉場已被 0031 取代；僅指示器、側邊欄手指滑動與減少動態仍有效） | 已採納 |
 | [0029](./0029-server-status-workbench.md) | 伺服器狀態改版：分類頁籤與即時圖表、4 檔位風扇曲線、版本與建置狀態（部分取代 0021、0023） | 已採納 |
 | [0030](./0030-kb-editor-notion-parity.md) | 知識庫編輯器對齊 Notion：浮動工具列、區塊把手、右側目錄軌 | 已採納 |
 | [0031](./0031-motion-restraint.md) | 動態規範：收斂過度動畫（docs/motion.md；對話框、抽屜、通知、遮罩、側邊欄寬度的部分被 0043 取代） | 已採納 |
@@ -50,6 +51,8 @@
 | [0043](./0043-open-close-by-purpose.md) | 開合規範：依展示目的分類的展開與收合（原地展開、對話框、邊緣面板、側邊欄、專注展開、提示；docs/motion.md 第 3 節） | 已採納 |
 | [0044](./0044-ux-engineering-guidelines.md) | UX 與前端工程規範：DESIGN.md 與 ux-guidelines、token 禁止寫死值、WCAG AA、44px 觸控、手機底部面板、400ms 骨架、重試與離線橫幅、清單分頁 | 已採納 |
 | [0045](./0045-adopt-shadcn-ui.md) | 全站基礎元件改用 shadcn/ui（Radix、cmdk、sonner）；共用元件對外介面不變；取代 0035 的自家實作與 0043 的原生 dialog | 已採納 |
+| [0046](./0046-component-size-hierarchy.md) | 元件尺寸階層：可見尺寸與 44px 點擊區分開（L／M／S／XS；docs/component-sizing.md；修訂 0044 第 5 點） | 已採納 |
+| [0047](./0047-mobile-tablet-standard.md) | 手機與平板規範整併：依 Apple HIG、Material 3、WCAG 2.2、NN/g 校正，單一文件 docs/mobile-tablet.md；底部面板把手（整併 0016、0017、0026、0044 的手機規則） | 已採納 |
 
 ## 新增 ADR
 

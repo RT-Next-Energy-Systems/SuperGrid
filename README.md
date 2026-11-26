@@ -4,14 +4,19 @@
 
 ## 目前階段
 
-第一階段功能已實作，尚未部署到 Pi。建置、測試、啟動的指令見 [CLAUDE.md](./CLAUDE.md)；部署與備份見 [docs/operations/](./docs/operations/deploy.md)。
+第一階段功能已實作並部署在 Pi（supergrid.rtnexen.com）。建置、測試、啟動的指令見 [CLAUDE.md](./CLAUDE.md)；部署與備份見 [docs/operations/](./docs/operations/deploy.md)。
 
 ## 文件
 
 | 文件 | 內容 |
 |---|---|
 | [docs/requirements.md](./docs/requirements.md) | 需求、驗收標準、待決事項 |
+| [DESIGN.md](./DESIGN.md) | 設計系統速查（改介面前先讀） |
 | [docs/design.md](./docs/design.md) | 視覺與互動規格 |
+| [docs/mobile-tablet.md](./docs/mobile-tablet.md) | 手機與平板規範 |
+| [docs/component-sizing.md](./docs/component-sizing.md) | 控制項尺寸階層 |
+| [docs/motion.md](./docs/motion.md) | 動態與開合規範 |
+| [docs/ai-access.md](./docs/ai-access.md) | AI 存取：能力登記表與操作守則 |
 | [docs/data-model.md](./docs/data-model.md) | 資料表、欄位與關聯 |
 | [docs/adr/](./docs/adr/README.md) | 架構決策紀錄 |
 | [docs/references/](./docs/references/README.md) | 外部專案的整理資料 |

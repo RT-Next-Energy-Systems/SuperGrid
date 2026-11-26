@@ -11,15 +11,16 @@
 | 5 | **Slack、Discord 真實推送** | 需要真實的 webhook | 新增連線後按「傳送測試訊息」，並在專案通知規則選這個頻道，觸發事件確認收到 |
 | 6 | **登入裝置的 IP（Cloudflare Tunnel）** | 本機沒有 Cloudflare | 部署到 Pi 後，用手機在行動網路登入，到「設定 › 個人 › 登入的裝置」確認 IP 是手機的公網 IP，不是 Docker 的內部位址（程式依序採用 `CF-Connecting-IP`、`X-Forwarded-For`） |
 | 7 | **PWA 安裝與視窗控制列覆蓋** | 需要 HTTPS 網址與實機瀏覽器 | 用 Cloudflare Tunnel 的 HTTPS 網址安裝，確認「個人 › 安裝為應用程式」的狀態；iOS Safari 與 Android Chrome 依畫面說明安裝 |
-| 8 | **摺疊與雙螢幕裝置** | 沒有實機 | 見 design.md 6.2 最後一段 |
+| 8 | **摺疊與雙螢幕裝置** | 沒有實機 | 見 docs/mobile-tablet.md 第 7 節 |
 | 9 | **Circle、Docmost、Notion、Linear、Plane、Kaneo 的逐頁對照** | 這次沒有重新 clone 這些專案（沒有網路下載授權），版型依既有的 Circle 規格（design.md）與對 Notion 的認識實作 | 需要時依 CLAUDE.md 規則 7 在專案目錄外 clone Circle 與 Docmost，逐頁對照差異，並把差異回寫 design.md |
-| 10 | **對比度驗證** | 需要工具量測 | 選項標籤與狀態色的對比度仍是 design.md 第 3、14 節的待辦 |
+| 10 | ~~對比度驗證~~ **已完成 2026/11/26** | 需要工具量測 | `contrast-guard.test.ts` 讀 `index.css` 實算，涵蓋文字、狀態色、表單邊框、焦點環與資料庫選項標籤（淺色與深色），`npm test` 會跑 |
 | 11 | ~~登入裝置的所在地（城市）~~ **已完成 2026/11/15** | Cloudflare 的 `CF-IPCity` 標頭預設不送 | 已在 Cloudflare › Rules › Transform Rules › Managed Transforms 開啟「新增訪客位置標頭」，已驗證 Pi 上新的登入工作階段會記錄城市。注意：顯示的是 Cloudflare 對你的 IP 判斷的位置（例如經 VPN 或電信業者出口時可能不是你實際所在地） |
 | 12 | ~~Cloudflare 的 Browser Cache TTL~~ **已完成 2026/11/15** | 它原本把 `sw.js` 的 `no-cache` 改成 `max-age=14400` | 已改成「採用現有標頭」，已驗證 `sw.js` 回應 `Cache-Control: no-cache` |
 | 13 | **風扇控制** | 要 sudo 安裝服務，且寫入 `/sys` 的行為只在假的目錄測過 | 見 [server-status.md](./server-status.md) 的「風扇控制」；裝好後在伺服器狀態頁切到手動、拉動拉桿，確認風扇實際改變、RPM 跟著變 |
 | 14 | ~~GitHub Actions 沒有啟用~~ **已完成 2026/11/15** | repo 的 Actions 頁面原本顯示未啟用，push 與 tag 都不會觸發 | 已在 repo › Actions 按「Enable Actions on this repository」。現在每次 push 會跑 CI，推 `v*` tag 會自動建映像並更新 `stable`（Pi 隔天 04:00 自動更新）；仍可手動執行 Image |
+| 15 | **iPad 實機：關閉操作與安全區（ADR 0026）** | 沒有 iPad 實機；本機只能模擬觸控 | ① 在 iPad Safari 開啟，點任一列表的狀態或優先級小圖示、資料庫的篩選或排序，再點畫面空白處：選單應該關閉；② 打開搜尋（指令面板）、任務抽屜，點背景應該關閉；刪除確認對話框點背景**不會**關閉（必須按取消或確認，ADR 0045）；③ 加入主畫面後從圖示開啟：最上方不被狀態列遮住，時間電量在深色細條上看得見（淺色與深色主題都檢查）；橫放、直放各一次 |
 | 16 | **匯入 Markdown 與 KiCad 元件庫對真實 GitHub 的端到端（KB-55、PRJ-12，ADR 0036、0037）** | 2026/11/17 以「假 GitHub 伺服器 + 元件庫 repo 的真實檔案」在瀏覽器驗證過，沒有連真實的 GitHub App | ① 確認 SuperGrid GitHub App 已安裝在 `RT-Next-Energy-Systems` 並勾選 `RTnexen_Kicad_Library`；② 建一個一般專案，到「設定 › 特殊專案」轉為「KiCad 元件庫」；③ 知識庫分頁的「元件」應列出 20 個元件，點開能看符號、封裝與 3D 模型（12 MB 的 STEP 約需 10 秒）；④ 另一個專案綁定有 `.md` 的 repo，在知識庫「＋ › 匯入 › 專案 repo」匯入，改 repo 的檔案後在頁面按「重新同步」；⑤ 符號與封裝由伺服器畫成 SVG（ADR 0039），元件庫預覽不需連外；另一個專案的電路分頁仍用 KiCanvas（`kicanvas.org`） |
-| 15 | **iPad 實機：關閉操作與安全區（ADR 0026）** | 沒有 iPad 實機；本機只能模擬觸控 | ① 在 iPad Safari 開啟，點任一列表的狀態或優先級小圖示、資料庫的篩選或排序，再點畫面空白處：選單應該關閉；② 打開搜尋（指令面板）、刪除確認對話框、任務抽屜，點背景應該關閉；③ 加入主畫面後從圖示開啟：最上方不被狀態列遮住，時間電量在深色細條上看得見（淺色與深色主題都檢查）；橫放、直放各一次 |
+| 17 | **手機底部面板的把手與橫放（ADR 0047）** | 沒有 iPhone 與 Android 實機；本機只能模擬觸控 | ① 手機開任一選單或「篩選」面板：頂端有把手，往下拖超過約 80px（或快速一滑）會關閉，沒拖夠會彈回，點一下把手也會關閉；② 面板開著叫出螢幕鍵盤（篩選裡的搜尋框）：面板停在鍵盤上方；③ 橫放有瀏海的手機（iPhone）：面板與提示左右不被瀏海切到、底部分頁列的圖示與標籤完整；④ 目前所在的底部分頁（例如「專案」）圖示比其他格粗 |
 
 ## 部署前（Pi）
 

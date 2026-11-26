@@ -1,7 +1,7 @@
 # DESIGN.md
 
 SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在動手前先讀**（ADR 0044）。
-這份是「匯出的速查」，不是第二份真相：完整規範與理由在 [docs/design.md](docs/design.md)，開合動畫在 [docs/motion.md](docs/motion.md)，互動與狀態規範在 [.claude/rules/ux-guidelines.md](.claude/rules/ux-guidelines.md)。數值以 `apps/web/src/index.css` 為準；兩邊不一致時改 `index.css` 與 `design.md`，再更新這裡。
+這份是「匯出的速查」，不是第二份真相：完整規範與理由在 [docs/design.md](docs/design.md)，手機與平板在 [docs/mobile-tablet.md](docs/mobile-tablet.md)，控制項尺寸在 [docs/component-sizing.md](docs/component-sizing.md)，開合動畫在 [docs/motion.md](docs/motion.md)，互動與狀態規範在 [.claude/rules/ux-guidelines.md](.claude/rules/ux-guidelines.md)。數值以 `apps/web/src/index.css` 為準；兩邊不一致時改 `index.css` 與 `design.md`，再更新這裡。
 
 ## 1. 來源與元件策略
 
@@ -51,21 +51,22 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 - **圓角：** `--radius: 0.625rem`；`rounded-sm` 6、`rounded-md` 8（按鈕、輸入框、卡片）、`rounded-lg` 10（浮層、對話框）、`rounded-xl` 14（底部面板上緣）、`rounded-full`（頭像、狀態燈）。
 - **版心：** `max-w-page`（1200）、`max-w-settings`（1100）、`max-w-board`（1000）、`max-w-list`（900）、`max-w-doc`（860）、`max-w-reading`（760）、`max-w-narrow`（720）。
 - **側邊欄：** `--sidebar-w`（244）、`--sidebar-rail-w`（52）。
-- **控制項高度：** 依階層 L／M／S／XS 取 token（`--control-h*`），觸控時 M 40、S 32、L 48 可見；**點擊區一律 ≥ 44px**（`--touch-min`，不夠的用 `.hit-ext` 補）。完整規範：[docs/component-sizing.md](docs/component-sizing.md)。
+- **控制項高度：** 依階層 L／M／S／XS 取 token（`--control-h*`），觸控時 M 40、S 32、L 48 可見；**點擊區一律 ≥ 44px**（`--touch-min`，不夠的用 `.hit-ext` 補；文字欄位與下拉本身 40px 是唯一放寬）。完整規範：[docs/component-sizing.md](docs/component-sizing.md)。
 - 層級靠邊框，不靠陰影；只有浮層與對話框用單層陰影。焦點環：`focus-visible:ring-2 ring-ring`。
 
 ## 5. 響應式與裝置
 
-用 `lib/device.ts` 的 `useDevice()` 判斷裝置（不是只縮小桌面版）；樣式用 `sm:`／`md:`／`lg:`／`pointer-coarse:`。
+**完整規範在 [docs/mobile-tablet.md](docs/mobile-tablet.md)**（ADR 0047，依 Apple HIG、Material 3／Android、WCAG 2.2、NN/g 查證）；這裡只留速查。用 `lib/device.ts` 的 `useDevice()` 判斷裝置（不是只縮小桌面版）；樣式用 `sm:`／`md:`／`lg:`／`pointer-coarse:`；內容欄數用容器查詢（`@container`）。
 
 | 裝置 | 導覽 | 次要操作、篩選、確認 |
 |---|---|---|
-| 電腦（≥ 1024） | 固定或可收合的左側欄；`Ctrl/Cmd+K` 全域搜尋 | 錨定浮層、置中對話框 |
-| 平板（640–1023） | 預設收合為 52px 圖示欄，可展開、可滑動 | 錨定浮層、置中對話框 |
-| 手機（< 640） | 左側抽屜 + 底部分頁列 | **底部面板（Bottom Sheet）**：`Popover` 與 `ConfirmDialog` 在手機自動改貼底 |
+| 電腦（≥ 1024） | 左側 52px rail，展開 244px 蓋在內容上，≥ 1280px 可釘選；`Ctrl/Cmd+K` 全域搜尋 | 錨定浮層、置中對話框 |
+| 平板（640–1023，含觸控且 ≤ 1366 的橫放平板） | 52px rail，展開 18rem 蓋在內容上，可左右滑動 | 錨定浮層、置中對話框 |
+| 手機（< 640） | 左側抽屜 + 底部分頁列（5 格，永遠顯示、不停用） | **底部面板（Bottom Sheet）**：`Popover` 與 `ConfirmDialog` 自動改貼底，頂端有把手（可拖、可點），一次一層 |
 
-- 觸控目標 ≥ 44×44px；貼底元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`；不用 `100vh`；全畫面禁止縮放。
-- 多欄資料表在手機：矩陣用 `ScrollStrip`（可捲一側淡出）加首欄凍結（`sticky left-0`）；列表改為卡片或單欄列。完整不變條件見 design.md 6.4（M1–M10）。
+- 點擊區 ≥ 44×44px（可見尺寸依 component-sizing.md）；貼底元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，橫放時左右讓出 `env(safe-area-inset-left/right)`；不用 `100vh`；不靠 hover；全畫面禁止縮放。
+- 多欄資料表在手機：矩陣用 `ScrollStrip`（可捲一側淡出）加首欄凍結（`sticky left-0`）；列表改為卡片或單欄列。
+- 不變條件 M1–M13（有自動檢查）在 mobile-tablet.md 第 8 節。
 
 ## 6. 狀態與回饋（每個頁面都要有）
 
@@ -90,15 +91,15 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 | `Input`、`Textarea`、`Label` | `<Input>`、`<Textarea>`、`Field` |
 | `NativeSelect` | `Select` |
 | `Checkbox`、`Switch` | `<Checkbox>`、`Switch` |
-| `AlertDialog` | `ConfirmDialog`（手機為底部面板；`onConfirm` 回傳 Promise 時按鈕停用） |
-| `Sheet` | `Drawer`（右側詳情與編輯）；手機的選單與篩選用它的底部面板 |
+| `AlertDialog` | `ConfirmDialog`（手機為底部面板、按鈕滿版；`onConfirm` 回傳 Promise 時按鈕停用） |
+| `Sheet` | `Drawer`（右側詳情與編輯）；手機的選單與篩選用它的底部面板（`Popover` 內建，頂端 `SheetGrabber`） |
 | `Popover` | `Popover` + `MenuItem`；列內快速選單 `PickerMenu` |
 | `Command` + `Dialog` | `CommandPalette`（`Ctrl/Cmd+K`） |
 | `Tabs`、`ToggleGroup` | `Tabs`（按鈕模式）、`Segmented` |
 | `Pagination` | `Pager`（`usePage`） |
 | `Sonner` | `Toaster`、`showToast` |
 | `Badge`、`Progress`、`Skeleton` | `Badge`、`Progress`、`Skeleton`、`LoadError`／`OfflineBanner`／`ErrorBoundary` |
-| （沒有對應） | `Shell` + `SideNav` + `PageSidebar`（52px 圖示欄、手指拖曳、釘選）、`Reveal`／`CollapsibleCard`、`LineChart` |
+| （沒有對應） | `Shell` + `SideNav` + `PageSidebar`（52px 圖示欄、手指拖曳、釘選）、`Reveal`／`CollapsibleCard`、`LineChart`、`SheetGrabber`（手機面板把手） |
 
 ## 8. 對照結果（2026/11/26）
 
@@ -114,6 +115,6 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 ## 9. 完成前自我檢查
 
 1. 只用 token 與上述元件？（`npm test` 的 `design-token-guard`、`ui-guard`、`responsive-guard`、`motion-guard`、`contrast-guard` 全過）
-2. 375、768、1440 寬都沒有破版與橫向溢出？
+2. 375、768、1440 寬都沒有破版與橫向溢出？手機與平板照 mobile-tablet.md 第 11 節檢查？
 3. 載入、空白、錯誤三種狀態都處理？離線時有橫幅？
 4. 淺色與深色都看過？
