@@ -77,13 +77,13 @@
 7. 設計或實作任何介面前，先採用 Circle（https://github.com/ln-dev7/circle，MIT）：在專案目錄外的暫存資料夾 clone，找對應的版型與元件，依它的結構與尺寸做；沒有對應才自行設計並回寫 design.md。複製程式碼的規定見 ADR 0014 與 docs/design.md 第 0、13 節。
 8. 頁面頂部只留一條 44px 的頂列（標題、分頁、篩選、動作併同一列），並依 docs/design.md 6.1 決定哪些固定在最上方、不受捲動影響；用 `components/app/PageBar.tsx`，不要自己堆多列標題。
 9. 介面要依裝置類型（手機、平板、電腦）各自優化，不是只縮小電腦版：用 `lib/device.ts` 的 `useDevice()` 判斷，規則見 docs/design.md 6.2 與 ADR 0016；新頁面交付前三種裝置都要在瀏覽器檢查。**改任何介面都不能破壞 design.md 6.4 的手機與平板不變條件**（觸控 40px、不靠 hover、浮層用 `placeFloating()` 避開螢幕鍵盤、貼底元素墊 `--bottom-nav-h`、橫向捲動列用 `ScrollStrip`／`useScrollStrip()`、不用 `100vh`）；`apps/web/src/responsive-guard.test.ts` 會檢查，要放寬先改 6.4 寫出原因。
-10. 介面文字不要重複：上層已出現的詞，分頁、欄位、按鈕不再說一次（例如「設定」頁底下的分頁是「個人」「組織」，不是「個人設定」「組織設定」），規則見 docs/design.md 2.2；新增字串前先看同一畫面已有哪些詞。
+10. 介面文字不要重複：上層已出現的詞，分頁、欄位、按鈕不再說一次（例如「設定」頁底下的群組是「個人」「組織」，不是「個人設定」「組織設定」；群組「個人」底下的項目是「帳號」，不再叫「個人」），規則見 docs/design.md 2.2；新增字串前先看同一畫面已有哪些詞。
 11. 圖示一律從 `components/app/glyphs.ts` 以語意名稱取用，不直接 import lucide-react、不用文字符號當圖示；對照表在 docs/design.md 7.1。
 
 12. 貼著視窗頂端的最上層元素（`<dialog>`、抽屜、浮層）頂端要讓出 `var(--titlebar-h)`，否則桌面 PWA 的視窗按鈕會壓住標題與按鈕；規則見 docs/design.md 6.3，`apps/web/src/overlay-guard.test.ts` 會檢查。
 13. 全畫面禁止縮放（NFR-5、design.md 6.2）：不要放寬 viewport 的 `maximum-scale` 與 `user-scalable`、`html, body` 的 `touch-action`；手機與平板的輸入框維持 16px。
 14. 圖表用 `components/app/LineChart.tsx`（純 SVG），不引入圖表函式庫（design.md 第 12 節）。
-15. **同一種能力在全站只能有一套標準 UI 元件與互動模式**（UX-1、ADR 0035）：先查 design.md 7.2 的「能力 → 唯一標準元件」對照表，複用 `Select`、`PickerMenu`、`Popover`／`MenuItem`、`Segmented`、`Drawer`、`ConfirmDialog`、Undo `Toast`、`InlineRename`、`StateView`，禁止在個別頁面另刻變體；沒有對應元件時先新增共用元件並回寫對照表。刪除的準則：可復原的直接執行並給復原提示，不可復原的才確認（UX-2）。`apps/web/src/ui-guard.test.ts` 會檢查。
+15. **同一種能力在全站只能有一套標準 UI 元件與互動模式**（UX-1、ADR 0035）：先查 design.md 7.2 的「能力 → 唯一標準元件」對照表，複用 `Select`、`PickerMenu`、`Popover`／`MenuItem`、`Segmented`、`Tabs`、`SideNav`（分組導覽：群組標題不可點、項目縮排在標題之下，每個項目都屬於某個群組）、`CollapsibleCard`、`Drawer`、`ConfirmDialog`、Undo `Toast`、`InlineRename`、`StateView`，禁止在個別頁面另刻變體；沒有對應元件時先新增共用元件並回寫對照表。刪除的準則：可復原的直接執行並給復原提示，不可復原的才確認（UX-2）。`apps/web/src/ui-guard.test.ts` 會檢查。
 16. 新功能要兼顧 Pi 5 4GB 單機（NFR-6）：重型前端函式庫動態載入，不新增常駐服務或 WebSocket；明確不做的項目見 requirements.md 2.2（留言、公開分享、重型服務）。
 
 17. **每個新功能都要回答「AI 能不能操作它」**（AI-9、ADR 0041）：依 docs/ai-access.md 第 3 節的檢查清單，決定是否提供 MCP 工具、級別（L1 讀、L2 可復原的寫、L3 需人工核准）與權限檢查，並更新該文件的能力登記表；提交說明寫出結果（不提供也要寫原因）。工具只呼叫既有 service 層，不另寫權限。

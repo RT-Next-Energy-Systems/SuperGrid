@@ -14,6 +14,8 @@ export interface TabItem<T extends string> {
   /** 按鈕分頁的 id 與對應的面板 id（無障礙）。 */
   id?: string;
   controls?: string;
+  /** 所屬群組的標題（與 SideNav 同一份分組）：換群組時在分頁前面插入一個小字標題與分隔線。 */
+  group?: string;
 }
 
 const ring = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
@@ -49,9 +51,10 @@ export function Tabs<T extends string>({
   const body = (
     <>
       {indicator}
-      {items.map((i) => {
+      {items.map((i, n) => {
         const active = i.value === value;
-        return i.href ? (
+        const first = i.group !== undefined && i.group !== items[n - 1]?.group;
+        const tab = i.href ? (
           <Link key={i.value} href={i.href} aria-current={active ? "page" : undefined} data-active={active} className={cls(active)}>
             {i.label}
           </Link>
@@ -59,6 +62,14 @@ export function Tabs<T extends string>({
           <button key={i.value} type="button" role="tab" id={i.id} aria-selected={active} aria-controls={i.controls} data-active={active} onClick={() => onChange?.(i.value)} className={cls(active)}>
             {i.label}
           </button>
+        );
+        return first ? (
+          <span key={`group-${i.group}`} className="contents">
+            <span className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap px-2 text-xs font-medium text-muted-foreground pointer-coarse:h-10 ${n > 0 ? "ml-1 border-l border-border pl-3" : ""}`}>{i.group}</span>
+            {tab}
+          </span>
+        ) : (
+          tab
         );
       })}
     </>

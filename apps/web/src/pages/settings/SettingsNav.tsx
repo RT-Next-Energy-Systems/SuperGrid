@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
+import { type NavGroup, SideNav } from "../../components/app/SideNav";
 import { Tabs } from "../../components/app/Tabs";
-import { Link } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { usePath } from "../../lib/router";
@@ -17,21 +17,28 @@ export function orgSettingsHref(me: Me): string | null {
   return null;
 }
 
-/** 只顯示有權限的項目：第一組是個人，其後是組織。 */
-function useSettingsItems(me: Me) {
+/** 只顯示有權限的項目，分兩個群組（design.md 7.2「分組導覽」）：個人、組織；沒有任何組織權限時不顯示組織。 */
+function useSettingsGroups(me: Me): NavGroup[] {
   const has = (p: string) => me.permissions.includes(p);
-  const personal = [
-    { href: "/settings/account", label: t("settings.personal") },
-    { href: "/settings/ai", label: t("settings.ai") },
+  return [
+    {
+      label: t("settings.personal"),
+      items: [
+        { href: "/settings/account", label: t("settings.account") },
+        { href: "/settings/ai", label: t("settings.ai") },
+      ],
+    },
+    {
+      label: t("settings.org"),
+      items: [
+        ...(has("system.roles.manage") || has("system.members.manage") ? [{ href: "/settings/members", label: t("settings.membersRoles") }] : []),
+        ...(has("kb.departments.manage") ? [{ href: "/settings/departments", label: t("settings.departments") }] : []),
+        ...(has("system.integrations.manage") ? [{ href: "/settings/integrations", label: t("settings.integrations") }] : []),
+        ...(has("system.invitations.manage") ? [{ href: "/settings/invitations", label: t("settings.invitations") }] : []),
+        ...(has("system.server.view") ? [{ href: "/settings/server", label: t("settings.server") }] : []),
+      ],
+    },
   ];
-  const org = [
-    ...(has("system.roles.manage") || has("system.members.manage") ? [{ href: "/settings/members", label: t("settings.membersRoles") }] : []),
-    ...(has("kb.departments.manage") ? [{ href: "/settings/departments", label: t("settings.departments") }] : []),
-    ...(has("system.integrations.manage") ? [{ href: "/settings/integrations", label: t("settings.integrations") }] : []),
-    ...(has("system.invitations.manage") ? [{ href: "/settings/invitations", label: t("settings.invitations") }] : []),
-    ...(has("system.server.view") ? [{ href: "/settings/server", label: t("settings.server") }] : []),
-  ];
-  return { personal, org };
 }
 
 /** 子頁面（例如 /settings/ai/activity）也算在所屬分頁底下。 */
@@ -50,43 +57,22 @@ export function SettingsPage({ me, children }: { me: Me; children: ReactNode }) 
   );
 }
 
-/** 頂列：標題；手機與平板再多一排橫向分頁（一起凍結，--pagebar-h 含這一排）。 */
+/** 頂列：標題；手機與平板再多一排橫向分頁（一起凍結，--pagebar-h 含這一排）。群組標題以小字插在分頁之間。 */
 function SettingsBar({ me }: { me: Me }) {
   const path = usePath();
-  const { personal, org } = useSettingsItems(me);
-  const all = [...personal, ...org];
+  const items = useSettingsGroups(me).flatMap((g) => g.items.map((i) => ({ value: i.href, label: i.label, href: i.href, group: g.label })));
   return (
     <PageBar>
       <PageTitle>{t("nav.settings")}</PageTitle>
-      <Tabs label={t("nav.settings")} value={all.find((i) => isCurrent(i.href, path))?.href} className="basis-full md:hidden" items={all.map((i) => ({ value: i.href, label: i.label, href: i.href }))} />
+      <Tabs label={t("nav.settings")} value={items.find((i) => isCurrent(i.href, path))?.href} className="basis-full md:hidden" items={items} />
     </PageBar>
   );
 }
 
-/** 桌面的左側分頁側欄，黏在頂列下方。 */
+/** 桌面的左側分組側欄，黏在頂列下方。 */
 function SettingsSidebar({ me }: { me: Me }) {
   const path = usePath();
-  const { personal, org } = useSettingsItems(me);
-  const item = (i: { href: string; label: string }) => {
-    const active = isCurrent(i.href, path);
-    return (
-      <Link
-        key={i.href}
-        href={i.href}
-        aria-current={active ? "page" : undefined}
-        className={`inline-flex h-8 items-center rounded-md px-3 text-left text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
-          active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-        }`}
-      >
-        {i.label}
-      </Link>
-    );
-  };
-  return (
-    <nav aria-label={t("nav.settings")} className="sticky top-[calc(var(--pagebar-h,44px)+16px)] hidden w-44 shrink-0 flex-col gap-1 self-start md:flex">
-      {personal.map(item)}
-      {org.length > 0 && <p className="mt-3 px-3 text-xs text-muted-foreground">{t("settings.org")}</p>}
-      {org.map(item)}
-    </nav>
-  );
+  const groups = useSettingsGroups(me);
+  const current = groups.flatMap((g) => g.items).find((i) => isCurrent(i.href, path))?.href;
+  return <SideNav label={t("nav.settings")} groups={groups} current={current} className="sticky top-[calc(var(--pagebar-h,44px)+16px)] hidden w-44 shrink-0 self-start md:flex" />;
 }

@@ -110,7 +110,7 @@ export const zhTW = {
   "nav.collapseProjects": "收合專案清單",
   "nav.expandProjects": "展開專案清單",
   "settings.integrations": "外部整合",
-  "settings.account": "我的帳號",
+  "settings.account": "帳號",
 
   "overview.title": "總覽",
   "overview.myTasks": "我的任務",
