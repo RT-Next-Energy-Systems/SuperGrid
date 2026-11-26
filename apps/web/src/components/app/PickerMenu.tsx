@@ -29,6 +29,7 @@ export function PickerMenu<T extends string>({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const listId = useId();
 
   function close() {
@@ -60,16 +61,24 @@ export function PickerMenu<T extends string>({
       >
         {children}
       </button>
-      <Popover anchor={trigger.current} open={open} onClose={close} width={176} label={label}>
+      <Popover
+        anchor={trigger.current}
+        open={open}
+        onClose={close}
+        width={176}
+        label={label}
+        // 初始焦點放在清單：上下鍵與 Enter 才收得到（不靠時序）。
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          list.current?.focus();
+        }}
+      >
         <ul
           id={listId}
           role="listbox"
           aria-label={label}
           tabIndex={-1}
-          // Radix 開啟後會把焦點放到浮層容器；下一個畫格再把焦點移到清單，上下鍵才收得到。
-          ref={(el) => {
-            if (el) requestAnimationFrame(() => el.focus());
-          }}
+          ref={list}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();

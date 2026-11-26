@@ -12,8 +12,8 @@ import { Link } from "./ui";
 
 export { PageIcon };
 
-const rowBtn = `flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focusRing}`;
-const groupLabel = "flex h-7 min-w-0 flex-1 items-center px-2 text-left text-xs font-medium text-muted-foreground";
+const rowBtn = `flex h-8 shrink-0 w-full items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focusRing}`;
+const groupLabel = "flex h-7 min-w-0 flex-1 !shrink-0 items-center px-2 text-left text-xs font-medium text-muted-foreground";
 
 export const teamHref = (id: string) => (id ? `/kb/${id}` : "/kb");
 export const projectKbHref = (projectId: string) => (id: string) => (id ? `/projects/${projectId}?tab=kb&page=${id}` : `/projects/${projectId}?tab=kb`);

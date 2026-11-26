@@ -275,7 +275,7 @@ html {
   a.inline-flex:is(.h-8, .h-9),
   a[data-slot="pagination-link"],
   input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--touch-min); }
-  button:not([role="switch"], [role="checkbox"], [data-close-button]),
+  button:not([role="switch"], [role="checkbox"], [data-close-button], .touch-compact),
   a[data-slot="pagination-link"] { min-width: var(--touch-min); }
   label:has(> input[type="checkbox"]),
   label:has(> [role="checkbox"]),
@@ -283,7 +283,7 @@ html {
 }
 html:not([data-device="desktop"]) {
   & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button]), select, a.inline-flex:is(.h-8, .h-9), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"])) { min-height: var(--touch-min); }
-  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button]), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
+  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 
@@ -292,6 +292,18 @@ html:not([data-device="desktop"]) {
   .touch-link { min-height: var(--touch-min); min-width: var(--touch-min); justify-content: center; }
 }
 html:not([data-device="desktop"]) .touch-link { min-height: var(--touch-min); min-width: var(--touch-min); justify-content: center; }
+
+/* 平板的側邊欄（展開時蓋在內容上）加寬：觸控的列有展開、更多、新增三顆按鈕，244px 只剩約 50px 給標題（「TP…」）。 */
+html[data-device="tablet"] { --sidebar-w: 18rem; }
+
+/* 密集列裡的圖示鈕（頁面樹的展開、更多、新增）：觸控裝置高度 44px，寬度 36px，不吃「按鈕至少 44px 寬」的全域規則（三顆併排會把標題擠成「TP…」），點擊區用偽元素向左右各延伸 4px 補到 44px（ADR 0044）。 */
+.touch-compact { position: relative; }
+@media (pointer: coarse) {
+  .touch-compact { min-width: 2.25rem; min-height: var(--touch-min); }
+  .touch-compact::after { content: ""; position: absolute; inset-block: 0; inset-inline: -4px; }
+}
+html:not([data-device="desktop"]) .touch-compact { min-width: 2.25rem; min-height: var(--touch-min); }
+html:not([data-device="desktop"]) .touch-compact::after { content: ""; position: absolute; inset-block: 0; inset-inline: -4px; }
 
 /* shadcn 的開關與勾選框（Radix，role=switch／checkbox）：外觀很小，點擊區用偽元素向外延伸到 44px（ADR 0044、0045）。 */
 [role="switch"],

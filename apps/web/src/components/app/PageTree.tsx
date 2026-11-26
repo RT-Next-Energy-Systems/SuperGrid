@@ -44,7 +44,7 @@ export interface SpaceTreeData {
 }
 
 export const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
-const iconBtn = `inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground pointer-coarse:size-11 pointer-coarse:!min-h-8 pointer-coarse:!min-w-8 ${focusRing}`;
+const iconBtn = `inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch-compact pointer-coarse:h-11 pointer-coarse:w-9 ${focusRing}`;
 
 export function readSet(key: string): Set<string> {
   try {

@@ -20,7 +20,7 @@ import { ExpandChevron, Reveal } from "./Reveal";
 import { Link } from "./ui";
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
-const navItem = `flex h-8 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
+const navItem = `flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
 const navActive = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 

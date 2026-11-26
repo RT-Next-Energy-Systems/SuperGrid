@@ -18,6 +18,7 @@ export function Popover({
   className = "",
   width,
   label,
+  onOpenAutoFocus,
 }: {
   anchor: HTMLElement | null;
   open: boolean;
@@ -26,6 +27,8 @@ export function Popover({
   className?: string;
   width?: number;
   label?: string;
+  /** 開啟後的初始焦點：preventDefault() 後自行 focus 浮層裡的元素（例如清單，上下鍵才收得到）。預設 Radix 會聚焦容器。 */
+  onOpenAutoFocus?: (e: Event) => void;
 }) {
   const { isPhone } = useDevice();
   const [inset, setInset] = useState(0);
@@ -46,6 +49,7 @@ export function Popover({
           side="bottom"
           showCloseButton={false}
           aria-describedby={undefined}
+          onOpenAutoFocus={onOpenAutoFocus}
           // 關閉後把焦點還給錨點（與桌面分支一致）；不然焦點會掉到 body，鍵盤與螢幕閱讀器的使用者要從頭找。
           onCloseAutoFocus={(e) => {
             e.preventDefault();
@@ -73,6 +77,7 @@ export function Popover({
         sideOffset={4}
         collisionPadding={{ top: titlebarHeight() + 4, left: 8, right: 8, bottom: inset + 8 }}
         style={{ width }}
+        onOpenAutoFocus={onOpenAutoFocus}
         // 點到錨點本身（例如再按一次開關按鈕）交給按鈕自己的 onClick 切換，不要先被當成「點外面」關掉又重開。
         onInteractOutside={(e) => {
           if (anchor.contains(e.target as Node)) e.preventDefault();
