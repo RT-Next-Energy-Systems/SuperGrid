@@ -46,6 +46,11 @@ export function Popover({
           side="bottom"
           showCloseButton={false}
           aria-describedby={undefined}
+          // 關閉後把焦點還給錨點（與桌面分支一致）；不然焦點會掉到 body，鍵盤與螢幕閱讀器的使用者要從頭找。
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            anchor.focus?.();
+          }}
           style={{ bottom: inset }}
           data-popover
           className="max-h-[min(70dvh,calc(100dvh-var(--titlebar-h)-env(safe-area-inset-top)-16px))] gap-0 overflow-y-auto rounded-t-xl border-x-0 border-b-0 bg-popover p-2 pb-[max(8px,env(safe-area-inset-bottom))] text-sm text-popover-foreground"
