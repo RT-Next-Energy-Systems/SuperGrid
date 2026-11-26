@@ -6,6 +6,7 @@ import { Select } from "../../components/app/Select";
 import { G } from "../../components/app/glyphs";
 import { useState } from "react";
 import { PageBar } from "../../components/app/PageBar";
+import { PageBarFilters } from "../../components/app/PageBarFilters";
 import { button } from "../../components/app/styles";
 import { Badge, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
@@ -207,6 +208,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         <Tabs label={t("repo.views")} value={view} onChange={(v) => setParam("view", v)} items={views.map((v) => ({ value: v, label: t(`repo.${v}`) }))} />
         <div ref={setPreviewSlot} className="flex min-w-0 items-center gap-2" />
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <PageBarFilters label={t("repo.switch")}>
           {repos.length > 1 && (
             <Select aria-label={t("repo.switch")} size="sm" value={repo.id} onChange={(e) => setParam("repo", e.target.value)}>
               {repos.map((r) => (
@@ -222,6 +224,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
           </a>
           {!repo.linked && <Badge tone="warn">{t("repo.unlinked")}</Badge>}
           {repo.lastSyncedAt && <span className="hidden whitespace-nowrap text-xs text-muted-foreground lg:inline">{t("repo.lastSynced", { time: formatRelative(repo.lastSyncedAt) })}</span>}
+          </PageBarFilters>
           {project.access.canManage && (
             <button
               type="button"

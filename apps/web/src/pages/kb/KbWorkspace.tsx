@@ -267,20 +267,20 @@ export function PageView({
           {p.locked && (
             <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
               <G.lock size={14} strokeWidth={1.5} aria-hidden />
-              {t("kb.locked")}
+              <span className="max-sm:sr-only">{t("kb.locked")}</span>
             </span>
           )}
           {p.restricted && (
             <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
               <G.person size={14} strokeWidth={1.5} aria-hidden />
-              {t(`kb.access.mode.${p.restricted}`)}
+              <span className="max-sm:sr-only">{t(`kb.access.mode.${p.restricted}`)}</span>
             </span>
           )}
           {/* KB-11：在線成員有名稱，不只靠顏色；離線時顯示狀態（平時不顯示多餘的狀態，design.md 第 9 節） */}
           {p.kind !== "database" && presence.online.length > 0 && (
             <span className="mr-1 flex items-center gap-1" role="img" aria-label={t("kb.onlineMembers", { names: presence.online.map((o) => o.name).join("、") })}>
               {presence.online.slice(0, 6).map((o, i) => (
-                <span key={`${o.name}${i}`} title={o.name} className="inline-flex size-5.5 items-center justify-center rounded-full text-xs text-background" style={{ background: o.color }}>
+                <span key={`${o.name}${i}`} title={o.name} className={`${i >= 2 ? "max-sm:hidden " : ""}inline-flex size-5.5 items-center justify-center rounded-full text-xs text-background`} style={{ background: o.color }}>
                   {o.name.charAt(0)}
                 </span>
               ))}

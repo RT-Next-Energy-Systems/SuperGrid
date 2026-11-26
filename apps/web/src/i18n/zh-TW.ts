@@ -159,6 +159,7 @@ export const zhTW = {
   "project.status.done": "完成",
   "project.filter.allStatuses": "所有狀態",
   "project.filter.allGroups": "所有分類",
+  "filters.title": "篩選",
   "project.filter.archived": "已封存",
   "project.daysLeft": "剩 {days} 天",
   "project.dueToday": "今天截止",

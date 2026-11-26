@@ -349,6 +349,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | M10 | 列表列尾端的欄位在手機不保留空白寬度：沒有內容時隱藏（`empty:hidden sm:empty:block`），把空間還給標題 | 手機只有 390px，空的 48px 日期欄會讓標題提早截斷 | 任務列的到期日（`WorkItems.tsx`） |
 
 | M11 | （ADR 0046）控制項尺寸依 [component-sizing.md](component-sizing.md) 的階層（L／M／S／XS）：可見尺寸取 `--control-*` token，點擊區 ≥ 44px；頁面不自己用 `h-11`、`pointer-coarse:h-12` 決定標準控制項的高度 | 全部撐成 44px 且字級 14／16 混用，比例失衡（2026/11/26） | `ctl`、`.hit-ext`、`.seg`／`.seg-item` |
+| M12 | 頁面頂列在手機與平板**不為了放不下而換成第二排**：標題、主要動作留在同一列，篩選與檢視切換（`Select`、`Segmented`、勾選）一律放進 `PageBarFilters`——電腦排在頂列，手機與平板收成一顆「篩選」按鈕（顯示已套用數量），點開是底部面板或浮層；窄螢幕放不下的文字按鈕只留圖示。頂列例外只有分頁列（`Tabs`，橫向捲動）自成一列 | 把電腦版一排的篩選硬塞成兩三排，頂列吃掉半個螢幕、內容被擠到下面（2026/11/26 專案列表、知識庫） | `PageBarFilters`（`components/app/PageBarFilters.tsx`）；選項少到單列放得下的（例如收件匣的 2 個選項）可直接放頂列 |
 
 **交付前在瀏覽器檢查（自動檢查抓不到的）：**
 

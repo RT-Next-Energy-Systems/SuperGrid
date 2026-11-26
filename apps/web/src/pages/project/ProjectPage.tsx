@@ -66,11 +66,14 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   return (
     <main className="mx-auto flex w-full max-w-page flex-col gap-3 px-4 pb-6">
       <PageBar>
-        <PageTitle>{project.name}</PageTitle>
-        {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
-        <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
-        {project.archivedAt && <Badge tone="warn">{t("project.archived")}</Badge>}
-        {project.kind !== "standard" && <Badge>{t(`project.kind.${project.kind}`)}</Badge>}
+        {/* 手機與平板：名稱、狀態、標章留在同一列不換行（名稱過長就截斷），分頁自成一列（design.md 6.4 M12）。 */}
+        <div className="flex min-w-0 max-w-full items-center gap-x-3 max-md:flex-nowrap">
+          <PageTitle>{project.name}</PageTitle>
+          {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
+          <span className="shrink-0"><StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot></span>
+          {project.archivedAt && <span className="shrink-0"><Badge tone="warn">{t("project.archived")}</Badge></span>}
+          {project.kind !== "standard" && <span className="shrink-0 max-md:hidden"><Badge>{t(`project.kind.${project.kind}`)}</Badge></span>}
+        </div>
         <Tabs
           label={project.name}
           value={current}

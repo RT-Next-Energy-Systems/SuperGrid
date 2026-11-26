@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
 import { TrashPopover } from "../../components/app/KbTrash";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
+import { PageBarFilters } from "../../components/app/PageBarFilters";
 import { AddMenu, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "../../components/app/PageTree";
 import { hrefForSpace, teamHref } from "../../components/app/PageSidebar";
 import { G } from "../../components/app/glyphs";
@@ -69,10 +70,11 @@ export function KbOverview() {
     <div className="flex flex-col gap-3">
       <PageBar>
         <PageTitle>{t("nav.kb")}</PageTitle>
-        <div className="relative min-w-0 flex-1 basis-40 sm:max-w-xs">
+        <div className="relative min-w-0 flex-1 basis-24 sm:max-w-xs">
           <G.search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("kb.searchPages")} aria-label={t("kb.searchPages")} className={`!h-8 pl-8`} />
         </div>
+        <PageBarFilters activeCount={kind === "all" ? 0 : 1}>
         <ScrollStrip active={kind}>
           <Segmented
             label={t("kb.filterType")}
@@ -85,9 +87,10 @@ export function KbOverview() {
             ]}
           />
         </ScrollStrip>
-        <button type="button" ref={setTrashEl} aria-haspopup="dialog" className={`${button.sm.ghost} ml-auto`} onClick={() => setShowTrash((v) => !v)}>
+        </PageBarFilters>
+        <button type="button" ref={setTrashEl} aria-haspopup="dialog" aria-label={t("side.trash")} className={`${button.sm.ghost} ml-auto`} onClick={() => setShowTrash((v) => !v)}>
           <G.remove size={16} aria-hidden />
-          {t("side.trash")}
+          <span className="max-md:sr-only">{t("side.trash")}</span>
         </button>
       </PageBar>
       {showTrash && <TrashPopover anchor={trashEl} spaces={editableSpaces} onClose={() => setShowTrash(false)} onChanged={() => void reload()} />}

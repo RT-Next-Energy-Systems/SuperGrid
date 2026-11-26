@@ -7,6 +7,7 @@ import { Select } from "../components/app/Select";
 import { useEffect, useState } from "react";
 import { Avatar } from "../components/app/Avatar";
 import { PageBar, PageTitle } from "../components/app/PageBar";
+import { PageBarFilters } from "../components/app/PageBarFilters";
 import { Segmented } from "../components/app/Segmented";
 import { button, input, textarea } from "../components/app/styles";
 import { Badge, Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
@@ -199,6 +200,7 @@ export function ProjectsPage({ me }: { me: Me }) {
             <span className="max-md:sr-only">{t("project.new")}</span>
           </button>
         )}
+        <PageBarFilters activeCount={(status ? 1 : 0) + (group ? 1 : 0) + (archived ? 1 : 0)}>
         <Select aria-label={t("project.status")} size="sm" value={status} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">{t("project.filter.allStatuses")}</option>
           {STATUSES.map((s) => (
@@ -228,6 +230,7 @@ export function ProjectsPage({ me }: { me: Me }) {
           <Checkbox className="size-4" checked={archived} onCheckedChange={(checked) => setFilter("archived", (checked === true) ? "true" : "")} />
           {t("project.filter.archived")}
         </label>
+        </PageBarFilters>
       </PageBar>
 
       {state.status === "loading" && (

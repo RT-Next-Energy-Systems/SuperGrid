@@ -235,3 +235,22 @@ describe("元件尺寸階層（design.md 6.4 M11、docs/component-sizing.md）",
     expect(bad, "高度改用 docs/component-sizing.md 的階層 token").toEqual([]);
   });
 });
+describe("頁面頂列在手機與平板不換成第二排（design.md 6.4 M12）", () => {
+  // 單列放得下的頁面（選項少、沒有多個下拉）：收件匣只有 2 個選項的切換。
+  const SMALL = new Set(["pages/InboxPage.tsx"]);
+  const pages = files(join(SRC, "pages")).filter((p) => /<PageBar[\s>]/.test(readFileSync(p, "utf8")));
+  it("有 PageBar 的頁面都找得到，且 PageBarFilters 存在", () => {
+    expect(pages.length).toBeGreaterThan(5);
+    expect(read("components/app/PageBarFilters.tsx")).toMatch(/useDevice\(/);
+  });
+  for (const p of pages) {
+    if (SMALL.has(rel(p))) continue;
+    it(`${rel(p)}：頂列裡的 Select／Segmented 都在 PageBarFilters 之內`, () => {
+      const text = strip(readFileSync(p, "utf8"));
+      for (const m of text.matchAll(/<PageBar[\s>][\s\S]*?<\/PageBar>/g)) {
+        const outside = m[0].replace(/<PageBarFilters[\s>][\s\S]*?<\/PageBarFilters>/g, "");
+        expect(outside).not.toMatch(/<(Select|Segmented)[\s>]/);
+      }
+    });
+  }
+});
