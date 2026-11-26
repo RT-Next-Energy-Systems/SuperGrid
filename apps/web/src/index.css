@@ -287,6 +287,12 @@ html:not([data-device="desktop"]) {
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 
+/* 純文字的小連結（例如區塊標題旁的「全部」）：觸控裝置與手機、平板顯示模式一律 44px 的點擊區（ADR 0044）。 */
+@media (pointer: coarse) {
+  .touch-link { min-height: var(--touch-min); min-width: var(--touch-min); justify-content: center; }
+}
+html:not([data-device="desktop"]) .touch-link { min-height: var(--touch-min); min-width: var(--touch-min); justify-content: center; }
+
 /* shadcn 的開關與勾選框（Radix，role=switch／checkbox）：外觀很小，點擊區用偽元素向外延伸到 44px（ADR 0044、0045）。 */
 [role="switch"],
 [role="checkbox"] { position: relative; }
