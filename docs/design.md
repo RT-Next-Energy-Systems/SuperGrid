@@ -73,7 +73,8 @@
 |---|---|---|
 | 底與面 | `--background`、`--container`、`--card`、`--popover`、`--sidebar` | 頁面與側邊欄底、內容殼、卡片、浮層 |
 | 文字 | `--foreground`、`--muted-foreground`（及各 `-foreground`） | 一般與次要文字 |
-| 動作 | `--primary`、`--secondary`、`--accent`、`--muted`、`--destructive` | primary 按鈕、hover 與選取底色（灰，不是彩色）、危險填色 |
+| 動作 | `--primary`、`--secondary`、`--accent`、`--muted`、`--destructive` | primary 按鈕、hover 底色（灰，不是彩色）、危險填色 |
+| 選取 | `--selected`、`--selected-foreground` | 「目前所在」的實心高對比色（見 3.3） |
 | 邊框 | `--border`、`--input`、`--ring` | 一般分隔線、表單邊框、焦點環（後兩者 ≥ 3:1） |
 | 狀態（只用於狀態） | `--progress`、`--ok`、`--warn`、`--danger`，各有 `-soft` 底；`--idle` | 狀態燈、Badge、進度 |
 | Git 分支 | `--lane-1` 至 `--lane-6` | 樹狀圖與協作游標；`main` 固定 `--lane-1` |
@@ -85,13 +86,34 @@
 
 ### 3.2 使用規則
 
-- **介面沒有彩色強調色。** primary 按鈕是近黑底白字（深色主題反轉）；hover 與選取用 `--accent`（灰底）；進度條填色用 `--primary`。
+- **介面沒有彩色強調色。** primary 按鈕是近黑底白字（深色主題反轉）；hover 用 `--accent`（灰底）；「目前所在」用 `--selected`（見 3.3）；進度條填色用 `--primary`。
 - **顏色只用於狀態與 Git 分支。** 狀態色（`--progress`、`--ok`、`--warn`、`--danger`）不當裝飾色用。
 - 危險狀態一定要搭配圖示與文字，不能只靠顏色。
 - 一般文字用 `--foreground`；次要資訊用 `--muted-foreground`。
 - 彩色底（soft）上的文字使用同色系的主色（例如 `--ok-soft` 上用 `--ok`）。
 - 深色主題下的 `--destructive` 是 Circle 的深紅填色值，只用於填色；當作文字或圖示色時用 `--danger`。
 - 對比度：一般文字 WCAG AA（4.5:1），表單邊框、焦點環與圖形 3:1，淺色與深色都算。`contrast-guard.test.ts` 讀 `index.css` 實算，不通過就失敗；實作時不要在元件裡打補丁，調整 token。
+
+### 3.3 選取色（`--selected`）
+
+**「目前所在」只有一種顏色**：`--selected` 底加 `--selected-foreground` 字。它是 `--primary` 的別名，所以淺色模式是近黑底白字、深色模式是白底近黑字，是整個介面對比最高的組合；先前用灰色 `--accent` 當選取底色，與背景只差一點，看不清楚（2026/11/26 起改）。
+
+| 用在 | 元件 |
+|---|---|
+| 手機底部分頁列的藥丸 | `Shell`（`mobile-tablet.md` 底部分頁列） |
+| 側邊欄與 rail 的目前項目、專案清單、知識庫入口 | `Shell`（`navActive`）、`PageSidebar` |
+| 頁面樹的目前頁面 | `PageTree` |
+| 設定的分組導覽 | `SideNav` |
+| 分頁切換條的滑動方塊 | `Tabs`（`useIndicator`） |
+| 互斥切換器的選中項 | `Segmented`（選中危險選項如「拒絕」時改 `--danger-soft` 底加 `--danger` 字） |
+
+規則：
+- 選取要用 `bg-selected text-selected-foreground`，不要用 `bg-accent`、`bg-sidebar-accent` 或 `bg-primary` 表示「目前所在」；`--accent` 只給 hover 與選單的游標列。
+- 選取項要同時有 `hover:bg-selected`，否則游標移過去會被 hover 的灰底蓋掉、字看不見。
+- 列本身已有 `text-sidebar-foreground` 這類文字色時，選取的字色要寫 `!text-selected-foreground`（同層級的類別誰贏取決於 CSS 順序，會變成白底白字，2026/11/26 抓到過）。
+- 選取不能只靠顏色：目前項目另外加字重（`font-medium`）或圖示線寬。
+- `contrast-guard.test.ts` 驗證 `selected-foreground` 對 `selected` ≥ 4.5:1，`selected` 對 `sidebar`、`container`、`background` ≥ 3:1（非文字），淺色與深色都要過；要調色改 `index.css` 的別名，不要在元件打補丁。
+- 資料庫檢視的底線分頁（Notion 式、可拖曳）與樹狀圖選取的提交列是另一種能力，不在此列。
 
 ## 4. 字型
 
@@ -233,7 +255,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | Badge | 預設灰底，`rounded-md`；顏色只用於狀態（ok、warn、danger） | `components/ui/badge.tsx` |
 | 分頁（Tabs） | Circle 的分頁樣式（作用中分頁為膠囊底色）。被隱藏的分頁不顯示，設定分頁固定顯示 | `components/ui/tabs.tsx`、各頁 header |
 | 列表列 | 單行 44px，hover `bg-sidebar/50`。前置：優先級圖示、編號、狀態圖示；標題；右側：標籤、日期、頭像。任務、Issue、PR 一律用列，不用卡片 | `components/common/issues/issue-line.tsx` |
-| 切換器 | 同組內互斥的選項（列表篩選、原理圖／PCB、權限的未設定／允許／拒絕）用 Segmented：灰底軌道，選中項白底；「拒絕」選中時用 `--danger`。表單內不用下拉選單做三選一 | `apps/web/src/components/app/Segmented.tsx` |
+| 切換器 | 同組內互斥的選項（列表篩選、原理圖／PCB、權限的未設定／允許／拒絕）用 Segmented：灰底軌道，選中項是實心 `--selected`；「拒絕」選中時用 `--danger`。表單內不用下拉選單做三選一 | `apps/web/src/components/app/Segmented.tsx` |
 | 未儲存的修改 | 抽屜與對話框內有未儲存的修改時，按 Esc 或關閉鈕先確認「放棄尚未儲存的修改？」 | `apps/web/src/components/app/ui.tsx`（Drawer） |
 | 設定頁區塊跳轉 | 設定頁超過兩個區塊時，左側（小螢幕為頂部）放區塊跳轉，點了捲到該區塊；從其他頁面可用 `#repos` 這類錨點直接連到區塊 | `apps/web/src/pages/project/SettingsTab.tsx` |
 | 快速選單 | 列表列的狀態與優先級圖示本身是按鈕：點一下開選單，選了立即儲存，不必開抽屜。上下鍵移動、Enter 選取、Esc 關閉。唯讀成員的圖示不可點 | `apps/web/src/components/app/PickerMenu.tsx`（SuperGrid 自行實作；浮層用標準 `Popover`：空間不夠自動翻轉，手機變底部面板） |
@@ -292,8 +314,8 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`，包原生 `<select>`） | 一種外觀、兩種尺寸（桌面預設 36px、緊湊 32px）；觸控裝置自動升為 M 階層 40px（component-sizing.md）；不自刻下拉 |
 | 編輯器內的建議選單（「/」指令、「@」提及頁面與任務） | `SuggestionPanel`＋`SuggestionOption`（`components/app/SuggestionPanel.tsx`） | 焦點留在編輯器；選項 onMouseDown 取值；上下鍵、Enter、Esc 由 Tiptap suggestion 處理 |
 | 浮層選單與多選（⋯、部門、篩選面板） | `Popover` + `MenuItem` + `MenuSeparator`（`components/app/Popover.tsx`） | 錨點定位、點外面或 Esc 關閉並還焦點；同時最多一層；沒有動畫；手機是底部面板（頂端有把手，mobile-tablet.md 第 4 節） |
-| 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，灰底方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控高 40px（M 階層）；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
-| 互斥切換（列表狀態、檢視、原理圖／PCB） | `Segmented` | 灰底軌道、選中白底；表單內不用下拉做三選一 |
+| 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，實心 `--selected` 方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控高 40px（M 階層）；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
+| 互斥切換（列表狀態、檢視、原理圖／PCB） | `Segmented` | 灰底軌道、選中實心 `--selected`；表單內不用下拉做三選一 |
 | 側邊詳情與編輯 | `Drawer`（`components/app/ui.tsx`） | 有未儲存修改時 Esc 與關閉鈕先確認；標題列 48px；寬度 ≤560px |
 | 需確認的破壞性操作 | `ConfirmDialog` | 只用於**不可復原**的操作（UX-2）：永久刪除、撤銷裝置、刪除角色、刪除邀請連結、停用成員、放棄未儲存的修改 |
 | 可復原的刪除 | Undo `Toast`（`showToast` 的 `action`） | 頁面進垃圾桶、資料庫列、資料庫檢視：直接執行，給「復原」；不跳確認。任務是硬刪除（無法復原，且之後會被知識庫晶片引用），仍用確認 |

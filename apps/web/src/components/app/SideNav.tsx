@@ -37,7 +37,7 @@ export function SideNav({ groups, current, label, className = "" }: { groups: Na
                     href={i.href}
                     aria-current={active ? "page" : undefined}
                     className={`inline-flex ${touch ? "h-11" : "h-8"} items-center rounded-md pr-3 pl-5 text-left text-sm transition-colors duration-120 ease-out ${ring} ${
-                      active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                      active ? "bg-selected font-medium text-selected-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                     }`}
                   >
                     {i.label}

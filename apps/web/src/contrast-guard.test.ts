@@ -38,12 +38,12 @@ function ratio(d: Record<string, string>, fg: string, bg: string) {
 
 const TEXT: [string, string][] = [
   ["foreground", "background"], ["foreground", "card"], ["muted-foreground", "background"], ["muted-foreground", "card"], ["muted-foreground", "muted"],
-  ["muted-foreground", "container"], ["muted-foreground", "sidebar"], ["primary-foreground", "primary"],
+  ["muted-foreground", "container"], ["muted-foreground", "sidebar"], ["primary-foreground", "primary"], ["selected-foreground", "selected"],
   ["danger", "background"], ["danger", "card"], ["ok", "card"], ["warn", "card"], ["progress", "card"],
   ["ok", "ok-soft"], ["warn", "warn-soft"], ["danger", "danger-soft"], ["progress", "progress-soft"], ["idle", "idle-soft"],
   ...["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"].map((c): [string, string] => [`opt-${c}-fg`, `opt-${c}-bg`]),
 ];
-const UI: [string, string][] = [["input", "card"], ["input", "background"], ["ring", "card"], ["ring", "background"]];
+const UI: [string, string][] = [["selected", "sidebar"], ["selected", "container"], ["selected", "background"], ["input", "card"], ["input", "background"], ["ring", "card"], ["ring", "background"]];
 
 describe.each([["淺色", light], ["深色", dark]] as const)("對比度（%s）", (_name, d) => {
   it("文字組合 ≥ 4.5:1（WCAG AA）", () => {
@@ -53,5 +53,21 @@ describe.each([["淺色", light], ["深色", dark]] as const)("對比度（%s）
   it("表單邊框與焦點環 ≥ 3:1（WCAG 1.4.11）", () => {
     const bad = UI.map(([f, b]) => [f, b, ratio(d, f, b)] as const).filter(([, , r]) => r < 3);
     expect(bad.map(([f, b, r]) => `${f} / ${b} = ${r.toFixed(2)}`)).toEqual([]);
+  });
+});
+
+// 「目前所在」只用 --selected（docs/design.md 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
+describe("選取色（design.md 3.3）", () => {
+  const files = ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx", "components/app/Segmented.tsx"];
+  it.each(files)("%s 用 bg-selected 表示目前所在，不用灰底 accent", (f) => {
+    const t = readFileSync(join(import.meta.dirname, f), "utf8");
+    expect(t).toContain("bg-selected");
+    expect(t).not.toMatch(/(active|navActive)[^\n]*bg-(sidebar-)?accent font-medium/);
+    expect(t).not.toContain("text-sidebar-accent-foreground");
+  });
+  it("active 的列保留 hover:bg-selected，游標移過去不被 hover 的灰底蓋掉", () => {
+    for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx"]) {
+      expect(readFileSync(join(import.meta.dirname, f), "utf8"), f).toContain("hover:bg-selected");
+    }
   });
 });

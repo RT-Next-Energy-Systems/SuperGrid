@@ -13,7 +13,9 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
-  const { ref, indicator } = useIndicator(value, { className: "rounded-sm bg-background shadow-sm" });
+  // 選中項是實心高對比的 selected 色（design.md 3.3）；選中「拒絕」這類危險選項時改用淡紅底加 danger 字（ danger / danger-soft 過 AA）。
+  const dangerOn = options.find((o) => o.value === value)?.danger;
+  const { ref, indicator } = useIndicator(value, { className: `rounded-sm ${dangerOn ? "bg-danger-soft" : "bg-selected"}` });
   return (
     <ToggleGroup
       ref={ref}
@@ -31,7 +33,7 @@ export function Segmented<T extends string>({
           value={o.value}
           data-active={o.value === value}
           className={`seg-item relative cursor-pointer rounded-sm bg-transparent px-3 hover:bg-transparent data-[state=on]:bg-transparent pointer-coarse:px-4 transition-colors duration-(--sg-dur-slide) ease-out ${
-            o.value === value ? `font-medium ${o.danger ? "text-danger data-[state=on]:text-danger" : "text-foreground data-[state=on]:text-foreground"}` : "text-muted-foreground hover:text-foreground"
+            o.value === value ? `font-medium ${o.danger ? "text-danger data-[state=on]:text-danger" : "text-selected-foreground data-[state=on]:text-selected-foreground"}` : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {o.label}

@@ -24,7 +24,8 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 | 主要文字 | `--foreground` | oklch(0.141 …) | 白 |
 | 次要文字 | `--muted-foreground` | oklch(0.5 …) | oklch(0.8 …) |
 | 主要按鈕 | `--primary` / `--primary-foreground` | 近黑／白 | 白／近黑 |
-| 選取、hover | `--accent`、`--muted`、`--secondary` | 淺灰 | 深灰 |
+| hover | `--accent`、`--muted`、`--secondary` | 淺灰 | 深灰 |
+| 目前所在（選取） | `--selected` / `--selected-foreground`（`--primary` 的別名） | 近黑底白字 | 白底近黑字 |
 | 邊框、表單邊框、焦點環 | `--border`、`--input`、`--ring` | 見下 | 見下 |
 | 狀態（只用於狀態與 Git 分支） | `--progress`、`--ok`、`--warn`、`--danger`（各有 `-soft` 底） | 見 index.css | 見 index.css |
 | 資料庫選項色 | `--opt-<色>-bg` / `-fg` 成對 | 見 index.css | 見 index.css |

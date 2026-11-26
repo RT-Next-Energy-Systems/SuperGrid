@@ -19,12 +19,15 @@ import { PageSidebar } from "./PageSidebar";
 import { ExpandChevron, Reveal } from "./Reveal";
 import { Link } from "./ui";
 import { useIndicator } from "./useIndicator";
+import { useBarSwipe } from "../../lib/bar-swipe";
+import { navigate } from "../../lib/router";
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
-const navActive = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
+const navActive = "bg-selected font-medium !text-selected-foreground hover:bg-selected";
 const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
+const NAV_KEYS = ["home", "projects", "kb", "search", "me"] as const;
 const PIN_KEY = "sg:sidebar-pinned";
 const PIN_MIN_WIDTH = 1280;
 function readPinned() {
@@ -122,7 +125,14 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const settingsActive = path.startsWith("/settings");
   // 手機底部膠囊：目前項目的底色藥丸滑到新項目（切換條指示器，docs/motion.md 3.4：180ms、不回彈）。
   const navTab = path === "/" ? "home" : path.startsWith("/projects") ? "projects" : path.startsWith("/kb") ? "kb" : settingsActive ? "me" : "";
-  const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navTab, { className: "rounded-full bg-accent" });
+  // 橫向滑動底部列：藥丸跟著手指，放開才切換；順序與下方 navItems 一致（首頁、專案、知識庫、搜尋、我）。
+  const navTargets = ["/", "/projects", "/kb", null, "/settings/account"] as const;
+  const { drag: navDrag, handlers: navSwipe } = useBarSwipe((i) => {
+    const to = navTargets[i];
+    if (to === null) setPaletteOpen(true);
+    else if (to !== undefined && NAV_KEYS[i] !== navTab) navigate(to);
+  });
+  const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navDrag === null ? navTab : NAV_KEYS[navDrag], { className: "rounded-full bg-selected" });
   const projectList = projects.status === "ready" ? projects.data.projects.slice(0, 8) : [];
 
   const pinButton = (
@@ -250,13 +260,15 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
   const iconButton = `size-9 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
 
-  const tabs = [
-    { href: "/", label: t("nav.home"), icon: G.overview, active: path === "/" },
-    { href: "/projects", label: t("nav.projects"), icon: G.project, active: path.startsWith("/projects") },
-    { href: "/kb", label: t("nav.kb"), icon: G.kb, active: path.startsWith("/kb") },
+  const navItems = [
+    { key: "home", href: "/", label: t("nav.home"), icon: G.overview, real: path === "/" },
+    { key: "projects", href: "/projects", label: t("nav.projects"), icon: G.project, real: path.startsWith("/projects") },
+    { key: "kb", href: "/kb", label: t("nav.kb"), icon: G.kb, real: path.startsWith("/kb") },
+    { key: "search", href: null, label: t("nav.search"), icon: G.search, real: false },
+    { key: "me", href: "/settings/account", label: t("nav.me"), icon: null, real: settingsActive },
   ];
   const tabClass = (active: boolean) =>
-    `relative flex h-11 min-w-11 items-center justify-center gap-1.5 overflow-hidden rounded-full text-xs transition-colors duration-(--sg-dur-slide) ease-out ${focus} ${active ? "flex-[2] px-3 font-medium text-accent-foreground [&_svg]:stroke-2" : "flex-1 text-muted-foreground"}`;
+    `relative flex h-12 min-w-12 items-center justify-center gap-1.5 overflow-hidden rounded-full text-sm transition-colors duration-(--sg-dur-slide) ease-out ${focus} ${active ? "flex-[2] px-3 font-medium text-selected-foreground [&_svg]:stroke-2" : "flex-1 text-foreground"}`;
   // 浮動膠囊（2+4）：只有選中項顯示文字，其餘只留圖示；文字給螢幕閱讀器用 sr-only 保留。
   const tabLabel = (active: boolean, label: string) => <span className={active ? "truncate" : "sr-only"}>{label}</span>;
 
@@ -360,22 +372,26 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           </div>
           {isPhone && (
             <nav ref={bottomNav} aria-label={t("app.name")} className="shrink-0 px-(--bottom-nav-gap-x) pt-1 pb-(--bottom-nav-inset) print:hidden">
-              <div ref={navPill} className="relative mx-auto flex max-w-(--bottom-nav-max-w) items-center gap-1 rounded-full border border-border bg-sidebar p-1 shadow-md">
+              <div ref={navPill} {...navSwipe} className="relative mx-auto flex max-w-(--bottom-nav-max-w) touch-none select-none items-center gap-1 rounded-full border border-border bg-sidebar p-1 shadow-md">
                 {navIndicator}
-                {tabs.map(({ href, label, icon: Icon, active }) => (
-                  <Link key={href} href={href} data-active={active} aria-current={active ? "page" : undefined} className={tabClass(active)}>
-                    <Icon size={20} aria-hidden />
-                    {tabLabel(active, label)}
-                  </Link>
-                ))}
-                <button type="button" data-active={false} onClick={() => setPaletteOpen(true)} className={tabClass(false)}>
-                  <G.search size={20} aria-hidden />
-                  {tabLabel(false, t("nav.search"))}
-                </button>
-                <Link href="/settings/account" data-active={settingsActive} aria-current={settingsActive ? "page" : undefined} className={tabClass(settingsActive)}>
-                  <Avatar name={me.name} src={me.avatarUrl} />
-                  {tabLabel(settingsActive, t("nav.me"))}
-                </Link>
+                {navItems.map(({ key, href, label, icon: Icon, real }, i) => {
+                  const active = navDrag === null ? real : navDrag === i;
+                  const inner = (
+                    <>
+                      {Icon ? <Icon size={24} aria-hidden /> : <Avatar name={me.name} src={me.avatarUrl} large />}
+                      {tabLabel(active, label)}
+                    </>
+                  );
+                  return href ? (
+                    <Link key={key} href={href} draggable={false} data-tab data-active={active} aria-current={real ? "page" : undefined} className={tabClass(active)}>
+                      {inner}
+                    </Link>
+                  ) : (
+                    <button key={key} type="button" data-tab data-active={active} onClick={() => setPaletteOpen(true)} className={tabClass(active)}>
+                      {inner}
+                    </button>
+                  );
+                })}
               </div>
             </nav>
           )}

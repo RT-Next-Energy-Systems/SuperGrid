@@ -254,11 +254,18 @@ describe("手機的底部面板（docs/mobile-tablet.md M13、ADR 0047）", () =
     expect(dlg).toContain("env(safe-area-inset-bottom)");
   });
 
-  it("手機底部分頁列（浮動膠囊）：目前項目的圖示加粗（不單靠顏色），每格 44px 高，其餘項目標籤保留給螢幕閱讀器", () => {
+  it("手機底部分頁列（浮動膠囊）：目前項目的圖示加粗（不單靠顏色），每格 48px 高，其餘項目標籤保留給螢幕閱讀器", () => {
     const shell = read("components/app/Shell.tsx");
     expect(shell).toMatch(/\[&_svg\]:stroke-2/);
-    expect(shell).toMatch(/flex h-11 min-w-11 items-center/);
+    expect(shell).toMatch(/flex h-12 min-w-12 items-center/);
     expect(shell).toMatch(/"sr-only"/);
+  });
+
+  it("手機底部分頁列有橫向滑動手勢，但只是捷徑：每格仍是連結或按鈕，連結不可被瀏覽器原生拖曳取消", () => {
+    const shell = read("components/app/Shell.tsx");
+    expect(shell).toContain("useBarSwipe");
+    expect(shell).toMatch(/draggable=\{false\} data-tab/);
+    expect(shell).toMatch(/onClick=\{\(\) => setPaletteOpen\(true\)\}/);
   });
 });
 

@@ -36,7 +36,7 @@ export function Tabs<T extends string>({
   label: string;
   className?: string;
 }) {
-  const { ref: indicatorRef, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-accent" });
+  const { ref: indicatorRef, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-selected" });
   // 窄螢幕橫向捲動時，目前分頁捲進畫面、可捲的一側淡出（mobile-tablet.md 第 8 節）。
   const stripRef = useScrollStrip<HTMLElement>(value);
   const ref = useCallback(
@@ -49,7 +49,7 @@ export function Tabs<T extends string>({
   const linked = items.some((i) => i.href);
   const cls = (active: boolean) =>
     `tab-item relative inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out ${ring} ${
-      active ? "font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+      active ? "font-medium text-selected-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
     }`;
   const body = (
     <>
