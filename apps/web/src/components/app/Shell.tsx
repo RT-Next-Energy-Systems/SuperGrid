@@ -24,7 +24,7 @@ import { navigate } from "../../lib/router";
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
-const navActive = "bg-selected font-medium !text-selected-foreground hover:bg-selected";
+const navActive = "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected";
 const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
 const NAV_KEYS = ["home", "projects", "kb", "search", "me"] as const;
@@ -268,7 +268,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { key: "me", href: "/settings/account", label: t("nav.me"), icon: null, real: settingsActive },
   ];
   const tabClass = (active: boolean) =>
-    `relative flex h-12 min-w-12 items-center justify-center gap-1.5 overflow-hidden rounded-full text-sm transition-colors duration-(--sg-dur-slide) ease-out ${focus} ${active ? "flex-[2] px-3 font-medium text-selected-foreground [&_svg]:stroke-2" : "flex-1 text-foreground"}`;
+    `relative flex h-12 min-w-12 items-center justify-center gap-1.5 overflow-hidden rounded-full text-sm transition-colors duration-(--sg-dur-slide) ease-out ${focus} ${active ? "on-selected flex-[2] px-3 font-medium text-selected-foreground [&_svg]:stroke-2" : "flex-1 text-foreground"}`;
   // 浮動膠囊（2+4）：只有選中項顯示文字，其餘只留圖示；文字給螢幕閱讀器用 sr-only 保留。
   const tabLabel = (active: boolean, label: string) => <span className={active ? "truncate" : "sr-only"}>{label}</span>;
 

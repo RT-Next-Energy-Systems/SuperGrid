@@ -839,3 +839,10 @@ html[data-wco="on"] {
     --bottom-nav-max-w: 28rem;
   }
 }
+
+/* 選取底色（--selected）上的次要文字與圖示：元件內常有 text-muted-foreground 的小圖示、計數與標籤，
+   在實心選取底上會看不見（深色模式是白底淺灰字）。凡是掛 .on-selected 的選取項，裡面的 muted 一律改成選取字色的 78%。
+   不分層（unlayered）所以一定贏過 Tailwind 的 utilities；docs/design.md 3.3。 */
+.on-selected .text-muted-foreground {
+  color: color-mix(in oklab, var(--selected-foreground) 78%, transparent);
+}

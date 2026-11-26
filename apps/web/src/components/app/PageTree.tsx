@@ -352,7 +352,7 @@ function Rows({
                 setDrag(null);
               }}
               style={{ paddingLeft: 4 + depth * (roomy ? 20 : 14) }}
-              className={`group relative flex ${rowH} items-center gap-0.5 rounded-md pr-1 ${active ? "bg-selected font-medium text-selected-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent"} ${drag === p.id ? "opacity-50" : ""} ${isDrop === "inside" ? "ring-2 ring-ring" : ""}`}
+              className={`group relative flex ${rowH} items-center gap-0.5 rounded-md pr-1 ${active ? "on-selected bg-selected font-medium text-selected-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent"} ${drag === p.id ? "opacity-50" : ""} ${isDrop === "inside" ? "ring-2 ring-ring" : ""}`}
             >
               {isDrop === "before" && <span aria-hidden className="absolute -top-px left-2 right-1 h-0.5 rounded bg-primary" />}
               {isDrop === "after" && <span aria-hidden className="absolute -bottom-px left-2 right-1 h-0.5 rounded bg-primary" />}

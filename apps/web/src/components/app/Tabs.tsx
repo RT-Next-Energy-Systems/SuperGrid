@@ -21,7 +21,7 @@ export interface TabItem<T extends string> {
 
 const ring = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 // shadcn TabsTrigger 預設選中是白底方塊；本專案的選中底色是滑動的指示器，所以把它的選中樣式清掉。
-const triggerReset = "flex-none border-transparent bg-transparent shadow-none data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent data-[state=active]:text-accent-foreground";
+const triggerReset = "flex-none border-transparent bg-transparent shadow-none data-[state=active]:bg-transparent data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent data-[state=active]:text-selected-foreground dark:data-[state=active]:text-selected-foreground";
 
 export function Tabs<T extends string>({
   items,
@@ -49,7 +49,7 @@ export function Tabs<T extends string>({
   const linked = items.some((i) => i.href);
   const cls = (active: boolean) =>
     `tab-item relative inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out ${ring} ${
-      active ? "font-medium text-selected-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+      active ? "on-selected font-medium text-selected-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
     }`;
   const body = (
     <>

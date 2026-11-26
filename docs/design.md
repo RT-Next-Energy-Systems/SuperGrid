@@ -112,6 +112,9 @@
 - 選取項要同時有 `hover:bg-selected`，否則游標移過去會被 hover 的灰底蓋掉、字看不見。
 - 列本身已有 `text-sidebar-foreground` 這類文字色時，選取的字色要寫 `!text-selected-foreground`（同層級的類別誰贏取決於 CSS 順序，會變成白底白字，2026/11/26 抓到過）。
 - 選取不能只靠顏色：目前項目另外加字重（`font-medium`）或圖示線寬。
+- 選取項要掛 `on-selected`：裡面的 `text-muted-foreground` 小圖示、計數與標籤，在實心選取底上（尤其深色模式的白底）會看不見；`index.css` 的 `.on-selected .text-muted-foreground` 把它們改成選取字色的 78%（不分層，一定贏過 utilities）。
+- 套用 shadcn 元件的選中狀態時，要檢查它預設的 `data-[state=active|on]:text-*`（含 `dark:`）有沒有被蓋掉：`TabsTrigger` 預設選中字色是 `foreground`，深色模式下與 `--selected` 同為白色，會「白底白字」（2026/11/26 在伺服器狀態的 Radix 分頁發生）。`Tabs` 的 `triggerReset` 已把淺色與深色的選中字色都設成 `selected-foreground`。
+- 新增或修改任何選取、強調底色後，在瀏覽器逐頁、淺色與深色各掃一次「字與實際底色的對比、有沒有被別的色塊蓋住」：用 `elementsFromPoint` 取文字中心點的堆疊，疊加 `pointer-events: none` 的指示器；對比 < 4.5 或上面有不透明色塊都要修（做法見 2026/11/26 的排查，腳本不入庫）。
 - `contrast-guard.test.ts` 驗證 `selected-foreground` 對 `selected` ≥ 4.5:1，`selected` 對 `sidebar`、`container`、`background` ≥ 3:1（非文字），淺色與深色都要過；要調色改 `index.css` 的別名，不要在元件打補丁。
 - 資料庫檢視的底線分頁（Notion 式、可拖曳）與樹狀圖選取的提交列是另一種能力，不在此列。
 

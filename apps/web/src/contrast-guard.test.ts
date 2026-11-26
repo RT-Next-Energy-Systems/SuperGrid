@@ -1,6 +1,6 @@
 // WCAG AA 對比度守門（DESIGN.md、docs/design.md 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
 // 文字 4.5:1；表單邊框與焦點環（非文字）3:1。不通過就調 token，不要在元件裡打補丁。
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -69,5 +69,38 @@ describe("選取色（design.md 3.3）", () => {
     for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx"]) {
       expect(readFileSync(join(import.meta.dirname, f), "utf8"), f).toContain("hover:bg-selected");
     }
+  });
+});
+
+// 2026/11/26 的事故：Tabs 的 Radix 分頁選中時是「白底白字」。shadcn 的 TabsTrigger 預設有 data-[state=active]:text-foreground 與
+// dark:data-[state=active]:text-foreground，而選中底色是 --selected（深色模式是白色），兩者同色就看不見字。
+describe("選取底色上的文字不會被元件預設蓋掉", () => {
+  const src = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
+  it("Tabs 的 triggerReset 把淺色與深色的選中字色都設成 selected-foreground", () => {
+    const t = src("components/app/Tabs.tsx");
+    expect(t).toMatch(/data-\[state=active\]:text-selected-foreground/);
+    expect(t).toMatch(/dark:data-\[state=active\]:text-selected-foreground/);
+  });
+  it("Segmented 的選中字色用 selected-foreground（危險選項例外）", () => {
+    expect(src("components/app/Segmented.tsx")).toMatch(/data-\[state=on\]:text-selected-foreground/);
+  });
+  it("選取項掛 on-selected，裡面的 muted 小圖示與計數才不會在實心底上看不見", () => {
+    for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]) {
+      expect(src(f), f).toContain("on-selected");
+    }
+    expect(css).toMatch(/\.on-selected \.text-muted-foreground/);
+  });
+  it("元件裡沒有把 data-[state=active|on]:text-… 設成會跟 --selected 同色的 foreground", () => {
+    const bad: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(join(import.meta.dirname, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(rel);
+        else if (/\.tsx$/.test(e.name) && rel !== "components/ui/tabs.tsx" && /data-\[state=(active|on)\]:text-(foreground|primary|accent-foreground)/.test(src(rel))) bad.push(rel);
+      }
+    };
+    walk("components");
+    walk("pages");
+    expect(bad).toEqual([]);
   });
 });
