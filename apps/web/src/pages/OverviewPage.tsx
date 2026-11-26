@@ -301,7 +301,7 @@ export function OverviewPage() {
                     )}
                   </Panel>
 
-                  <Panel id="projects" title={t("overview.myProjects")} count={activeProjects.length} action={<Link href="/projects" className="-m-2 inline-flex min-h-11 items-center p-2 text-xs text-muted-foreground hover:text-foreground md:min-h-0">{t("overview.viewAll")}</Link>}>
+                  <Panel id="projects" title={t("overview.myProjects")} count={activeProjects.length} action={<Link href="/projects" className="-m-2 inline-flex items-center justify-center p-2 text-xs text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">{t("overview.viewAll")}</Link>}>
                     {activeProjects.length === 0 ? (
                       <div className="px-4"><EmptyState>{t("overview.noProjects")}</EmptyState></div>
                     ) : (
