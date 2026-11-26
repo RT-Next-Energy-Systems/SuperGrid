@@ -12,6 +12,7 @@ export function PageBar({
   bare = false,
   secondary = false,
   frozen = false,
+  wrap = false,
   className = "",
 }: {
   children: ReactNode;
@@ -20,6 +21,8 @@ export function PageBar({
   secondary?: boolean;
   /** 次要列在手機也凍結（黏在第一層之下）；設定頁的分頁用。 */
   frozen?: boolean;
+  /** 手機允許換行：只有「分頁自成一列」的頂列（專案詳情、設定）用；其餘頂列在手機一律單列不換行（mobile-tablet.md M12）。 */
+  wrap?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -41,7 +44,7 @@ export function PageBar({
     <div
       ref={ref}
       data-pagebar
-      className={`z-10 print:hidden -mx-4 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 bg-container px-4 py-1.5 ${
+      className={`z-10 print:hidden -mx-4 flex min-h-11 items-center gap-x-3 gap-y-1 bg-container px-4 py-1.5 ${secondary || wrap ? "flex-wrap" : "max-md:flex-nowrap md:flex-wrap"} ${
         secondary ? (frozen ? "sticky top-[var(--pagebar-h,44px)]" : "relative md:sticky md:top-[var(--pagebar-h,44px)]") : "sticky top-0"
       } ${bare ? "" : "border-b border-border"} ${className}`}
     >
@@ -51,5 +54,5 @@ export function PageBar({
 }
 
 export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="min-w-0 truncate text-base font-medium">{children}</h1>;
+  return <h1 className="min-w-0 shrink truncate text-base font-medium">{children}</h1>;
 }

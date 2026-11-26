@@ -73,9 +73,9 @@ export function InboxPage() {
             { value: "all", label: t("inbox.all") },
           ]}
         />
-        <button type="button" className={`${button.sm.secondary} ml-auto`} disabled={!data || data.unread === 0} onClick={() => void markAll()}>
+        <button type="button" aria-label={t("inbox.markAll")} className={`${button.sm.secondary} ml-auto shrink-0`} disabled={!data || data.unread === 0} onClick={() => void markAll()}>
           <G.markAllRead size={16} aria-hidden />
-          {t("inbox.markAll")}
+          <span className="max-md:sr-only">{t("inbox.markAll")}</span>
         </button>
       </PageBar>
       {state.status === "loading" && <Skeleton rows={5} height="h-14" />}

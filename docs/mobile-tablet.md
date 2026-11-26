@@ -126,7 +126,7 @@ SuperGrid 在手機與平板上的版型、導覽、面板、觸控、鍵盤與�
 | M9 | 在 flex 列裡要截斷的文字：可以縮的那一格用 `min-w-0 shrink`，不要同時寫 `shrink-0` 與 `shrink` | 兩者互相抵銷時結果取決於 CSS 產生順序；麵包屑曾在手機把目前頁名擠成 0 寬 | 父層 `min-w-0`，文字 `truncate`；手機上的上一層麵包屑最寬 96px（`max-w-24 sm:max-w-40`） |
 | M10 | 列表列尾端的欄位在手機不保留空白寬度：沒有內容時隱藏（`empty:hidden sm:empty:block`） | 手機只有 390px，空的日期欄讓標題提早截斷 | 任務列的到期日（`WorkItems.tsx`） |
 | M11 | 控制項尺寸依 [component-sizing.md](component-sizing.md)：可見尺寸取 `--control-*` token，點擊區 ≥ 44px；頁面不自己用 `h-11`、`pointer-coarse:h-12` 決定標準控制項的高度 | 全部撐成 44px 且字級 14／16 混用，比例失衡 | `ctl`、`.hit-ext`、`.seg`／`.seg-item` |
-| M12 | 頁面頂列在手機與平板**不為了放不下而換成第二排**：標題、主要動作留在同一列，篩選與檢視切換（`Select`、`Segmented`、勾選）一律放進 `PageBarFilters`；頂列例外只有分頁列（`Tabs`，橫向捲動） | 把電腦版一排的篩選塞成兩三排，頂列吃掉半個螢幕 | `PageBarFilters`；選項少到單列放得下的（收件匣的 2 個選項）可直接放頂列 |
+| M12 | 頁面頂列在手機與平板**不為了放不下而換成第二排**：標題、主要動作留在同一列，篩選與檢視切換（`Select`、`Segmented`、勾選）一律放進 `PageBarFilters`；頂列例外只有分頁列（`Tabs`，橫向捲動）。`PageBar` 在手機預設 `flex-nowrap`：標題截斷、文字按鈕只留圖示（`max-md:sr-only` 加 `aria-label`），不會因寬度不夠把按鈕擠到第二排；有分頁自成一列的頂列才傳 `wrap` | 把電腦版一排的篩選塞成兩三排，頂列吃掉半個螢幕 | `PageBarFilters`；選項少到單列放得下的（收件匣的 2 個選項）可直接放頂列 |
 | M13 | 手機的底部面板：選單與篩選面板頂端有 `SheetGrabber`（可拖、可點），左右與底部讓出安全區；底部分頁列的目前項目圖示加粗、每格 44px | 手勢不能是唯一的關閉方式（NN/g）；橫放瀏海（HIG）；選取狀態不單靠顏色 | `Popover`（`isPhone` 分支）、`ConfirmDialog`、`Shell` |
 
 ## 9. 已知缺口與未採用

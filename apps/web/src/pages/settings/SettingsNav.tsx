@@ -62,7 +62,7 @@ function SettingsBar({ me }: { me: Me }) {
   const path = usePath();
   const items = useSettingsGroups(me).flatMap((g) => g.items.map((i) => ({ value: i.href, label: i.label, href: i.href, group: g.label })));
   return (
-    <PageBar>
+    <PageBar wrap>
       <PageTitle>{t("nav.settings")}</PageTitle>
       <Tabs label={t("nav.settings")} value={items.find((i) => isCurrent(i.href, path))?.href} className="basis-full md:hidden" items={items} />
     </PageBar>

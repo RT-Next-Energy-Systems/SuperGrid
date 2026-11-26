@@ -269,6 +269,14 @@ describe("頁面頂列在手機與平板不換成第二排（mobile-tablet.md M1
     expect(pages.length).toBeGreaterThan(5);
     expect(read("components/app/PageBarFilters.tsx")).toMatch(/useDevice\(/);
   });
+  it("PageBar 在手機預設單列不換行；只有分頁自成一列的頂列（wrap）與次要工具列可以換行", () => {
+    const bar = read("components/app/PageBar.tsx");
+    expect(bar).toContain('max-md:flex-nowrap md:flex-wrap');
+    const wrapUsers: string[] = [];
+    for (const p of pages) if (/<PageBar wrap[ >]/.test(readFileSync(p, "utf8"))) wrapUsers.push(rel(p));
+    wrapUsers.sort();
+    expect(wrapUsers, "新增 wrap 前先確認頂列真的有 basis-full 的分頁列").toEqual(["pages/project/ProjectPage.tsx", "pages/settings/SettingsNav.tsx"]);
+  });
   for (const p of pages) {
     if (SMALL.has(rel(p))) continue;
     it(`${rel(p)}：頂列裡的 Select／Segmented 都在 PageBarFilters 之內`, () => {

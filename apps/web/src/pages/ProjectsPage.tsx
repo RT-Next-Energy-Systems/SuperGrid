@@ -194,7 +194,7 @@ export function ProjectsPage({ me }: { me: Me }) {
       <PageBar>
         <PageTitle>{t("project.list")}</PageTitle>
         {canCreate && (
-          // 手機：按鈕緊接標題、靠右，篩選另起一行；平板、電腦：回到最右邊（order-last）。
+          // 手機：按鈕緊接標題、靠右（只留圖示），篩選按鈕同一列；平板、電腦：回到最右邊（order-last）。
           <button type="button" aria-label={t("project.new")} className={`${button.sm.primary} ml-auto md:order-last`} onClick={() => setCreating(true)}>
             <G.add size={16} aria-hidden />
             <span className="max-md:sr-only">{t("project.new")}</span>
