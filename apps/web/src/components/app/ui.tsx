@@ -110,6 +110,7 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
   return (
     <dialog
       ref={ref}
+      data-motion="drawer"
       onClose={onClose}
       onCancel={(e) => {
         e.preventDefault();

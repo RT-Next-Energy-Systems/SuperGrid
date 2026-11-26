@@ -11,6 +11,7 @@ import { showToast } from "../../lib/toast";
 import { notifyTreeChanged, onTreeChanged } from "../../lib/tree-events";
 import { G } from "./glyphs";
 import { MenuItem, MenuSeparator, Popover } from "./Popover";
+import { ExpandChevron, Reveal } from "./Reveal";
 import { ImportDrawer, LinkDrawer } from "../../pages/kb/ImportLink";
 
 export interface TreeSpace {
@@ -254,7 +255,7 @@ export function GroupRow({
     <div className={`group flex items-center rounded-md hover:bg-sidebar-accent ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-10`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className={`flex min-w-0 flex-1 items-center gap-1 px-1 text-left text-sm ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-10 ${focusRing} rounded-md`}>
         <span className="inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-          <G.chevronRight size={14} aria-hidden className={`transition-transform duration-120 ease-out ${open ? "rotate-90" : ""}`} />
+          <ExpandChevron open={open} size={14} />
         </span>
         <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
         <span className="truncate">{label}</span>
@@ -365,7 +366,7 @@ function Rows({
                 aria-hidden={!canExpand}
                 className={`${iconBtn} ${canExpand ? "" : "invisible"}`}
               >
-                <G.chevronRight size={14} aria-hidden className={`transition-transform duration-120 ease-out ${expanded ? "rotate-90" : ""}`} />
+                <ExpandChevron open={expanded} size={14} />
               </button>
               <PageIcon page={p} />
               {renaming === p.id ? (
@@ -410,9 +411,11 @@ function Rows({
                 )}
               </span>
             </div>
-            {expanded && canExpand && (
-              <Rows space={space} tree={tree} parentId={p.id} depth={depth + 1} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} hrefFor={hrefFor} onChanged={onChanged}
-                drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={menuFor} renaming={renaming} setRenaming={setRenaming} createChild={createChild} roomy={roomy} />
+            {canExpand && (
+              <Reveal open={expanded}>
+                <Rows space={space} tree={tree} parentId={p.id} depth={depth + 1} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} hrefFor={hrefFor} onChanged={onChanged}
+                  drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={menuFor} renaming={renaming} setRenaming={setRenaming} createChild={createChild} roomy={roomy} />
+              </Reveal>
             )}
           </li>
         );

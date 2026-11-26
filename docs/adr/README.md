@@ -35,7 +35,7 @@
 | [0027](./0027-login-devices-and-fixes.md) | 登入裝置以 cookie 辨識並記住、iPhone 底部、深色按鈕、Pi 更新判斷（2026/11/15 補充：只列在線裝置，不留已登出的列） | 已採納 |
 | [0029](./0029-server-status-workbench.md) | 伺服器狀態改版：分類頁籤與即時圖表、4 檔位風扇曲線、版本與建置狀態（部分取代 0021、0023） | 已採納 |
 | [0030](./0030-kb-editor-notion-parity.md) | 知識庫編輯器對齊 Notion：浮動工具列、區塊把手、右側目錄軌 | 已採納 |
-| [0031](./0031-motion-restraint.md) | 動態規範：收斂過度動畫（docs/motion.md） | 已採納 |
+| [0031](./0031-motion-restraint.md) | 動態規範：收斂過度動畫（docs/motion.md；對話框、抽屜、通知、遮罩、側邊欄寬度的部分被 0043 取代） | 已採納 |
 | [0032](./0032-kb-page-lock-and-access.md) | 知識庫頁面鎖定與單頁權限：只收緊不放寬、一個權限函式 | 已採納 |
 | [0033](./0033-kb-synced-blocks.md) | 知識庫同步區塊：獨立 Yjs 文件，權限看來源頁（取代需求文件的 transclusion 非目標） | 已採納 |
 | [0034](./0034-inbox-and-search.md) | 站內收件匣與全站搜尋：輪詢與 pg_trgm，書籤抓取的 SSRF 防護，不新增服務 | 已採納 |
@@ -47,6 +47,7 @@
 | [0040](./0040-erc-drc-from-rpt.md) | ERC 與 DRC 改讀 repo 內提交的 .rpt 報告，取代 CI | 已採納 |
 | [0041](./0041-ai-access.md) | AI 存取：MCP 伺服器、成員的受限分身、三級動作與人工核准（連線方式部分被 0042 取代） | 提議中 |
 | [0042](./0042-mcp-oauth-connector.md) | AI 連線改成標準 MCP OAuth：SuperGrid 自己當授權伺服器，跟 Notion、GitHub 連接器同一種方式 | 提議中 |
+| [0043](./0043-open-close-by-purpose.md) | 開合規範：依展示目的分類的展開與收合（原地展開、對話框、邊緣面板、側邊欄、專注展開、提示；docs/motion.md 第 3 節） | 已採納 |
 
 ## 新增 ADR
 

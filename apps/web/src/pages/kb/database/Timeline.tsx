@@ -1,5 +1,6 @@
 // 時間軸檢視（KB-27）：每列一條橫條（日期屬性的開始到結束），可拖曳平移、拖曳兩端調整長度。
 import { useMemo, useRef, useState } from "react";
+import { CollapsibleCard } from "../../../components/app/CollapsibleCard";
 import { t } from "../../../i18n";
 import { type ViewProps } from "./common";
 import { useDb } from "./context";
@@ -197,9 +198,8 @@ export function TimelineView(p: ViewProps) {
         </div>
       </div>
       {undated.length > 0 && (
-        <details className="rounded-md border px-3 py-2 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">{t("db.calendar.undated", { n: undated.length })}</summary>
-          <div className="mt-2 flex flex-col gap-1">
+        <CollapsibleCard variant="inline" title={t("db.calendar.undated", { n: undated.length })}>
+          <div className="flex flex-col gap-1">
             {undated.map((r) => (
               <span key={r.id} className="flex items-center gap-2">
                 <button type="button" onClick={() => openRow(r.id)} className="min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left hover:bg-accent">{String(r.cells[title.id] || "") || t("kb.untitled")}</button>
@@ -207,7 +207,7 @@ export function TimelineView(p: ViewProps) {
               </span>
             ))}
           </div>
-        </details>
+        </CollapsibleCard>
       )}
     </div>
   );

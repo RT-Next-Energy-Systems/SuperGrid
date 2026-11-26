@@ -151,6 +151,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   return (
     <dialog
       ref={ref}
+      data-motion="modal"
       onClose={onClose}
       onCancel={dialogCancel(onClose)}
       onClick={(e) => closeOnBackdrop(e, onClose)}

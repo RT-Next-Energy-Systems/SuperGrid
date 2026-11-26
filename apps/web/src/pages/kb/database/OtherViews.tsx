@@ -1,4 +1,5 @@
 // 看板、清單、圖庫、日曆檢視（KB-14）。表格檢視在 TableView.tsx。
+import { CollapsibleCard } from "../../../components/app/CollapsibleCard";
 import { G } from "../../../components/app/glyphs";
 import { Select } from "../../../components/app/Select";
 import { useMemo, useState } from "react";
@@ -316,10 +317,9 @@ export function CalendarView(p: ViewProps) {
         </div>
       </div>
       {undated.length > 0 && (
-        <details className="rounded-md border px-3 py-2 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">{t("db.calendar.undated", { n: undated.length })}</summary>
-          <div className="mt-2 flex flex-col gap-1">{undated.map((r) => <button key={r.id} type="button" onClick={() => openRow(r.id)} className="truncate rounded px-1.5 py-1 text-left hover:bg-accent">{String(r.cells[title.id] || "") || t("kb.untitled")}</button>)}</div>
-        </details>
+        <CollapsibleCard variant="inline" title={t("db.calendar.undated", { n: undated.length })}>
+          <div className="flex flex-col gap-1">{undated.map((r) => <button key={r.id} type="button" onClick={() => openRow(r.id)} className="truncate rounded px-1.5 py-1 text-left hover:bg-accent">{String(r.cells[title.id] || "") || t("kb.untitled")}</button>)}</div>
+        </CollapsibleCard>
       )}
       {more && (
         <Popover anchor={more.el} open onClose={() => setMore(null)} width={240} label={more.day}>

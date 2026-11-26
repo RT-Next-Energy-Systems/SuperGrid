@@ -34,6 +34,8 @@ export function ExpandPanel({ title, children }: { /** 展開後頂列顯示的�
 
   return (
     <div
+      // 專注展開只淡入（docs/motion.md 第 3 節）：容器換成全螢幕的那一刻開始播，收合時即時回到原位。
+      data-motion={expanded ? "focus" : undefined}
       className={
         expanded
           ? "fixed inset-0 z-40 flex h-dvh flex-col bg-background pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] pb-[env(safe-area-inset-bottom)]"

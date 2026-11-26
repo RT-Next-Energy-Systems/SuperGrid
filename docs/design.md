@@ -26,7 +26,7 @@
 2. 一個畫面最多一個 primary 按鈕，其餘用 secondary 或 ghost。
 3. 預設緊湊。列表以掃讀為主，不用大量留白換取「乾淨」。
 4. 不單靠顏色傳達意思。狀態一定同時有文字或圖示。
-5. 動態只回應使用者的操作（展開、切換、確認），不做進場動畫。
+5. 動態只回應使用者的操作（展開、切換、確認），不做裝飾性進場動畫；開與關依「展示目的」分類，每種只有一套（docs/motion.md 第 3 節、ADR 0043）。
 6. 每個頁面都要定義四種狀態：載入中、空白、錯誤、無權限。
 7. 一個動作在整個流程中用同一個名稱（按鈕叫「儲存變更」，錯誤提示也沿用同一個詞）。
 
@@ -206,7 +206,7 @@
 - **列高：** 單行列 44px（`h-11`，Circle 的 Issue 列）；含副標題的列 56px（SuperGrid 補充，Circle 無對應）。
 - **層級：** 以邊框區分，不靠陰影。只有浮動層（選單、對話框）使用 shadcn 預設的單層陰影。
 - **焦點樣式：** shadcn 預設 `focus-visible:ring-[3px] ring-ring/50`（Circle 沿用）。
-- **動態：** hover 與切換 120ms、展開與對話框 200ms，曲線 `ease-out`。尊重 `prefers-reduced-motion`，開啟時關閉所有非必要動態（Circle 是否處理：未確認，實作時補上）。動畫只用 `tailwindcss-animate`；不引入 `motion`（Framer）。
+- **動態：** 以 docs/motion.md 為準：hover 與切換 120ms、開合依展示目的分類（原地展開 180ms、對話框 150／100ms、邊緣面板 180／150ms…），曲線 `ease-out`、不回彈。尊重 `prefers-reduced-motion`（一律歸零）。動畫全部寫在 `index.css` 的開合區塊，元件只掛 `data-motion`；不引入 `motion`（Framer）、不用 `tailwindcss-animate` 的進退場類別。
 
 ## 6. 版面
 
@@ -453,7 +453,8 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 圖面檢視（KiCad 符號、封裝等伺服器畫好的 SVG） | `DrawingViewer`（`pages/project/DrawingViewer.tsx`） | 以 `<img>` 顯示；拖曳平移、滾輪與雙指縮放、雙擊或按鈕符合視窗；右下角工具列（縮小、放大、符合視窗、下載）；無動畫 |
 | AI 存取範圍（動作、專案、有效期、知識庫） | `AiScopeFields`（`components/app/AiScopeFields.tsx`） | 建立個人 token 與 OAuth 同意頁共用（ADR 0041、0042）；專案多選用 `Popover`＋`MenuItem` |
 | 分組導覽（設定的側欄：個人、組織各一組） | `SideNav`（`components/app/SideNav.tsx`）；窄螢幕的橫向分頁用 `Tabs` 的 `group` 欄位，兩者吃同一份分組資料 | **層級要一眼看得出來：每個項目都屬於某個群組；群組標題是小字灰色、不可點（`text-xs font-medium text-muted-foreground`，高 28px），項目縮排在標題之下（比標題多 8px）；群組之間隔 16px。** 禁止「看起來像標題的連結」（例如標題與第一個項目同大小、同色）與「沒有標題的零散項目」；群組標題與項目名稱不重複（2.2），例如群組「個人」底下的項目是「帳號」而不是「個人」。窄螢幕以同一份分組在分頁前插入小字標題與分隔線，不另做一種版面。樹狀清單（側邊欄的專案、頁面樹）是另一種能力：用展開箭頭與縮排表示層級，列為例外 |
-| 可摺疊的區塊（設定頁的次要內容：連接方式、進階 token、管理員清單） | `CollapsibleCard`（`components/app/CollapsibleCard.tsx`） | 標題列整列是按鈕（觸控 ≥44px），`aria-expanded`；收合時右側可放一句摘要；預設收合，只有「空的時候需要引導」才預設展開；沒有動畫 |
+| **開合（展開、收合、開啟、關閉）：依展示目的分類，每種只有一套動畫** | 原地展開 `Reveal`＋`ExpandChevron`（`components/app/Reveal.tsx`）、對話框 `ConfirmDialog`、邊緣面板 `Drawer`、提示 `Toaster`、專注展開 `ExpandPanel`、浮層 `Popover`（無動畫）；動畫與時間在 `index.css` 的開合區塊，規範在 docs/motion.md 第 3 節 | 元件只掛 `data-motion="reveal｜modal｜drawer｜drawer-left｜toast｜scrim｜focus"` 與 `data-state`；展開內容一律 `Reveal`、箭頭一律 `ExpandChevron`（預設朝右、展開轉 90°），不自換圖示、不用 `<details>`、不自己寫 `transition`；表格列只轉箭頭；新增東西先照 motion.md 3.2 選種類，沒有對應種類先改文件。`motion-guard.test.ts` 檢查 |
+| 可摺疊的區塊（設定頁的次要內容：連接方式、進階 token、管理員清單） | `CollapsibleCard`（`components/app/CollapsibleCard.tsx`） | 標題列整列是按鈕（觸控 ≥44px），`aria-expanded`；收合時右側可放一句摘要；預設收合，只有「空的時候需要引導」才預設展開；展開收合是「原地展開」（`Reveal`，見下一列）；`variant="inline"` 是嵌在內容之間的細框版本，取代 `<details>` |
 | 複製連結或文字 | `copyText()`（`lib/clipboard.ts`） | 失敗以錯誤 Toast 顯示，不用 `window.prompt` |
 | 橫向捲動列（窄螢幕放不下的切換器、按鈕列） | `ScrollStrip`（`components/app/ScrollStrip.tsx`）；自刻容器時用 `useScrollStrip()`（`lib/scrollStrip.ts`）。`Tabs` 與知識庫麵包屑已內建 | 目前項目捲進畫面、可捲的一側淡出；不顯示捲軸（6.4 M7） |
 | 浮層定位（fixed 的選單、建議選單） | `placeFloating()`、`onVisibleAreaChange()`（`lib/viewport.ts`） | 以 `visualViewport` 為準，螢幕鍵盤開著也看得到；下方放不下翻到上方；頂端讓出 WCO 標題列（6.4 M5） |

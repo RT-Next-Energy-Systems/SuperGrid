@@ -1,5 +1,6 @@
 // 表格檢視（KB-14）：行內編輯、鍵盤導覽、欄寬與欄位順序、凍結欄、分組、計算列、手動排序。
 import { G } from "../../../components/app/glyphs";
+import { ExpandChevron } from "../../../components/app/Reveal";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { CellView, InlineInput, PropertyEditorPopover, editMode } from "./cells";
@@ -195,7 +196,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                   <span aria-hidden style={{ width: depth * 20 }} className="shrink-0" />
                   {kidCount.get(row.id) ? (
                     <button type="button" aria-label={collapsedRows.has(row.id) ? t("nav.expand") : t("nav.collapse")} aria-expanded={!collapsedRows.has(row.id)} onClick={(e) => { e.stopPropagation(); setCollapsedRows((s) => { const x = new Set(s); x.has(row.id) ? x.delete(row.id) : x.add(row.id); return x; }); }} className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
-                      {collapsedRows.has(row.id) ? <G.chevronRight size={16} aria-hidden /> : <G.chevronDown size={16} aria-hidden />}
+                      <ExpandChevron open={!collapsedRows.has(row.id)} />
                     </button>
                   ) : <span aria-hidden className="mr-1 size-5 shrink-0" />}
                 </>
@@ -314,7 +315,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
             <Fragment key={g.key}>
               <div className="sticky left-0 flex min-w-max items-center gap-1 border-b border-border bg-muted/40 px-1 py-1">
                 <button type="button" aria-expanded={!isCollapsed} aria-label={g.label} onClick={() => setCollapsed((s) => { const x = new Set(s); isCollapsed ? x.delete(g.key) : x.add(g.key); return x; })} className="inline-flex size-6 items-center justify-center rounded-md hover:bg-accent">
-                  {isCollapsed ? <G.chevronRight size={16} aria-hidden /> : <G.chevronDown size={16} aria-hidden />}
+                  <ExpandChevron open={!isCollapsed} />
                 </button>
                 {g.isNoValue ? <span className="text-sm text-muted-foreground">{g.label}</span> : <span className={`opt opt-${g.color ?? "default"}`}>{g.label}</span>}
                 <span className="text-xs tabular-nums text-muted-foreground">{g.rows.length}</span>

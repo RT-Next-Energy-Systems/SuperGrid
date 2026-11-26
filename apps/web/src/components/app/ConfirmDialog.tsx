@@ -25,6 +25,7 @@ export function ConfirmDialog({
   return (
     <dialog
       ref={ref}
+      data-motion="modal"
       onClose={onCancel}
       onCancel={dialogCancel(onCancel)}
       onClick={(e) => closeOnBackdrop(e, onCancel)}

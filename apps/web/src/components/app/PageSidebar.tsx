@@ -6,6 +6,7 @@ import { t } from "../../i18n";
 import { match, navigate, usePath, useSearch } from "../../lib/router";
 import { G } from "./glyphs";
 import { AddMenu, focusRing, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "./PageTree";
+import { ExpandChevron, Reveal } from "./Reveal";
 import { Link } from "./ui";
 
 export { PageIcon };
@@ -79,11 +80,11 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
           aria-label={kbOpen ? t("nav.collapse") : t("nav.expand")}
           className={`ml-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focusRing}`}
         >
-          <G.chevronRight size={16} aria-hidden className={`transition-transform duration-120 ease-out ${kbOpen ? "rotate-90" : ""}`} />
+          <ExpandChevron open={kbOpen} />
         </button>
       </div>
 
-      {kbOpen && (
+      <Reveal open={kbOpen}>
         <div className="ml-4 flex flex-col gap-2 border-l border-sidebar-border pb-1 pl-1 pt-1">
           {favorites.length > 0 && (
             <section aria-label={t("side.favorites")} className="flex flex-col">
@@ -127,20 +128,20 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
                 return (
                   <div key={s.id} className="flex flex-col">
                     <GroupRow label={s.name ?? ""} glyph="project" open={!closed} onToggle={() => toggleSpace(s.id)} onAdd={tree.canEdit ? (el) => setAddMenu({ space: s, el }) : undefined} />
-                    {!closed && (
+                    <Reveal open={!closed}>
                       <div className="ml-2">
                         <PageTree space={s} tree={tree} selectedId={s.projectId === projectKbOpen ? projectPage : null} hrefFor={hrefForSpace(s)} favIds={favIds} reload={reload} />
                       </div>
-                    )}
+                    </Reveal>
                   </div>
                 );
               })}
             </section>
           )}
         </div>
-      )}
+      </Reveal>
 
-      {addMenu && <AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} spaceKind={addMenu.space.kind} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
+      {addMenu &&<AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} spaceKind={addMenu.space.kind} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
     </div>
   );
 }

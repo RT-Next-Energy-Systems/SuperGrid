@@ -26,6 +26,7 @@ export function Toaster() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          data-motion="toast"
           data-state={toast.leaving ? "closed" : "open"}
           role={toast.tone === "error" ? "alert" : "status"}
           className={` pointer-events-auto flex items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg ${toast.tone === "error" ? "border-danger" : ""}`}

@@ -1,5 +1,7 @@
 // 專案的知識庫分頁（KB-5、KB-38）：與團隊知識庫共用同一組元件與邏輯（PageTree、PageView）。
 import { useMemo, useState } from "react";
+import { Reveal } from "../../components/app/Reveal";
+import { useMinWidth } from "../../lib/device";
 import { EmptyState } from "../../components/app/StateView";
 import { AddMenu, GroupRow, PageTree, type TreeSpace, useKbData } from "../../components/app/PageTree";
 import { projectKbHref } from "../../components/app/PageSidebar";
@@ -18,6 +20,8 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
   const search = useSearch();
   const pageId = search.get("page") || null;
   const [mobileTree, setMobileTree] = useState(false);
+  // 電腦寬度（lg）樹永遠展開；手機與平板選了頁面後收起，按鈕可以再叫出來（原地展開，docs/motion.md）。
+  const wide = useMinWidth(1024);
   const [addEl, setAddEl] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(true);
   const favIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
@@ -30,7 +34,7 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
   const treeNode = (
     <>
       <GroupRow label={project.name} glyph="project" open={open} onToggle={() => setOpen((v) => !v)} onAdd={tree.canEdit ? (el) => setAddEl(el) : undefined} />
-      {open && (tree.pages.length === 0 ? <EmptyState compact>{t("side.empty")}</EmptyState> : <PageTree space={space} tree={tree} selectedId={pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />)}
+      <Reveal open={open}>{tree.pages.length === 0 ? <EmptyState compact>{t("side.empty")}</EmptyState> : <PageTree space={space} tree={tree} selectedId={pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />}</Reveal>
       {addEl && <AddMenu anchor={addEl} spaceId={spaceId} spaceKind="project" parentId={null} hrefFor={hrefFor} onClose={() => setAddEl(null)} />}
     </>
   );
@@ -46,7 +50,7 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
               {t("nav.kb")}
             </button>
           )}
-          <div className={pageId && !mobileTree ? "hidden lg:block" : ""}>{treeNode}</div>
+          <Reveal open={!pageId || mobileTree || wide}>{treeNode}</Reveal>
         </>
       }
     >

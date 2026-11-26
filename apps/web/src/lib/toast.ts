@@ -26,7 +26,7 @@ export function dismissToast(id: number) {
   setTimeout(() => {
     toasts = toasts.filter((t) => t.id !== id);
     emit();
-  }, motionMs());
+  }, motionMs("toast"));
 }
 
 export function showToast(input: Omit<Toast, "id" | "tone"> & { tone?: Toast["tone"] }) {

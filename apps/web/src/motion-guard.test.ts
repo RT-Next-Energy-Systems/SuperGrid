@@ -12,7 +12,7 @@ function files(dir: string): string[] {
     return statSync(p).isDirectory() ? files(p) : /\.(tsx|ts|css)$/.test(name) && !/\.test\./.test(name) ? [p] : [];
   });
 }
-const rel = (f: string) => f.slice(SRC.length + 1);
+const rel = (f: string) => f.slice(SRC.length + 1).replaceAll("\\", "/");
 const all = files(SRC).map((f) => ({ f: rel(f), text: readFileSync(f, "utf8") }));
 const find = (re: RegExp) => all.flatMap(({ f, text }) => [...text.matchAll(re)].map((m) => `${f}: ${m[0]}`));
 
@@ -48,7 +48,49 @@ describe("動態規範（docs/motion.md）", () => {
     }
   });
 
-  it("沒有進場與退場動畫：浮層、對話框、抽屜、通知、遮罩、換頁都是即時的", () => {
-    expect(find(/animate-(in|out)|(fade|slide)-(in|out)-?[a-z0-9-]*|startViewTransition|::view-transition|@keyframes/g)).toEqual([]);
+  it("沒有換頁轉場，也沒有 tw-animate-css 的進退場類別（開合動畫只走 data-motion）", () => {
+    expect(find(/startViewTransition|::view-transition|\banimate-(in|out)\b|(?<!sg-)\b(fade|slide|zoom|spin)-(in|out)-[\w/[\]-]+/g)).toEqual([]);
+  });
+});
+
+// ===== 開合（docs/motion.md 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫 =====
+const KINDS = ["reveal", "modal", "drawer", "drawer-left", "toast", "scrim", "focus"] as const;
+const tsx = all.filter(({ f }) => /\.tsx$/.test(f));
+const css = readFileSync(join(SRC, "index.css"), "utf8");
+const doc = readFileSync(join(SRC, "../../../docs/motion.md"), "utf8");
+
+describe("開合分類（docs/motion.md 第 3 節）", () => {
+  it("@keyframes 只能出現在 index.css，名稱一律 sg- 開頭", () => {
+    const outside = all.filter(({ f }) => f !== "index.css").flatMap(({ f, text }) => (/@keyframes/.test(text) ? [f] : []));
+    expect(outside).toEqual([]);
+    const names = [...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]!);
+    expect(names.filter((n) => !n.startsWith("sg-"))).toEqual([]);
+  });
+
+  it("data-motion 只能用規範裡的種類，且每個種類在 index.css 都有對應的動畫規則", () => {
+    const used = new Set(tsx.flatMap(({ text }) => [...text.matchAll(/data-motion=(?:\{[^}]*\}|"([\w-]+)")/g)].flatMap((m) => (m[1] ? [m[1]] : []))));
+    expect([...used].filter((k) => !(KINDS as readonly string[]).includes(k))).toEqual([]);
+    expect(KINDS.filter((k) => !css.includes(`data-motion="${k}"`))).toEqual([]);
+  });
+
+  it("規範文件（motion.md）每一種開合都有寫，新增種類必須先改文件", () => {
+    expect(KINDS.filter((k) => !doc.includes(`\`${k}\``))).toEqual([]);
+  });
+
+  it("每個 <dialog> 都屬於 modal 或 drawer（不會有沒分類的對話框）", () => {
+    // 開標籤可能含 `=>`，不能用「到第一個 >」判斷：取 <dialog 之後 400 字內有沒有 data-motion。
+    const bad = tsx.filter(({ text }) => [...text.matchAll(/<dialog/g)].some((m) => !/data-motion="(modal|drawer)"/.test(text.slice(m.index, m.index + 400))));
+    expect(bad.map((b) => b.f)).toEqual([]);
+  });
+
+  it("展開箭頭與展開內容只有 Reveal／ExpandChevron／CollapsibleCard 一套：不自己旋轉箭頭、不換箭頭圖示、不用 <details>", () => {
+    const offenders = tsx
+      .filter(({ f }) => f !== "components/app/Reveal.tsx")
+      .filter(({ text }) => /\brotate-90\b/.test(text) || /<details\b/.test(text) || /\?\s*<G\.chevron(Right|Down)[^>]*\/>\s*:\s*<G\.chevron(Right|Down)/.test(text));
+    expect(offenders.map((o) => o.f), "用 <Reveal> 與 <ExpandChevron>；要標題列用 <CollapsibleCard>").toEqual([]);
+  });
+
+  it("關閉動畫的等待時間讀同一組 CSS 變數（presence.ts），不寫死毫秒", () => {
+    expect(readFileSync(join(SRC, "lib/presence.ts"), "utf8")).toMatch(/getComputedStyle/);
   });
 });

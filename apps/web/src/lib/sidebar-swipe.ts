@@ -59,7 +59,7 @@ export function useSidebarSwipe({ enabled, collapsed, setCollapsed, asideRef }: 
     setCollapsed(!open);
     window.setTimeout(() => {
       aside.style.width = "";
-    }, motionMs() + 40);
+    }, motionMs("reveal") + 40);
   };
 
   return {

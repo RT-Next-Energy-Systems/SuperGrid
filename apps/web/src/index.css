@@ -254,11 +254,59 @@ button:not(:disabled),
    三種裝置用同一組很短的時間，不做位移推移、不做彈跳或回彈。 */
 :root {
   --sg-dur: 150ms;
+  /* 關閉比開啟短：使用者要的是「讓開」，不是看它退場。 */
+  --sg-dur-close: 100ms;
   --sg-dur-fast: 100ms;
-  /* 切換條的指示器：滑到新選項，標準 ease-out，不回彈。 */
+  /* 切換條的指示器、原地展開、邊緣面板：滑到定位，標準 ease-out，不回彈。 */
   --sg-dur-slide: 180ms;
   --sg-ease-slide: cubic-bezier(0.2, 0, 0, 1);
 }
+
+/* ===== 開合（docs/motion.md 第 3 節、ADR 0043）：依展示目的分五種，每種只有一套動畫 =====
+   元件只掛 data-motion="<種類>" 與 data-state="open|closed"，不自己寫動畫；浮層（float）沒有動畫，所以沒有這個屬性。
+   @keyframes 只允許出現在這一區，名稱一律 sg- 開頭（motion-guard.test.ts 檢查）。 */
+@keyframes sg-fade-in { from { opacity: 0; } }
+@keyframes sg-fade-out { to { opacity: 0; } }
+@keyframes sg-slide-in-right { from { transform: translateX(100%); } }
+@keyframes sg-slide-out-right { to { transform: translateX(100%); } }
+@keyframes sg-slide-in-left { from { transform: translateX(-100%); } }
+@keyframes sg-slide-out-left { to { transform: translateX(-100%); } }
+
+/* 對話框、提示、遮罩：只淡入淡出（不縮放、不位移）。 */
+[data-motion="modal"][data-state="open"],
+[data-motion="toast"][data-state="open"],
+[data-motion="scrim"][data-state="open"],
+[data-motion="focus"],
+dialog[data-motion][data-state="open"]::backdrop { animation: sg-fade-in var(--sg-dur) ease-out both; }
+[data-motion="modal"][data-state="closed"],
+[data-motion="toast"][data-state="closed"],
+[data-motion="scrim"][data-state="closed"],
+dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(--sg-dur-close) ease-out both; }
+
+/* 邊緣面板（右側抽屜）：從來源的那一側滑進、滑回；遮罩同步淡入淡出。 */
+dialog[data-motion="drawer"][data-state="open"] { animation: sg-slide-in-right var(--sg-dur-slide) var(--sg-ease-slide) both; }
+dialog[data-motion="drawer"][data-state="closed"] { animation: sg-slide-out-right var(--sg-dur) ease-out both; }
+/* 手機側邊抽屜（左側）：容器帶 data-motion="drawer-left"，遮罩與面板用 data-part 區分。 */
+[data-motion="drawer-left"][data-state="open"] > [data-part="scrim"] { animation: sg-fade-in var(--sg-dur) ease-out both; }
+[data-motion="drawer-left"][data-state="closed"] > [data-part="scrim"] { animation: sg-fade-out var(--sg-dur-close) ease-out both; }
+[data-motion="drawer-left"][data-state="open"] > [data-part="panel"] { animation: sg-slide-in-left var(--sg-dur-slide) var(--sg-ease-slide) both; }
+[data-motion="drawer-left"][data-state="closed"] > [data-part="panel"] { animation: sg-slide-out-left var(--sg-dur) ease-out both; }
+
+/* 原地展開（摺疊卡片、樹、群組）：高度從 0 長到內容的高度，把下方內容推開。
+   用 grid-template-rows 0fr↔1fr 補間，內容不必量高度；收合後以 visibility 讓裡面的連結與按鈕不再能被 Tab 到。
+   內層留 4px 內距再以負邊距抵銷，焦點外框不會被 overflow 裁掉。 */
+[data-motion="reveal"] {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows var(--sg-dur-slide) var(--sg-ease-slide), visibility 0s linear var(--sg-dur-slide);
+}
+[data-motion="reveal"][data-state="open"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows var(--sg-dur-slide) var(--sg-ease-slide), visibility 0s;
+}
+[data-motion="reveal"] > * { min-height: 0; overflow: hidden; padding: 4px; margin: -4px; }
 
 
 @media (prefers-reduced-motion: reduce) {

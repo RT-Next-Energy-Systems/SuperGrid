@@ -15,6 +15,7 @@ import { CommandPalette } from "./CommandPalette";
 import { usePresence } from "../../lib/presence";
 import { useSidebarSwipe } from "../../lib/sidebar-swipe";
 import { PageSidebar } from "./PageSidebar";
+import { ExpandChevron, Reveal } from "./Reveal";
 import { Link } from "./ui";
 
 const focus = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
@@ -36,8 +37,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   // 預設與重新整理後一律是 52px 的 rail；展開只是暫時蓋在內容上（design.md 第 6 節），所以不記住。
   const [collapsed, setCollapsed] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const drawer = usePresence(drawerOpen);
-  const sidebarScrim = usePresence(!collapsed);
+  const drawer = usePresence(drawerOpen, "drawer");
+  const sidebarScrim = usePresence(!collapsed, "scrim");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(true);
   const { isPhone, isTablet, touch, spanned: dual } = useDevice();
@@ -194,11 +195,12 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 aria-label={projectsOpen ? t("nav.collapseProjects") : t("nav.expandProjects")}
                 className={`ml-0.5 ${sideIcon}`}
               >
-                <G.chevronRight size={16} aria-hidden className={`transition-transform duration-120 ease-out ${projectsOpen ? "rotate-90" : ""}`} />
+                <ExpandChevron open={projectsOpen} />
               </button>
             )}
           </div>
-          {!rail && projectsOpen && projectList.length > 0 && (
+          {!rail && projectList.length > 0 && (
+            <Reveal open={projectsOpen}>
             <ul className="ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
               {projectList.map((p) => {
                 const active = path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`);
@@ -211,6 +213,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 );
               })}
             </ul>
+            </Reveal>
           )}
           <PageSidebar rail={rail} onRepeat={() => setCollapsed((c) => !c)} />
         </nav>
@@ -308,16 +311,23 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {/* 電腦、平板：左側永遠留 52px 給 rail；展開時 244px 的側邊欄蓋在內容上，不擠壓內容。 */}
       {!isPhone && !spanned && (
         <div className={`relative shrink-0 print:hidden ${docked ? "w-[244px]" : "w-[52px]"}`}>
-          {!docked && sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-state={sidebarScrim.state} {...swipe} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
-          <aside ref={asideRef} {...swipe} className={`touch-pan-y absolute inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar ${docked ? "w-[244px]" : collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}>{renderSidebar(docked ? false : collapsed)}</aside>
+          {!docked && sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-motion="scrim" data-state={sidebarScrim.state} {...swipe} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
+          {/* 側邊欄寬度（rail）：外框寬度 180ms 展開或收起，裡面的內容固定在目標寬度排好，像「揭開」而不是被擠壓（docs/motion.md 第 3 節）。 */}
+          <aside
+            ref={asideRef}
+            {...swipe}
+            className={`touch-pan-y absolute inset-y-0 left-0 z-30 overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-(--sg-dur-slide) ease-(--sg-ease-slide) ${docked ? "w-[244px]" : collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}
+          >
+            <div className={`h-full ${docked || !collapsed ? "w-[243px]" : "w-[51px]"}`}>{renderSidebar(docked ? false : collapsed)}</div>
+          </aside>
         </div>
       )}
 
       {/* 手機：抽屜（完整導覽與頁面樹） */}
       {isPhone && drawer.mounted && (
-        <div className="group fixed inset-0 z-40 print:hidden" data-state={drawer.state}>
-          <button type="button" aria-label={t("task.close")} className=" absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] bg-sidebar pt-[env(safe-area-inset-top)] shadow-lg">{renderSidebar(false)}</aside>
+        <div className="group fixed inset-0 z-40 print:hidden" data-motion="drawer-left" data-state={drawer.state}>
+          <button type="button" data-part="scrim" aria-label={t("task.close")} className=" absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
+          <aside data-part="panel" className="absolute inset-y-0 left-0 w-[min(86vw,320px)] bg-sidebar pt-[env(safe-area-inset-top)] shadow-lg">{renderSidebar(false)}</aside>
         </div>
       )}
 

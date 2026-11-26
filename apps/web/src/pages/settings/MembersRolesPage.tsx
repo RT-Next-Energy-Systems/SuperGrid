@@ -1,6 +1,7 @@
 // 系統設定：成員與角色（AUTH-2、AUTH-6、SYS-1）。授權在後端；這裡只依 /api/me 的權限決定要顯示哪些區塊。
 import { useCallback, useEffect, useState } from "react";
 import { Forbidden } from "../../components/app/StateView";
+import { Reveal } from "../../components/app/Reveal";
 import { Avatar } from "../../components/app/Avatar";
 import { Segmented } from "../../components/app/Segmented";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -161,7 +162,7 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
                 {t("role.memberCount", { count: role.memberCount })}
               </span>
             </button>
-            {editing !== "new" && editing?.id === role.id && (
+            <Reveal open={editing !== "new" && editing?.id === role.id}>
               <div className="border-t border-border p-4">
                 <RoleEditor
                   role={role}
@@ -173,7 +174,7 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
                   }}
                 />
               </div>
-            )}
+            </Reveal>
           </li>
         ))}
       </ul>
@@ -433,7 +434,8 @@ function MemberRow({
         )}
       </div>
 
-      {editing && roles && (
+      <Reveal open={editing && !!roles}>
+        {roles && (
         <fieldset className="mt-2 flex flex-col gap-1 rounded-md border border-border p-3">
           <legend className="px-1 text-xs text-muted-foreground">{t("member.roles")}</legend>
           {roles.map((role) => (
@@ -466,7 +468,8 @@ function MemberRow({
             </button>
           </div>
         </fieldset>
-      )}
+        )}
+      </Reveal>
 
       <ConfirmDialog
         open={confirmDeactivate}
