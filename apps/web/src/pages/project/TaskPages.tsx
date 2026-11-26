@@ -38,7 +38,7 @@ export function TaskPages({ projectId, itemId, editable }: { projectId: string; 
       <div className="flex items-center gap-2">
         <h3 className="text-xs text-muted-foreground">{t("task.pages")}</h3>
         {editable && (
-          <button ref={setAnchor} type="button" onClick={() => setOpen(true)} className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+          <button ref={setAnchor} type="button" onClick={() => setOpen(true)} className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <G.add size={12} aria-hidden />
             {t("task.pages.bind")}
           </button>
@@ -73,7 +73,7 @@ export function TaskPages({ projectId, itemId, editable }: { projectId: string; 
       {open && (
         <Popover anchor={anchor} open onClose={() => setOpen(false)} width={300} label={t("task.pages.bind")}>
           <div className="flex flex-col gap-1 p-1">
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("nav.searchPlaceholder")} aria-label={t("task.pages.bind")} className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("nav.searchPlaceholder")} aria-label={t("task.pages.bind")} className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
             <ul className="flex max-h-56 flex-col overflow-y-auto">
               {found.map((f) => (
                 <li key={f.id}>

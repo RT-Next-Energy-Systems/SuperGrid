@@ -1,5 +1,6 @@
 // 個人設定的 AI 存取（ADR 0041、0042）：待核准、已連線的 AI、連接 AI（摺疊）、個人 token（摺疊）；
 // 操作紀錄在獨立頁面 /settings/ai/activity；管理員另看成員的 AI 連線（摺疊）。
+import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
 import { AiScopeFields, type AiScopeValue } from "../../components/app/AiScopeFields";
 import { CollapsibleCard } from "../../components/app/CollapsibleCard";
@@ -85,7 +86,7 @@ export function AiAccessPage({ me }: { me: Me }) {
 
       <Link
         href="/settings/ai/activity"
-        className="flex min-h-11 items-center gap-2 rounded-md border bg-card px-4 py-2 transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex min-h-11 items-center gap-2 rounded-md border bg-card px-4 py-2 transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <G.history size={16} aria-hidden className="shrink-0 text-muted-foreground" />
         <span className="text-base font-medium">{t("ai.actions")}</span>
@@ -373,7 +374,7 @@ function CreateToken({ projects, onCreated }: { projects: { id: string; name: st
       <p className="text-xs text-muted-foreground">{t("ai.tokens.hint")}</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t("ai.name")} htmlFor="ai-name" required>
-          <input id="ai-name" required className={`${input} w-48`} placeholder={t("ai.namePlaceholder")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <Input id="ai-name" required className={`w-48`} placeholder={t("ai.namePlaceholder")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </Field>
         <AiScopeFields idPrefix="ai" value={scope} onChange={setScope} projects={projects} />
         <button type="submit" className={button.sm.primary}>
@@ -395,7 +396,7 @@ function AdminTokens() {
     <CollapsibleCard title={t("ai.admin")} summary={state.status === "ready" ? t("ai.admin.count", { n: live.length }) : undefined}>
       <p className="text-xs text-muted-foreground">{t("ai.admin.hint")}</p>
       {state.status === "loading" && <Skeleton rows={2} />}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
       {state.status === "ready" &&
         (live.length === 0 ? (
           <EmptyState>{t("ai.admin.empty")}</EmptyState>

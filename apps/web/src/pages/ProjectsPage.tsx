@@ -1,4 +1,7 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../components/app/glyphs";
 import { Select } from "../components/app/Select";
 import { useEffect, useState } from "react";
@@ -11,6 +14,7 @@ import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";
 import type { Me } from "../lib/auth-client";
 import { daysUntil } from "../lib/format";
+import { Pager, usePage } from "../components/app/Pager";
 import { navigate, useSearch } from "../lib/router";
 import { useApi } from "../lib/use-api";
 import type { ProjectSummary } from "./project/types";
@@ -31,7 +35,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link
       href={`/projects/${project.id}`}
-      className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 transition-colors duration-120 ease-out hover:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 transition-colors duration-120 ease-out hover:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <div className="flex items-start gap-2">
         <h2 className="min-w-0 flex-1 truncate text-base font-medium">{project.name}</h2>
@@ -63,7 +67,7 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
   return (
     <Link
       href={`/projects/${project.id}`}
-      className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2 transition-colors duration-120 ease-out last:border-b-0 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none pointer-coarse:min-h-14"
+      className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2 transition-colors duration-120 ease-out last:border-b-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-14"
     >
       <span className="flex min-w-0 basis-full items-center gap-2 md:basis-56 md:flex-1">
         <span className="min-w-0 truncate text-sm font-medium">{project.name}</span>
@@ -121,17 +125,17 @@ export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: s
       }}
     >
       <Field label={t("project.name")} htmlFor="np-name" required>
-        <input id="np-name" className={input} value={form.name} onChange={set("name")} required maxLength={100} />
+        <Input id="np-name" value={form.name} onChange={set("name")} required maxLength={100} />
       </Field>
       <Field label={t("project.description")} htmlFor="np-desc">
-        <textarea id="np-desc" className={textarea} value={form.description} onChange={set("description")} maxLength={5000} />
+        <Textarea id="np-desc" value={form.description} onChange={set("description")} maxLength={5000} />
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label={t("project.startDate")} htmlFor="np-start">
-          <input id="np-start" type="date" className={input} value={form.startDate} onChange={set("startDate")} />
+          <Input id="np-start" type="date" value={form.startDate} onChange={set("startDate")} />
         </Field>
         <Field label={t("project.dueDate")} htmlFor="np-due">
-          <input id="np-due" type="date" className={input} value={form.dueDate} onChange={set("dueDate")} />
+          <Input id="np-due" type="date" value={form.dueDate} onChange={set("dueDate")} />
         </Field>
         <Field label={t("project.status")} htmlFor="np-status">
           <Select id="np-status" value={form.status} onChange={set("status")}>
@@ -174,16 +178,18 @@ export function ProjectsPage({ me }: { me: Me }) {
   const [creating, setCreating] = useState(false);
   const [dirty, setDirty] = useState(false);
   const canCreate = me.permissions.includes("project.create");
+  const pg = usePage(state.status === "ready" ? state.data.projects.length : 0);
 
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
+    next.delete("page"); // 改篩選就回到第一頁
     navigate(`/projects${next.toString() ? `?${next}` : ""}`, { replace: true });
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-6">
+    <main className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pb-6">
       <PageBar>
         <PageTitle>{t("project.list")}</PageTitle>
         {canCreate && (
@@ -219,7 +225,7 @@ export function ProjectsPage({ me }: { me: Me }) {
           ]}
         />
         <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
-          <input type="checkbox" className="size-4 accent-primary" checked={archived} onChange={(e) => setFilter("archived", e.target.checked ? "true" : "")} />
+          <Checkbox className="size-4" checked={archived} onCheckedChange={(checked) => setFilter("archived", (checked === true) ? "true" : "")} />
           {t("project.filter.archived")}
         </label>
       </PageBar>
@@ -243,17 +249,18 @@ export function ProjectsPage({ me }: { me: Me }) {
           ) : null
         ) : layout === "list" ? (
           <div className="overflow-hidden rounded-md border border-border bg-card">
-            {state.data.projects.map((p) => (
+            {state.data.projects.slice(pg.from, pg.to).map((p) => (
               <ProjectRow key={p.id} project={p} />
             ))}
           </div>
         ) : (
           <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
-            {state.data.projects.map((p) => (
+            {state.data.projects.slice(pg.from, pg.to).map((p) => (
               <ProjectCard key={p.id} project={p} />
             ))}
           </div>
         ))}
+      {state.status === "ready" && <Pager {...pg} total={state.data.projects.length} />}
 
       <Drawer
         open={creating}

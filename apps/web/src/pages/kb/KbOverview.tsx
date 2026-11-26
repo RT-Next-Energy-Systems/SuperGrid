@@ -1,6 +1,7 @@
 // /kb：知識庫總覽（KB-35、KB-37、KB-38）。團隊知識（部門為第一層，由「設定 › 部門」管理）與專案知識用同一個可摺疊的頁面樹：
 // 部門與專案同一層，箭頭展開與摺疊，游標移上去可新增頁面或資料庫；含子頁的頁面都可展開摺疊。沒有資料夾。
 // 有搜尋時改成平面清單並顯示所在路徑。
+import { Input } from "@/components/ui/input";
 import { ScrollStrip } from "../../components/app/ScrollStrip";
 import { useMemo, useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
@@ -70,7 +71,7 @@ export function KbOverview() {
         <PageTitle>{t("nav.kb")}</PageTitle>
         <div className="relative min-w-0 flex-1 basis-40 sm:max-w-xs">
           <G.search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("kb.searchPages")} aria-label={t("kb.searchPages")} className={`${input} !h-8 pl-8`} />
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("kb.searchPages")} aria-label={t("kb.searchPages")} className={`!h-8 pl-8`} />
         </div>
         <ScrollStrip active={kind}>
           <Segmented
@@ -105,7 +106,7 @@ export function KbOverview() {
                     e.preventDefault();
                     navigate(hrefForSpace(space)(page.id));
                   }}
-                  className="flex h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                  className="flex h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <PageIcon page={page} />
                   <span className="min-w-0 truncate">{page.title || t("kb.untitled")}</span>

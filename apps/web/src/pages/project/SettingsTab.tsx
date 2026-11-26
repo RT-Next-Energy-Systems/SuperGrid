@@ -1,8 +1,12 @@
 // 專案設定（PRJ-2 至 PRJ-4、PRJ-7、PRJ-8、AUTH-3 至 AUTH-5、NTF-2、CAL-3）。
 // 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useMemo, useState } from "react";
 import { Select } from "../../components/app/Select";
 import { Avatar } from "../../components/app/Avatar";
+import { ScrollStrip } from "../../components/app/ScrollStrip";
 import { providerGlyph } from "../../components/app/glyphs";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input, textarea } from "../../components/app/styles";
@@ -74,7 +78,7 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
       <SectionCard id="basic" title={t("settings.basic")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("project.name")} htmlFor="ps-name">
-            <input id="ps-name" className={input} value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={100} />
+            <Input id="ps-name" value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={100} />
           </Field>
           <Field label={t("project.owner")} htmlFor="ps-owner">
             <Select id="ps-owner" className="w-full" value={form.ownerId} onChange={(e) => set("ownerId", e.target.value)}>
@@ -87,14 +91,14 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
           </Field>
           <div className="sm:col-span-2">
             <Field label={t("project.description")} htmlFor="ps-desc">
-              <textarea id="ps-desc" className={textarea} value={form.description} onChange={(e) => set("description", e.target.value)} />
+              <Textarea id="ps-desc" value={form.description} onChange={(e) => set("description", e.target.value)} />
             </Field>
           </div>
           <Field label={t("project.startDate")} htmlFor="ps-start">
-            <input id="ps-start" type="date" className={input} value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
+            <Input id="ps-start" type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
           </Field>
           <Field label={t("project.dueDate")} htmlFor="ps-due">
-            <input id="ps-due" type="date" className={input} value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
+            <Input id="ps-due" type="date" value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
           </Field>
           <Field label={t("project.status")} htmlFor="ps-status">
             <Select id="ps-status" className="w-full" value={form.status} onChange={(e) => set("status", e.target.value as typeof form.status)}>
@@ -176,13 +180,13 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
 
   return (
     <SectionCard id="members" title={t("settings.membersGroups")}>
-      <input aria-label={t("nav.search")} placeholder={t("nav.search")} className={`${input} max-w-xs`} value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <Input aria-label={t("nav.search")} placeholder={t("nav.search")} className={`max-w-xs`} value={filter} onChange={(e) => setFilter(e.target.value)} />
       <ErrorText error={error} />
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
+      <ScrollStrip>
+        <table className="w-full min-w-130 text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="py-2 font-normal">{t("settings.projectMembers")}</th>
+              <th className="sticky left-0 z-10 bg-card py-2 font-normal">{t("settings.projectMembers")}</th>
               {GROUPS.map((g) => (
                 <th key={g} className="w-24 py-2 text-center font-normal">
                   {t(`group.${g}`)}
@@ -196,14 +200,13 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
               const isOwner = u.id === project.ownerId;
               return (
                 <tr key={u.id} className="border-b border-border last:border-b-0">
-                  <td className="py-2">
+                  <td className="sticky left-0 z-10 bg-card py-2 pr-2">
                     <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
+                      <Checkbox
+                        className="size-4"
                         checked={isMember}
                         disabled={!canEdit || isOwner}
-                        onChange={(e) => void toggleMember(u.id, e.target.checked)}
+                        onCheckedChange={(checked) => void toggleMember(u.id, (checked === true))}
                       />
                       <Avatar name={u.name} src={u.avatarUrl} />
                       <span className="truncate">{u.name}</span>
@@ -212,14 +215,15 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
                   </td>
                   {GROUPS.map((g) => (
                     <td key={g} className="text-center">
-                      <input
-                        type="checkbox"
-                        aria-label={`${u.name} ${t(`group.${g}`)}`}
-                        className="size-4 accent-primary"
-                        checked={groupOf(g).has(u.id)}
-                        disabled={!canEdit || !isMember}
-                        onChange={(e) => void toggleGroup(g, u.id, e.target.checked)}
-                      />
+                      <label className="flex h-9 items-center justify-center pointer-coarse:h-11">
+                        <Checkbox
+                          aria-label={`${u.name} ${t(`group.${g}`)}`}
+                          className="size-4"
+                          checked={groupOf(g).has(u.id)}
+                          disabled={!canEdit || !isMember}
+                          onCheckedChange={(checked) => void toggleGroup(g, u.id, (checked === true))}
+                        />
+                      </label>
                     </td>
                   ))}
                 </tr>
@@ -227,7 +231,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollStrip>
     </SectionCard>
   );
 }
@@ -247,9 +251,9 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
             <span className="font-mono text-sm">
               {r.owner}/{r.name}
             </span>
-            <input
+            <Input
               aria-label={t("settings.repoDisplayName")}
-              className={`${input} max-w-48`}
+              className={`max-w-48`}
               value={names[r.id] ?? r.customDisplayName ?? ""}
               onChange={(e) => setNames((n) => ({ ...n, [r.id]: e.target.value }))}
               onBlur={async () => {
@@ -288,7 +292,7 @@ function RepoSettings({ project, onSaved }: { project: ProjectDetail; onSaved: (
         </Field>
         <div className="min-w-64 flex-1">
           <Field label={t("settings.repoPath")} htmlFor="r-repo" required>
-            <input id="r-repo" className={`${input} font-mono`} placeholder="acme/motor-pcb" value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} required />
+            <Input id="r-repo" className={`font-mono`} placeholder="acme/motor-pcb" value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} required />
           </Field>
         </div>
         <button type="submit" className={button.secondary}>
@@ -334,11 +338,11 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
   return (
     <SectionCard id="notifications" title={t("settings.notifications")}>
       {list.length === 0 ? null : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] text-sm">
+        <ScrollStrip>
+          <table className="w-full min-w-120 text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="py-2 font-normal" />
+                <th className="sticky left-0 z-10 bg-card py-2 font-normal" />
                 {list.map((c) => (
                   <th key={c.id} className="whitespace-nowrap px-2 py-2 text-center font-normal">
                     {c.name}
@@ -356,23 +360,24 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
             <tbody>
               {events.map((e) => (
                 <tr key={e} className="border-b border-border last:border-b-0">
-                  <td className="whitespace-nowrap py-2 pr-3">{tx(`event.${e}`, e)}</td>
+                  <td className="sticky left-0 z-10 whitespace-nowrap bg-card py-2 pr-3">{tx(`event.${e}`, e)}</td>
                   {list.map((c) => (
                     <td key={c.id} className="text-center">
-                      <input
-                        type="checkbox"
-                        aria-label={`${tx(`event.${e}`, e)} → ${c.name}`}
-                        className="size-4 accent-primary"
-                        checked={has(e, c.id)}
-                        onChange={(ev) => void toggle(e, c.id, ev.target.checked)}
-                      />
+                      <label className="flex h-9 items-center justify-center pointer-coarse:h-11">
+                        <Checkbox
+                          aria-label={`${tx(`event.${e}`, e)} → ${c.name}`}
+                          className="size-4"
+                          checked={has(e, c.id)}
+                          onCheckedChange={(checked) => void toggle(e, c.id, (checked === true))}
+                        />
+                      </label>
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollStrip>
       )}
       <ErrorText error={error} />
     </SectionCard>
@@ -414,7 +419,7 @@ function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; 
                   role="radio"
                   aria-checked={kind === k}
                   onClick={() => setKind(k)}
-                  className={`flex w-full items-start gap-3 rounded-md border p-3 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${kind === k ? "border-ring bg-accent" : "border-border"}`}
+                  className={`flex w-full items-start gap-3 rounded-md border p-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${kind === k ? "border-ring bg-accent" : "border-border"}`}
                 >
                   <G.component size={20} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -447,7 +452,7 @@ function SettingsJump({ sections }: { sections: { id: string; label: string }[] 
         <button
           key={s.id}
           type="button"
-          onClick={() => document.getElementById(s.id)?.scrollIntoView({ block: "start" })}          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md px-3 text-left text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent/50 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          onClick={() => document.getElementById(s.id)?.scrollIntoView({ block: "start" })}          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-md px-3 text-left text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           {s.label}
         </button>
@@ -473,7 +478,7 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
   const locked = project.kind !== "standard";
 
   return (
-    <div className="flex max-w-[1100px] flex-col gap-4 md:flex-row md:items-start md:gap-6">
+    <div className="flex max-w-settings flex-col gap-4 md:flex-row md:items-start md:gap-6">
       <SettingsJump sections={[
         ...(project.access.canManage && !locked ? [{ id: "basic", label: t("settings.basic") }] : []),
         { id: "members", label: t("settings.membersGroups") },
@@ -486,7 +491,7 @@ export function SettingsTab({ project, canDelete, onSaved }: { project: ProjectD
             ]
           : []),
       ]} />
-      <div className="flex min-w-0 max-w-[900px] flex-1 flex-col gap-4">
+      <div className="flex min-w-0 max-w-list flex-1 flex-col gap-4">
       {locked && (
         <SectionCard id="special" title={t("project.kind.section")}>
           <p role="note" className="flex items-center gap-2 text-sm text-muted-foreground">

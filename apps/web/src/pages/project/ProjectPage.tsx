@@ -45,15 +45,15 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
 
   if (state.status === "loading") {
     return (
-      <main className="mx-auto w-full max-w-[1200px] px-4 py-6">
+      <main className="mx-auto w-full max-w-page px-4 py-6">
         <Skeleton rows={8} />
       </main>
     );
   }
   if (state.status === "error") {
     return (
-      <main className="mx-auto w-full max-w-[1200px] px-4 py-6">
-        <LoadError error={state.error} httpStatus={state.httpStatus} />
+      <main className="mx-auto w-full max-w-page px-4 py-6">
+        <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />
       </main>
     );
   }
@@ -64,7 +64,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const current: DetailTab = tabs.includes(wantedTab as DetailTab) ? (wantedTab as DetailTab) : (tabs[0] ?? "settings");
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-3 px-4 pb-6">
+    <main className="mx-auto flex w-full max-w-page flex-col gap-3 px-4 pb-6">
       <PageBar>
         <PageTitle>{project.name}</PageTitle>
         {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}

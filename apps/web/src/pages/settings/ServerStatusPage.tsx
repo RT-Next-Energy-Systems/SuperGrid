@@ -150,7 +150,7 @@ function Chart({ history, label, series, format, max }: { history: Sample[]; lab
   return (
     <div className="flex flex-col gap-1">
       <LineChart label={label} series={data} capacity={HISTORY} format={format} max={max} />
-      <p className="pl-14 text-[11px] text-muted-foreground">{windowNote()}</p>
+      <p className="pl-14 text-2xs text-muted-foreground">{windowNote()}</p>
     </div>
   );
 }
@@ -192,7 +192,7 @@ export function ServerStatusPage({ me }: { me: Me }) {
       </PageBar>
       <div id="server-panel" role="tabpanel" aria-labelledby={`server-tab-${tab}`} className="@container flex flex-col gap-4">
         {state.status === "loading" && <Skeleton rows={6} height="h-24" />}
-        {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} />}
+        {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />}
         {data && <Body s={data} tab={tab} history={history} />}
       </div>
     </SettingsPage>

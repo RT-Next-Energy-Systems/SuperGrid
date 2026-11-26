@@ -41,13 +41,13 @@ export function SourceBanner({ page, onChanged }: { page: BannerPage; hrefFor: (
         : t(link.mode === "sync" ? "kb.link.banner.sync" : "kb.link.banner.copy", { title: link.sourceTitle ?? "" });
 
   return (
-    <div role="note" className="flex max-w-[760px] flex-col gap-1.5 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+    <div role="note" className="flex max-w-reading flex-col gap-1.5 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
       {link && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <G.link size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
-          <span className="min-w-[12rem] flex-1">{message}</span>
+          <span className="min-w-48 flex-1">{message}</span>
           {link.status === "ok" && sourceHref && (
-            <Link href={sourceHref} className="inline-flex items-center whitespace-nowrap text-foreground hover:underline pointer-coarse:min-h-10">
+            <Link href={sourceHref} className="inline-flex items-center whitespace-nowrap text-foreground hover:underline pointer-coarse:min-h-11">
               {t("kb.link.openSource")}
             </Link>
           )}
@@ -61,7 +61,7 @@ export function SourceBanner({ page, onChanged }: { page: BannerPage; hrefFor: (
       {page.importSource && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <G.sync size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
-          <span className="min-w-[12rem] flex-1 break-all font-mono text-xs">{t("kb.import.fromRepo", { path: page.importSource.path })}</span>
+          <span className="min-w-48 flex-1 break-all font-mono text-xs">{t("kb.import.fromRepo", { path: page.importSource.path })}</span>
           {page.canEdit && (
             <button type="button" className={button.sm.ghost} disabled={busy} onClick={() => void call("resync", (d) => t(d.changed ? "kb.import.resynced" : "kb.import.upToDate"))}>
               {t("kb.import.resync")}

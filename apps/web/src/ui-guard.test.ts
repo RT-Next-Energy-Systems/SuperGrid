@@ -23,7 +23,7 @@ function offenders(test: (text: string, file: string) => boolean, allow: string[
 
 describe("同一種能力只有一套 UI", () => {
   it("原生 <select> 只出現在 components/app/Select.tsx", () => {
-    expect(offenders((t) => /<select\b/.test(t.replace(/\/\/.*$/gm, "")), ["components/app/Select.tsx"])).toEqual([]);
+    expect(offenders((t) => /<select\b/.test(t.replace(/\/\/.*$/gm, "")), ["components/app/Select.tsx", "components/ui/native-select.tsx"])).toEqual([]);
   });
 
   it("不使用 window.prompt、window.confirm、window.alert", () => {
@@ -65,5 +65,79 @@ describe("同一種能力只有一套 UI", () => {
 
   it("Select 沿用共用樣式：styles.ts 不再匯出 select 樣式", () => {
     expect(readFileSync(join(SRC, "components/app/styles.ts"), "utf8")).not.toMatch(/export const select\b/);
+  });
+});
+
+// ===== UX 規範（.claude/rules/ux-guidelines.md、ADR 0044）：狀態、分頁、手機底部面板 =====
+describe("狀態與回饋（ux-guidelines）", () => {
+  const read = (f: string) => readFileSync(join(SRC, f), "utf8");
+
+  it("骨架超過 400ms 才顯示", () => {
+    const ui = read("components/app/ui.tsx");
+    expect(ui).toMatch(/SKELETON_DELAY_MS = 400/);
+    expect(ui).toMatch(/setTimeout\(\(\) => setShown\(true\), SKELETON_DELAY_MS\)/);
+  });
+
+  it("錯誤狀態有重試（404 除外）", () => {
+    const ui = read("components/app/ui.tsx");
+    expect(ui).toMatch(/onRetry\?: \(\) => void/);
+    expect(ui).toContain('t("state.retry")');
+    expect(ui).toMatch(/httpStatus !== 404/);
+  });
+
+  it("離線橫幅掛在 Shell", () => {
+    expect(read("components/app/Shell.tsx")).toContain("<OfflineBanner />");
+    expect(read("components/app/OfflineBanner.tsx")).toContain("useOnline");
+  });
+
+  it("手機的確認視窗與浮層是底部面板", () => {
+    expect(read("components/app/ConfirmDialog.tsx")).toMatch(/isPhone \? "sheet" : "modal"/);
+    expect(read("components/app/Popover.tsx")).toMatch(/if \(isPhone\)/);
+    expect(read("components/app/Popover.tsx")).toContain("keyboardInset()");
+  });
+
+  it("頁面外層有錯誤邊界；確認視窗處理中停用按鈕；資料庫表格有 aria-sort 與分頁", () => {
+    expect(read("App.tsx")).toContain("<ErrorBoundary");
+    expect(read("components/app/ConfirmDialog.tsx")).toContain("disabled={busy}");
+    expect(read("pages/kb/database/TableView.tsx")).toContain("aria-sort=");
+    expect(read("pages/kb/database/DatabaseView.tsx")).toContain("<Pager ");
+  });
+
+  it("超過 20 筆的清單用 Pager（任務、專案、收件匣、成員、邀請）", () => {
+    expect(read("components/app/Pager.tsx")).toMatch(/PAGE_SIZE = 20/);
+    for (const f of ["pages/project/WorkItems.tsx", "pages/ProjectsPage.tsx", "pages/InboxPage.tsx", "pages/settings/MembersRolesPage.tsx", "pages/settings/InvitationsPage.tsx"]) expect(read(f), f).toContain("<Pager ");
+  });
+});
+
+// ===== shadcn/ui（ADR 0045）：基礎元件一律來自 components/ui =====
+describe("基礎元件是 shadcn/ui", () => {
+  const read = (f: string) => readFileSync(join(SRC, f), "utf8");
+  const uses: [string, string][] = [
+    ["components/app/styles.ts", "@/components/ui/button"],
+    ["components/app/ConfirmDialog.tsx", "@/components/ui/alert-dialog"],
+    ["components/app/ui.tsx", "@/components/ui/sheet"],
+    ["components/app/Popover.tsx", "@/components/ui/popover"],
+    ["components/app/Toaster.tsx", "@/components/ui/sonner"],
+    ["components/app/CommandPalette.tsx", "@/components/ui/command"],
+    ["components/app/Select.tsx", "@/components/ui/native-select"],
+    ["components/app/Switch.tsx", "@/components/ui/switch"],
+    ["components/app/Segmented.tsx", "@/components/ui/toggle-group"],
+    ["components/app/Tabs.tsx", "@/components/ui/tabs"],
+    ["components/app/Pager.tsx", "@/components/ui/pagination"],
+  ];
+  it.each(uses)("%s 使用 %s", (file, mod) => {
+    expect(read(file)).toContain(mod);
+  });
+
+  it("沒有原生 <dialog>、原生 checkbox，也沒有自己寫的 <input>／<textarea> 外觀（除了檔案選擇、隱藏欄位與編輯器內的特殊欄位）", () => {
+    expect(offenders((t) => /<dialog\b/.test(t))).toEqual([]);
+    expect(offenders((t) => /<input\b[^>]*type="checkbox"/.test(t), ["components/ui/checkbox.tsx"])).toEqual([]);
+    // 還在用 styles.ts 的 input／textarea 字串當 className 的原生欄位：只剩 <Input>／<Textarea> 能用它。
+    expect(offenders((t) => /<(input|textarea)\b[^>]*className=\{`?(\$\{)?(input|textarea)\b/.test(t))).toEqual([]);
+  });
+
+  it("components.json 與 @ 別名存在，cn() 來自 lib/utils", () => {
+    expect(readFileSync(join(SRC, "../components.json"), "utf8")).toContain("new-york");
+    expect(read("lib/utils.ts")).toContain("twMerge");
   });
 });

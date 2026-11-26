@@ -79,3 +79,17 @@ SOFTWARE.
 元件庫解析（ADR 0039，取代 ADR 0038 的 kiutils）：`kicadts` 0.0.65（https://github.com/tscircuit/kicadts，MIT，Copyright (c) 2025 tscircuit Inc.）。未修改的 `dist` 與授權文字隨 repo 附帶於 `apps/api/vendor/kicadts`（上游 `package.json` 的 `typescript@^5` peer 相依與本專案衝突，故移除該欄位）。符號與封裝的 SVG 繪製（`apps/api/src/kicad/render.ts`）自行實作，沒有複製 KiCad 或 KiCanvas 的程式碼。
 
 匯入 Markdown（ADR 0036）的解析器是自行實作的 `apps/api/src/kb/markdown.ts`，沒有引入 markdown-it／remark，也沒有複製其他專案的程式碼。
+
+## shadcn/ui（ADR 0045，2026/11/26）
+
+全站的基礎元件改用 shadcn/ui。shadcn/ui 不是套件，是把元件原始碼複製進專案（`apps/web/src/components/ui/`，由 `npx shadcn@latest add` 產生，style new-york、baseColor zinc），再依本專案規範修改：動畫改為 `data-motion`、圖示改走 `glyphs.ts`、顏色與尺寸改為 token、移除 `animate-pulse`。
+
+| 來源 | 授權 | 用途 |
+|---|---|---|
+| shadcn/ui（https://github.com/shadcn-ui/ui，Copyright (c) 2023 shadcn） | MIT | `components/ui/*` 的元件原始碼 |
+| `radix-ui`（Radix Primitives） | MIT | Dialog、AlertDialog、Popover、Tabs、ToggleGroup、Switch、Checkbox、Progress、Label、Separator、Collapsible |
+| `cmdk` | MIT | 指令面板（Command） |
+| `sonner` | MIT | 提示（Toaster） |
+| `class-variance-authority`、`clsx`、`tailwind-merge` | Apache-2.0、MIT、MIT | `buttonVariants` 與 `cn()` |
+
+參考但未複製程式碼：shadcn-admin（https://github.com/satnaing/shadcn-admin，MIT）的後台骨架與錯誤頁、確認對話框的 `isLoading`。

@@ -35,7 +35,7 @@
 
 :root {
   --background: oklch(0.975 0.001 286.375);
-  --container: #fff;
+  --container: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.141 0.005 285.823);
@@ -46,14 +46,25 @@
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
+  --muted-foreground: oklch(0.5 0.016 285.938);
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.871 0.006 286.286);
+  --input: oklch(0.63 0.01 286.32);
+  --ring: oklch(0.55 0.02 286.286);
   --radius: 0.625rem;
+
+  /* 遮罩、PWA 狀態列、圖面深色底、側邊欄寬度：也是 token，元件不寫色碼與像素（DESIGN.md、ADR 0044）。 */
+  --touch-min: 44px;
+  --scrim: oklch(0 0 0 / 0.3);
+  --statusbar: oklch(0.21 0.006 285.885);
+  --drawing-dark: oklch(0.16 0.045 255);
+  --sidebar-w: 15.25rem;
+  --sidebar-rail-w: 3.25rem;
+  --sidebar-inner-w: calc(var(--sidebar-w) - 1px);
+  --sidebar-rail-inner-w: calc(var(--sidebar-rail-w) - 1px);
 
   --sidebar: oklch(0.975 0.001 286.375);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
@@ -62,10 +73,10 @@
   --sidebar-border: oklch(0.92 0.004 286.32);
 
   /* SuperGrid 補充：狀態燈與 Git 分支色 */
-  --progress: oklch(0.55 0.2 260);   --progress-soft: oklch(0.96 0.03 260);
-  --ok: oklch(0.55 0.13 155);        --ok-soft: oklch(0.96 0.04 155);
-  --warn: oklch(0.55 0.13 70);       --warn-soft: oklch(0.96 0.06 85);
-  --danger: oklch(0.577 0.245 27.325); --danger-soft: oklch(0.97 0.02 25);
+  --progress: oklch(0.5 0.2 260);   --progress-soft: oklch(0.96 0.03 260);
+  --ok: oklch(0.48 0.13 155);        --ok-soft: oklch(0.96 0.04 155);
+  --warn: oklch(0.48 0.13 70);       --warn-soft: oklch(0.96 0.06 85);
+  --danger: oklch(0.52 0.245 27.325); --danger-soft: oklch(0.97 0.02 25);
   --idle: var(--muted-foreground);   --idle-soft: var(--muted);
 
   --lane-1: var(--foreground);
@@ -90,7 +101,7 @@
 
 .dark {
   --background: oklch(0.141 0.005 285.823);
-  --container: #101011;
+  --container: oklch(0.175 0.002 286);
   --foreground: oklch(1 0 0);
   --card: oklch(0.141 0.005 285.823);
   --card-foreground: oklch(1 0 0);
@@ -105,9 +116,10 @@
   --accent: oklch(0.274 0.006 286.033);
   --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.274 0.006 286.033);
-  --input: oklch(0.36 0.008 286.033);
-  --ring: oklch(0.442 0.017 285.786);
+  --input: oklch(0.55 0.01 286.033);
+  --ring: oklch(0.7 0.017 285.786);
 
   --sidebar: oklch(0.21 0.006 285.885);
   --sidebar-foreground: oklch(1 0 0);
@@ -154,6 +166,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -173,6 +186,23 @@
   --color-danger-soft: var(--danger-soft);
   --color-idle: var(--idle);
   --color-idle-soft: var(--idle-soft);
+  --color-scrim: var(--scrim);
+  --color-drawing-dark: var(--drawing-dark);
+
+  /* 版心寬度：頁面與編輯區的最大寬度只用這幾個名字（max-w-page 等）。 */
+  --container-page: 75rem;
+  --container-settings: 68.75rem;
+  --container-board: 62.5rem;
+  --container-list: 56.25rem;
+  --container-doc: 53.75rem;
+  --container-reading: 47.5rem;
+  --container-narrow: 45rem;
+
+  /* 比 text-xs 小一級，只用於圖表刻度與角標。 */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-inline-code: 0.9em;
+  --tracking-brand: 0.22em;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -211,7 +241,7 @@ body::before {
   position: fixed;
   inset: 0 0 auto 0;
   height: env(safe-area-inset-top, 0px);
-  background: #18181b;
+  background: var(--statusbar);
   z-index: 60;
   pointer-events: none;
 }
@@ -222,7 +252,7 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 觸控裝置：點擊區域至少 40px（design.md 第 11 節）。 */
+/* 觸控裝置：點擊區域至少 44px（design.md 第 11 節、ADR 0044）。 */
 @media (pointer: coarse) {
   /* 點兩下不縮放、沒有等待雙擊的延遲，點擊立即生效。 */
   a,
@@ -235,15 +265,38 @@ html {
   [role="tab"] {
     touch-action: manipulation;
   }
-  button:not(.prose-kb *),
-  select,
-  input:not([type="checkbox"]):not([type="radio"]) {
-    min-height: 40px;
-  }
-  button:has(> svg:only-child) {
-    min-width: 40px;
-  }
 }
+
+/* 觸控尺寸（ADR 0044）：真正的觸控裝置（pointer: coarse），以及手機與平板顯示模式（用滑鼠把視窗縮窄、或在個人設定強制指定時也一樣）。
+   按鈕、輸入框、選單至少 44px；圖示按鈕至少 44 寬；勾選框與單選的整個標籤（含文字）至少 44 高。 */
+@media (pointer: coarse) {
+  button:not(.prose-kb *, [role="switch"], [role="checkbox"]),
+  select,
+  a.inline-flex:is(.h-8, .h-9),
+  a[data-slot="pagination-link"],
+  input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--touch-min); }
+  button:not([role="switch"], [role="checkbox"]),
+  a[data-slot="pagination-link"] { min-width: var(--touch-min); }
+  label:has(> input[type="checkbox"]),
+  label:has(> [role="checkbox"]),
+  label:has(> input[type="radio"]) { min-height: var(--touch-min); }
+}
+html:not([data-device="desktop"]) {
+  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"]), select, a.inline-flex:is(.h-8, .h-9), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"])) { min-height: var(--touch-min); }
+  & :is(button:not([role="switch"], [role="checkbox"]), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
+  & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
+}
+
+/* shadcn 的開關與勾選框（Radix，role=switch／checkbox）：外觀很小，點擊區用偽元素向外延伸到 44px（ADR 0044、0045）。 */
+[role="switch"],
+[role="checkbox"] { position: relative; }
+@media (pointer: coarse) {
+  [role="switch"]::after,
+  [role="checkbox"]::after { content: ""; position: absolute; inset: -14px; }
+}
+html:not([data-device="desktop"]) :is([role="switch"], [role="checkbox"])::after { content: ""; position: absolute; inset: -14px; }
+/* Sonner 的提示放在 body 下；Radix 的對話框開著時 body 是 pointer-events: none，提示裡的「復原」要仍可點。 */
+[data-sonner-toast] { pointer-events: auto; }
 
 button:not(:disabled),
 [role="button"] {
@@ -271,6 +324,8 @@ button:not(:disabled),
 @keyframes sg-slide-out-right { to { transform: translateX(100%); } }
 @keyframes sg-slide-in-left { from { transform: translateX(-100%); } }
 @keyframes sg-slide-out-left { to { transform: translateX(-100%); } }
+@keyframes sg-slide-in-up { from { transform: translateY(100%); } }
+@keyframes sg-slide-out-down { to { transform: translateY(100%); } }
 
 /* 對話框、提示、遮罩：只淡入淡出（不縮放、不位移）。 */
 [data-motion="modal"][data-state="open"],
@@ -284,8 +339,11 @@ dialog[data-motion][data-state="open"]::backdrop { animation: sg-fade-in var(--s
 dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(--sg-dur-close) ease-out both; }
 
 /* 邊緣面板（右側抽屜）：從來源的那一側滑進、滑回；遮罩同步淡入淡出。 */
-dialog[data-motion="drawer"][data-state="open"] { animation: sg-slide-in-right var(--sg-dur-slide) var(--sg-ease-slide) both; }
-dialog[data-motion="drawer"][data-state="closed"] { animation: sg-slide-out-right var(--sg-dur) ease-out both; }
+[data-motion="drawer"][data-state="open"] { animation: sg-slide-in-right var(--sg-dur-slide) var(--sg-ease-slide) both; }
+[data-motion="drawer"][data-state="closed"] { animation: sg-slide-out-right var(--sg-dur) ease-out both; }
+/* 底部面板（手機的確認視窗，ADR 0044）：從底部滑上來、滑回底部；遮罩淡入淡出。 */
+[data-motion="sheet"][data-state="open"] { animation: sg-slide-in-up var(--sg-dur-slide) var(--sg-ease-slide) both; }
+[data-motion="sheet"][data-state="closed"] { animation: sg-slide-out-down var(--sg-dur-close) ease-out both; }
 /* 手機側邊抽屜（左側）：容器帶 data-motion="drawer-left"，遮罩與面板用 data-part 區分。 */
 [data-motion="drawer-left"][data-state="open"] > [data-part="scrim"] { animation: sg-fade-in var(--sg-dur) ease-out both; }
 [data-motion="drawer-left"][data-state="closed"] > [data-part="scrim"] { animation: sg-fade-out var(--sg-dur-close) ease-out both; }
@@ -475,7 +533,7 @@ dialog[data-motion="drawer"][data-state="closed"] { animation: sg-slide-out-righ
 
 /* 列印（KB-42）：只印頁面內容——側邊欄、頂列、把手、目錄軌在元件上以 print:hidden 隱藏；這裡處理內容本身。 */
 @media print {
-  html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  html, body { height: auto !important; overflow: visible !important; background: Canvas !important; color: CanvasText !important; }
   .prose-kb .code-block-bar { display: none !important; }
   .prose-kb pre, .prose-kb .mermaid-block, .prose-kb table, .prose-kb img, .prose-kb blockquote { break-inside: avoid; }
   .prose-kb h1, .prose-kb h2, .prose-kb h3 { break-after: avoid; }
@@ -499,7 +557,7 @@ dialog[data-motion="drawer"][data-state="closed"] { animation: sg-slide-out-righ
 .prose-kb .code-block-bar :is(select, button):hover { color: var(--foreground); }
 @media (pointer: coarse) {
   .prose-kb .code-block-bar { opacity: 1; }
-  .prose-kb .code-block-bar :is(select, button) { height: 40px; padding: 0 10px; }
+  .prose-kb .code-block-bar :is(select, button) { height: var(--touch-min); padding: 0 10px; }
 }
 .prose-kb [data-callout] .callout-icon button { width: 28px; height: 28px; font-size: 18px; line-height: 1; }
 .prose-kb a {
@@ -556,13 +614,13 @@ dialog[data-motion="drawer"][data-state="closed"] { animation: sg-slide-out-righ
 /* 橫向捲動列的邊緣淡出（design.md 6.4）：沒有捲軸，所以用淡出告訴使用者「這一側還有」。
    data-overflow 由 lib/scrollStrip.ts 依捲動位置寫入；只淡出內容，不要放在自帶底色的黏頂列上（底色也會一起淡掉）。 */
 .no-scrollbar[data-overflow="end"] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, oklch(0 0 0) calc(100% - 24px), transparent);
 }
 .no-scrollbar[data-overflow="start"] {
-  mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to left, oklch(0 0 0) calc(100% - 24px), transparent);
 }
 .no-scrollbar[data-overflow="both"] {
-  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, oklch(0 0 0) 24px, oklch(0 0 0) calc(100% - 24px), transparent);
 }
 
 /* 資料庫選項標籤（KB-14） */
@@ -618,12 +676,12 @@ dialog[data-motion="drawer"][data-state="closed"] { animation: sg-slide-out-righ
 .prose-kb [data-callout] .callout-body { flex: 1; min-width: 0; }
 .prose-kb [data-callout] .callout-body > * + * { margin-top: 8px; }
 
-/* 裝置密度（design.md 6.2）：手機與平板用觸控，頂列內的控制項至少 36px 高（頂列維持 44px，黏頂的第二條工具列才疊得準）；手機輸入框 16px，避免 iOS 聚焦時自動放大。 */
+/* 裝置密度（design.md 6.2）：手機與平板用觸控，頂列內的控制項同樣至少 44px 高（ADR 0044；頂列因此在觸控裝置略高，實際高度由 PageBar 量出寫入 --pagebar-h，黏頂的第二條工具列照量出的高度疊）；手機輸入框 16px，避免 iOS 聚焦時自動放大。 */
 html:not([data-device="desktop"]) [data-pagebar] {
   padding-block: 4px;
 }
 html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"]):not([type="radio"]) {
-  min-height: 36px;
+  min-height: var(--touch-min);
 }
 /* 禁止縮放（原生 App 體感）：手機與平板的輸入框 16px（iOS/iPadOS 聚焦不放大），禁雙擊與手勢縮放。 */
 html[data-device="phone"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]),

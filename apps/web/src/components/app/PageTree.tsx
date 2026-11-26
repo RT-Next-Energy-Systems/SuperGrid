@@ -43,8 +43,8 @@ export interface SpaceTreeData {
   pages: PageNode[];
 }
 
-export const focusRing = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
-const iconBtn = `inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground pointer-coarse:size-8 pointer-coarse:!min-h-8 pointer-coarse:!min-w-8 ${focusRing}`;
+export const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const iconBtn = `inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground pointer-coarse:size-11 pointer-coarse:!min-h-8 pointer-coarse:!min-w-8 ${focusRing}`;
 
 export function readSet(key: string): Set<string> {
   try {
@@ -211,7 +211,7 @@ export function MoveToPopover({
         onChange={(e) => setQ(e.target.value)}
         placeholder={t("page.moveToSearch")}
         aria-label={t("page.moveToSearch")}
-        className="mb-1 h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="mb-1 h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {space.kind === "project" && q === "" && (
         <MenuItem icon={<G.project size={16} />} onClick={() => onPick(null)}>
@@ -252,8 +252,8 @@ export function GroupRow({
 }) {
   const Icon = G[glyph];
   return (
-    <div className={`group flex items-center rounded-md hover:bg-sidebar-accent ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-10`}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className={`flex min-w-0 flex-1 items-center gap-1 px-1 text-left text-sm ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-10 ${focusRing} rounded-md`}>
+    <div className={`group flex items-center rounded-md hover:bg-sidebar-accent ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-11`}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className={`flex min-w-0 flex-1 items-center gap-1 px-1 text-left text-sm ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-11 ${focusRing} rounded-md`}>
         <span className="inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground">
           <ExpandChevron open={open} size={14} />
         </span>
@@ -314,7 +314,7 @@ function Rows({
   }
 
   // 觸控裝置的按鈕至少 40px（index.css）：列也要夠高，不然相鄰列的按鈕會互相重疊。
-  const rowH = roomy ? "h-9 pointer-coarse:h-10" : "h-7 pointer-coarse:h-10";
+  const rowH = roomy ? "h-9 pointer-coarse:h-11" : "h-7 pointer-coarse:h-11";
   return (
     <ul role={depth === 0 ? "tree" : "group"} className="flex flex-col">
       {children.map((p) => {

@@ -20,7 +20,7 @@ describe("視窗控制列覆蓋（WCO）", () => {
     expect(css).toMatch(/html\[data-wco="on"\]\s*\{[^}]*--titlebar-h:/);
   });
 
-  it("貼齊視窗頂端的 <dialog>（h-dvh、inset-0、top-0）都讓出 --titlebar-h", () => {
+  it("貼齊視窗頂端的 <dialog> 與 Sheet 抽屜（h-dvh、inset-0、top-0）都讓出 --titlebar-h", () => {
     const offenders: string[] = [];
     for (const file of files(SRC)) {
       const text = readFileSync(file, "utf8");
@@ -30,6 +30,9 @@ describe("視窗控制列覆蓋（WCO）", () => {
       }
     }
     expect(offenders, "這些 dialog 貼著視窗頂端卻沒有讓出 var(--titlebar-h)，視窗按鈕會壓住右上角的內容").toEqual([]);
+    // 抽屜是 shadcn 的 Sheet（Radix，不是 <dialog>）：className 要讓出標題列與安全區。
+    const ui = readFileSync(join(SRC, "components/app/ui.tsx"), "utf8");
+    expect(ui.slice(ui.indexOf("<SheetContent"), ui.indexOf("</SheetContent>"))).toContain("--titlebar-h");
   });
 
   it("Popover 定位會避開標題列", () => {
@@ -49,9 +52,10 @@ describe("視窗控制列覆蓋（WCO）", () => {
     expect(offenders, "貼著視窗頂端的 fixed 元素會被視窗按鈕壓住").toEqual([]);
   });
 
-  it("提示（Toaster）放在最上層並避開安全區，抽屜開著時也看得到", () => {
+  it("提示（Toaster，shadcn 的 Sonner）避開安全區與底部分頁列，並在對話框開著時仍可點", () => {
     const toaster = readFileSync(join(SRC, "components/app/Toaster.tsx"), "utf8");
-    expect(toaster).toContain('popover="manual"');
     expect(toaster).toContain("env(safe-area-inset-bottom)");
+    expect(toaster).toContain("--bottom-nav-h");
+    expect(readFileSync(join(SRC, "index.css"), "utf8")).toMatch(/\[data-sonner-toast\]\s*\{\s*pointer-events:\s*auto/);
   });
 });

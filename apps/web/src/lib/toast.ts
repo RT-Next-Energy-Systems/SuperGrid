@@ -1,48 +1,23 @@
-// 提示（design.md 第 7 節）：只用於失敗與可復原的操作。成功不顯示；失敗類提示不自動消失，可復原的提示 6 秒後消失。
-import { useSyncExternalStore } from "react";
-import { motionMs } from "./presence";
+// 提示（design.md 第 7 節、ADR 0045）：只用於失敗與可復原的操作。成功不顯示；失敗類提示不自動消失，可復原的提示 5 秒後消失。
+// 顯示由 shadcn/ui 的 Sonner 負責（components/app/Toaster.tsx）；這裡保留全站既有的呼叫方式，不必改幾十處呼叫端。
+import { toast } from "sonner";
 
 export interface Toast {
-  id: number;
   message: string;
   tone: "info" | "error";
   action?: { label: string; run: () => void | Promise<void> };
   /** 不自動消失（例如「有新版本」，要使用者自己決定何時重新載入）。 */
   persist?: boolean;
-  /** 正在退場：先播動畫，之後才從清單移除。 */
-  leaving?: boolean;
 }
 
-let toasts: Toast[] = [];
-let seq = 0;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-
-export function dismissToast(id: number) {
-  const hit = toasts.find((t) => t.id === id);
-  if (!hit || hit.leaving) return;
-  toasts = toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t));
-  emit();
-  setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== id);
-    emit();
-  }, motionMs("toast"));
+export function dismissToast(id: string | number) {
+  toast.dismiss(id);
 }
 
-export function showToast(input: Omit<Toast, "id" | "tone"> & { tone?: Toast["tone"] }) {
-  const toast: Toast = { id: ++seq, tone: "info", ...input };
-  toasts = [...toasts.slice(-2), toast];
-  emit();
-  if (toast.tone === "info" && !toast.persist) setTimeout(() => dismissToast(toast.id), 6000);
-  return toast.id;
-}
-
-export function useToasts() {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
-    },
-    () => toasts,
-  );
+export function showToast(input: Omit<Toast, "tone"> & { tone?: Toast["tone"] }) {
+  const tone = input.tone ?? "info";
+  const action = input.action && { label: input.action.label, onClick: () => void input.action!.run() };
+  const stay = tone === "error" || input.persist;
+  const options = { action, duration: stay ? Number.POSITIVE_INFINITY : 5000, closeButton: true };
+  return tone === "error" ? toast.error(input.message, options) : toast(input.message, options);
 }

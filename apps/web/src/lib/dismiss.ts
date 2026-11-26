@@ -3,7 +3,7 @@
 // 而 iPad 沒有 Esc 鍵，浮層就關不掉。這裡改用 pointer 事件（所有輸入裝置都會送出），做法參考 Radix UI
 // DismissableLayer（MIT）與 Floating UI useDismiss（MIT）：滑鼠在 pointerdown 就關；觸控等到 pointerup，
 // 而且手指沒有移動（點擊，而不是捲動或拖曳）才關。沒有複製它們的程式碼。
-import { type MouseEvent as ReactMouseEvent, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 const TAP_SLOP = 10;
 
@@ -44,15 +44,4 @@ export function useOutsidePress(enabled: boolean, inside: (target: Node) => bool
       document.removeEventListener("pointercancel", cancel, true);
     };
   }, [enabled]);
-}
-
-/**
- * 原生 <dialog>（showModal）點在背景（::backdrop）時，click 的 target 是 dialog 本身、座標在它的範圍外。
- * 觸控裝置沒有 Esc，所以對話框與抽屜都要能點背景關閉。
- */
-export function closeOnBackdrop(e: ReactMouseEvent<HTMLDialogElement>, close: () => void) {
-  if (e.target !== e.currentTarget) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  if (outside) close();
 }

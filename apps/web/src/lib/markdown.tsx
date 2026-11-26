@@ -2,6 +2,7 @@
 // 原始 HTML 一律當文字顯示。連結只允許 http(s)、mailto 與站內路徑；圖片只允許 http(s) 與站內 /api/。
 // 支援：標題、段落（換行保留）、粗體、斜體、刪除線、行內程式碼、程式碼區塊、引用、分隔線、項目與編號清單（可巢狀）、待辦清單、連結、圖片、@提及。
 // 不支援表格與腳註（GitHub Issue 的內文仍以文字顯示，完整渲染在 GitHub）。
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ReactNode } from "react";
 
 export function safeHref(url: string): string | null {
@@ -34,7 +35,7 @@ export function renderInline(text: string, keyPrefix = "i"): ReactNode[] {
     if (m[14] !== undefined && m[13]) out.push(m[13]);
     if (m[2] !== undefined) {
       out.push(
-        <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">
+        <code key={key} className="rounded bg-muted px-1 py-0.5 font-mono text-inline-code">
           {m[2]}
         </code>,
       );
@@ -121,7 +122,7 @@ function renderList(items: ListItem[], ordered: boolean, key: string): ReactNode
     <Tag key={key} className={`my-1 flex flex-col gap-0.5 pl-5 ${ordered ? "list-decimal" : "list-disc"}`}>
       {items.map((it, i) => (
         <li key={i} className={it.task !== null ? "-ml-5 flex list-none flex-wrap items-start gap-2" : undefined}>
-          {it.task !== null && <input type="checkbox" checked={it.task} readOnly disabled aria-label={it.text} className="mt-1 size-4 accent-primary" />}
+          {it.task !== null && <Checkbox checked={it.task} aria-readonly="true" disabled aria-label={it.text} className="pointer-events-none mt-1" />}
           <span className={it.task ? "text-muted-foreground line-through" : undefined}>{renderInline(it.text, `${key}-${i}-`)}</span>
           {it.children.length > 0 && <div className="w-full">{renderList(it.children, it.children[0]!.ordered, `${key}-${i}c`)}</div>}
         </li>

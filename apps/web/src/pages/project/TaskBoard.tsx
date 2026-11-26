@@ -86,7 +86,7 @@ function ColumnAdd({ label, native, repos, onAdd }: { label: string; native: boo
         aria-label={t("task.board.addTo", { column: label })}
         maxLength={256}
         readOnly={busy}
-        className="h-9 w-full rounded-md border bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="h-9 w-full rounded-md border bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       />
       {!native && repos.length > 1 && (
         <Select aria-label={t("task.repo")} value={repoId} onChange={(e) => setRepoId(e.target.value)} size="sm">

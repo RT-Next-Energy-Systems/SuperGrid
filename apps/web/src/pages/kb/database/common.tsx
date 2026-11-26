@@ -1,4 +1,5 @@
 // 各種檢視共用的小元件與型別（KB-14）：屬性圖示、列選單、卡片、新增按鈕。
+import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../../components/app/glyphs";
 import { useState } from "react";
 import { MenuItem, Popover } from "../../../components/app/Popover";
@@ -85,7 +86,7 @@ export function RowMenuButton({ rowId, onDuplicate, onDelete, onAddSub, onSaveTe
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-        className={`inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${className}`}
+        className={`inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}
       >
         <G.more size={16} aria-hidden />
       </button>
@@ -96,7 +97,7 @@ export function RowMenuButton({ rowId, onDuplicate, onDelete, onAddSub, onSaveTe
 
 export function AddRowButton({ onClick, label, className = "" }: { onClick: () => void; label?: string; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${className}`}>
+    <button type="button" onClick={onClick} className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}>
       <G.add size={16} aria-hidden />
       {label ?? t("db.newRow")}
     </button>
@@ -127,7 +128,7 @@ export function RowCard({
       onClick={() => openRow(row.id)}
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) openRow(row.id); }}
       aria-label={t("db.openRowNamed", { title: String(row.cells[title.id] || t("kb.untitled")) })}
-      className={`group relative flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3 text-left text-sm shadow-xs transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${dragging ? "opacity-50" : ""}`}
+      className={`group relative flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3 text-left text-sm shadow-xs transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${dragging ? "opacity-50" : ""}`}
     >
       {preview && <img src={preview} alt="" loading="lazy" className="-mx-3 -mt-3 mb-1 h-32 w-[calc(100%+1.5rem)] rounded-t-lg object-cover" />}
       <span className="line-clamp-2 break-words font-medium">{String(row.cells[title.id] || "") || <span className="text-muted-foreground">{t("kb.untitled")}</span>}</span>
@@ -135,7 +136,7 @@ export function RowCard({
         <div key={p.id} className="flex min-w-0 items-center gap-2 text-xs" title={p.name}>
           {p.type === "checkbox" ? (
             <label className="inline-flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-              <input type="checkbox" checked={!!row.cells[p.id]} disabled={!canEdit} onChange={(e) => void setCells(row.id, { [p.id]: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+              <Checkbox checked={!!row.cells[p.id]} disabled={!canEdit} onCheckedChange={(checked) => void setCells(row.id, { [p.id]: (checked === true) })} className="size-4" />
               {p.name}
             </label>
           ) : (

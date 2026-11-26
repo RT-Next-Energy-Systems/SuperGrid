@@ -1,5 +1,7 @@
 // 設定 › 部門（SYS-3、KB-35）：新增、改名、排序、刪除部門，設定負責人與相關部門。
 // 部門清單是整個系統唯一的來源：知識庫團隊空間的頂層與任務的「相關部門」都讀這份。
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import { EmptyState, Forbidden } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
@@ -46,7 +48,7 @@ function Form({ department, departments, onClose, onSaved }: { department: Depar
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <Field label={t("dept.name")} htmlFor="dept-name" required>
-        <input id="dept-name" className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
+        <Input id="dept-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
       </Field>
       <Field label={t("dept.owner")} htmlFor="dept-owner">
         <Select id="dept-owner" className="w-full" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
@@ -67,14 +69,13 @@ function Form({ department, departments, onClose, onSaved }: { department: Depar
             {others.map((d) => (
               <li key={d.id} className="border-b last:border-b-0">
                 <label className="flex h-9 cursor-pointer items-center gap-2 px-3 text-sm hover:bg-muted">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
+                  <Checkbox
+                    className="size-4"
                     checked={related.has(d.id)}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setRelated((prev) => {
                         const next = new Set(prev);
-                        e.target.checked ? next.add(d.id) : next.delete(d.id);
+                        (checked === true) ? next.add(d.id) : next.delete(d.id);
                         return next;
                       })
                     }
@@ -117,7 +118,7 @@ function KbSettings() {
         }}
       >
         <Field label={t("integrations.maxEditors")} htmlFor="kb-max">
-          <input id="kb-max" type="number" min={1} max={100} className={`${input} w-28 tabular-nums`} value={maxEditors || (kb.state.status === "ready" ? String(kb.state.data.maxEditors) : "")} onChange={(e) => setMaxEditors(e.target.value)} />
+          <Input id="kb-max" type="number" min={1} max={100} className={`w-28 tabular-nums`} value={maxEditors || (kb.state.status === "ready" ? String(kb.state.data.maxEditors) : "")} onChange={(e) => setMaxEditors(e.target.value)} />
         </Field>
         {maxEditors && (
           <button type="submit" className={button.secondary}>
@@ -173,7 +174,7 @@ export function DepartmentsPage({ me }: { me: Me }) {
       </div>
       <ErrorText error={error} />
       {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
       {state.status === "ready" && departments.length === 0 && <EmptyState>{t("dept.empty")}</EmptyState>}
       {departments.length > 0 && (
         <ul className="overflow-hidden rounded-md border bg-card">

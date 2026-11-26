@@ -54,7 +54,7 @@ describe("動態規範（docs/motion.md）", () => {
 });
 
 // ===== 開合（docs/motion.md 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫 =====
-const KINDS = ["reveal", "modal", "drawer", "drawer-left", "toast", "scrim", "focus"] as const;
+const KINDS = ["reveal", "modal", "sheet", "drawer", "drawer-left", "toast", "scrim", "focus"] as const;
 const tsx = all.filter(({ f }) => /\.tsx$/.test(f));
 const css = readFileSync(join(SRC, "index.css"), "utf8");
 const doc = readFileSync(join(SRC, "../../../docs/motion.md"), "utf8");
@@ -68,7 +68,8 @@ describe("開合分類（docs/motion.md 第 3 節）", () => {
   });
 
   it("data-motion 只能用規範裡的種類，且每個種類在 index.css 都有對應的動畫規則", () => {
-    const used = new Set(tsx.flatMap(({ text }) => [...text.matchAll(/data-motion=(?:\{[^}]*\}|"([\w-]+)")/g)].flatMap((m) => (m[1] ? [m[1]] : []))));
+    // 字串常值與 {cond ? "a" : "b"} 裡的字串都算。
+    const used = new Set(tsx.flatMap(({ text }) => [...text.matchAll(/data-motion=(?:\{([^}]*)\}|"([\w-]+)")/g)].flatMap((m) => (m[2] ? [m[2]] : [...(m[1] ?? "").matchAll(/"([\w-]+)"/g)].map((x) => x[1]!)))));
     expect([...used].filter((k) => !(KINDS as readonly string[]).includes(k))).toEqual([]);
     expect(KINDS.filter((k) => !css.includes(`data-motion="${k}"`))).toEqual([]);
   });
@@ -77,9 +78,9 @@ describe("開合分類（docs/motion.md 第 3 節）", () => {
     expect(KINDS.filter((k) => !doc.includes(`\`${k}\``))).toEqual([]);
   });
 
-  it("每個 <dialog> 都屬於 modal 或 drawer（不會有沒分類的對話框）", () => {
+  it("每個 <dialog> 都屬於 modal、sheet 或 drawer（不會有沒分類的對話框）", () => {
     // 開標籤可能含 `=>`，不能用「到第一個 >」判斷：取 <dialog 之後 400 字內有沒有 data-motion。
-    const bad = tsx.filter(({ text }) => [...text.matchAll(/<dialog/g)].some((m) => !/data-motion="(modal|drawer)"/.test(text.slice(m.index, m.index + 400))));
+    const bad = tsx.filter(({ text }) => [...text.matchAll(/<dialog/g)].some((m) => !/data-motion=(?:"(?:modal|sheet|drawer)"|\{[^}]*"(?:modal|sheet|drawer)"[^}]*\})/.test(text.slice(m.index, m.index + 400))));
     expect(bad.map((b) => b.f)).toEqual([]);
   });
 

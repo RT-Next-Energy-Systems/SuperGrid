@@ -1,5 +1,6 @@
 // KiCad 元件庫的「元件」頁面（PRJ-12、ADR 0037、ADR 0039：符號與封裝由後端畫成 SVG）：左邊是元件清單（可搜尋），右邊預覽符號、封裝與 3D 模型。
 // 它是特殊專案知識庫裡唯一的內建子頁面，其餘頁面與一般專案一致。
+import { Input } from "@/components/ui/input";
 import { Suspense, lazy, useMemo, useState } from "react";
 import { ExpandPanel } from "../../components/app/ExpandPanel";
 import { Select } from "../../components/app/Select";
@@ -119,7 +120,7 @@ function PartDetail({ projectId, name, onBack }: { projectId: string; name: stri
       {!part.footprint && <p className="text-xs text-muted-foreground">{t("kicad.noFootprint")}</p>}
       {part.footprint && !part.model && <p className="text-xs text-muted-foreground">{t("kicad.noModel")}</p>}
 
-      <dl className="grid max-w-[760px] grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <dl className="grid max-w-reading grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         {part.properties.Description && (
           <>
             <dt className="text-muted-foreground">{t("kicad.description")}</dt>
@@ -185,7 +186,7 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
   if (state.status === "error") {
     return (
       <div className="flex flex-col items-start gap-2">
-        <LoadError error={state.error} httpStatus={state.httpStatus} />
+        <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />
         <button type="button" className={button.secondary} onClick={() => void reload()}>
           <G.sync size={16} aria-hidden />
           {t("kicad.refresh")}
@@ -197,7 +198,7 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
 
   const listPane = (
     <div className="flex min-w-0 flex-col gap-2">
-      <input className={input} type="search" placeholder={t("kicad.search")} aria-label={t("kicad.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <Input type="search" placeholder={t("kicad.search")} aria-label={t("kicad.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
       <p className="text-xs text-muted-foreground">{t("kicad.count", { count: list.length })}</p>
       <ul className="flex flex-col gap-0.5">
         {list.map((c) => (
@@ -206,7 +207,7 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
               type="button"
               aria-current={c.name === selected ? "true" : undefined}
               onClick={() => open(c.name)}
-              className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${c.name === selected ? "bg-accent" : ""}`}
+              className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.name === selected ? "bg-accent" : ""}`}
             >
               <G.component size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">

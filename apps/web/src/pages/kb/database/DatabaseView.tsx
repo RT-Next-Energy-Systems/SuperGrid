@@ -6,6 +6,8 @@ import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
 import { button, input } from "../../../components/app/styles";
+import { useDevice } from "../../../lib/device";
+import { Pager, PAGE_SIZE, usePage } from "../../../components/app/Pager";
 import { Drawer, ErrorText, LoadError, Skeleton } from "../../../components/app/ui";
 import { errorMessage, t } from "../../../i18n";
 import { type ApiError, api } from "../../../lib/api";
@@ -44,13 +46,14 @@ const VIEW_ICONS: Record<ViewType, Glyph> = { table: viewGlyph("table"), board: 
 const EMPTY_FILTER: FilterGroup = { op: "and", children: [] };
 
 function ToolbarButton({ label, active = false, count, icon: Icon, onClick, innerRef }: { label: string; active?: boolean; count?: number; icon: typeof G.filter; onClick: () => void; innerRef?: (el: HTMLButtonElement | null) => void }) {
+  const { touch } = useDevice();
   return (
     <button
       ref={innerRef}
       type="button"
       onClick={onClick}
       aria-haspopup="dialog"
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "bg-accent font-medium" : "text-muted-foreground hover:text-foreground"}`}
+      className={`inline-flex h-8 ${touch ? "min-w-11 justify-center" : ""} items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-accent font-medium" : "text-muted-foreground hover:text-foreground"}`}
     >
       <Icon size={16} aria-hidden />
       <span className="hidden sm:inline">{label}</span>
@@ -117,8 +120,30 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     return () => { clearInterval(id); window.removeEventListener("focus", tick); };
   }, [reloadRows]);
 
-  const rows = result?.rows ?? [];
-  const rowsById = useMemo(() => new Map(rows.map((r) => [r.id, r] as const)), [rows]);
+  const allRows = useMemo(() => result?.rows ?? [], [result]);
+  // 表格、清單、圖庫超過 20 列就分頁（頁碼放網址 ?dbpage=，ux-guidelines、ADR 0044）；有子項目時以頂層列分頁，子項目跟著父項目。看板、日曆、時間軸、表單要看全貌，不分頁。
+  const pageable = view?.type === "table" || view?.type === "list" || view?.type === "gallery";
+  const subCfg = config.subItems && meta?.subItems && !config.group ? meta.subItems : null;
+  const units = useMemo(() => {
+    if (!subCfg) return allRows.map((r) => [r]);
+    const ids = new Set(allRows.map((r) => r.id));
+    const kids = new Map<string, Row[]>();
+    const roots: Row[] = [];
+    for (const r of allRows) {
+      const parent = (r.cells[subCfg.parentPropertyId] as string[] | null)?.[0];
+      if (parent && ids.has(parent)) kids.set(parent, [...(kids.get(parent) ?? []), r]);
+      else roots.push(r);
+    }
+    const family = (r: Row, seen = new Set<string>()): Row[] => {
+      if (seen.has(r.id)) return [];
+      seen.add(r.id);
+      return [r, ...(kids.get(r.id) ?? []).flatMap((k) => family(k, seen))];
+    };
+    return roots.map((r) => family(r));
+  }, [allRows, subCfg]);
+  const pg = usePage(pageable ? units.length : 0, PAGE_SIZE, "dbpage");
+  const rows = useMemo(() => (pageable ? units.slice(pg.from, pg.to).flat() : allRows), [pageable, units, pg.from, pg.to, allRows]);
+  const rowsById = useMemo(() => new Map(allRows.map((r) => [r.id, r] as const)), [allRows]);
 
   // ----- 檢視設定 -----
   const updateConfig = useCallback(async (patch: Partial<ViewConfig>) => {
@@ -354,7 +379,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
                 data-active={active}
                 ref={active ? setAnchor("viewTab") : undefined}
                 onClick={() => (active && canEdit ? setPanel(panel === "viewMenu" ? null : "viewMenu") : setViewId(v.id))}
-                className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <Icon size={16} aria-hidden />
                 {v.name}
@@ -362,7 +387,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
             );
           })}
           {canEdit && (
-            <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+            <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               <G.add size={16} aria-hidden />
             </button>
           )}
@@ -395,9 +420,9 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
       <ErrorText error={error} />
       {!canEdit && (filterCount > 0 || sorts.length > 0 || Object.keys(draft).length > 0) && <p className="text-xs text-muted-foreground">{t("db.draftNotice")}</p>}
 
-      {/* 選取列的操作 */}
+      {/* 選取列的操作：浮動在畫面底部，捲動長表格時一直看得到（ux-guidelines：批次操作要有浮動操作列） */}
       {selected.size > 0 && (
-        <div role="status" className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
+        <div role="status" className="fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom),calc(var(--bottom-nav-h,0px)+8px))] z-30 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center justify-center gap-2 rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg print:hidden">
           <span>{t("db.selectedCount", { n: selected.size })}</span>
           <button type="button" className={button.sm.danger} onClick={() => void deleteRows([...selected])}><G.remove size={16} aria-hidden />{t("db.deleteRow")}</button>
           <button type="button" className={button.sm.ghost} onClick={() => setSelected(new Set())}>{t("db.cancelSelection")}</button>
@@ -413,6 +438,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {view.type === "calendar" && <CalendarView {...common} />}
           {view.type === "timeline" && <TimelineView {...common} />}
           {view.type === "form" && <FormView {...common} />}
+          {pageable && <Pager {...pg} total={units.length} />}
           {result?.truncated && <p className="text-xs text-muted-foreground">{t("db.truncated")}</p>}
           {result && result.matched !== result.total && <p className="text-xs tabular-nums text-muted-foreground">{t("db.matched", { n: result.matched, total: result.total })}</p>}
 

@@ -79,7 +79,7 @@ export function CoverPicker({ pageId, anchor, current, onClose, onPick }: { page
               aria-label={t(`kb.cover.gradient.${g}`)}
               aria-pressed={current === `gradient:${g}`}
               onClick={() => void choose(`gradient:${g}`)}
-              className={`h-10 rounded-md border border-border cover-gradient-${g} ${current === `gradient:${g}` ? "ring-2 ring-ring" : ""} focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none`}
+              className={`h-10 rounded-md border border-border cover-gradient-${g} ${current === `gradient:${g}` ? "ring-2 ring-ring" : ""} focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
             />
           ))}
         </div>

@@ -55,7 +55,7 @@ function CurveGraph({ curve, tempC, safety }: { curve: Curve; tempC: number | nu
   d += ` L300,${y(prev)}`;
   return (
     <div className="flex min-w-0 gap-2">
-      <div aria-hidden className="flex w-12 shrink-0 flex-col justify-between text-right text-[11px] leading-none text-muted-foreground tabular-nums">
+      <div aria-hidden className="flex w-12 shrink-0 flex-col justify-between text-right text-2xs leading-none text-muted-foreground tabular-nums">
         <span>100%</span>
         <span>50%</span>
         <span>0%</span>
@@ -68,7 +68,7 @@ function CurveGraph({ curve, tempC, safety }: { curve: Curve; tempC: number | nu
           <path d={d} fill="none" stroke="var(--primary)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           {tempC !== null && <line x1={x(tempC)} x2={x(tempC)} y1={0} y2={80} stroke="var(--warn)" strokeWidth={1.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
         </svg>
-        <div aria-hidden className="mt-1 flex justify-between text-[11px] leading-none text-muted-foreground tabular-nums">
+        <div aria-hidden className="mt-1 flex justify-between text-2xs leading-none text-muted-foreground tabular-nums">
           <span>{lo}°C</span>
           <span>{hi}°C</span>
         </div>
@@ -87,7 +87,7 @@ function CurveEditor({ saved, presets, tempC, safety, enabled, onSave }: { saved
   const problem = curveProblem(draft as CurvePoint[]);
   const changed = !sameCurve(draft, saved);
   const set = (row: number, field: "celsius" | "percent", raw: string) => setDraft(draft.map((p, i) => (i === row ? { ...p, [field]: raw === "" ? Number.NaN : Number(raw) } : p)));
-  const cell = "h-9 w-20 rounded-md border bg-background px-2 text-right text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 pointer-coarse:h-10";
+  const cell = "h-9 w-20 rounded-md border bg-background px-2 text-right text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 pointer-coarse:h-11";
   return (
     <div className="flex flex-col gap-3" data-testid="fan-curve-editor">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -222,7 +222,7 @@ export function FanControl() {
                   setDraft(null);
                   void send(m === "manual" ? { mode: "manual", percent: f.percent ?? 50 } : m === "custom" ? { mode: "custom", points: f.customCurve ?? fromPreset(f.curves?.standard ?? []) } : { mode: m });
                 }}
-                className={`flex min-h-11 cursor-pointer items-center rounded-md border px-3 py-2 text-left text-sm transition-colors duration-120 ease-out focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`flex min-h-11 cursor-pointer items-center rounded-md border px-3 py-2 text-left text-sm transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                   requested === m ? "border-primary bg-accent font-medium" : "border-border hover:bg-accent/50"
                 }`}
               >

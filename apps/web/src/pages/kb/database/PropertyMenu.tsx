@@ -1,4 +1,7 @@
 // 屬性的建立與編輯浮層（KB-14）：名稱、型別、各型別的設定（選項、數字格式、關聯、彙整、公式）。
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../../components/app/glyphs";
 import { Select } from "../../../components/app/Select";
 import { useEffect, useState } from "react";
@@ -42,10 +45,10 @@ function OptionsEditor({ status, value, onChange }: { status: boolean; value: Op
       <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
         {value.map((o, i) => (
           <li key={o.id} className="flex items-center gap-1">
-            <Select aria-label={t("db.optionColor")} size="sm" className={`w-[4.5rem] px-1 opt opt-${o.color}`} value={o.color} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))}>
+            <Select aria-label={t("db.optionColor")} size="sm" className={`w-18 px-1 opt opt-${o.color}`} value={o.color} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))}>
               {OPTION_COLORS.map((c) => <option key={c} value={c}>{t(`db.color.${c}` as any)}</option>)}
             </Select>
-            <input aria-label={t("db.optionName")} className={`${input} h-8 min-w-0 flex-1`} defaultValue={o.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== o.name && !value.some((x, j) => j !== i && x.name.toLowerCase() === name.toLowerCase())) onChange(value.map((x, j) => (j === i ? { ...x, name } : x))); else e.target.value = o.name; }} />
+            <Input aria-label={t("db.optionName")} className={`h-8 min-w-0 flex-1`} defaultValue={o.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== o.name && !value.some((x, j) => j !== i && x.name.toLowerCase() === name.toLowerCase())) onChange(value.map((x, j) => (j === i ? { ...x, name } : x))); else e.target.value = o.name; }} />
             {status && (
               <Select aria-label={t("db.statusGroup")} size="sm" className="w-20 px-1" value={o.group ?? "todo"} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, group: e.target.value as Option["group"] } : x)))}>
                 <option value="todo">{t("db.group.todo")}</option>
@@ -60,7 +63,7 @@ function OptionsEditor({ status, value, onChange }: { status: boolean; value: Op
         ))}
       </ul>
       <div className="flex gap-1">
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} placeholder={t("db.addOption")} aria-label={t("db.addOption")} className={`${input} h-8 min-w-0 flex-1`} />
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} placeholder={t("db.addOption")} aria-label={t("db.addOption")} className={`h-8 min-w-0 flex-1`} />
         <button type="button" aria-label={t("db.addOption")} className={button.sm.secondary} onClick={add}><G.add size={16} aria-hidden /></button>
       </div>
     </div>
@@ -82,13 +85,13 @@ function ButtonConfig({ meta, config, selfId, onChange }: { meta: DbMeta; config
     if (p.type === "checkbox")
       return <Select size="sm" className="min-w-0 flex-1" aria-label={t("db.button.value")} value={String(a.value === true)} onChange={(e) => setAction(i, { ...a, value: e.target.value === "true" })}><option value="true">{t("db.checked")}</option><option value="false">{t("db.unchecked")}</option></Select>;
     if (p.type === "date") return <span className="flex-1 px-1 text-sm text-muted-foreground">{t("db.button.today")}</span>;
-    return <input className={`${input} h-8 min-w-0 flex-1`} aria-label={t("db.button.value")} type={p.type === "number" ? "number" : "text"} value={String(a.value ?? "")} onChange={(e) => setAction(i, { ...a, value: p.type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value || null })} />;
+    return <Input className={`h-8 min-w-0 flex-1`} aria-label={t("db.button.value")} type={p.type === "number" ? "number" : "text"} value={String(a.value ?? "")} onChange={(e) => setAction(i, { ...a, value: p.type === "number" ? (e.target.value === "" ? null : Number(e.target.value)) : e.target.value || null })} />;
   };
   return (
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         {t("db.button.label")}
-        <input className={`${input} h-8`} maxLength={50} value={config.label ?? ""} onChange={(e) => onChange({ label: e.target.value })} />
+        <Input className={`h-8`} maxLength={50} value={config.label ?? ""} onChange={(e) => onChange({ label: e.target.value })} />
       </label>
       <span className="text-xs text-muted-foreground">{t("db.button.actions")}</span>
       {actions.map((a, i) => (
@@ -134,7 +137,7 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
           </label>
           <label className="flex w-20 flex-col gap-1 text-xs text-muted-foreground">
             {t("db.number.precision")}
-            <input type="number" min={0} max={10} className={`${input} h-8`} value={config.precision ?? ""} onChange={(e) => setConfig({ precision: e.target.value === "" ? undefined : Number(e.target.value) })} />
+            <Input type="number" min={0} max={10} className={`h-8`} value={config.precision ?? ""} onChange={(e) => setConfig({ precision: e.target.value === "" ? undefined : Number(e.target.value) })} />
           </label>
         </div>
       );
@@ -144,13 +147,13 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
       return (
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("db.uniqueId.prefix")}
-          <input className={`${input} h-8`} maxLength={10} value={config.prefix ?? ""} placeholder="TSK-" onChange={(e) => setConfig({ prefix: e.target.value })} />
+          <Input className={`h-8`} maxLength={10} value={config.prefix ?? ""} placeholder="TSK-" onChange={(e) => setConfig({ prefix: e.target.value })} />
         </label>
       );
     case "date":
       return (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={Boolean(config.includeTime)} onChange={(e) => setConfig({ includeTime: e.target.checked })} />
+          <Checkbox className="size-4" checked={Boolean(config.includeTime)} onCheckedChange={(checked) => setConfig({ includeTime: (checked === true) })} />
           {t("db.dateTime")}
         </label>
       );
@@ -165,7 +168,7 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
             </Select>
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={draft.dual} onChange={(e) => set({ dual: e.target.checked })} />
+            <Checkbox className="size-4" checked={draft.dual} onCheckedChange={(checked) => set({ dual: (checked === true) })} />
             {t("db.relation.dual")}
           </label>
         </div>
@@ -201,7 +204,7 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
         <div className="flex flex-col gap-1">
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.formula")}
-            <textarea className={`${textarea} min-h-20 font-mono text-xs`} spellCheck={false} placeholder={'prop("名稱")'} value={config.expression ?? ""} onChange={(e) => setConfig({ expression: e.target.value })} />
+            <Textarea className={`min-h-20 font-mono text-xs`} spellCheck={false} placeholder={'prop("名稱")'} value={config.expression ?? ""} onChange={(e) => setConfig({ expression: e.target.value })} />
           </label>
           <div className="flex flex-wrap gap-1">
             {meta.properties.filter((p) => p.id !== selfId).map((p) => (
@@ -234,7 +237,7 @@ export function CreatePropertyPopover({ anchor, meta, onCreated, onClose }: { an
   return (
     <Popover anchor={anchor} open onClose={onClose} width={320} label={t("db.newProperty")}>
       <form className="flex flex-col gap-2 p-2" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("db.propertyName")} aria-label={t("db.propertyName")} maxLength={100} className={`${input} h-8`} />
+        <Input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("db.propertyName")} aria-label={t("db.propertyName")} maxLength={100} className={`h-8`} />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("db.propertyType")}
           <Select size="sm" value={draft.type} onChange={(e) => set({ type: e.target.value as PropertyType, config: {} })}>
@@ -280,14 +283,14 @@ export function PropertyHeaderMenu({
         <div className="flex flex-col gap-2 p-1">
           {canEdit && (
             <>
-              <input
+              <Input
                 value={draft.name}
                 aria-label={t("db.propertyName")}
                 maxLength={100}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 onBlur={() => draft.name.trim() && draft.name.trim() !== prop.name ? void save({ name: draft.name }) : setDraft((d) => ({ ...d, name: prop.name }))}
                 onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-                className={`${input} h-8`}
+                className={`h-8`}
               />
               {!isTitle && (
                 <label className="flex flex-col gap-1 px-1 text-xs text-muted-foreground">

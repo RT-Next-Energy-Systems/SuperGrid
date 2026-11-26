@@ -1,28 +1,29 @@
-// design.md 第 5、7 節的控制項樣式（尺寸與樣式沿用 Circle 的 button、input；見 THIRD_PARTY_NOTICES.md）。
-// 元件只引用語意 token。預設高度 36px，緊湊 32px（sm）。
-const ring = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
-const base = `inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-medium transition-colors duration-120 ease-out disabled:opacity-60 ${ring}`;
-const sm = "h-8 px-3";
-// 深色：--border、--secondary 與背景只差一點，按鈕輪廓看不清楚；次要、ghost、危險按鈕在深色多加一層白色透明度（ADR 0027）。
-const darkOutline = "dark:border-white/25 dark:bg-white/[0.07] dark:hover:bg-white/[0.14]";
+// design.md 第 5、7 節的控制項樣式：按鈕、輸入框、文字框一律來自 shadcn/ui（components/ui，ADR 0045）。
+// 這裡只負責把 shadcn 的 variant 對應成全站既有的名稱（primary／secondary／ghost／danger，標準與 sm），
+// 讓幾百處 className={button.primary} 不必改，也不會再有第二套按鈕樣式。
+import { buttonVariants } from "@/components/ui/button";
+import { inputClassName } from "@/components/ui/input";
+import { textareaClassName } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+
+// 危險鈕不填色（design.md 7）：outline 加危險色；深色模式的邊框與底用 --danger。
+const danger = "text-danger hover:bg-danger-soft hover:text-danger dark:border-danger/60 dark:hover:bg-danger/20";
 
 export const button = {
-  primary: `${base} bg-primary text-primary-foreground hover:bg-primary/90`,
-  secondary: `${base} border bg-background hover:bg-accent hover:text-accent-foreground ${darkOutline}`,
-  ghost: `${base} hover:bg-accent hover:text-accent-foreground dark:hover:bg-white/[0.14]`,
-  danger: `${base} border bg-background text-danger hover:bg-danger-soft dark:border-danger/60 dark:hover:bg-danger/20`,
+  primary: buttonVariants({ variant: "default" }),
+  secondary: buttonVariants({ variant: "outline" }),
+  ghost: buttonVariants({ variant: "ghost" }),
+  danger: cn(buttonVariants({ variant: "outline" }), danger),
   /** 緊湊尺寸（32px），用於列表頂列的工具列。 */
   sm: {
-    primary: `${base} ${sm} bg-primary text-primary-foreground hover:bg-primary/90`,
-    secondary: `${base} ${sm} border bg-background hover:bg-accent hover:text-accent-foreground ${darkOutline}`,
-    ghost: `${base} ${sm} hover:bg-accent hover:text-accent-foreground dark:hover:bg-white/[0.14]`,
-    danger: `${base} ${sm} border bg-background text-danger hover:bg-danger-soft dark:border-danger/60 dark:hover:bg-danger/20`,
+    primary: buttonVariants({ variant: "default", size: "sm" }),
+    secondary: buttonVariants({ variant: "outline", size: "sm" }),
+    ghost: buttonVariants({ variant: "ghost", size: "sm" }),
+    danger: cn(buttonVariants({ variant: "outline", size: "sm" }), danger),
   },
 };
 
-const field = `w-full rounded-md border border-input bg-transparent px-3 text-sm text-foreground shadow-xs placeholder:text-muted-foreground focus-visible:border-ring disabled:opacity-60 ${ring}`;
-
-export const input = `h-9 ${field}`;
-export const textarea = `min-h-24 py-2 ${field}`;
+export const input = inputClassName;
+export const textarea = cn("min-h-24", textareaClassName);
 
 export const errorText = "text-xs text-danger";

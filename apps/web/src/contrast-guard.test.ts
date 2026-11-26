@@ -1,0 +1,57 @@
+// WCAG AA 對比度守門（DESIGN.md、docs/design.md 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
+// 文字 4.5:1；表單邊框與焦點環（非文字）3:1。不通過就調 token，不要在元件裡打補丁。
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const css = readFileSync(join(import.meta.dirname, "index.css"), "utf8");
+const block = (sel: string) => {
+  const i = css.indexOf(`${sel} {`);
+  return css.slice(i, css.indexOf("\n}\n", i));
+};
+const parse = (b: string) => Object.fromEntries([...b.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
+const light = parse(block(":root"));
+const dark = { ...light, ...parse(block(".dark")) };
+
+function resolve(d: Record<string, string>, name: string): string {
+  const v = d[name]!;
+  const ref = /^var\((--[a-z0-9-]+)\)$/.exec(v);
+  return ref ? resolve(d, ref[1]!) : v;
+}
+function rgb(oklch: string): [number, number, number] {
+  const m = /^oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(oklch);
+  if (!m) throw new Error(`不是 oklch：${oklch}`);
+  const [L, C, h] = [Number(m[1]), Number(m[2]), (Number(m[3]) * Math.PI) / 180];
+  const a = C * Math.cos(h);
+  const b = C * Math.sin(h);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const clamp = (x: number) => Math.min(1, Math.max(0, x));
+  return [clamp(4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s), clamp(-1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s), clamp(-0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s)];
+}
+const lum = ([r, g, b]: [number, number, number]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function ratio(d: Record<string, string>, fg: string, bg: string) {
+  const [x, y] = [lum(rgb(resolve(d, `--${fg}`))), lum(rgb(resolve(d, `--${bg}`)))];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+const TEXT: [string, string][] = [
+  ["foreground", "background"], ["foreground", "card"], ["muted-foreground", "background"], ["muted-foreground", "card"], ["muted-foreground", "muted"],
+  ["muted-foreground", "container"], ["muted-foreground", "sidebar"], ["primary-foreground", "primary"],
+  ["danger", "background"], ["danger", "card"], ["ok", "card"], ["warn", "card"], ["progress", "card"],
+  ["ok", "ok-soft"], ["warn", "warn-soft"], ["danger", "danger-soft"], ["progress", "progress-soft"], ["idle", "idle-soft"],
+  ...["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"].map((c): [string, string] => [`opt-${c}-fg`, `opt-${c}-bg`]),
+];
+const UI: [string, string][] = [["input", "card"], ["input", "background"], ["ring", "card"], ["ring", "background"]];
+
+describe.each([["淺色", light], ["深色", dark]] as const)("對比度（%s）", (_name, d) => {
+  it("文字組合 ≥ 4.5:1（WCAG AA）", () => {
+    const bad = TEXT.map(([f, b]) => [f, b, ratio(d, f, b)] as const).filter(([, , r]) => r < 4.5);
+    expect(bad.map(([f, b, r]) => `${f} / ${b} = ${r.toFixed(2)}`)).toEqual([]);
+  });
+  it("表單邊框與焦點環 ≥ 3:1（WCAG 1.4.11）", () => {
+    const bad = UI.map(([f, b]) => [f, b, ratio(d, f, b)] as const).filter(([, , r]) => r < 3);
+    expect(bad.map(([f, b, r]) => `${f} / ${b} = ${r.toFixed(2)}`)).toEqual([]);
+  });
+});

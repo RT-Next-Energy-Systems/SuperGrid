@@ -1,4 +1,5 @@
 // 看板、清單、圖庫、日曆檢視（KB-14）。表格檢視在 TableView.tsx。
+import { Input } from "@/components/ui/input";
 import { CollapsibleCard } from "../../../components/app/CollapsibleCard";
 import { G } from "../../../components/app/glyphs";
 import { Select } from "../../../components/app/Select";
@@ -111,7 +112,7 @@ export function BoardView(p: ViewProps) {
                 setAdding(false);
               }}
             >
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => !name && setAdding(false)} onKeyDown={(e) => e.key === "Escape" && setAdding(false)} placeholder={t("db.board.newGroup")} aria-label={t("db.board.newGroup")} className={`${input} h-8`} />
+              <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => !name && setAdding(false)} onKeyDown={(e) => e.key === "Escape" && setAdding(false)} placeholder={t("db.board.newGroup")} aria-label={t("db.board.newGroup")} className={`h-8`} />
             </form>
           ) : (
             <AddRowButton label={t("db.board.newGroup")} onClick={() => setAdding(true)} />

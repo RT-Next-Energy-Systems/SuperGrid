@@ -10,7 +10,7 @@ import { t } from "../../i18n";
 import { TURN_INTO, selectBlockAt } from "./turnInto";
 
 const handleBtn =
-  "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+  "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 export function BlockHandle({ editor }: { editor: Editor }) {
   const current = useRef<{ node: PMNode | null; pos: number }>({ node: null, pos: -1 });

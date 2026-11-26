@@ -1,4 +1,7 @@
 // 表單檢視（KB-29）：依檢視設定的欄位組成表單，送出後新增一列。設定（欄位、必填、說明）在「版面」選單。
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import { Select } from "../../../components/app/Select";
 import { button, input, textarea } from "../../../components/app/styles";
@@ -57,10 +60,10 @@ export function FormView(p: ViewProps) {
     const bad = missing.includes(f.id);
     const common = { id: `form-${f.id}`, "aria-invalid": bad || undefined, "aria-required": required.has(f.id) || undefined };
     switch (f.type) {
-      case "text": return <textarea {...common} className={textarea} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
-      case "number": return <input {...common} type="number" className={input} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
-      case "date": return <input {...common} type="date" className={`${input} tabular-nums`} value={(v as { start?: string } | undefined)?.start ?? ""} onChange={(e) => set(f.id, e.target.value ? { start: e.target.value } : null)} />;
-      case "checkbox": return <input {...common} type="checkbox" className="size-4 accent-[var(--primary)]" checked={v === true} onChange={(e) => set(f.id, e.target.checked)} />;
+      case "text": return <Textarea {...common} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
+      case "number": return <Input {...common} type="number" value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
+      case "date": return <Input {...common} type="date" className={`tabular-nums`} value={(v as { start?: string } | undefined)?.start ?? ""} onChange={(e) => set(f.id, e.target.value ? { start: e.target.value } : null)} />;
+      case "checkbox": return <Checkbox {...common} className="size-4" checked={v === true} onCheckedChange={(checked) => set(f.id, (checked === true))} />;
       case "select": case "status":
         return (
           <Select {...common} className="w-full" value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value || null)}>
@@ -75,7 +78,7 @@ export function FormView(p: ViewProps) {
               const list = (v as string[] | undefined) ?? [];
               return (
                 <label key={o.id} className="inline-flex items-center gap-1.5 text-sm">
-                  <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={list.includes(o.id)} onChange={(e) => set(f.id, e.target.checked ? [...list, o.id] : list.filter((x) => x !== o.id))} />
+                  <Checkbox className="size-4" checked={list.includes(o.id)} onCheckedChange={(checked) => set(f.id, (checked === true) ? [...list, o.id] : list.filter((x) => x !== o.id))} />
                   <span className={`opt opt-${o.color}`}>{o.name}</span>
                 </label>
               );
@@ -89,7 +92,7 @@ export function FormView(p: ViewProps) {
             {people.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </Select>
         );
-      default: return <input {...common} type={f.type === "url" ? "url" : f.type === "email" ? "email" : "text"} className={input} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
+      default: return <Input {...common} type={f.type === "url" ? "url" : f.type === "email" ? "email" : "text"} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
     }
   };
 

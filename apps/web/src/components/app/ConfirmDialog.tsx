@@ -1,10 +1,13 @@
-import { useRef } from "react";
-import { dialogCancel, useDialogPresence } from "../../lib/presence";
+// 需確認的操作用對話框（design.md 第 7 節、ADR 0045）：shadcn/ui 的 AlertDialog（Radix）。
+// 焦點鎖定、Esc、螢幕閱讀器的 alertdialog 角色由 Radix 處理；開合動畫走 data-motion（modal；手機是 sheet，貼底的底部面板）。
+import { useState } from "react";
 import { t } from "../../i18n";
-import { closeOnBackdrop } from "../../lib/dismiss";
+import { useDevice } from "../../lib/device";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { button } from "./styles";
 
-/** 需確認的操作用對話框（design.md 第 7 節）。原生 <dialog> 提供焦點鎖定與 Esc 關閉。 */
 export function ConfirmDialog({
   open,
   message,
@@ -15,31 +18,44 @@ export function ConfirmDialog({
   open: boolean;
   message: string;
   confirmLabel: string;
-  onConfirm: () => void;
+  /** 回傳 Promise 時，等它完成前兩個按鈕都停用（避免連點送出兩次）。 */
+  onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useDialogPresence(ref, open);
+  // 手機：確認視窗是從底部滑上來的面板（Bottom Sheet），按鈕在拇指範圍內；平板與電腦是置中的對話框。
+  const { isPhone } = useDevice();
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    setBusy(true);
+    try {
+      await onConfirm();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <dialog
-      ref={ref}
-      data-motion="modal"
-      onClose={onCancel}
-      onCancel={dialogCancel(onCancel)}
-      onClick={(e) => closeOnBackdrop(e, onCancel)}
-      className=" m-auto w-[min(400px,calc(100vw-32px))] rounded-lg border border-border bg-card p-5 text-foreground shadow-lg backdrop:bg-black/30"
-    >
-      <p className="text-sm">{message}</p>
-      <div className="mt-5 flex justify-end gap-2">
-        <button type="button" className={button.ghost} onClick={onCancel}>
-          {t("role.cancel")}
-        </button>
-        <button type="button" className={button.danger} onClick={onConfirm}>
-          {confirmLabel}
-        </button>
-      </div>
-    </dialog>
+    <AlertDialog open={open} onOpenChange={(next) => !next && onCancel()}>
+      <AlertDialogContent
+        data-motion={isPhone ? "sheet" : "modal"}
+        className={cn(
+          "p-5 shadow-lg",
+          isPhone
+            ? "inset-x-0 top-auto bottom-0 left-0 max-w-none translate-x-0 translate-y-0 rounded-t-xl rounded-b-none border-x-0 border-b-0 pb-[max(20px,env(safe-area-inset-bottom))] sm:max-w-none"
+            : "w-[min(400px,calc(100vw-32px))] sm:max-w-none",
+        )}
+      >
+        <AlertDialogTitle className="sr-only">{confirmLabel}</AlertDialogTitle>
+        <AlertDialogDescription className="text-sm text-foreground">{message}</AlertDialogDescription>
+        <AlertDialogFooter className={isPhone ? "flex-col-reverse gap-2" : "gap-2"}>
+          <AlertDialogCancel disabled={busy} className={cn(button.ghost, isPhone && "w-full")}>
+            {t("role.cancel")}
+          </AlertDialogCancel>
+          <Button type="button" variant="outline" disabled={busy} className={cn(button.danger, isPhone && "w-full")} onClick={() => void submit()}>
+            {confirmLabel}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

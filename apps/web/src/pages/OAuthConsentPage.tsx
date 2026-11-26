@@ -63,7 +63,7 @@ export function OAuthConsentPage({ me }: { me: Me }) {
   return (
     <main className="flex min-h-dvh items-start justify-center bg-background px-4 pt-[max(env(safe-area-inset-top),48px)] pb-12 text-foreground">
       <div className="flex w-full max-w-lg flex-col gap-5">
-        <p className="font-brand text-xl uppercase italic tracking-[0.22em]">{t("app.name")}</p>
+        <p className="font-brand text-xl uppercase italic tracking-brand">{t("app.name")}</p>
         {error ? (
           <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
             {t("oauth.invalid", { code: tx(`oauth.error.${error}`, error) })}

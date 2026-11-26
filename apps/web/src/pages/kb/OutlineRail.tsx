@@ -170,7 +170,7 @@ export function OutlineButton({ items, active, goTo }: { items: OutlineItem[]; a
         aria-label={t("kb.outline")}
         title={t("kb.outline")}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none pointer-coarse:size-10"
+        className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:size-11"
       >
         <G.outline size={16} strokeWidth={1.5} aria-hidden />
       </button>

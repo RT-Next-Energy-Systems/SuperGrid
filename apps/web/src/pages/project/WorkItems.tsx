@@ -1,4 +1,6 @@
 // 工作項列表與編輯（TSK-1 至 TSK-4、CAL-4）。通用分頁為原生任務，電路與程式分頁為 GitHub Issue。
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../components/app/glyphs";
 import { type BoardGroup, TaskBoard } from "./TaskBoard";
 import { TaskPages } from "./TaskPages";
@@ -11,6 +13,7 @@ import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
+import { Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
 import { PickerMenu } from "../../components/app/PickerMenu";
 import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
@@ -45,7 +48,7 @@ function CalendarStatus({ sync, projectId, itemId, onRetried }: { sync: SyncStat
       {t("task.calendar.failed")}
       <button
         type="button"
-        className="rounded-md px-1 underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="rounded-md px-1 underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         onClick={async (e) => {
           e.stopPropagation();
           await api("POST", `/projects/${projectId}/calendar-sync/retry`, { subjectType: "work_item", subjectId: itemId });
@@ -78,14 +81,14 @@ function DepartmentPicker({ value, onChange, disabled }: { value: string[]; onCh
           <G.department size={12} aria-hidden className="text-muted-foreground" />
           {name}
           {!disabled && (
-            <button type="button" aria-label={t("task.removeDepartment", { name })} onClick={() => onChange(value.filter((v) => v !== name))} className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+            <button type="button" aria-label={t("task.removeDepartment", { name })} onClick={() => onChange(value.filter((v) => v !== name))} className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               <G.close size={12} aria-hidden />
             </button>
           )}
         </span>
       ))}
       {!disabled && (
-        <button ref={setEl} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed px-2.5 text-xs text-muted-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+        <button ref={setEl} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed px-2.5 text-xs text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <G.add size={12} aria-hidden />
           {t("task.addDepartment")}
         </button>
@@ -124,6 +127,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
+    if (key !== "page") next.delete("page"); // 改篩選就回到第一頁
     navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ""}`, { replace: true });
   }
   const setStateFilter = (v: "open" | "completed" | "all") => setParam("state", v === "open" ? null : v);
@@ -151,6 +155,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const [optimistic, setOptimistic] = useState<Record<string, Partial<WorkItem>>>({});
   const serverItems = list.status === "ready" ? list.data.items : [];
   const items = useMemo(() => serverItems.map((i) => (optimistic[i.id] ? { ...i, ...optimistic[i.id] } : i)), [serverItems, optimistic]);
+  const pg = usePage(items.length);
   const clearOptimistic = (id: string, mine?: Partial<WorkItem>) =>
     setOptimistic((prev) => {
       if (!(id in prev) || (mine && prev[id] !== mine)) return prev;
@@ -342,7 +347,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
 
       <ErrorText error={actionError} />
       {list.status === "loading" && <Skeleton rows={6} height="h-11" />}
-      {list.status === "error" && <LoadError error={list.error} />}
+      {list.status === "error" && <LoadError error={list.error} onRetry={() => void reload()} />}
       {list.status === "ready" && view === "board" && (
         <>
           {quickAddForm && <div className="rounded-md border bg-card">{quickAddForm}</div>}
@@ -365,7 +370,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           {canQuickAdd && (
             <li className="border-b last:border-b-0">{quickAddForm}</li>
           )}
-          {items.map((item) => (
+          {items.slice(pg.from, pg.to).map((item) => (
             <li
               key={item.id}
               onClick={() => setOpen(item.id)}
@@ -395,7 +400,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                   e.stopPropagation();
                   setOpen(item.id);
                 }}
-                className="ml-1 min-w-0 flex-1 truncate rounded-md py-2 text-left text-sm font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="ml-1 min-w-0 flex-1 truncate rounded-md py-2 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className={item.isCompleted ? "text-muted-foreground line-through" : ""}>{item.title}</span>
                 {item.pending && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("task.pending")}</span>}
@@ -427,6 +432,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           ))}
         </ul>
       )}
+      {list.status === "ready" && view === "list" && <Pager {...pg} total={items.length} />}
 
       <Drawer
         open={creating}
@@ -652,7 +658,7 @@ function WorkItemForm({
       )}
       {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
       <Field label={t("task.title")} htmlFor="wi-title" required>
-        <input id="wi-title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={256} disabled={disabled} />
+        <Input id="wi-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={256} disabled={disabled} />
       </Field>
       <Field label={t("task.body")} htmlFor="wi-body">
         <MarkdownField
@@ -688,7 +694,7 @@ function WorkItemForm({
           </Select>
         </Field>
         <Field label={t("task.dueDate")} htmlFor="wi-due">
-          <input id="wi-due" type="date" className={input} value={dueDate} onChange={(e) => setDueDate(e.target.value)} disabled={disabled} />
+          <Input id="wi-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} disabled={disabled} />
         </Field>
       </div>
       <fieldset className="flex flex-col gap-1" disabled={disabled}>
@@ -696,11 +702,10 @@ function WorkItemForm({
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {project.members.map((m) => (
             <label key={m.id} className="flex h-8 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
+              <Checkbox
+                className="size-4"
                 checked={assignees.includes(m.id)}
-                onChange={(e) => setAssignees((prev) => (e.target.checked ? [...prev, m.id] : prev.filter((id) => id !== m.id)))}
+                onCheckedChange={(checked) => setAssignees((prev) => ((checked === true) ? [...prev, m.id] : prev.filter((id) => id !== m.id)))}
               />
               <Avatar name={m.name} src={m.avatarUrl} />
               {m.name}
@@ -721,7 +726,7 @@ function WorkItemForm({
         </Field>
       ) : (
         <Field label={t("task.labels")} htmlFor="wi-labels" hint={t("task.labelsHint")}>
-          <input id="wi-labels" className={input} value={labels} onChange={(e) => setLabels(e.target.value)} disabled={disabled} />
+          <Input id="wi-labels" value={labels} onChange={(e) => setLabels(e.target.value)} disabled={disabled} />
         </Field>
       )}
       <ErrorText error={error} />

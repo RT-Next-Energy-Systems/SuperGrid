@@ -54,7 +54,7 @@ export function PickerMenu<T extends string>({
           setActive(Math.max(0, options.findIndex((o) => o.value === value)));
           setOpen((v) => !v);
         }}
-        className="inline-flex size-7 items-center justify-center rounded-md transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
+        className="inline-flex size-7 items-center justify-center rounded-md transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
       >
         {children}
       </button>
@@ -91,7 +91,7 @@ export function PickerMenu<T extends string>({
               aria-selected={o.value === value}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o.value)}
-              className={`flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm pointer-coarse:h-10 ${i === active ? "bg-accent text-accent-foreground" : ""}`}
+              className={`flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm pointer-coarse:h-11 ${i === active ? "bg-accent text-accent-foreground" : ""}`}
             >
               {o.icon}
               <span className="flex-1 whitespace-nowrap">{o.label}</span>

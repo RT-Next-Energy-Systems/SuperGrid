@@ -1,4 +1,5 @@
 // 個人設定：顯示、安裝為應用程式、登入的裝置（AUTH-8）、Google 日曆（CAL-2）、GitHub 帳號（OVR-2）與主題。
+import { Input } from "@/components/ui/input";
 import { ScrollStrip } from "../../components/app/ScrollStrip";
 import { useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
@@ -66,7 +67,7 @@ function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onCl
         }}
       >
         <Field label={t("account.device.name")} htmlFor="device-name">
-          <input id="device-name" className={input} value={name} maxLength={60} placeholder={t("account.device.namePlaceholder", { name: device.defaultName })} onChange={(e) => setName(e.target.value)} />
+          <Input id="device-name" value={name} maxLength={60} placeholder={t("account.device.namePlaceholder", { name: device.defaultName })} onChange={(e) => setName(e.target.value)} />
         </Field>
         <div>
           <button type="submit" className={button.secondary} disabled={(device.customName ?? "") === name.trim()}>
@@ -138,7 +139,7 @@ function Devices() {
                 type="button"
                 onClick={() => setOpen(d.id)}
                 aria-label={t("account.device.detail", { name: d.name })}
-                className="flex min-h-14 w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="flex min-h-14 w-full items-center gap-3 rounded-md px-1 py-2 text-left hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <Icon size={20} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">

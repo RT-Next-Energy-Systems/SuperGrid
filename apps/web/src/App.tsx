@@ -18,6 +18,7 @@ import { DepartmentsPage } from "./pages/settings/DepartmentsPage";
 import { IntegrationsPage } from "./pages/settings/IntegrationsPage";
 import { ServerStatusPage } from "./pages/settings/ServerStatusPage";
 import { InvitationsPage } from "./pages/settings/InvitationsPage";
+import { ErrorBoundary } from "./components/app/ErrorBoundary";
 import { InvitePage } from "./pages/InvitePage";
 import { MembersRolesPage } from "./pages/settings/MembersRolesPage";
 
@@ -27,7 +28,7 @@ const KbPage = lazy(() => import("./pages/kb/KbPage").then((m) => ({ default: m.
 
 function NotFound() {
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col items-start gap-4 px-4 py-6">
+    <main className="mx-auto flex w-full max-w-page flex-col items-start gap-4 px-4 py-6">
       <p className="text-sm text-muted-foreground">{t("error.pageNotFound")}</p>
       <Link href="/" className={button.primary}>
         {t("nav.backHome")}
@@ -96,14 +97,14 @@ export function App() {
     <Shell me={me} path={path}>
       <Suspense
         fallback={
-          <div className="mx-auto w-full max-w-[1200px] px-4 py-6">
+          <div className="mx-auto w-full max-w-page px-4 py-6">
             <Skeleton rows={8} />
           </div>
         }
       >
-        <div key={pageKey(path)}>
-          {page}
-        </div>
+        <ErrorBoundary key={pageKey(path)}>
+          <div>{page}</div>
+        </ErrorBoundary>
       </Suspense>
       <Toaster />
     </Shell>

@@ -170,7 +170,7 @@
 - 一般文字用 `--foreground`；次要資訊用 `--muted-foreground`。
 - 彩色底（soft）上的文字使用同色系的主色（例如 `--ok-soft` 上用 `--ok`）。
 - 深色主題下的 `--destructive` 是 Circle 的深紅填色值，只用於填色；當作文字或圖示色時用 `--danger`。
-- 對比度目標：一般文字 WCAG AA（4.5:1），大字、圖示與圖形 3:1。所有組合須以工具驗證後才算定案。Circle 的 `--muted-foreground` 與狀態色在本專案尚未驗證。
+- 對比度：一般文字 WCAG AA（4.5:1），表單邊框、焦點環與圖形 3:1，淺色與深色都算。`contrast-guard.test.ts` 讀 `index.css` 實算，不通過就失敗（ADR 0044：2026/11/26 已把淺色的次要文字、狀態色、`--input`、`--ring` 調到達標）。
 
 ## 4. 字型
 
@@ -205,7 +205,7 @@
 - **控制項高度：** xs 28px、sm 32px、預設 36px、lg 40px（Circle 的 Button：`h-7`、`h-8`、`h-9`、`h-10`）。預設按鈕 36px。
 - **列高：** 單行列 44px（`h-11`，Circle 的 Issue 列）；含副標題的列 56px（SuperGrid 補充，Circle 無對應）。
 - **層級：** 以邊框區分，不靠陰影。只有浮動層（選單、對話框）使用 shadcn 預設的單層陰影。
-- **焦點樣式：** shadcn 預設 `focus-visible:ring-[3px] ring-ring/50`（Circle 沿用）。
+- **焦點樣式：** `focus-visible:ring-2 ring-ring`（完整不透明，對比度 ≥ 3:1；Circle 的 `ring-[3px] ring-ring/50` 對比度不足，ADR 0044 改掉）。
 - **動態：** 以 docs/motion.md 為準：hover 與切換 120ms、開合依展示目的分類（原地展開 180ms、對話框 150／100ms、邊緣面板 180／150ms…），曲線 `ease-out`、不回彈。尊重 `prefers-reduced-motion`（一律歸零）。動畫全部寫在 `index.css` 的開合區塊，元件只掛 `data-motion`；不引入 `motion`（Framer）、不用 `tailwindcss-animate` 的進退場類別。
 
 ## 6. 版面
@@ -271,7 +271,7 @@
 | 項目 | 手機 | 平板 | 電腦 |
 |---|---|---|---|
 | 導覽 | 底部分頁列（總覽、專案、知識庫、搜尋、我，每格 44px 高，列上方留 8px，下方安全區只留「安全區 − 18px」（iPhone 約 16px），圖示不貼列的上緣、也不把整段 34px 都撐高底部列）＋頂端精簡列（開啟抽屜、品牌）；抽屜放完整導覽與知識庫頁面樹，寬 min(86vw, 320px) | 左側 52px rail，展開 244px 蓋在內容上（同電腦）；導覽列高 44px | 左側 52px rail，展開 244px 蓋在內容上；導覽列高 32px |
-| 觸控尺寸 | 可點的目標至少 44px（導覽）；頂列內控制項至少 36px；輸入框字級 16px（避免 iOS 聚焦時自動放大） | 同左，頂列控制項至少 36px | 以滑鼠為主，32px |
+| 觸控尺寸 | 可點的目標至少 44px（含頂列內的控制項，ADR 0044；頂列因此略高，由 `--pagebar-h` 量出）；輸入框字級 16px（避免 iOS 聚焦時自動放大） | 同左 | 以滑鼠為主，32px |
 | 頁面頂列 | 單列 44px 黏頂；放不下就換行或橫向捲動分頁，不縮小字級；次要資訊隱藏 | 同電腦，次要資訊在 ≥ 1280px 才顯示 | 單列 44px 黏頂 |
 | 內容 | 單欄；摘要卡兩欄；列表一律單欄；表格改為列表或可橫向捲動並凍結第一欄；側邊面板改為整頁或底部抽屜 | 一至兩欄；側邊面板可並排時並排 | 多欄；側邊面板並排 |
 | 互動 | 沒有 hover：游標移上去才出現的按鈕（列的「⋯」「＋」）一律常駐（`pointer-coarse:`）；長按與滑動手勢不是必要路徑，所有功能都要有可點的按鈕；對話框與抽屜貼齊螢幕 | 同手機的 hover 規則 | hover 顯示次要按鈕、鍵盤快速鍵（Ctrl/Cmd+K 等） |
@@ -307,7 +307,7 @@
 5. 在瀏覽器用 375×812（手機）、768×1024（平板）、1280×800（電腦）各看一次。
 6. 改既有功能或加新功能時，對照 6.4 的不變條件（M1–M10）；`responsive-guard.test.ts` 會抓到大部分違規，抓不到的照 6.4 的「交付前在瀏覽器檢查」做。
 
-**切換器（`Segmented`）的觸控尺寸：** 觸控裝置上所有按鈕最低 40px（`index.css`），所以切換器的外框在觸控裝置同步加高到 44px（`pointer-coarse:h-11`、選項 `pointer-coarse:h-10`），選中的方塊才不會比外框大。電腦版維持 32px 外框、28px 選項。
+**切換器（`Segmented`）的觸控尺寸：** 觸控裝置上所有按鈕最低 44px（`index.css`），所以切換器的外框在觸控裝置同步加高到 48px（`pointer-coarse:h-12`、選項 `pointer-coarse:h-11`），選中的方塊才不會比外框大。電腦版維持 32px 外框、28px 選項。
 
 ### 6.3 PWA 與視窗控制列覆蓋
 
@@ -338,7 +338,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | # | 不變條件 | 為什麼 | 標準做法 |
 |---|---|---|---|
 | M1 | 三種裝置都不能縮放：viewport、`html, body` 的 `touch-action`、手機與平板輸入框 16px 都不能放寬 | NFR-5；iOS 聚焦小於 16px 的輸入框會自動放大，放大後版面就亂了 | 見 6.2「全畫面禁止縮放」 |
-| M2 | 觸控裝置可點的目標至少 40px；不是 `<button>` 的選項（`role="option"`、`menuitem`）用固定高度時，要加 `pointer-coarse:h-10`（或更高） | 手指點不準；`index.css` 的 `@media (pointer: coarse)` 只會撐高 `<button>`、`<input>`、`<select>` | `MenuItem`、`SuggestionOption`、`PickerMenu`、指令面板的選項都已處理 |
+| M2 | 觸控裝置可點的目標至少 **44px**（ADR 0044，原為 40px）；不是 `<button>` 的選項（`role="option"`、`menuitem`）用固定高度時，要加 `pointer-coarse:h-11`（或更高） | 手指點不準；`index.css` 的 `@media (pointer: coarse)` 只會撐高 `<button>`、`<input>`、`<select>` | `MenuItem`、`SuggestionOption`、`PickerMenu`、指令面板的選項都已處理 |
 | M3 | 沒有只靠 hover 才找得到的功能：`opacity-0` 搭配 `hover:`／`group-hover:opacity-100` 時，同一個 class 要有 `pointer-coarse:opacity-100`；`hidden` 搭配 `group-hover:flex` 也一樣 | 觸控裝置沒有游標 | 列的「⋯」「＋」、封面與圖示按鈕 |
 | M4 | 不用 `100vh`、`h-screen`；全高用外框（Shell 的 `fixed` + `--app-height`）或 `dvh` | 手機瀏覽器的網址列、iOS 主畫面 App 會讓 `vh` 比實際螢幕高或矮（ADR 0027） | `#main` 已是捲動容器，頁面不必自己算高度 |
 | M5 | 浮層（選單、「/」指令、「@」提及）一律用 `lib/viewport.ts` 的 `placeFloating()` 定位；元件不得自己讀 `window.innerHeight`／`innerWidth` 或 `navigator.userAgent`（只有 `lib/device.ts`、`lib/pwa.ts`、`lib/viewport.ts` 可以） | 螢幕鍵盤彈出時 iOS 不縮小 `innerHeight`，只縮小 `visualViewport`；用 `innerHeight` 判斷，選單會被擺到鍵盤底下看不到 | `placeFloating(錨點, { w, h })`：下方放不下就翻到上方，左右夾在看得到的區域內，頂端讓出 WCO 標題列；`onVisibleAreaChange()` 在鍵盤開關時重新定位 |
@@ -435,10 +435,10 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 能力 | 唯一標準元件（檔案） | 互動規範 |
 |---|---|---|
 | 圖示按鈕觸發的快速選單（狀態、優先級） | `PickerMenu`（`components/app/PickerMenu.tsx`） | 點圖示開，選了立即儲存；上下鍵、Enter、Esc；唯讀時圖示不可點 |
-| 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`，包原生 `<select>`） | 一種外觀、兩種尺寸（預設 36px、緊湊 32px）；觸控裝置自動 ≥40px；不自刻下拉 |
+| 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`，包原生 `<select>`） | 一種外觀、兩種尺寸（預設 36px、緊湊 32px）；觸控裝置自動 ≥44px；不自刻下拉 |
 | 編輯器內的建議選單（「/」指令、「@」提及頁面與任務） | `SuggestionPanel`＋`SuggestionOption`（`components/app/SuggestionPanel.tsx`） | 焦點留在編輯器；選項 onMouseDown 取值；上下鍵、Enter、Esc 由 Tiptap suggestion 處理 |
 | 浮層選單與多選（⋯、部門、篩選面板） | `Popover` + `MenuItem` + `MenuSeparator`（`components/app/Popover.tsx`） | 錨點定位、點外面或 Esc 關閉並還焦點；同時最多一層；沒有動畫 |
-| 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，灰底方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控 40px；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
+| 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，灰底方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控 44px；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
 | 互斥切換（列表狀態、檢視、原理圖／PCB） | `Segmented` | 灰底軌道、選中白底；表單內不用下拉做三選一 |
 | 側邊詳情與編輯 | `Drawer`（`components/app/ui.tsx`） | 有未儲存修改時 Esc 與關閉鈕先確認；標題列 48px；寬度 ≤560px |
 | 需確認的破壞性操作 | `ConfirmDialog` | 只用於**不可復原**的操作（UX-2）：永久刪除、撤銷裝置、刪除角色、刪除邀請連結、停用成員、放棄未儲存的修改 |
@@ -469,7 +469,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 | 盤點發現 | 修正 |
 |---|---|
-| 約 60 處原生 `<select>`，三種樣式 | 一律 `Select`（單一外觀、兩種尺寸、觸控 ≥40px）；`styles.ts` 不再匯出 select 樣式 |
+| 約 60 處原生 `<select>`，三種樣式 | 一律 `Select`（單一外觀、兩種尺寸、觸控 ≥44px）；`styles.ts` 不再匯出 select 樣式 |
 | 行內改名三種實作（頁面樹、資料庫檢視、裝置） | 頁面樹與資料庫檢視用 `InlineRename`；裝置名稱是表單欄位，列為例外 |
 | 空狀態約 15 處各寫各的、禁止狀態只是一行字 | `EmptyState`、`Forbidden`（`StateView`） |
 | 刪除有的確認、有的可復原 | 可復原的（頁面、資料庫列與檢視）直接刪並給「復原」；不可復原的才確認 |
@@ -564,11 +564,13 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 | 狀態 | 規則 |
 |---|---|
-| 載入中 | 使用與實際內容同尺寸的骨架（`components/ui/skeleton.tsx`），不用旋轉圖示，不加「載入中」文字 |
+| 載入中 | 使用與實際內容同尺寸的骨架（`Skeleton`），**超過 400ms 才顯示**（位置先佔著，不位移），不用旋轉圖示，不加「載入中」文字 |
 | 空白 | 只放一個動作按鈕（例如「新增任務」），不加說明句 |
-| 錯誤 | 原因與下一步各一句以內。不顯示原始錯誤訊息，不用「失敗了」這類籠統的說法 |
+| 錯誤 | 原因一句，加「重試」按鈕（`LoadError` 的 `onRetry`；找不到 404 不給重試）。不顯示原始錯誤訊息，不用「失敗了」這類籠統的說法 |
 | 無權限 | 一句話說明需要的權限 |
-| 儲存中與離線 | 頂列只在儲存中或離線時顯示狀態文字，其餘情況不顯示 |
+| 儲存中與離線 | 頂列只在儲存中時顯示狀態文字；離線時內容區頂端出現 `OfflineBanner`，恢復連線即消失；其餘情況不顯示 |
+| 清單分頁 | 超過 20 筆用 `Pager`／`usePage`（頁碼 `?page=`）；搜尋、篩選、排序放網址；改篩選回到第 1 頁（ADR 0044） |
+| 手機的確認與選單 | `ConfirmDialog` 與 `Popover` 在手機是貼底的底部面板（motion.md `sheet`），按鈕在拇指範圍內、叫出鍵盤時停在鍵盤上方 |
 
 ## 10. 文案與用語
 
@@ -592,7 +594,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 ## 11. 無障礙
 
 - 所有互動元素可用鍵盤操作，focus 時顯示 focus ring，不得移除。
-- 點擊區域至少 28×28px（觸控裝置 40×40px）。
+- 點擊區域至少 28×28px（觸控裝置 44×44px，`--touch-min`，ADR 0044）。
 - 顏色之外必須有文字或圖示，包含狀態燈、Git 分支、進度條。
 - 對話框開啟時鎖定焦點，關閉後回到觸發元素（Radix 預設行為）。
 - Git 樹狀圖與 KiCanvas 預覽要有文字替代：提交清單可用鍵盤上下切換，並朗讀提交訊息與分支。

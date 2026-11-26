@@ -1,5 +1,7 @@
 // 知識庫的「匯入」與「連結」（KB-54、KB-55、ADR 0036）：兩個抽屜，由頁面樹的「＋」選單開啟。
 // 匯入：本機 .md 檔，或專案 repo 裡的 .md；連結：把其他知識庫的頁面連進來（雙向同步或不同步）。
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
 import { Segmented } from "../../components/app/Segmented";
@@ -141,11 +143,10 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }:
                     ) : (
                       <>
                         <label className="flex h-9 cursor-pointer items-center gap-2 px-1 text-sm text-muted-foreground">
-                          <input
-                            type="checkbox"
-                            className="size-4 accent-[var(--primary)]"
+                          <Checkbox
+                            className="size-4"
                             checked={(picked[repo.id]?.size ?? 0) === Math.min(repo.files.length, MAX_FILES)}
-                            onChange={(e) => setPicked(e.target.checked ? { [repo.id]: new Set(repo.files.slice(0, MAX_FILES).map((f) => f.path)) } : {})}
+                            onCheckedChange={(checked) => setPicked((checked === true) ? { [repo.id]: new Set(repo.files.slice(0, MAX_FILES).map((f) => f.path)) } : {})}
                           />
                           {t("kb.import.selectAll")}
                         </label>
@@ -153,7 +154,7 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }:
                           {repo.files.map((f) => (
                             <li key={f.path}>
                               <label className="flex h-10 cursor-pointer items-center gap-2 px-3 text-sm hover:bg-accent">
-                                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={picked[repo.id]?.has(f.path) ?? false} onChange={() => togglePath(repo.id, f.path)} disabled={!picked[repo.id]?.has(f.path) && (picked[repo.id]?.size ?? 0) >= MAX_FILES} />
+                                <Checkbox className="size-4" checked={picked[repo.id]?.has(f.path) ?? false} onChange={() => togglePath(repo.id, f.path)} disabled={!picked[repo.id]?.has(f.path) && (picked[repo.id]?.size ?? 0) >= MAX_FILES} />
                                 <span className="min-w-0 flex-1 truncate font-mono text-xs">{f.path}</span>
                               </label>
                             </li>
@@ -261,7 +262,7 @@ export function LinkDrawer({ spaceId, parentId, hrefFor, onClose }: { spaceId: s
                 ))}
               </Select>
             </label>
-            <input className={input} type="search" placeholder={t("kb.link.search")} aria-label={t("kb.link.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Input type="search" placeholder={t("kb.link.search")} aria-label={t("kb.link.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
             {pages.state.status === "loading" ? (
               <Skeleton rows={5} height="h-9" />
             ) : pages.state.status === "error" ? (
@@ -281,7 +282,7 @@ export function LinkDrawer({ spaceId, parentId, hrefFor, onClose }: { spaceId: s
                         disabled={!selectable}
                         onClick={() => setPick(page.id)}
                         style={{ paddingLeft: 12 + depth * 16 }}
-                        className={`flex h-9 w-full items-center gap-2 pr-3 text-left text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${selectable ? "hover:bg-accent" : "text-muted-foreground"} ${pick === page.id ? "bg-accent font-medium" : ""}`}
+                        className={`flex h-9 w-full items-center gap-2 pr-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selectable ? "hover:bg-accent" : "text-muted-foreground"} ${pick === page.id ? "bg-accent font-medium" : ""}`}
                       >
                         <PageIcon page={page} />
                         <span className="min-w-0 flex-1 truncate">{page.title || t("kb.untitled")}</span>

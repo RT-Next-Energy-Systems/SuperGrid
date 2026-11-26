@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { EmptyState } from "./StateView";
 import { t } from "../../i18n";
+import { useDevice } from "../../lib/device";
 import { match, navigate, usePath, useSearch } from "../../lib/router";
 import { G } from "./glyphs";
 import { AddMenu, focusRing, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "./PageTree";
@@ -20,6 +21,7 @@ export const hrefForSpace = (s: TreeSpace) => (s.kind === "team" || !s.projectId
 
 export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepeat?: () => void }) {
   const { spaces, trees, favorites, loaded, reload } = useKbData();
+  const { touch } = useDevice();
   const path = usePath();
   const search = useSearch();
   const kbMatch = match("/kb/:pageId", path)?.pageId ?? null;
@@ -54,7 +56,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
         onClick={() => {
           if (active) onRepeat?.();
         }}
-        className={`flex h-8 items-center justify-center rounded-md text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focusRing} ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : ""}`}
+        className={`flex h-8 ${touch ? "!h-11" : ""} items-center justify-center rounded-md text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focusRing} ${active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : ""}`}
       >
         <G.kb size={16} aria-hidden />
         <span className="sr-only">{t("nav.kb")}</span>

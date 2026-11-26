@@ -31,7 +31,7 @@ export function TemplateStarter({ pageId, spaceId, onApplied }: { pageId: string
           <span key={tpl.id} className="inline-flex items-center rounded-md border bg-background text-sm">
             <button
               type="button"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={async () => {
                 const res = await api("POST", `/kb/pages/${pageId}/apply-template`, { templateId: tpl.id });
                 if (!res.ok) return setError(res.error);
@@ -84,7 +84,7 @@ export function SaveTemplatePanel({ pageId, anchor, onClose }: { pageId: string;
       >
         <h2 className="text-sm font-medium">{t("kb.template.save")}</h2>
         <Field label={t("kb.template.name")} htmlFor="tpl-name">
-          <input id="tpl-name" autoFocus required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
+          <input id="tpl-name" autoFocus required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         </Field>
         <Field label={t("kb.template.scope")} htmlFor="tpl-scope">
           <Select id="tpl-scope" value={scope} onChange={(e) => setScope(e.target.value as "space" | "all")} className="w-full">

@@ -1,4 +1,5 @@
 // 資料庫一列的屬性面板（KB-14）：側邊預覽與列頁面頂部共用。屬性逐行編輯，下方是這一列自己的頁面內容（編輯器）。
+import { Checkbox } from "@/components/ui/checkbox";
 import { useCallback, useMemo, useState } from "react";
 import { t, errorMessage } from "../../../i18n";
 import { type ApiError, api } from "../../../lib/api";
@@ -40,12 +41,12 @@ function Field({ rowId, prop, value, refs, canEdit, onSave }: { rowId: string; p
         aria-label={prop.name}
         onClick={() => { if (mode === "toggle") onSave(!value); else if (mode !== "none" && !editing) setEditing(true); }}
         onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && mode !== "none") { e.preventDefault(); if (mode === "toggle") onSave(!value); else setEditing(true); } }}
-        className={`flex min-h-8 min-w-0 items-center rounded-md px-2 py-1 ${mode === "none" ? "" : "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"}`}
+        className={`flex min-h-8 min-w-0 items-center rounded-md px-2 py-1 ${mode === "none" ? "" : "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"}`}
       >
         {editing && mode === "inline" ? (
           <InlineInput prop={prop} value={value} onCommit={commit} onCancel={() => setEditing(false)} />
         ) : mode === "toggle" ? (
-          <input type="checkbox" checked={!!value} readOnly tabIndex={-1} aria-label={prop.name} className="size-4 accent-[var(--primary)]" />
+          <Checkbox checked={!!value} aria-readonly="true" tabIndex={-1} aria-label={prop.name} className="pointer-events-none size-4" />
         ) : (
           <CellView prop={prop} value={value} refs={refs} wrap rowId={rowId} />
         )}

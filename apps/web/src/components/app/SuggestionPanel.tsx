@@ -4,7 +4,7 @@ import { type ReactNode, type Ref } from "react";
 
 export function SuggestionPanel({ label, children }: { label?: string; children: ReactNode }) {
   return (
-    <div role="listbox" aria-label={label} className="max-h-[330px] w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+    <div role="listbox" aria-label={label} className="max-h-82.5 w-[min(320px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg">
       {children}
     </div>
   );
@@ -33,7 +33,7 @@ export function SuggestionOption({
         e.preventDefault();
         onPick();
       }}
-      className={`flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm pointer-coarse:min-h-10 ${active ? "bg-accent" : "hover:bg-accent/60"} ${className}`}
+      className={`flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm pointer-coarse:min-h-11 ${active ? "bg-accent" : "hover:bg-accent/60"} ${className}`}
     >
       {children}
     </button>

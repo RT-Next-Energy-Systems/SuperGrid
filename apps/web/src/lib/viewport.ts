@@ -18,6 +18,13 @@ export function visibleArea(win: Pick<Window, "innerWidth" | "innerHeight"> & { 
   return { top: vv.offsetTop, left: vv.offsetLeft, width: vv.width, height: vv.height };
 }
 
+/** 螢幕鍵盤蓋住版面視窗底部的高度（沒有鍵盤時為 0）；手機的底部面板用它避開鍵盤。 */
+export function keyboardInset(win: Pick<Window, "innerHeight"> & { visualViewport?: VisualViewport | null } = window): number {
+  const vv = win.visualViewport;
+  if (!vv) return 0;
+  return Math.max(0, Math.round(win.innerHeight - (vv.offsetTop + vv.height)));
+}
+
 const GAP = 4;
 const EDGE = 8;
 

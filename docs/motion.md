@@ -38,19 +38,20 @@
 |---|---|---|---|---|
 | `reveal` 原地展開 | 內容在原位展開、**把下方內容推開**：摺疊卡片、頁面樹、側邊欄群組、專案清單、補充說明、可展開的編輯區 | 高度從 0 長到內容 180ms（`ease-slide`）；箭頭轉 90° 120ms | 同左，反向；動畫結束才卸載內容 | `Reveal`、`ExpandChevron`、`CollapsibleCard` |
 | （無，float）浮層 | 貼著游標或錨點、用完即走：選單、選擇器、建議清單、表情符號、浮動工具列、目錄軌、hover 才出現的按鈕 | **沒有動畫** | **沒有動畫** | `Popover`、`PickerMenu`、`SuggestionPanel` |
-| `modal` 對話框 | 必須先處理才能繼續：確認、指令面板 | 淡入 150ms，遮罩同步淡入 | 淡出 100ms | `ConfirmDialog`、`CommandPalette` |
-| `drawer` 右側抽屜 | 從側邊來的詳情與編輯 | 從右側滑進 180ms，遮罩淡入 | 滑回右側 150ms | `Drawer` |
+| `modal` 對話框 | 必須先處理才能繼續：確認、指令面板 | 淡入 150ms，遮罩（`scrim`）同步淡入 | 淡出 100ms | `ConfirmDialog`（shadcn 的 AlertDialog）、`CommandPalette`（Command 放在 Dialog） |
+| `sheet` 底部面板 | 手機上必須先處理才能繼續的確認，以及手機的選單、篩選（平板與電腦的確認仍是 `modal`、選單仍是錨定浮層） | 從底部滑上 180ms，遮罩淡入 | 滑回底部 100ms | `ConfirmDialog`、`Popover`（`isPhone` 時，shadcn 的 AlertDialog、Sheet） |
+| `drawer` 右側抽屜 | 從側邊來的詳情與編輯 | 從右側滑進 180ms，遮罩淡入 | 滑回右側 150ms | `Drawer`（shadcn 的 Sheet） |
 | `drawer-left` 手機側邊抽屜 | 手機的完整導覽 | 從左側滑進 180ms（面板 `data-part="panel"`、遮罩 `data-part="scrim"`） | 滑回 150ms | `Shell` |
 | （無屬性，rail）側邊欄寬度 | 側邊欄 52px 與 244px 之間切換 | 外框寬度 180ms，內容固定在目標寬度排好（像揭開，不擠壓） | 同左 | `Shell` |
 | `focus` 專注展開 | 把內容放大到整個視窗（KiCad 預覽、3D 模型） | 淡入 150ms | 即時回到原位（內容不重建） | `ExpandPanel` |
-| `toast` 提示 | 非阻斷的訊息 | 淡入 150ms，不位移 | 淡出 100ms | `Toaster` |
+| `toast` 提示 | 非阻斷的訊息 | Sonner 自己的動畫（ADR 0045），停留 5 秒、失敗不消失 | Sonner 自己的動畫 | `Toaster`（shadcn 的 Sonner） |
 | `scrim` 遮罩 | 側邊欄展開時蓋住內容的遮罩 | 淡入 150ms | 淡出 100ms | `Shell` |
 
 ### 3.2 選種類的順序
 
 1. 會**推開**周圍的內容嗎？→ `reveal`。
 2. 貼著游標或錨點、一下子就會關？→ 浮層，沒有動畫。
-3. 要使用者先處理才能繼續？→ `modal`。
+3. 要使用者先處理才能繼續？→ `modal`（手機上是 `sheet`，從底部滑上來）。
 4. 從畫面某一側來、有「來源」？→ `drawer`（右）或 `drawer-left`。
 5. 把已經在畫面上的內容放大？→ `focus`。
 6. 告知用的訊息？→ `toast`。
@@ -63,7 +64,7 @@
 - **展開箭頭只有一種**：預設朝右、展開轉 90°、120ms（`ExpandChevron`）。下拉選單的向下箭頭 `chevronDown` 是「這裡有選單」的記號，不是展開，不轉。
 - **卸載時機**：`reveal` 與 `drawer-left` 等關閉動畫結束（`motionMs(kind)` 讀 CSS 變數）才卸載；重的內容（頁面樹、編輯器）因此不會常駐，但要寫成「`open` 為 false 時不渲染重內容」，用 `Reveal` 就自動做到。
 - **可及性**：收合後內容 `visibility: hidden`（不會被 Tab 到）；觸發的按鈕要有 `aria-expanded`、對應 `aria-controls`；`prefers-reduced-motion: reduce` 時所有時間歸零，`motionMs()` 回傳 0。
-- **對話框一律掛 `data-motion`**，並用 `useDialogPresence` 開關；Esc 與點遮罩走 `dialogCancel`，才會播關閉動畫。
+- **對話框一律是 shadcn 的 Dialog／AlertDialog／Sheet（Radix）**，內容與遮罩掛 `data-motion`；Radix 在元素上寫 `data-state`，`index.css` 依它播動畫，Presence 等動畫結束才卸載（ADR 0045）。不再有原生 `<dialog>`。
 
 ### 3.4 其他元素
 

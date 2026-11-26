@@ -69,7 +69,7 @@ export function LineChart({
   return (
     <figure className="flex min-w-0 flex-col gap-1.5" aria-label={label}>
       <div className="flex min-w-0 gap-2">
-        <div aria-hidden className="flex w-12 shrink-0 flex-col justify-between text-right text-[11px] leading-none text-muted-foreground tabular-nums">
+        <div aria-hidden className="flex w-12 shrink-0 flex-col justify-between text-right text-2xs leading-none text-muted-foreground tabular-nums">
           <span>{format(top)}</span>
           <span>{format(top / 2)}</span>
           <span>{format(0)}</span>

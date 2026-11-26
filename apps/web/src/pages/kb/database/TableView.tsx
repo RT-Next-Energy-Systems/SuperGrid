@@ -1,4 +1,5 @@
 // 表格檢視（KB-14）：行內編輯、鍵盤導覽、欄寬與欄位順序、凍結欄、分組、計算列、手動排序。
+import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../../components/app/glyphs";
 import { ExpandChevron } from "../../../components/app/Reveal";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -145,12 +146,11 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
           ) : <span className="size-5" />}
           {canEdit ? (
             <label className="inline-flex size-6 items-center justify-center">
-              <input
-                type="checkbox"
+              <Checkbox
                 aria-label={t("db.selectRow")}
                 checked={isSel}
-                onChange={(e) => { const s = new Set(selected); e.target.checked ? s.add(row.id) : s.delete(row.id); setSelected(s); }}
-                className={`size-4 accent-[var(--primary)] ${isSel || selected.size > 0 ? "" : "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"}`}
+                onCheckedChange={(checked) => { const s = new Set(selected); (checked === true) ? s.add(row.id) : s.delete(row.id); setSelected(s); }}
+                className={`size-4  ${isSel || selected.size > 0 ? "" : "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"}`}
               />
             </label>
           ) : null}
@@ -209,7 +209,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                   onCancel={() => { setEditing(null); editing?.el.focus(); }}
                 />
               ) : mode === "toggle" ? (
-                <input type="checkbox" checked={!!value} readOnly tabIndex={-1} aria-label={c.name} className="size-4 accent-[var(--primary)]" />
+                <Checkbox checked={!!value} aria-readonly="true" tabIndex={-1} aria-label={c.name} className="pointer-events-none size-4" />
               ) : (
                 <CellView prop={c} value={value} refs={refs} wrap={config.wrap} rowId={row.id} />
               )}
@@ -239,6 +239,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
         <div
           key={c.id}
           role="columnheader"
+          aria-sort={(d => (d === "asc" ? "ascending" : d === "desc" ? "descending" : "none"))(config.sorts?.find((x) => x.propertyId === c.id)?.direction)}
           style={ci < frozenCount ? { left: lefts[ci] } : undefined}
           draggable={canEdit && c.type !== "title"}
           onDragStart={() => setDragCol(c.id)}
@@ -250,7 +251,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
             type="button"
             aria-haspopup="dialog"
             onClick={(e) => setMenu({ prop: c, el: e.currentTarget })}
-            className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
             title={`${c.name} · ${typeLabel(c.type)}`}
           >
             <TypeIcon type={c.type} />
@@ -264,7 +265,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
       ))}
       <div role="columnheader" className="flex items-center justify-center">
         {canEdit && (
-          <button type="button" aria-label={t("db.newProperty")} title={t("db.newProperty")} onClick={(e) => setCreating(e.currentTarget)} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+          <button type="button" aria-label={t("db.newProperty")} title={t("db.newProperty")} onClick={(e) => setCreating(e.currentTarget)} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <G.add size={16} aria-hidden />
           </button>
         )}
@@ -279,7 +280,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
         const fn = config.calcs?.[c.id];
         return (
           <div key={c.id} style={ci < frozenCount ? { left: lefts[ci] } : undefined} className={`flex h-8 items-center justify-end border-r border-transparent bg-background ${ci < frozenCount ? "sticky z-10" : ""}`}>
-            <button type="button" onClick={(e) => setCalc({ prop: c, el: e.currentTarget })} className={`h-7 max-w-full truncate rounded-md px-2 tabular-nums hover:bg-accent ${fn ? "text-foreground" : "opacity-0 hover:opacity-100 focus-visible:opacity-100 group-hover/table:opacity-100 pointer-coarse:opacity-100"}`}>
+            <button type="button" onClick={(e) => setCalc({ prop: c, el: e.currentTarget })} className={`h-7 min-w-11 max-w-full truncate rounded-md px-2 tabular-nums hover:bg-accent ${fn ? "text-foreground" : "opacity-0 hover:opacity-100 focus-visible:opacity-100 group-hover/table:opacity-100 pointer-coarse:opacity-100"}`}>
               {fn ? `${t(`db.calc.${fn}` as any)} ${calculate(fn, c, list)}` : t("db.calc")}
             </button>
           </div>

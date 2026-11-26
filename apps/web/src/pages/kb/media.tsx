@@ -41,7 +41,7 @@ function UrlInput({ placeholder, label, onSubmit, busy = false }: { placeholder:
         if (url.trim()) onSubmit(url.trim());
       }}
     >
-      <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder={placeholder} aria-label={label} inputMode="url" autoCapitalize="off" autoCorrect="off" className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
+      <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder={placeholder} aria-label={label} inputMode="url" autoCapitalize="off" autoCorrect="off" className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       <button type="submit" className={button.sm.primary} disabled={busy}>
         {t("kb.media.confirm")}
       </button>

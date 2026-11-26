@@ -13,7 +13,7 @@ export function Avatar({ name, src }: { name: string; src: string | null }) {
         alt={alt}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="size-[22px] rounded-full object-cover"
+        className="size-5.5 rounded-full object-cover"
       />
     );
   }
@@ -21,7 +21,7 @@ export function Avatar({ name, src }: { name: string; src: string | null }) {
     <span
       role="img"
       aria-label={alt}
-      className="inline-flex size-[22px] items-center justify-center rounded-full bg-muted text-xs text-foreground"
+      className="inline-flex size-5.5 items-center justify-center rounded-full bg-muted text-xs text-foreground"
     >
       {name.trim().charAt(0)}
     </span>

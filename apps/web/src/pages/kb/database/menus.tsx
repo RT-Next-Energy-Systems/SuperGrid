@@ -1,4 +1,7 @@
 // 資料庫工具列的選單：篩選、排序、分組、屬性顯示、檢視設定（KB-14）。
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../../components/app/glyphs";
 import { Select } from "../../../components/app/Select";
 import { useRef, useState } from "react";
@@ -51,7 +54,7 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
     );
   }
   if (kind === "number") {
-    return <input aria-label={t("db.filter.value")} type="number" className={`${input} h-8 flex-1`} value={typeof v === "number" ? v : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} />;
+    return <Input aria-label={t("db.filter.value")} type="number" className={`h-8 flex-1`} value={typeof v === "number" ? v : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} />;
   }
   if (kind === "date") {
     const d = (v && typeof v === "object" ? v : { mode: "exact", date: "" }) as { mode: string; date?: string; preset?: string };
@@ -66,7 +69,7 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
           </Select>
         )}
         {mode === "exact" ? (
-          <input aria-label={t("db.filter.value")} type="date" className={`${input} h-8 min-w-0 flex-1 tabular-nums`} value={d.date ?? ""} onChange={(e) => onChange({ mode: "exact", date: e.target.value })} />
+          <Input aria-label={t("db.filter.value")} type="date" className={`h-8 min-w-0 flex-1 tabular-nums`} value={d.date ?? ""} onChange={(e) => onChange({ mode: "exact", date: e.target.value })} />
         ) : (
           <Select aria-label={t("db.filter.value")} size="sm" className="min-w-0 flex-1" value={d.preset ?? (isRange ? "thisWeek" : "today")} onChange={(e) => onChange({ mode: isRange ? "range" : "relative", preset: e.target.value })}>
             {(isRange ? RANGES : RELATIVE).map((p) => <option key={p} value={p}>{t(`db.date.${p}` as any)}</option>)}
@@ -84,7 +87,7 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
           ? []
           : [{ id: "me", label: t("db.filter.me") }, ...people.map((p) => ({ id: p.id, label: p.name }))];
     if (prop.type === "relation") {
-      return <input aria-label={t("db.filter.value")} className={`${input} h-8 flex-1`} placeholder={t("db.filter.rowId")} value={String((Array.isArray(v) ? v[0] : v) ?? "")} onChange={(e) => onChange([e.target.value])} />;
+      return <Input aria-label={t("db.filter.value")} className={`h-8 flex-1`} placeholder={t("db.filter.rowId")} value={String((Array.isArray(v) ? v[0] : v) ?? "")} onChange={(e) => onChange([e.target.value])} />;
     }
     const current = Array.isArray(v) ? (v as string[]) : v ? [String(v)] : [];
     if (!multi) {
@@ -108,7 +111,7 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
       </span>
     );
   }
-  return <input aria-label={t("db.filter.value")} className={`${input} h-8 flex-1`} value={typeof v === "string" ? v : ""} onChange={(e) => onChange(e.target.value)} />;
+  return <Input aria-label={t("db.filter.value")} className={`h-8 flex-1`} value={typeof v === "string" ? v : ""} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function defaultCondition(prop: Property): FilterCondition {
@@ -428,15 +431,15 @@ function FormSettings({ props, cfg, onChange }: { props: Property[]; cfg: ViewCo
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         {t("db.form.description")}
-        <textarea className={`${input} min-h-16 py-1`} maxLength={2000} defaultValue={cfg.formDescription ?? ""} onBlur={(e) => onChange({ formDescription: e.target.value })} />
+        <Textarea className="min-h-16 py-1" maxLength={2000} defaultValue={cfg.formDescription ?? ""} onBlur={(e) => onChange({ formDescription: e.target.value })} />
       </label>
       <span className="text-xs text-muted-foreground">{t("db.form.fields")}</span>
       <ul className="flex max-h-56 flex-col overflow-y-auto">
         {eligible.map((p) => (
           <li key={p.id} className="flex h-8 items-center gap-2 text-sm">
-            <label className="flex min-w-0 flex-1 items-center gap-2"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={chosen.has(p.id)} onChange={() => toggle(p.id)} /><span className="truncate">{p.name}</span></label>
+            <label className="flex min-w-0 flex-1 items-center gap-2"><Checkbox className="size-4" checked={chosen.has(p.id)} onChange={() => toggle(p.id)} /><span className="truncate">{p.name}</span></label>
             {chosen.has(p.id) && (
-              <label className="flex items-center gap-1 text-xs text-muted-foreground"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={required.has(p.id)} onChange={(e) => onChange({ formRequired: e.target.checked ? [...required, p.id] : [...required].filter((x) => x !== p.id) })} />{t("db.form.requiredField")}</label>
+              <label className="flex items-center gap-1 text-xs text-muted-foreground"><Checkbox className="size-4" checked={required.has(p.id)} onCheckedChange={(checked) => onChange({ formRequired: (checked === true) ? [...required, p.id] : [...required].filter((x) => x !== p.id) })} />{t("db.form.requiredField")}</label>
             )}
           </li>
         ))}

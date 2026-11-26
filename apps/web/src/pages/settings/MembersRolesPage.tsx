@@ -1,8 +1,11 @@
 // 系統設定：成員與角色（AUTH-2、AUTH-6、SYS-1）。授權在後端；這裡只依 /api/me 的權限決定要顯示哪些區塊。
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useCallback, useEffect, useState } from "react";
 import { Forbidden } from "../../components/app/StateView";
 import { Reveal } from "../../components/app/Reveal";
 import { Avatar } from "../../components/app/Avatar";
+import { PAGE_SIZE, Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, errorText, input } from "../../components/app/styles";
@@ -10,6 +13,7 @@ import { StatusDot } from "../../components/app/ui";
 import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
+import { navigate, useSearch } from "../../lib/router";
 import { SettingsPage } from "./SettingsNav";
 
 type Effect = "allow" | "deny";
@@ -149,7 +153,7 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
               type="button"
               aria-expanded={editing !== "new" && editing?.id === role.id}
               onClick={() => setEditing(editing !== "new" && editing?.id === role.id ? null : role)}
-              className="flex h-12 w-full items-center gap-3 px-4 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="flex h-12 w-full items-center gap-3 px-4 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{role.name}</span>
               {role.isSystem && (
@@ -234,12 +238,12 @@ function RoleEditor({
       <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">{t("role.name")}</span>
-          <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required />
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">{t("role.level")}</span>
-          <input
-            className={`${input} tabular-nums`}
+          <Input
+            className={`tabular-nums`}
             type="number"
             min={0}
             max={100}
@@ -332,14 +336,27 @@ function MembersSection({
   onChanged: () => Promise<void>;
 }) {
   const roleName = new Map(roles?.map((r) => [r.id, r.name]));
+  // 搜尋關鍵字放在網址（q），重新整理與分享連結都會保留；超過一頁才分頁。
+  const search = useSearch();
+  const q = search.get("q") ?? "";
+  const shown = q ? members.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase())) : members;
+  const pg = usePage(shown.length);
+  function setQuery(value: string) {
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set("q", value);
+    else next.delete("q");
+    next.delete("page");
+    navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ""}`, { replace: true });
+  }
 
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
       <h2 id="members-heading" className="text-base font-medium">
         {t("settings.members")}
       </h2>
+      {members.length > PAGE_SIZE && <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className={`max-w-xs`} value={q} onChange={(e) => setQuery(e.target.value)} />}
       <ul className="rounded-md border border-border bg-card">
-        {members.map((member) => (
+        {shown.slice(pg.from, pg.to).map((member) => (
           <MemberRow
             key={member.id}
             member={member}
@@ -353,6 +370,7 @@ function MembersSection({
           />
         ))}
       </ul>
+      <Pager {...pg} total={shown.length} />
     </section>
   );
 }
@@ -440,12 +458,11 @@ function MemberRow({
           <legend className="px-1 text-xs text-muted-foreground">{t("member.roles")}</legend>
           {roles.map((role) => (
             <label key={role.id} className="flex h-8 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
+              <Checkbox
+                className="size-4"
                 checked={selected.includes(role.id)}
-                onChange={(e) =>
-                  setSelected((prev) => (e.target.checked ? [...prev, role.id] : prev.filter((id) => id !== role.id)))
+                onCheckedChange={(checked) =>
+                  setSelected((prev) => ((checked === true) ? [...prev, role.id] : prev.filter((id) => id !== role.id)))
                 }
               />
               {role.name}

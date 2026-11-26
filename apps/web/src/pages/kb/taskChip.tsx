@@ -83,7 +83,7 @@ function TaskChipView({ node }: ReactNodeViewProps) {
         type="button"
         contentEditable={false}
         onClick={() => navigate(`/projects/${task.projectId}?tab=${task.tab}&item=${task.id}`)}
-        className={`${chip} cursor-pointer hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none`}
+        className={`${chip} cursor-pointer hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
       >
         <StatusIcon status={task.state} />
         <span className={`min-w-0 truncate ${task.isCompleted ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
@@ -138,7 +138,7 @@ export function TaskPicker({ anchor, onClose, onPick }: { anchor: HTMLElement | 
   return (
     <Popover anchor={anchor} open onClose={onClose} width={320} label={t("kb.task.pick")}>
       <div className="flex flex-col gap-1 p-1">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("kb.task.search")} aria-label={t("kb.task.search")} className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("kb.task.search")} aria-label={t("kb.task.search")} className="h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         <ul className="flex max-h-60 flex-col overflow-y-auto" aria-label={t("kb.task.pick")}>
           {items.map((i) => (
             <li key={i.id}>

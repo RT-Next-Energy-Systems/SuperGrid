@@ -182,7 +182,7 @@ export const zhTW = {
   "task.create": "建立",
   "task.save": "儲存變更",
   "task.delete": "刪除任務",
-  "task.deleteConfirm": "刪除「{title}」？",
+  "task.deleteConfirm": "刪除「{title}」？指派、標籤與連結的知識庫頁面關聯會一併移除，無法復原。",
   "task.close": "關閉",
   "task.title": "標題",
   "task.body": "描述",

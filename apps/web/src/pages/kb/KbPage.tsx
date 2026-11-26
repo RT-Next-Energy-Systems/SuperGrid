@@ -20,14 +20,14 @@ export function KbPage({ me, pageId }: { me: Me; pageId: string | null }) {
 
   if (state.status === "loading") {
     return (
-      <main className="mx-auto w-full max-w-[900px] px-4 py-6">
+      <main className="mx-auto w-full max-w-list px-4 py-6">
         <Skeleton rows={8} />
       </main>
     );
   }
   if (state.status === "error") {
     return (
-      <main className="mx-auto w-full max-w-[900px] px-4 py-6">
+      <main className="mx-auto w-full max-w-list px-4 py-6">
         <LoadError error={state.error} />
       </main>
     );
@@ -41,7 +41,7 @@ export function KbPage({ me, pageId }: { me: Me; pageId: string | null }) {
   }));
 
   return (
-    <main className="mx-auto flex w-full max-w-[1000px] flex-col gap-4 px-4 pb-6">
+    <main className="mx-auto flex w-full max-w-board flex-col gap-4 px-4 pb-6">
       {pageId ? <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={spaces} onTreeChanged={notifyTreeChanged} /> : <KbOverview />}
     </main>
   );

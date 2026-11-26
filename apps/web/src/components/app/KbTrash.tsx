@@ -9,7 +9,7 @@ import { PageIcon } from "./PageTree";
 import { Popover } from "./Popover";
 
 interface SpaceRef { id: string; kind: "team" | "project"; name: string | null }
-const iconBtn = "inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+const iconBtn = "inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 export function TrashPopover({ anchor, spaces, onClose, onChanged }: { anchor: HTMLElement | null; spaces: SpaceRef[]; onClose: () => void; onChanged: () => void }) {
   const [items, setItems] = useState<{ id: string; title: string; kind: string; icon: string | null; spaceName: string }[] | null>(null);

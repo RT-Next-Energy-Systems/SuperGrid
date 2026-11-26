@@ -1,6 +1,7 @@
 // 應用外框（design.md 第 6 節，沿用 Circle 的 MainLayout 與側邊欄結構）：
 // 依裝置類型（lib/device.ts）換版型（design.md 6.2）：
 // 電腦、平板：左側 52px 的 rail，展開時 244px 蓋在內容上；手機：頂端精簡列 + 底部分頁列 + 抽屜。
+import { OfflineBanner } from "./OfflineBanner";
 import { G } from "./glyphs";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
@@ -18,7 +19,7 @@ import { PageSidebar } from "./PageSidebar";
 import { ExpandChevron, Reveal } from "./Reveal";
 import { Link } from "./ui";
 
-const focus = "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
 const navActive = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
 const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
@@ -142,7 +143,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
         {!titlebar && (
           <div className={`flex h-12 shrink-0 items-center gap-2 ${rail ? "justify-center px-2" : "px-3"}`}>
-            {!rail && <span className="flex-1 font-brand text-xl uppercase italic tracking-[0.22em]">{t("app.name")}</span>}
+            {!rail && <span className="flex-1 font-brand text-xl uppercase italic tracking-brand">{t("app.name")}</span>}
             {!rail && canPin && pinButton}
             {!isPhone && !spanned && !docked && (
               <button
@@ -157,7 +158,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             )}
           </div>
         )}
-        <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1 ${rail ? "px-1.5" : "px-2"}`}>
+        <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
           {/* 收件匣在最上方（NTF-7）：未讀數在文字旁；收合的 rail 只留圖示與右上角的小圓點。 */}
           <Link
             href="/inbox"
@@ -217,7 +218,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           )}
           <PageSidebar rail={rail} onRepeat={() => setCollapsed((c) => !c)} />
         </nav>
-        <div className={`flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border py-2 ${rail ? "px-1.5" : "px-2"}`}>
+        <div className={`flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border py-2 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -243,7 +244,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     );
   };
 
-  const iconButton = `size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
+  const iconButton = `size-9 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
 
   const tabs = [
     { href: "/", label: t("nav.home"), icon: G.overview, active: path === "/" },
@@ -251,7 +252,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { href: "/kb", label: t("nav.kb"), icon: G.kb, active: path.startsWith("/kb") },
   ];
   const tabClass = (active: boolean) =>
-    `flex h-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
+    `flex h-11 flex-1 flex-col items-center justify-center gap-0.5 text-2xs transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
 
   return (
     // 安裝成 PWA（iOS／iPadOS 狀態列透明）時，上方與左右、下方的安全區要讓出來，否則頂端會被狀態列遮住。
@@ -281,7 +282,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             paddingRight: "calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))",
           }}
         >
-          <span className="font-brand text-lg uppercase italic tracking-[0.22em]">{t("app.name")}</span>
+          <span className="font-brand text-lg uppercase italic tracking-brand">{t("app.name")}</span>
           {!docked && (
             <button
               type="button"
@@ -310,15 +311,15 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {spanned && <aside className="min-w-0 overflow-hidden border-r border-sidebar-border bg-sidebar">{renderSidebar(false)}</aside>}
       {/* 電腦、平板：左側永遠留 52px 給 rail；展開時 244px 的側邊欄蓋在內容上，不擠壓內容。 */}
       {!isPhone && !spanned && (
-        <div className={`relative shrink-0 print:hidden ${docked ? "w-[244px]" : "w-[52px]"}`}>
-          {!docked && sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-motion="scrim" data-state={sidebarScrim.state} {...swipe} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-black/20" onClick={() => setCollapsed(true)} />}
+        <div className={`relative shrink-0 print:hidden ${docked ? "w-(--sidebar-w)" : "w-(--sidebar-rail-w)"}`}>
+          {!docked && sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-motion="scrim" data-state={sidebarScrim.state} {...swipe} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-scrim" onClick={() => setCollapsed(true)} />}
           {/* 側邊欄寬度（rail）：外框寬度 180ms 展開或收起，裡面的內容固定在目標寬度排好，像「揭開」而不是被擠壓（docs/motion.md 第 3 節）。 */}
           <aside
             ref={asideRef}
             {...swipe}
-            className={`touch-pan-y absolute inset-y-0 left-0 z-30 overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-(--sg-dur-slide) ease-(--sg-ease-slide) ${docked ? "w-[244px]" : collapsed ? "w-[52px]" : "w-[244px] shadow-lg"}`}
+            className={`touch-pan-y absolute inset-y-0 left-0 z-30 overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-(--sg-dur-slide) ease-(--sg-ease-slide) ${docked ? "w-(--sidebar-w)" : collapsed ? "w-(--sidebar-rail-w)" : "w-(--sidebar-w) shadow-lg"}`}
           >
-            <div className={`h-full ${docked || !collapsed ? "w-[243px]" : "w-[51px]"}`}>{renderSidebar(docked ? false : collapsed)}</div>
+            <div className={`h-full ${docked || !collapsed ? "w-(--sidebar-inner-w)" : "w-(--sidebar-rail-inner-w)"}`}>{renderSidebar(docked ? false : collapsed)}</div>
           </aside>
         </div>
       )}
@@ -326,7 +327,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {/* 手機：抽屜（完整導覽與頁面樹） */}
       {isPhone && drawer.mounted && (
         <div className="group fixed inset-0 z-40 print:hidden" data-motion="drawer-left" data-state={drawer.state}>
-          <button type="button" data-part="scrim" aria-label={t("task.close")} className=" absolute inset-0 bg-black/30" onClick={() => setDrawerOpen(false)} />
+          <button type="button" data-part="scrim" aria-label={t("task.close")} className=" absolute inset-0 bg-scrim" onClick={() => setDrawerOpen(false)} />
           <aside data-part="panel" className="absolute inset-y-0 left-0 w-[min(86vw,320px)] bg-sidebar pt-[env(safe-area-inset-top)] shadow-lg">{renderSidebar(false)}</aside>
         </div>
       )}
@@ -341,12 +342,13 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               {unread > 0 && (
                 <Link href="/inbox" aria-label={t("inbox.unreadCount", { n: unread })} className={`${iconButton} relative ml-auto inline-flex`}>
                   <G.inbox size={18} aria-hidden />
-                  <span aria-hidden className="absolute right-1 top-1 min-w-4 rounded-full bg-primary px-1 text-[10px] font-medium leading-4 text-primary-foreground">{unread > 99 ? "99+" : unread}</span>
+                  <span aria-hidden className="absolute right-1 top-1 min-w-4 rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground">{unread > 99 ? "99+" : unread}</span>
                 </Link>
               )}
-              <span className="font-brand text-base uppercase italic tracking-[0.22em]">{t("app.name")}</span>
+              <span className="font-brand text-base uppercase italic tracking-brand">{t("app.name")}</span>
             </header>
           )}
+          <OfflineBanner />
           <div id="main" ref={main} tabIndex={-1} className="page-slot min-h-0 flex-1 overflow-auto outline-none print:!block print:!overflow-visible">
             {children}
           </div>

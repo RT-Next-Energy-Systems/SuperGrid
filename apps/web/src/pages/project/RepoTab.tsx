@@ -1,4 +1,5 @@
 // 電路與程式分頁（CKT、COD、GIT、TSK-3）。同類別多個 repo 時才顯示切換器（PRJ-9）。
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs } from "../../components/app/Tabs";
 import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
@@ -44,7 +45,7 @@ function Pulls({ base }: { base: string }) {
   return (
     <div className="flex flex-col gap-2">
       <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
-        <input type="checkbox" className="size-4 accent-primary" checked={all} onChange={(e) => setAll(e.target.checked)} />
+        <Checkbox className="size-4" checked={all} onCheckedChange={(checked) => setAll((checked === true))} />
         {t("pr.showAll")}
       </label>
       {state.status === "loading" && <Skeleton rows={5} height="h-12" />}
@@ -53,7 +54,7 @@ function Pulls({ base }: { base: string }) {
         <ul className="rounded-md border border-border bg-card">
           {state.data.pulls.map((pr) => (
             <li key={pr.number} className="border-b border-border last:border-b-0">
-              <a href={pr.url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+              <a href={pr.url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 {pr.ci ? <CiIcon status={pr.ci.status} conclusion={pr.ci.conclusion} /> : <span className="w-4" />}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm">{pr.title}</span>

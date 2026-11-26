@@ -1,5 +1,6 @@
 // Markdown 內文欄位（TSK-5、TSK-6）：「編輯／預覽」切換、輸入 @ 補全成員、貼上或拖放圖片（有提供上傳時）。
 // 內文以 Markdown 文字儲存（相容 GitHub Issues）。預覽用 lib/markdown.tsx，不執行任何 HTML。
+import { Textarea } from "@/components/ui/textarea";
 import { useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { renderMarkdown } from "../../lib/markdown";
@@ -112,7 +113,7 @@ export function MarkdownField({
       />
       {mode === "edit" ? (
         <div ref={setAnchor} className="relative">
-          <textarea
+          <Textarea
             id={id}
             ref={area}
             value={value}
@@ -158,7 +159,7 @@ export function MarkdownField({
                 void addImages(files);
               }
             }}
-            className={`${textarea} min-h-32 w-full resize-y`}
+            className={`min-h-32 w-full resize-y`}
           />
           {uploading && <p className="mt-1 text-xs text-muted-foreground">{t("md.uploading")}</p>}
           {query && matches.length > 0 && (

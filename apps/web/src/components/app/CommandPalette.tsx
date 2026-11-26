@@ -1,11 +1,10 @@
-// 指令面板（Ctrl/Cmd+K，design.md 第 7 節）：跳轉專案、知識庫頁面與我的任務。
+// 指令面板（Ctrl/Cmd+K，design.md 第 7 節、ADR 0045）：shadcn/ui 的 Command（cmdk）放在 Dialog（Radix）裡，
+// 跳轉專案、知識庫頁面與我的任務。搜尋由後端過濾（OVR-5），所以 cmdk 的內建過濾關掉。
 import { G } from "./glyphs";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { EmptyState } from "./StateView";
+import { useEffect, useMemo, useState } from "react";
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
-import { dialogCancel, useDialogPresence } from "../../lib/presence";
-import { closeOnBackdrop } from "../../lib/dismiss";
 import { navigate } from "../../lib/router";
 import { notifyTreeChanged } from "../../lib/tree-events";
 
@@ -29,13 +28,11 @@ interface SearchResult {
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [projects, setProjects] = useState<Item[]>([]);
   const [tasks, setTasks] = useState<Item[]>([]);
   const [pages, setPages] = useState<Item[]>([]);
   const [found, setFound] = useState<SearchResult | null>(null);
-  const [active, setActive] = useState(0);
   const [teamSpace, setTeamSpace] = useState<string | null>(null);
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   // 常用動作（design.md 第 7 節）：新增知識庫頁面。團隊空間最上層只能放部門（KB-35），
@@ -61,11 +58,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   );
 
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
     if (open) {
       setQuery("");
-      setActive(0);
       void api<{ spaces: { id: string; kind: string }[] }>("GET", "/kb/spaces").then((r) => {
         if (r.ok) setTeamSpace(r.data.spaces.find((s) => s.kind === "team")?.id ?? null);
       });
@@ -83,7 +77,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       });
     }
   }, [open]);
-  useDialogPresence(ref, open);
 
   // 沒有關鍵字時列出最近的頁面；有關鍵字時改用全站搜尋（OVR-5）：任務、PR、頁面、資料庫列，權限由後端先過濾。
   useEffect(() => {
@@ -148,71 +141,44 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     else if (item.href) navigate(item.href);
   }
 
+  // 連續同組的項目放進同一個 CommandGroup（換組時顯示一次標題）。
+  const groups = items.reduce<{ group: Item["group"]; items: Item[] }[]>((acc, item) => {
+    const last = acc[acc.length - 1];
+    if (last && last.group === item.group) last.items.push(item);
+    else acc.push({ group: item.group, items: [item] });
+    return acc;
+  }, []);
+
   return (
-    <dialog
-      ref={ref}
-      data-motion="modal"
-      onClose={onClose}
-      onCancel={dialogCancel(onClose)}
-      onClick={(e) => closeOnBackdrop(e, onClose)}
-      aria-label={t("nav.search")}
-      className=" mx-auto mt-[12vh] w-[min(560px,calc(100vw-32px))] rounded-lg border border-border bg-card p-0 text-foreground shadow-lg backdrop:bg-black/30"
+    <CommandDialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      title={t("nav.search")}
+      description={t("nav.searchPlaceholder")}
+      showCloseButton={false}
+      shouldFilter={false}
+      className="top-[12vh] w-[min(560px,calc(100vw-32px))] translate-y-0 gap-0 sm:max-w-none"
     >
-      <input
-        autoFocus
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setActive(0);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            setActive((a) => Math.min(a + 1, items.length - 1));
-          } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setActive((a) => Math.max(a - 1, 0));
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            go(items[active]);
-          }
-        }}
-        placeholder={t("nav.searchPlaceholder")}
-        aria-label={t("nav.search")}
-        role="combobox"
-        aria-expanded
-        aria-controls="palette-list"
-        aria-activedescendant={items[active] ? `palette-${items[active]!.id}` : undefined}
-        className="h-12 w-full border-b border-border bg-transparent px-4 text-sm outline-none"
-      />
-      <ul id="palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto py-1">
-        {items.length === 0 && query.trim() && found && (
-          <li role="presentation" className="px-4 py-2">
-            <EmptyState compact>{t("palette.noResults")}</EmptyState>
-          </li>
-        )}
-        {items.map((item, i) => (
-          <Fragment key={item.id}>
-            {item.group && item.group !== items[i - 1]?.group && (
-              <li role="presentation" className="px-4 pb-1 pt-2 text-xs text-muted-foreground">
-                {t(`palette.group.${item.group}` as "palette.group.tasks")}
-              </li>
-            )}
-            <li
-              id={`palette-${item.id}`}
-              role="option"
-              aria-selected={i === active}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => go(item)}
-              className={`flex h-9 cursor-pointer items-center gap-3 px-4 text-sm pointer-coarse:h-11 ${i === active ? "bg-muted" : ""}`}
-            >
+      <CommandInput value={query} onValueChange={setQuery} placeholder={t("nav.searchPlaceholder")} aria-label={t("nav.search")} />
+      <CommandList className="max-h-[50vh]">
+        {query.trim() && found && items.length === 0 && <CommandEmpty>{t("palette.noResults")}</CommandEmpty>}
+        {groups.map((g, gi) => {
+          const entries = g.items.map((item) => (
+            <CommandItem key={item.id} value={item.id} onSelect={() => go(item)} className="h-9 gap-3 px-2 pointer-coarse:h-11">
               <item.icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
               <span className="truncate">{item.label}</span>
               {item.hint && <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{item.hint}</span>}
-            </li>
-          </Fragment>
-        ))}
-      </ul>
-    </dialog>
+            </CommandItem>
+          ));
+          return g.group ? (
+            <CommandGroup key={`${g.group}-${gi}`} heading={t(`palette.group.${g.group}` as "palette.group.tasks")}>
+              {entries}
+            </CommandGroup>
+          ) : (
+            <CommandGroup key={`none-${gi}`}>{entries}</CommandGroup>
+          );
+        })}
+      </CommandList>
+    </CommandDialog>
   );
 }

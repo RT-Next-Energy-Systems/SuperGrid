@@ -92,7 +92,7 @@ export function ActivityList({ items }: { items: Activity[] }) {
             {a.external && <G.external size={14} aria-hidden className="mt-1 shrink-0 text-muted-foreground" />}
           </>
         );
-        const cls = "flex min-h-12 items-start gap-3 px-4 py-2 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+        const cls = "flex min-h-12 items-start gap-3 px-4 py-2 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
         return (
           <li key={a.id} className="border-b border-border last:border-b-0">
             {a.external ? (
@@ -118,7 +118,7 @@ function Stat({ label, value, tone = "default", active = false, onClick }: { lab
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`flex flex-col gap-1 rounded-md border bg-card px-4 py-3 text-left transition-colors duration-120 ease-out hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${active ? "border-foreground/60 bg-accent/40" : ""}`}
+      className={`flex flex-col gap-1 rounded-md border bg-card px-4 py-3 text-left transition-colors duration-120 ease-out hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "border-foreground/60 bg-accent/40" : ""}`}
     >
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className={`text-2xl font-medium leading-none tabular-nums ${color}`}>{value}</span>
@@ -183,10 +183,10 @@ function TaskRow({ item: serverItem, today, onChanged, onOpen }: { item: Overvie
       <button
         type="button"
         onClick={() => onOpen(serverItem)}
-        className="flex h-10 min-w-0 flex-1 items-center gap-3 pl-1 text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex h-10 min-w-0 flex-1 items-center gap-3 pl-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span className={`min-w-0 flex-1 truncate text-sm ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
-        <span className="hidden max-w-[160px] shrink-0 truncate text-xs text-muted-foreground @lg:inline">
+        <span className="hidden max-w-40 shrink-0 truncate text-xs text-muted-foreground @lg:inline">
           {item.projectName}
           {item.repo && <span className="font-mono"> {item.repo.displayName}#{item.number}</span>}
         </span>
@@ -212,11 +212,11 @@ export function OverviewPage() {
   const projects = (projectState.status === "ready" ? projectState.data.projects : []).filter((p) => !p.archivedAt);
 
   return (
-    <main className="@container mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 pb-6">
+    <main className="@container mx-auto flex w-full max-w-page flex-col gap-4 px-4 pb-6">
       <PageBar>
         <PageTitle>{t("overview.title")}</PageTitle>
       </PageBar>
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
       {state.status === "loading" && (
         <div className="grid gap-4">
           <Skeleton rows={2} height="h-16" />
@@ -264,7 +264,7 @@ export function OverviewPage() {
                     action={
                       <div className="flex flex-wrap items-center gap-2">
                         {(filter === "today" || filter === "overdue") && (
-                          <button type="button" onClick={() => setFilter("all")} className="inline-flex h-7 items-center gap-1 rounded-full border bg-background pl-2.5 pr-1.5 text-xs hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" aria-label={t("overview.clearFilter")}>
+                          <button type="button" onClick={() => setFilter("all")} className="inline-flex h-7 items-center gap-1 rounded-full border bg-background pl-2.5 pr-1.5 text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={t("overview.clearFilter")}>
                             {t("overview.filterActive", { name: filter === "today" ? t("overview.stat.today") : t("overview.stat.overdue") })}
                             <G.close size={12} aria-hidden />
                           </button>
@@ -311,7 +311,7 @@ export function OverviewPage() {
                           const late = p.dueDate !== null && p.dueDate < today && p.status !== "done";
                           return (
                             <li key={p.id} className="border-b border-border last:border-b-0">
-                              <Link href={`/projects/${p.id}`} className="flex h-12 items-center gap-3 px-4 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                              <Link href={`/projects/${p.id}`} className="flex h-12 items-center gap-3 px-4 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                                 <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
                                 <span className="hidden w-20 shrink-0 @lg:block">
                                   <StatusDot tone={PROJECT_STATUS_TONE[p.status]}>{t(`project.status.${p.status}`)}</StatusDot>
@@ -354,7 +354,7 @@ export function OverviewPage() {
                               <ul>
                                 {items.map((i) => (
                                   <li key={i.id}>
-                                    <button type="button" onClick={() => setOpenItem(i)} className="flex min-h-10 w-full flex-col justify-center px-4 py-1.5 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                                    <button type="button" onClick={() => setOpenItem(i)} className="flex min-h-10 w-full flex-col justify-center px-4 py-1.5 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                                       <span className="truncate text-sm">{i.title}</span>
                                       <span className="truncate text-xs text-muted-foreground">{i.projectName}</span>
                                     </button>
@@ -384,7 +384,7 @@ export function OverviewPage() {
             onClose={() => setOpenItem(null)}
             onChanged={reload}
             headerAction={
-              <Link href={itemHref(openItem)} className={`${button.sm.secondary} pointer-coarse:min-h-10`}>
+              <Link href={itemHref(openItem)} className={`${button.sm.secondary} pointer-coarse:min-h-11`}>
                 {t("task.openProject")}
               </Link>
             }

@@ -1,5 +1,6 @@
 // 設定 › 外部整合（SYS-1、NTF-3、NTF-6）：通知整合（Slack、Discord、Zulip）。GitHub App 的憑證只放在伺服器的 .env，介面看不到也不能改。
 // 個人的 Google 日曆在個人設定；全組織共用的 Google Calendar 已移除（ADR 0022）。
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Forbidden } from "../../components/app/StateView";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -60,31 +61,31 @@ function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       {provider === "zulip" ? (
         <>
           <Field label={t("integrations.zulip.name")} htmlFor="ig-name">
-            <input id="ig-name" className={input} value={form.name} onChange={set("name")} required maxLength={100} autoFocus />
+            <Input id="ig-name" value={form.name} onChange={set("name")} required maxLength={100} autoFocus />
           </Field>
           <Field label={t("integrations.zulip.siteUrl")} htmlFor="zl-site">
-            <input id="zl-site" type="url" placeholder="https://" className={`${input} font-mono`} value={form.siteUrl} onChange={set("siteUrl")} required />
+            <Input id="zl-site" type="url" placeholder="https://" className={`font-mono`} value={form.siteUrl} onChange={set("siteUrl")} required />
           </Field>
           <Field label={t("integrations.zulip.botEmail")} htmlFor="zl-email">
-            <input id="zl-email" type="email" autoComplete="off" className={`${input} font-mono`} value={form.botEmail} onChange={set("botEmail")} required />
+            <Input id="zl-email" type="email" autoComplete="off" className={`font-mono`} value={form.botEmail} onChange={set("botEmail")} required />
           </Field>
           <Field label={t("integrations.zulip.apiKey")} htmlFor="zl-key">
-            <input id="zl-key" type="password" autoComplete="off" className={`${input} font-mono`} value={form.apiKey} onChange={set("apiKey")} required minLength={8} />
+            <Input id="zl-key" type="password" autoComplete="off" className={`font-mono`} value={form.apiKey} onChange={set("apiKey")} required minLength={8} />
           </Field>
           <Field label={t("integrations.zulip.stream")} htmlFor="zl-stream">
-            <input id="zl-stream" className={input} value={form.stream} onChange={set("stream")} required maxLength={60} />
+            <Input id="zl-stream" value={form.stream} onChange={set("stream")} required maxLength={60} />
           </Field>
           <Field label={t("integrations.zulip.topic")} htmlFor="zl-topic">
-            <input id="zl-topic" className={input} value={form.topic} onChange={set("topic")} required maxLength={60} />
+            <Input id="zl-topic" value={form.topic} onChange={set("topic")} required maxLength={60} />
           </Field>
         </>
       ) : (
         <>
           <Field label={t("integrations.channelName")} htmlFor="ig-name">
-            <input id="ig-name" className={input} value={form.name} onChange={set("name")} required maxLength={100} autoFocus />
+            <Input id="ig-name" value={form.name} onChange={set("name")} required maxLength={100} autoFocus />
           </Field>
           <Field label={t("integrations.webhookUrl")} htmlFor="ig-url">
-            <input id="ig-url" type="url" className={`${input} font-mono`} value={form.webhookUrl} onChange={set("webhookUrl")} required />
+            <Input id="ig-url" type="url" className={`font-mono`} value={form.webhookUrl} onChange={set("webhookUrl")} required />
           </Field>
         </>
       )}
@@ -131,7 +132,7 @@ export function IntegrationsPage({ me }: { me: Me }) {
         }
       >
         {state.status === "loading" && <Skeleton rows={3} />}
-        {state.status === "error" && <LoadError error={state.error} />}
+        {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
         {state.status === "ready" && connections.length === 0 && <p className="text-sm text-muted-foreground">{t("integrations.noConnections")}</p>}
         <ul className="flex flex-col">
           {connections.map((c) => {

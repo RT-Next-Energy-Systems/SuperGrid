@@ -58,7 +58,7 @@ function LatexInput({ value, block, onCommit, onCancel }: { value: string; block
     placeholder: t("kb.math.placeholder"),
     onChange: (e: { target: { value: string } }) => setText(e.target.value),
     onBlur: () => done(true),
-    className: "w-full rounded-md border border-input bg-background px-2 py-1 font-mono text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+    className: "w-full rounded-md border border-input bg-background px-2 py-1 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
   };
   return block ? (
     <textarea
@@ -115,7 +115,7 @@ function MathView({ node, updateAttributes, editor, selected }: ReactNodeViewPro
             disabled={!editor.isEditable}
             onClick={() => setEditing(true)}
             aria-label={t("kb.math.edit")}
-            className={`cursor-pointer rounded-sm text-left hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default ${block ? "block w-full overflow-x-auto py-2 text-center" : "inline px-0.5"}`}
+            className={`cursor-pointer rounded-sm text-left hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default ${block ? "block w-full overflow-x-auto py-2 text-center" : "inline px-0.5"}`}
           >
             {rendered?.error ? (
               <span role="alert" className="text-xs text-danger">

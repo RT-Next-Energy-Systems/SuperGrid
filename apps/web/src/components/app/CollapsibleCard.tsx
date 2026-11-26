@@ -31,7 +31,7 @@ export function CollapsibleCard({
         aria-expanded={open}
         aria-controls={panel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex w-full items-center gap-2 rounded-md px-4 py-2 text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${inline ? "min-h-9 pointer-coarse:min-h-10 text-muted-foreground" : "min-h-11"}`}
+        className={`flex w-full items-center gap-2 rounded-md px-4 py-2 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${inline ? "min-h-9 pointer-coarse:min-h-11 text-muted-foreground" : "min-h-11"}`}
       >
         <ExpandChevron open={open} className="text-muted-foreground" />
         {inline ? <span>{title}</span> : <h2 className="text-base font-medium">{title}</h2>}

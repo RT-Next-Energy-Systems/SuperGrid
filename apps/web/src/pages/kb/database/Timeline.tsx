@@ -184,11 +184,11 @@ export function TimelineView(p: ViewProps) {
                     onPointerUp={end}
                     onKeyDown={(e) => { if (e.key === "Enter") openRow(item.row.id); }}
                     style={{ left: g.left, width: Math.max(g.width, 8) }}
-                    className={`absolute top-1.5 z-[2] flex h-6 items-center rounded-md bg-primary px-2 text-xs text-primary-foreground shadow-xs ${editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${drag?.id === item.row.id ? "opacity-80" : ""} focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none`}
+                    className={`absolute top-1.5 z-[2] flex h-6 items-center rounded-md bg-primary px-2 text-xs text-primary-foreground shadow-xs ${editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${drag?.id === item.row.id ? "opacity-80" : ""} focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
                   >
-                    {editable && <span aria-hidden onPointerDown={(e) => begin(e, item.row.id, "start")} onPointerMove={move} onPointerUp={end} className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize rounded-l-md hover:bg-white/30" />}
+                    {editable && <span aria-hidden onPointerDown={(e) => begin(e, item.row.id, "start")} onPointerMove={move} onPointerUp={end} className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize rounded-l-md hover:bg-primary-foreground/30" />}
                     <span className="min-w-0 truncate">{String(item.row.cells[title.id] || "") || t("kb.untitled")}</span>
-                    {editable && <span aria-hidden onPointerDown={(e) => begin(e, item.row.id, "end")} onPointerMove={move} onPointerUp={end} className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize rounded-r-md hover:bg-white/30" />}
+                    {editable && <span aria-hidden onPointerDown={(e) => begin(e, item.row.id, "end")} onPointerMove={move} onPointerUp={end} className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize rounded-r-md hover:bg-primary-foreground/30" />}
                   </div>
                 </div>
               );

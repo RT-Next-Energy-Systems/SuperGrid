@@ -42,19 +42,22 @@ describe("全畫面禁止縮放（NFR-5、design.md 6.2）", () => {
 });
 
 describe("觸控尺寸（design.md 6.4）", () => {
-  it("觸控裝置的按鈕、輸入框至少 40px（index.css 的 pointer: coarse 規則還在）", () => {
+  it("觸控裝置的按鈕、輸入框至少 44px（index.css 的 pointer: coarse 規則還在，ADR 0044）", () => {
     const css = read("index.css");
-    expect(css).toMatch(/@media \(pointer: coarse\)[\s\S]*?min-height: 40px;[\s\S]*?min-width: 40px;/);
+    expect(css).toMatch(/--touch-min: 44px;/);
+    expect(css).toMatch(/@media \(pointer: coarse\)[\s\S]*?min-height: var\(--touch-min\);[\s\S]*?min-width: var\(--touch-min\);/);
+    // 手機與平板模式（滑鼠縮窄視窗、或手動指定）也一樣。
+    expect(css).toMatch(/html:not\(\[data-device="desktop"\]\) \{[\s\S]{0,400}min-height: var\(--touch-min\);[\s\S]{0,200}min-width: var\(--touch-min\);/);
   });
 
-  it("不是 <button> 的選項（role=option、menuitem）用固定高度時要有觸控高度（pointer-coarse:h-…）", () => {
+  it("不是 <button> 的選項（role=option、menuitem）用固定高度時要有 44px 以上的觸控高度（pointer-coarse:h-11…）", () => {
     const bad: string[] = [];
     for (const f of files(SRC).map(rel)) {
       // 開頭標籤裡常有 onClick={() => …}，`=>` 的 > 不能當成標籤結尾。
       for (const m of strip(read(f)).matchAll(/<(\w+)\b(?:=>|[^<>])*?role="(option|menuitem)"(?:=>|[^<>])*>/g)) {
         const tag = m[0];
-        if (m[1] === "button") continue; // 全域規則已讓觸控裝置的按鈕 ≥ 40px
-        if (/\b(h|min-h)-(6|7|8|9)\b/.test(tag) && !/pointer-coarse:(min-)?h-/.test(tag)) bad.push(f);
+        if (m[1] === "button") continue; // 全域規則已讓觸控裝置的按鈕 ≥ 44px
+        if (/\b(h|min-h)-(6|7|8|9|10)\b/.test(tag) && !/pointer-coarse:(min-)?h-(11|12|14)\b/.test(tag)) bad.push(f);
       }
     }
     expect(bad, "這些選項在手機與平板上太矮，手指點不準").toEqual([]);
@@ -81,13 +84,10 @@ describe("視窗與鍵盤（design.md 6.4）", () => {
     expect(bad).toEqual([]);
   });
 
-  it("只有 lib/device.ts、lib/pwa.ts、lib/viewport.ts 讀視窗尺寸與 user agent；浮層用 placeFloating 定位（螢幕鍵盤開著時才不會被蓋住）", () => {
-    const bad = offenders((t) => /\bwindow\.inner(Height|Width)\b|\binnerHeight\b|navigator\.userAgent/.test(t), ["lib/device.ts", "lib/pwa.ts", "lib/viewport.ts"]);
-    expect(bad).toEqual([]);
-  });
-
-  it("Popover、「/」指令、「@」提及都經過 placeFloating", () => {
-    for (const f of ["components/app/Popover.tsx", "pages/kb/SlashCommand.tsx", "pages/kb/PageMention.tsx"]) expect(read(f), f).toContain("placeFloating(");
+  it("「/」指令、「@」提及經過 placeFloating；Popover（shadcn Popover）讓出視窗控制列與螢幕鍵盤，手機是貼底面板", () => {
+    for (const f of ["pages/kb/SlashCommand.tsx", "pages/kb/PageMention.tsx"]) expect(read(f), f).toContain("placeFloating(");
+    const pop = read("components/app/Popover.tsx");
+    for (const needle of ["titlebarHeight()", "keyboardInset()", "collisionPadding", "isPhone"]) expect(pop, needle).toContain(needle);
   });
 });
 

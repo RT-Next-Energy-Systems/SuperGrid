@@ -104,12 +104,12 @@ export function DrawingViewer({ src, alt, download, dark = false, className = "h
     if (pointers.current.size < 2) pinch.current = null;
   };
 
-  const tool = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none bg-card/90 dark:hover:bg-white/[0.14]";
+  const tool = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none bg-card/90 dark:hover:bg-foreground/10";
 
   return (
     <div
       ref={box}
-      className={`${className} relative w-full touch-none select-none overflow-hidden rounded-md border border-border ${dark ? "bg-[#001023]" : "bg-card"} cursor-grab active:cursor-grabbing`}
+      className={`${className} relative w-full touch-none select-none overflow-hidden rounded-md border border-border ${dark ? "bg-drawing-dark" : "bg-card"} cursor-grab active:cursor-grabbing`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

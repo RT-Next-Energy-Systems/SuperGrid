@@ -75,7 +75,7 @@ export interface SpaceRef {
 }
 
 const DB_VIEWS = ["table", "board", "list", "calendar", "timeline", "gallery", "form"] as const;
-const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-pressed:text-foreground";
+const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:text-foreground";
 
 function Versions({ pageId, canEdit, onRestored }: { pageId: string; canEdit: boolean; onRestored: () => void }) {
   const { state } = useApi<{ versions: { id: string; title: string; createdAt: string; createdBy: string | null }[] }>(`/kb/pages/${pageId}/versions`);
@@ -130,7 +130,7 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
           return (
             <li key={it.key} className={`${hide} min-w-0 items-center ${last ? "shrink" : "shrink-0"}`}>
               {it.href ? (
-                <Link href={it.href} className="inline-flex h-7 max-w-24 items-center gap-1 sm:max-w-40 rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                <Link href={it.href} className="inline-flex h-7 max-w-24 items-center gap-1 sm:max-w-40 rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                   {it.icon}
                   <span className="truncate">{it.label}</span>
                 </Link>
@@ -237,7 +237,7 @@ export function PageView({
   }, [pageId]);
 
   if (state.status === "loading") return <Skeleton rows={8} />;
-  if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} />;
+  if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />;
   const p = state.data;
   const pages = tree.status === "ready" ? tree.data.pages : [];
   const treeData = tree.status === "ready" ? tree.data : { canEdit: p.canEdit, pages: [] };
@@ -281,7 +281,7 @@ export function PageView({
           {p.kind !== "database" && presence.online.length > 0 && (
             <span className="mr-1 flex items-center gap-1" role="img" aria-label={t("kb.onlineMembers", { names: presence.online.map((o) => o.name).join("、") })}>
               {presence.online.slice(0, 6).map((o, i) => (
-                <span key={`${o.name}${i}`} title={o.name} className="inline-flex size-[22px] items-center justify-center rounded-full text-xs text-background" style={{ background: o.color }}>
+                <span key={`${o.name}${i}`} title={o.name} className="inline-flex size-5.5 items-center justify-center rounded-full text-xs text-background" style={{ background: o.color }}>
                   {o.name.charAt(0)}
                 </span>
               ))}
@@ -380,7 +380,7 @@ export function PageView({
       )}
 
       <div className={`relative ${p.smallText ? "kb-small" : ""}`}>
-      <div ref={setContentEl} className={`mx-auto flex w-full ${p.fullWidth ? "max-w-none" : "max-w-[860px]"} flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
+      <div ref={setContentEl} className={`mx-auto flex w-full ${p.fullWidth ? "max-w-none" : "max-w-doc"} flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
         {p.cover && p.kind === "page" && (
           <div className="-mt-8">
             <CoverBanner cover={p.cover} canEdit={p.canEdit} onChange={(cover) => patchAppearance({ cover })} />
@@ -392,7 +392,7 @@ export function PageView({
               ref={setCoverAnchor}
               type="button"
               onClick={() => setCoverOpen(true)}
-              className="inline-flex h-7 w-fit items-center gap-1 rounded-md px-2 text-xs text-muted-foreground opacity-0 transition-opacity duration-120 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/title:opacity-100 pointer-coarse:opacity-100"
+              className="inline-flex h-7 w-fit items-center gap-1 rounded-md px-2 text-xs text-muted-foreground opacity-0 transition-opacity duration-120 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/title:opacity-100 pointer-coarse:opacity-100"
             >
               <G.image size={14} aria-hidden />
               {t("kb.cover.add")}
@@ -453,7 +453,7 @@ export function PageView({
               {DB_VIEWS.map((v) => {
                 const Icon = viewGlyph(v);
                 return (
-                  <button key={v} type="button" onClick={() => void toDatabase(v)} className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                  <button key={v} type="button" onClick={() => void toDatabase(v)} className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                     <Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
                     {t(`db.view.${v}` as const)}
                   </button>
@@ -485,7 +485,7 @@ export function PageView({
         )}
 
         {p.backlinks.length > 0 && (
-          <section className="mt-8 flex max-w-[760px] flex-col gap-1 border-t border-border pt-4">
+          <section className="mt-8 flex max-w-reading flex-col gap-1 border-t border-border pt-4">
             <h2 className="text-xs font-medium text-muted-foreground">{t("kb.backlinks")}</h2>
             <ul className="flex flex-col">
               {p.backlinks.map((b) => (

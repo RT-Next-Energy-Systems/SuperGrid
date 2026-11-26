@@ -6,6 +6,7 @@ import { PageBar, PageTitle } from "../components/app/PageBar";
 import { Segmented } from "../components/app/Segmented";
 import { EmptyState } from "../components/app/StateView";
 import { button } from "../components/app/styles";
+import { Pager, usePage } from "../components/app/Pager";
 import { LoadError, Skeleton } from "../components/app/ui";
 import { t, tx } from "../i18n";
 import { api } from "../lib/api";
@@ -29,6 +30,7 @@ export function InboxPage() {
   const filter = search.get("filter") === "all" ? "all" : "unread";
   const { state, reload } = useApi<{ unread: number; items: Notification[] }>(`/me/notifications?filter=${filter}`);
   const data = state.status === "ready" ? state.data : null;
+  const pg = usePage(data?.items.length ?? 0);
 
   useEffect(() => {
     if (data) setUnread(data.unread);
@@ -41,7 +43,7 @@ export function InboxPage() {
   }, [reload]);
 
   function setFilter(next: "unread" | "all") {
-    navigate(next === "unread" ? "/inbox" : "/inbox?filter=all", { replace: true });
+    navigate(next === "unread" ? "/inbox" : "/inbox?filter=all", { replace: true }); // 換篩選就回到第一頁
   }
 
   async function open(n: Notification) {
@@ -59,7 +61,7 @@ export function InboxPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[720px] flex-col gap-3 px-4 pb-6">
+    <main className="mx-auto flex w-full max-w-narrow flex-col gap-3 px-4 pb-6">
       <PageBar>
         <PageTitle>{t("inbox.title")}</PageTitle>
         <Segmented
@@ -77,11 +79,11 @@ export function InboxPage() {
         </button>
       </PageBar>
       {state.status === "loading" && <Skeleton rows={5} height="h-14" />}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
       {data && data.items.length === 0 && <EmptyState>{filter === "unread" ? t("inbox.emptyUnread") : t("inbox.empty")}</EmptyState>}
       {data && data.items.length > 0 && (
         <ul className="overflow-hidden rounded-md border bg-card">
-          {data.items.map((n) => (
+          {data.items.slice(pg.from, pg.to).map((n) => (
             <li key={n.id} className="border-b last:border-b-0">
               <button
                 type="button"
@@ -104,6 +106,7 @@ export function InboxPage() {
           ))}
         </ul>
       )}
+      {data && <Pager {...pg} total={data.items.length} />}
     </main>
   );
 }

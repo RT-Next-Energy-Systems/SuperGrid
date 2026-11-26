@@ -48,6 +48,8 @@
 | [0041](./0041-ai-access.md) | AI 存取：MCP 伺服器、成員的受限分身、三級動作與人工核准（連線方式部分被 0042 取代） | 提議中 |
 | [0042](./0042-mcp-oauth-connector.md) | AI 連線改成標準 MCP OAuth：SuperGrid 自己當授權伺服器，跟 Notion、GitHub 連接器同一種方式 | 提議中 |
 | [0043](./0043-open-close-by-purpose.md) | 開合規範：依展示目的分類的展開與收合（原地展開、對話框、邊緣面板、側邊欄、專注展開、提示；docs/motion.md 第 3 節） | 已採納 |
+| [0044](./0044-ux-engineering-guidelines.md) | UX 與前端工程規範：DESIGN.md 與 ux-guidelines、token 禁止寫死值、WCAG AA、44px 觸控、手機底部面板、400ms 骨架、重試與離線橫幅、清單分頁 | 已採納 |
+| [0045](./0045-adopt-shadcn-ui.md) | 全站基礎元件改用 shadcn/ui（Radix、cmdk、sonner）；共用元件對外介面不變；取代 0035 的自家實作與 0043 的原生 dialog | 已採納 |
 
 ## 新增 ADR
 

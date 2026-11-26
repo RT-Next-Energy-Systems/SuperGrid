@@ -28,12 +28,12 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
           aria-hidden
           className="pointer-events-none absolute inset-0 opacity-60 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
         />
-        <p className="relative font-brand text-5xl uppercase italic tracking-[0.22em]">{t("app.name")}</p>
+        <p className="relative font-brand text-5xl uppercase italic tracking-brand">{t("app.name")}</p>
       </aside>
 
       <main className="flex items-center justify-center px-6 py-12">
         <div className="flex w-full max-w-sm flex-col gap-6">
-          <p className="font-brand text-2xl uppercase italic tracking-[0.22em] lg:hidden">{t("app.name")}</p>
+          <p className="font-brand text-2xl uppercase italic tracking-brand lg:hidden">{t("app.name")}</p>
           {error && (
             <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
               {error}
@@ -47,7 +47,7 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
               await signInWithGoogle(safeNext(new URLSearchParams(window.location.search).get("next")));
               setPending(false);
             }}
-            className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border bg-background px-4 text-sm font-medium shadow-xs dark:border-white/25 dark:bg-white/[0.07] dark:hover:bg-white/[0.14] transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"
+            className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border bg-background px-4 text-sm font-medium shadow-xs dark:border-foreground/25 dark:bg-foreground/5 dark:hover:bg-foreground/10 transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
           >
             <GoogleMark />
             {t("login.signInWithGoogle")}

@@ -1,7 +1,9 @@
 // 組織設定的邀請連結（AUTH-7、ADR 0019）：建立、複製、停用、刪除；看到誰用連結加入。
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { EmptyState, Forbidden } from "../../components/app/StateView";
 import { copyText } from "../../lib/clipboard";
+import { Pager, usePage } from "../../components/app/Pager";
 import { Select } from "../../components/app/Select";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, input } from "../../components/app/styles";
@@ -41,6 +43,7 @@ export function InvitationsPage({ me }: { me: Me }) {
   const [error, setError] = useState<ApiError | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Invitation | null>(null);
+  const pg = usePage(state.status === "ready" ? state.data.invitations.length : 0);
 
   if (!allowed) {
     return (
@@ -62,7 +65,7 @@ export function InvitationsPage({ me }: { me: Me }) {
   return (
     <SettingsPage me={me}>
       {state.status === "loading" && <Skeleton rows={5} />}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
       {state.status === "ready" && (
         <>
           <SectionCard title={t("invite.new")}>
@@ -84,7 +87,7 @@ export function InvitationsPage({ me }: { me: Me }) {
               }}
             >
               <Field label={t("invite.label")} htmlFor="iv-label">
-                <input id="iv-label" className={`${input} w-44`} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={100} />
+                <Input id="iv-label" className={`w-44`} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={100} />
               </Field>
               <Field label={t("invite.role")} htmlFor="iv-role">
                 <Select id="iv-role" value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
@@ -106,7 +109,7 @@ export function InvitationsPage({ me }: { me: Me }) {
                 </Select>
               </Field>
               <Field label={t("invite.maxUses")} htmlFor="iv-max">
-                <input id="iv-max" type="number" min={1} max={1000} placeholder={t("invite.unlimited")} className={`${input} w-24`} value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
+                <Input id="iv-max" type="number" min={1} max={1000} placeholder={t("invite.unlimited")} className={`w-24`} value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
               </Field>
               <button type="submit" className={button.sm.primary}>
                 {t("invite.create")}
@@ -120,7 +123,7 @@ export function InvitationsPage({ me }: { me: Me }) {
               <EmptyState>{t("invite.empty")}</EmptyState>
             ) : (
               <ul className="flex flex-col">
-                {state.data.invitations.map((i) => (
+                {state.data.invitations.slice(pg.from, pg.to).map((i) => (
                   <li key={i.id} className="flex flex-col gap-1 border-b border-border py-2 last:border-b-0">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="text-sm font-medium">{i.label || formatFullDate(i.createdAt)}</span>
@@ -155,6 +158,7 @@ export function InvitationsPage({ me }: { me: Me }) {
                 ))}
               </ul>
             )}
+            <Pager {...pg} total={state.data.invitations.length} />
           </SectionCard>
         </>
       )}

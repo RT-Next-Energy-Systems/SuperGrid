@@ -1,4 +1,6 @@
 // 資料庫儲存格（KB-14）：唯讀顯示與各型別的編輯器。
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../../components/app/glyphs";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "../../../components/app/Avatar";
@@ -24,7 +26,7 @@ export function OptionTag({ option, onRemove }: { option: Pick<Option, "name" | 
     <span className={`opt opt-${option.color}`}>
       {option.name}
       {onRemove && (
-        <button type="button" aria-label={t("db.remove")} className="-mr-1 ml-1 inline-flex size-4 items-center justify-center rounded-sm hover:bg-black/10" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
+        <button type="button" aria-label={t("db.remove")} className="-mr-1 ml-1 inline-flex size-4 items-center justify-center rounded-sm hover:bg-foreground/10" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
           <G.close size={12} aria-hidden />
         </button>
       )}
@@ -65,7 +67,7 @@ function ButtonCell({ prop, rowId }: { prop: Property; rowId?: string }) {
       disabled={!canEdit || !rowId || busy}
       onClick={async (e) => { e.stopPropagation(); if (!rowId) return; setBusy(true); await runButton(rowId, prop.id); setBusy(false); }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="inline-flex h-7 max-w-full items-center truncate rounded-md border bg-background px-2.5 text-xs font-medium hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"
+      className="inline-flex h-7 max-w-full items-center truncate rounded-md border bg-background px-2.5 text-xs font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
     >
       {String(prop.config.label || t("db.type.button"))}
     </button>
@@ -86,7 +88,7 @@ export function CellView({ prop, value, refs, wrap = false, rowId }: { prop: Pro
     case "email": return <a href={`mailto:${value}`} onClick={(e) => e.stopPropagation()} className={`truncate ${textLink}`}>{value}</a>;
     case "phone": return <a href={`tel:${value}`} onClick={(e) => e.stopPropagation()} className={`truncate ${textLink}`}>{value}</a>;
     case "number": return <span className="tabular-nums">{formatNumber(value, prop)}</span>;
-    case "checkbox": return <input type="checkbox" readOnly checked={!!value} tabIndex={-1} aria-label={prop.name} className="size-4 accent-[var(--primary)]" />;
+    case "checkbox": return <Checkbox aria-readonly="true" checked={!!value} tabIndex={-1} aria-label={prop.name} className="pointer-events-none size-4" />;
     case "select": case "status": {
       const o = options(prop).find((x) => x.id === value);
       return o ? <OptionTag option={o} /> : null;
@@ -212,7 +214,7 @@ function ChoiceList<T extends { id: string }>({
   useEffect(() => setActive(0), [search]);
   return (
     <div className="flex w-64 flex-col gap-1">
-      <input
+      <Input
         autoFocus
         value={search}
         onChange={(e) => onSearch(e.target.value)}
@@ -223,7 +225,7 @@ function ChoiceList<T extends { id: string }>({
           else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
           else if (e.key === "Enter" && items[active]) { e.preventDefault(); onToggle(items[active]!); }
         }}
-        className={`${input} h-8`}
+        className={`h-8`}
       />
       <ul role="listbox" aria-multiselectable={multi} className="flex max-h-60 flex-col overflow-y-auto">
         {items.map((item, i) => (
@@ -368,29 +370,28 @@ export function DateEditor({ prop, value, anchor, onChange, onClose }: { prop: P
       <div className="flex w-64 flex-col gap-2 p-1">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("db.dateStart")}
-          <input autoFocus type={inputType} value={start} onChange={(e) => emit(e.target.value, end || null)} className={`${input} h-8 tabular-nums`} />
+          <Input autoFocus type={inputType} value={start} onChange={(e) => emit(e.target.value, end || null)} className={`h-8 tabular-nums`} />
         </label>
         {hasEnd && (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.dateEnd")}
-            <input type={inputType} value={end} min={start} onChange={(e) => emit(start, e.target.value || null)} className={`${input} h-8 tabular-nums`} />
+            <Input type={inputType} value={end} min={start} onChange={(e) => emit(start, e.target.value || null)} className={`h-8 tabular-nums`} />
           </label>
         )}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={hasEnd} onChange={(e) => { setHasEnd(e.target.checked); if (!e.target.checked && start) onChange({ start }); }} className="size-4 accent-[var(--primary)]" />
+          <Checkbox checked={hasEnd} onCheckedChange={(checked) => { setHasEnd((checked === true)); if (!(checked === true) && start) onChange({ start }); }} className="size-4" />
           {t("db.dateRange")}
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={time}
-            onChange={(e) => {
-              const on = e.target.checked;
+            onCheckedChange={(checked) => {
+              const on = (checked === true);
               setTime(on);
               const conv = (v: string) => (on ? (v.length <= 10 ? `${v}T00:00` : v) : v.slice(0, 10));
               if (start) onChange({ start: conv(start), ...(hasEnd && end ? { end: conv(end) } : {}) });
             }}
-            className="size-4 accent-[var(--primary)]"
+            className="size-4"
           />
           {t("db.dateTime")}
         </label>
