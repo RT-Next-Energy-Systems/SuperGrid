@@ -37,7 +37,7 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   const { ref: indicatorRef, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-accent" });
-  // 窄螢幕橫向捲動時，目前分頁捲進畫面、可捲的一側淡出（design.md 6.4）。
+  // 窄螢幕橫向捲動時，目前分頁捲進畫面、可捲的一側淡出（mobile-tablet.md 第 8 節）。
   const stripRef = useScrollStrip<HTMLElement>(value);
   const ref = useCallback(
     (node: HTMLElement | null) => {

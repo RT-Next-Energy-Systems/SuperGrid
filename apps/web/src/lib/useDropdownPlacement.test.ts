@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { choosePlacement } from "./useDropdownPlacement";
 
-describe("choosePlacement（design.md 6.4 M5）", () => {
+describe("choosePlacement（mobile-tablet.md M5）", () => {
   it("下方放得下就留在下方", () => {
     expect(choosePlacement(300, 100, 250)).toEqual({ up: false });
   });

@@ -1,4 +1,4 @@
-// 橫向捲動列（design.md 6.4）：手機與平板放不下的分頁、麵包屑、切換器改成橫向捲動時，
+// 橫向捲動列（mobile-tablet.md 第 8 節）：手機與平板放不下的分頁、麵包屑、切換器改成橫向捲動時，
 // 1. 目前項目（data-active="true" 或 aria-current="page"）一律捲進可視範圍，不會停在被切掉的位置；
 // 2. 還有內容可以捲的那一側寫入 data-overflow（start／end／both），index.css 依它淡出邊緣，
 //    使用者看得出「這裡可以滑」。只捲這一條，不捲動整頁（不用 scrollIntoView）。

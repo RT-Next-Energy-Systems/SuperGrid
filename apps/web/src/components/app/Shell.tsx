@@ -1,5 +1,5 @@
 // 應用外框（design.md 第 6 節，沿用 Circle 的 MainLayout 與側邊欄結構）：
-// 依裝置類型（lib/device.ts）換版型（design.md 6.2）：
+// 依裝置類型（lib/device.ts）換版型（mobile-tablet.md）：
 // 電腦、平板：左側 52px 的 rail，展開時 244px 蓋在內容上；手機：頂端精簡列 + 底部分頁列 + 抽屜。
 import { OfflineBanner } from "./OfflineBanner";
 import { G } from "./glyphs";
@@ -102,7 +102,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   }, [collapsed, docked]);
 
   // 手機的底部分頁列實際高度（含安全區）寫進 --bottom-nav-h：提示（Toaster）等貼底的浮層停在它上方，
-  // 不蓋住導覽（design.md 6.4）。其他裝置沒有底部分頁列，變數不存在，取預設 0。
+  // 不蓋住導覽（mobile-tablet.md 第 8 節）。其他裝置沒有底部分頁列，變數不存在，取預設 0。
   const bottomNav = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = bottomNav.current;
@@ -252,7 +252,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { href: "/kb", label: t("nav.kb"), icon: G.kb, active: path.startsWith("/kb") },
   ];
   const tabClass = (active: boolean) =>
-    `flex h-11 flex-1 flex-col items-center justify-center gap-0.5 text-2xs transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground" : "text-muted-foreground"}`;
+    `flex h-11 flex-1 flex-col items-center justify-center gap-0.5 text-2xs transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground [&_svg]:stroke-2" : "text-muted-foreground"}`;
 
   return (
     // 安裝成 PWA（iOS／iPadOS 狀態列透明）時，上方與左右、下方的安全區要讓出來，否則頂端會被狀態列遮住。

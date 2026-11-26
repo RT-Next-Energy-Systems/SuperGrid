@@ -1,4 +1,4 @@
-// 平板：左右滑動側邊欄來展開或收起（design.md 6.2、ADR 0028）。
+// 平板：左右滑動側邊欄來展開或收起（mobile-tablet.md、ADR 0028）。
 // 手指拖著側邊欄的寬度走（52px 的 rail ↔ 244px），放開時依距離與速度決定展開或收起，再用同一組動畫時間滑到定位。
 // 只處理觸控；滑動期間吃掉隨後的 click，不會誤點到連結。垂直捲動不受影響（容器要設 touch-pan-y）。
 import { type PointerEvent as ReactPointerEvent, type RefObject, useRef } from "react";

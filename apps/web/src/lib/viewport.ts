@@ -1,4 +1,4 @@
-// 浮層定位用的「看得到的區域」（design.md 6.4）。
+// 浮層定位用的「看得到的區域」（mobile-tablet.md 第 8 節）。
 // 手機與平板叫出螢幕鍵盤時，iOS／iPadOS 不會縮小 window.innerHeight（版面視窗），只縮小 visualViewport；
 // 用 innerHeight 判斷「下方放不放得下」，選單就會被擺到鍵盤底下看不到。所有 fixed 浮層（Popover、
 // 「/」指令、「@」提及）都經過這裡定位，不要在元件裡直接讀 window.innerHeight／innerWidth。

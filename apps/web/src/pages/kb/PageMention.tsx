@@ -116,7 +116,7 @@ function suggestionRenderer() {
     if (!root || !props || !host) return;
     const rect = props.clientRect?.();
     if (rect) {
-      // 以看得到的區域定位（design.md 6.4）：下方放不下（例如手機鍵盤開著）時翻到上方。
+      // 以看得到的區域定位（mobile-tablet.md 第 8 節）：下方放不下（例如手機鍵盤開著）時翻到上方。
       const { left, top } = placeFloating(rect, { w: 320, h: host.offsetHeight || 330 });
       host.style.left = `${left}px`;
       host.style.top = `${top}px`;

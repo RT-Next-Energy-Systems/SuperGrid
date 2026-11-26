@@ -1,9 +1,9 @@
-// 裝置偵測與顯示模式（design.md 第 6.2 節）。
+// 裝置偵測與顯示模式（docs/mobile-tablet.md）。
 // 裝置分三類：phone（手機）、tablet（平板）、desktop（電腦）。預設「自動」，依螢幕寬度與觸控判斷；
 // 使用者可在個人設定強制指定。結果寫在 <html data-device>，版面與密度都依它決定，不要各處自己猜。
 import { useSyncExternalStore } from "react";
 
-// 摺疊裝置（design.md 6.2、ADR 0017）：
+// 摺疊裝置（mobile-tablet.md、ADR 0017）：
 // - 摺疊手機（Galaxy Z Fold、Pixel Fold）展開與收合只是視窗大小不同，由寬度與觸控判斷即可：
 //   外螢幕窄 → phone；展開的內螢幕 640–1023px → tablet。
 // - 雙螢幕或有鉸鏈分割的裝置（Surface Duo）：瀏覽器回報 viewport segments，鉸鏈兩側各有一個 segment。

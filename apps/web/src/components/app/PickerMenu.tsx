@@ -1,6 +1,6 @@
 // 列表內的快速選單：點圖示直接改狀態或優先級，不必開抽屜（design.md 第 7 節）。
 // 鍵盤：Enter 或空白鍵開啟，上下鍵移動，Enter 選取，Esc 關閉並回到觸發按鈕。
-// 浮層用標準的 Popover（Radix）：空間不夠時自動翻轉，不會跑到底部分頁列或螢幕外；手機自動變成貼底的底部面板（design.md 6.4 M5、ADR 0044）。
+// 浮層用標準的 Popover（Radix）：空間不夠時自動翻轉，不會跑到底部分頁列或螢幕外；手機自動變成貼底的底部面板（mobile-tablet.md M5、ADR 0044）。
 import { G } from "./glyphs";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Popover } from "./Popover";

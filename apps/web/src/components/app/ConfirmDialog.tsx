@@ -22,7 +22,7 @@ export function ConfirmDialog({
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }) {
-  // 手機：確認視窗是從底部滑上來的面板（Bottom Sheet），按鈕在拇指範圍內；平板與電腦是置中的對話框。
+  // 手機：確認視窗是從底部滑上來的面板（Bottom Sheet），按鈕滿版、取消在確認下方；平板與電腦是置中的對話框。
   const { isPhone } = useDevice();
   const [busy, setBusy] = useState(false);
   async function submit() {
@@ -41,7 +41,7 @@ export function ConfirmDialog({
         className={cn(
           "p-5 shadow-lg",
           isPhone
-            ? "inset-x-0 top-auto bottom-0 left-0 max-w-none translate-x-0 translate-y-0 rounded-t-xl rounded-b-none border-x-0 border-b-0 pb-[max(20px,env(safe-area-inset-bottom))] sm:max-w-none"
+            ? "inset-x-0 top-auto bottom-0 left-0 max-w-none translate-x-0 translate-y-0 rounded-t-xl rounded-b-none border-x-0 border-b-0 pr-[max(20px,env(safe-area-inset-right))] pb-[max(20px,env(safe-area-inset-bottom))] pl-[max(20px,env(safe-area-inset-left))] sm:max-w-none"
             : "w-[min(400px,calc(100vw-32px))] sm:max-w-none",
         )}
       >

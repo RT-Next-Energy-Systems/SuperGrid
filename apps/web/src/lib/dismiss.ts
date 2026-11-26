@@ -1,4 +1,4 @@
-// 觸控裝置的「點外面關閉」（design.md 6.2、ADR 0026）。
+// 觸控裝置的「點外面關閉」（mobile-tablet.md、ADR 0026）。
 // 浮層與選單原本只聽 mousedown：iOS／iPadOS Safari 點在沒有點擊處理器的區域（背景、空白處）時不會送出滑鼠事件，
 // 而 iPad 沒有 Esc 鍵，浮層就關不掉。這裡改用 pointer 事件（所有輸入裝置都會送出），做法參考 Radix UI
 // DismissableLayer（MIT）與 Floating UI useDismiss（MIT）：滑鼠在 pointerdown 就關；觸控等到 pointerup，

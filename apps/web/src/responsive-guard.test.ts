@@ -1,5 +1,5 @@
-// 防止「之後改功能或加功能，手機與平板的版面就亂掉」（design.md 6.4、ADR 0016、NFR-5）。
-// 每一條都對應 design.md 6.4 的一條不變條件；要放寬任何一條，先改文件並說明原因，再改這裡的例外清單。
+// 防止「之後改功能或加功能，手機與平板的版面就亂掉」（mobile-tablet.md 第 8 節、ADR 0016、NFR-5）。
+// 每一條都對應 mobile-tablet.md 第 8 節的一條不變條件；要放寬任何一條，先改文件並說明原因，再改這裡的例外清單。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,7 +28,7 @@ function offenders(test: (text: string, file: string) => boolean, allow: string[
     .filter((f) => test(strip(read(f)), f));
 }
 
-describe("全畫面禁止縮放（NFR-5、design.md 6.2）", () => {
+describe("全畫面禁止縮放（NFR-5、mobile-tablet.md）", () => {
   it("viewport 維持禁止縮放、鋪到安全區", () => {
     const html = readFileSync(join(SRC, "../index.html"), "utf8");
     expect(html).toContain('content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"');
@@ -41,7 +41,7 @@ describe("全畫面禁止縮放（NFR-5、design.md 6.2）", () => {
   });
 });
 
-describe("觸控尺寸（design.md 6.4）", () => {
+describe("觸控尺寸（mobile-tablet.md 第 8 節）", () => {
   it("觸控裝置的按鈕、輸入框至少 44px（index.css 的 pointer: coarse 規則還在，ADR 0044）", () => {
     const css = read("index.css");
     expect(css).toMatch(/--touch-min: 44px;/);
@@ -64,7 +64,7 @@ describe("觸控尺寸（design.md 6.4）", () => {
   });
 });
 
-describe("沒有 hover 的裝置（design.md 6.2、6.4）", () => {
+describe("沒有 hover 的裝置（mobile-tablet.md）", () => {
   it("游標移上去才出現的東西（opacity-0 + hover:opacity-100），觸控裝置一律常駐（pointer-coarse:opacity-100）", () => {
     const bad = offenders((t) => classStrings(t).some((c) => /\bopacity-0\b/.test(c) && /hover[^\s]*:opacity-100/.test(c) && !c.includes("pointer-coarse:opacity-100")));
     expect(bad).toEqual([]);
@@ -76,7 +76,7 @@ describe("沒有 hover 的裝置（design.md 6.2、6.4）", () => {
   });
 });
 
-describe("視窗與鍵盤（design.md 6.4）", () => {
+describe("視窗與鍵盤（mobile-tablet.md 第 8 節）", () => {
   it("不用 100vh／h-screen：手機瀏覽器的網址列與 iOS 主畫面 App 會讓它比實際螢幕高或矮", () => {
     const bad = files(SRC, /\.(tsx?|css)$/)
       .map(rel)
@@ -91,7 +91,7 @@ describe("視窗與鍵盤（design.md 6.4）", () => {
   });
 });
 
-describe("手機的底部分頁列（design.md 6.4）", () => {
+describe("手機的底部分頁列（mobile-tablet.md 第 8 節）", () => {
   it("Shell 把底部分頁列的實際高度寫進 --bottom-nav-h", () => {
     expect(read("components/app/Shell.tsx")).toMatch(/setProperty\("--bottom-nav-h"/);
   });
@@ -103,7 +103,7 @@ describe("手機的底部分頁列（design.md 6.4）", () => {
   });
 });
 
-describe("放不下的列改橫向捲動（design.md 6.1、6.4）", () => {
+describe("放不下的列改橫向捲動（design.md 6.1、mobile-tablet.md 第 8 節）", () => {
   it("橫向捲動列都用 useScrollStrip（目前項目捲進畫面、可捲的一側淡出）", () => {
     // 例外：SettingsJump（專案設定的區塊跳轉）是自帶底色的黏頂列，淡出會連底色一起淡掉；它沒有「目前項目」。
     const bad = offenders((t) => classStrings(t).some((c) => /\bno-scrollbar\b/.test(c) && /\boverflow-x-auto\b/.test(c)) && !/useScrollStrip|<ScrollStrip\b/.test(t), ["pages/project/SettingsTab.tsx"]);
@@ -116,14 +116,14 @@ describe("放不下的列改橫向捲動（design.md 6.1、6.4）", () => {
   });
 });
 
-describe("用 useDevice 判斷裝置（design.md 6.2）", () => {
+describe("用 useDevice 判斷裝置（mobile-tablet.md）", () => {
   it("只有 lib/device.ts 監聽 pointer／寬度的 media query；其他地方用 useDevice() 或 Tailwind 的 pointer-coarse:", () => {
     const bad = offenders((t) => /matchMedia\(\s*["'`]\((pointer|any-pointer|hover|min-width|max-width)/.test(t), ["lib/device.ts"]);
     expect(bad).toEqual([]);
   });
 });
 
-describe("觸控尺寸規則不能把 Radix 勾選框與開關拉變形（design.md 6.4、ADR 0044、0045）", () => {
+describe("觸控尺寸規則不能把 Radix 勾選框與開關拉變形（mobile-tablet.md 第 8 節、ADR 0044、0045）", () => {
   // shadcn 的 Checkbox／Switch 是 <button role="checkbox|switch">，外觀固定 16px（開關 32×18），點擊區靠 ::after 向外延伸。
   // 任何對 button 設 min-height／min-width 的觸控規則若沒排除它們，勾選框會被拉成 16×44 的細長框（v0.6.1 的「已封存」）。
   it("index.css 裡對 button 設最小尺寸的規則，都排除 role=switch 與 role=checkbox", () => {
@@ -154,7 +154,7 @@ describe("第三方元件的小按鈕不能被全域觸控規則撐大（ADR 004
   });
 });
 
-describe("下拉要有碰撞處理（design.md 6.4 M5）", () => {
+describe("下拉要有碰撞處理（mobile-tablet.md M5）", () => {
   it("不用沒有碰撞處理的 absolute top-full 下拉；用 Popover，或 useDropdownPlacement 翻轉", () => {
     const bad = offenders((t, f) => {
       if (f === "lib/useDropdownPlacement.ts") return false;
@@ -164,7 +164,7 @@ describe("下拉要有碰撞處理（design.md 6.4 M5）", () => {
   });
 });
 
-describe("側邊欄導覽列不被壓扁（design.md 6.4）", () => {
+describe("側邊欄導覽列不被壓扁（mobile-tablet.md 第 8 節）", () => {
   it("側邊欄 flex 欄裡的列與群組標題都 shrink-0；頁面樹圖示鈕用 touch-compact", () => {
     // 內容比螢幕高時，flex 欄會把沒有 shrink-0 的列壓成 20px（v0.6.5 平板的「收件匣／總覽」）。
     expect(read("components/app/Shell.tsx")).toMatch(/const navItem = [\x60]flex h-8 shrink-0 /);
@@ -176,7 +176,7 @@ describe("側邊欄導覽列不被壓扁（design.md 6.4）", () => {
   });
 });
 
-describe("元件尺寸階層（design.md 6.4 M11、docs/component-sizing.md）", () => {
+describe("元件尺寸階層（mobile-tablet.md M11、docs/component-sizing.md）", () => {
   const css = read("index.css");
   it("階層的 token 在桌面與觸控兩處都有定義，且觸控的 M 可見 40px、S 32px、L 48px（ADR 0046）", () => {
     for (const t of ["--control-h", "--control-h-lg", "--control-h-s", "--control-fs", "--control-icon", "--check-size", "--switch-w", "--switch-h", "--switch-thumb"]) {
@@ -235,7 +235,33 @@ describe("元件尺寸階層（design.md 6.4 M11、docs/component-sizing.md）",
     expect(bad, "高度改用 docs/component-sizing.md 的階層 token").toEqual([]);
   });
 });
-describe("頁面頂列在手機與平板不換成第二排（design.md 6.4 M12）", () => {
+describe("手機的底部面板（docs/mobile-tablet.md M13、ADR 0047）", () => {
+  it("選單與篩選的底部面板有把手（可向下滑關閉、可點）、橫放時左右讓出安全區", () => {
+    const pop = read("components/app/Popover.tsx");
+    expect(pop).toContain("<SheetGrabber");
+    expect(pop).toContain("env(safe-area-inset-left)");
+    expect(pop).toContain("env(safe-area-inset-right)");
+    const grab = read("components/app/SheetGrabber.tsx");
+    expect(grab, "把手點擊區要補到 44px").toContain("hit-ext");
+    expect(grab, "不能只靠手勢：要有可點、有名稱的關閉方式").toMatch(/aria-label=\{t\("task\.close"\)\}/);
+    expect(grab).toMatch(/touch-none/);
+  });
+
+  it("手機的確認視窗是貼底面板，按鈕滿版，左右與底部讓出安全區", () => {
+    const dlg = read("components/app/ConfirmDialog.tsx");
+    expect(dlg).toContain("env(safe-area-inset-left)");
+    expect(dlg).toContain("env(safe-area-inset-right)");
+    expect(dlg).toContain("env(safe-area-inset-bottom)");
+  });
+
+  it("手機底部分頁列：目前項目的圖示加粗（不單靠顏色），每格 44px 高", () => {
+    const shell = read("components/app/Shell.tsx");
+    expect(shell).toMatch(/\[&_svg\]:stroke-2/);
+    expect(shell).toMatch(/flex h-11 flex-1 flex-col/);
+  });
+});
+
+describe("頁面頂列在手機與平板不換成第二排（mobile-tablet.md M12）", () => {
   // 單列放得下的頁面（選項少、沒有多個下拉）：收件匣只有 2 個選項的切換。
   const SMALL = new Set(["pages/InboxPage.tsx"]);
   const pages = files(join(SRC, "pages")).filter((p) => /<PageBar[\s>]/.test(readFileSync(p, "utf8")));

@@ -118,7 +118,7 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   if (space?.kind === "project") items.push({ key: "space", label: space.label, href: space.rootHref, icon: <G.project size={14} aria-hidden /> });
   for (const c of crumbs) items.push({ key: c.id, label: c.title || t("kb.untitled"), href: hrefFor(c.id), icon: <PageIcon page={c} /> });
   items.push({ key: page.id, label: page.title || t("kb.untitled"), href: null, icon: <PageIcon page={page} /> });
-  // 手機（design.md 6.4）：只留目前頁面，讓標題有空間；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
+  // 手機（mobile-tablet.md 第 8 節）：只留目前頁面，讓標題有空間；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
   const stripRef = useScrollStrip<HTMLElement>(page.id);
   return (
     <nav ref={stripRef} aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto text-sm">

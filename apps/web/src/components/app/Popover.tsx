@@ -1,7 +1,8 @@
 // 浮層（ADR 0045）：shadcn/ui 的 Popover（Radix）。呼叫端傳 anchor 元素，內部用 PopoverAnchor 的 virtualRef 對位，
 // 空間不夠時 Radix 自動翻轉與位移；點外面、Esc、焦點回到錨點、巢狀浮層都由 Radix 處理。
-// 手機上改成貼底的底部面板（Sheet，ADR 0044）：次要操作與篩選在拇指範圍內，叫出螢幕鍵盤時停在鍵盤上方（keyboardInset）。
-// 電腦與平板：頂端讓出視窗控制列（WCO，design.md 6.3），底部讓出螢幕鍵盤（design.md 6.4 M5）。
+// 手機上改成貼底的底部面板（Sheet，ADR 0044、0047）：保留背後的畫面脈絡；頂端有把手（可向下滑關閉、可點），
+// 叫出螢幕鍵盤時停在鍵盤上方（keyboardInset），橫放時左右讓出瀏海的安全區。
+// 電腦與平板：頂端讓出視窗控制列（WCO，design.md 6.3），底部讓出螢幕鍵盤（mobile-tablet.md M5）。
 import { type ReactNode, useEffect, useState } from "react";
 import { Popover as ShadPopover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useDevice } from "../../lib/device";
 import { titlebarHeight } from "../../lib/pwa";
 import { keyboardInset, onVisibleAreaChange } from "../../lib/viewport";
+import { SheetGrabber } from "./SheetGrabber";
 
 export function Popover({
   anchor,
@@ -57,9 +59,10 @@ export function Popover({
           }}
           style={{ bottom: inset }}
           data-popover
-          className="max-h-[min(70dvh,calc(100dvh-var(--titlebar-h)-env(safe-area-inset-top)-16px))] gap-0 overflow-y-auto rounded-t-xl border-x-0 border-b-0 bg-popover p-2 pb-[max(8px,env(safe-area-inset-bottom))] text-sm text-popover-foreground"
+          className="max-h-[min(70dvh,calc(100dvh-var(--titlebar-h)-env(safe-area-inset-top)-16px))] gap-0 overflow-y-auto rounded-t-xl border-x-0 border-b-0 bg-popover pt-1 pr-[max(8px,env(safe-area-inset-right))] pb-[max(8px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))] text-sm text-popover-foreground"
         >
           <SheetTitle className="sr-only">{label ?? ""}</SheetTitle>
+          <SheetGrabber onDismiss={onClose} />
           {children}
         </SheetContent>
       </Sheet>

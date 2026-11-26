@@ -411,7 +411,7 @@ button:not(:disabled),
   --sg-ease-slide: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* ===== 開合（docs/motion.md 第 3 節、ADR 0043）：依展示目的分五種，每種只有一套動畫 =====
+/* ===== 開合（docs/motion.md 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫（種類見 motion.md 3.1） =====
    元件只掛 data-motion="<種類>" 與 data-state="open|closed"，不自己寫動畫；浮層（float）沒有動畫，所以沒有這個屬性。
    @keyframes 只允許出現在這一區，名稱一律 sg- 開頭（motion-guard.test.ts 檢查）。 */
 @keyframes sg-fade-in { from { opacity: 0; } }
@@ -707,7 +707,7 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
-/* 橫向捲動列的邊緣淡出（design.md 6.4）：沒有捲軸，所以用淡出告訴使用者「這一側還有」。
+/* 橫向捲動列的邊緣淡出（mobile-tablet.md 第 8 節）：沒有捲軸，所以用淡出告訴使用者「這一側還有」。
    data-overflow 由 lib/scrollStrip.ts 依捲動位置寫入；只淡出內容，不要放在自帶底色的黏頂列上（底色也會一起淡掉）。 */
 .no-scrollbar[data-overflow="end"] {
   mask-image: linear-gradient(to right, oklch(0 0 0) calc(100% - 24px), transparent);
@@ -772,7 +772,7 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 .prose-kb [data-callout] .callout-body { flex: 1; min-width: 0; }
 .prose-kb [data-callout] .callout-body > * + * { margin-top: 8px; }
 
-/* 裝置密度（design.md 6.2）：手機與平板用觸控，頂列內的控制項同樣至少 44px 高（ADR 0044；頂列因此在觸控裝置略高，實際高度由 PageBar 量出寫入 --pagebar-h，黏頂的第二條工具列照量出的高度疊）；手機輸入框 16px，避免 iOS 聚焦時自動放大。 */
+/* 裝置密度（mobile-tablet.md）：手機與平板的頂列內，沒有掛 .ctl 階層標記的原生元素仍至少 44px 高（ADR 0044）；掛了 .ctl 的控制項走 component-sizing.md 的階層（可見 40、點擊區 44）。頂列因此在觸控裝置略高，實際高度由 PageBar 量出寫入 --pagebar-h，黏頂的第二條工具列照量出的高度疊。 */
 html:not([data-device="desktop"]) [data-pagebar] {
   padding-block: 4px;
 }
@@ -793,7 +793,7 @@ html, body {
 }
 
 /* 視窗控制列覆蓋（WCO，design.md 6.3）：啟用時，視窗按鈕（最小化、最大化、關閉）疊在畫面右上角。
-   原生 <dialog>（抽屜）在最上層，會蓋過 Shell 畫的標題列，標題與關閉鈕就被視窗按鈕壓住。
+   最上層的 Radix Dialog／Sheet（抽屜）會蓋過 Shell 畫的標題列，標題與關閉鈕就被視窗按鈕壓住。
    凡是貼著視窗頂端的最上層元素，頂端都要讓出 var(--titlebar-h)；不啟用 WCO 時為 0。
    pwa.ts 在 WCO 狀態變動時設定 html[data-wco]。 */
 :root {

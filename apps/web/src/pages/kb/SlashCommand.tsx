@@ -181,7 +181,7 @@ function renderer() {
     host.style.display = "block";
     const rect = props.clientRect?.();
     if (rect) {
-      // 以看得到的區域定位（design.md 6.4）：手機的螢幕鍵盤開著時，選單不會落在鍵盤底下。
+      // 以看得到的區域定位（mobile-tablet.md 第 8 節）：手機的螢幕鍵盤開著時，選單不會落在鍵盤底下。
       const { left, top } = placeFloating(rect, { w: 320, h: Math.min(330, 56 * props.items.length + 40) });
       host.style.left = `${left}px`;
       host.style.top = `${top}px`;
