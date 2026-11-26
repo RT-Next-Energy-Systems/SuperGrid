@@ -192,6 +192,25 @@ describe("L2 writes, audit and undo (AI-4, AI-6)", () => {
     expect((await call(member, "POST", `/ai/actions/${created.id}/undo`)).status).toBe(404);
   });
 
+  it("pages the activity log and can hide reads", async () => {
+    const { token, id } = await newToken(director, { mode: "write", projectIds: [projectId] });
+    await tool(token, "create_task", { projectId, title: "紀錄分頁 1" });
+    await tool(token, "create_task", { projectId, title: "紀錄分頁 2" });
+    await tool(token, "list_projects", {});
+    const all = (await call(director, "GET", `/ai/actions?tokenId=${id}`)).json.actions;
+    expect(all.some((a: any) => a.level === 1)).toBe(true);
+    // minLevel=2：略過讀取。
+    const writes = (await call(director, "GET", `/ai/actions?tokenId=${id}&minLevel=2`)).json.actions;
+    expect(writes.length).toBeGreaterThanOrEqual(2);
+    expect(writes.every((a: any) => a.level >= 2)).toBe(true);
+    // before：從上一頁最後一筆往更舊的翻。
+    const first = (await call(director, "GET", `/ai/actions?tokenId=${id}&minLevel=2&limit=1`)).json.actions;
+    expect(first).toHaveLength(1);
+    const next = (await call(director, "GET", `/ai/actions?tokenId=${id}&minLevel=2&limit=1&before=${first[0].id}`)).json.actions;
+    expect(next).toHaveLength(1);
+    expect(next[0].id).toBeLessThan(first[0].id);
+  });
+
   it("updates a task and restores the previous values", async () => {
     const { token } = await newToken(director, { mode: "write", projectIds: [projectId] });
     const taskId = (await tool(token, "create_task", { projectId, title: "原本的標題" })).out.data.task.id;

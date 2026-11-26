@@ -12,6 +12,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { AccountPage } from "./pages/settings/AccountPage";
 import { AiAccessPage } from "./pages/settings/AiAccessPage";
+import { AiActivityPage } from "./pages/settings/AiActivityPage";
 import { OAuthConsentPage } from "./pages/OAuthConsentPage";
 import { DepartmentsPage } from "./pages/settings/DepartmentsPage";
 import { IntegrationsPage } from "./pages/settings/IntegrationsPage";
@@ -88,6 +89,7 @@ export function App() {
   else if ((params = match("/invite/:token", path))) page = <InvitePage key={params.token} token={params.token!} />;
   else if (path === "/settings/account") page = <AccountPage me={me} />;
   else if (path === "/settings/ai") page = <AiAccessPage me={me} />;
+  else if (path === "/settings/ai/activity") page = <AiActivityPage me={me} />;
   else page = <NotFound />;
 
   return (

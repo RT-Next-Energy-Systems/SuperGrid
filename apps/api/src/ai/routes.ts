@@ -1,6 +1,6 @@
 // AI 存取的設定 API（AI-3、AI-5、AI-6）：成員管理自己的 token、核准、操作紀錄與復原；管理員看紀錄與強制撤銷。
 // 這些 route 只接受登入的成員；AI 的內部請求被 principal.ts 的 DENIED 擋在外面（AI 不能管理 token）。
-import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { type AuthEnv, requirePermission } from "../auth/middleware.js";
@@ -152,12 +152,22 @@ export function aiRoutes(db: Db, runtime: AiRuntime) {
   // ---------- 操作紀錄與復原 ----------
 
   app.get("/ai/actions", async (c) => {
-    const q = parseQuery(c, z.object({ tokenId: z.uuid().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }));
+    // before：上一頁最後一筆的 id，往更舊的紀錄翻頁（獨立的操作紀錄頁用）。
+    // minLevel=2：只看會改東西的操作（略過讀取），操作紀錄頁預設這樣看。
+    const q = parseQuery(
+      c,
+      z.object({
+        tokenId: z.uuid().optional(),
+        before: z.coerce.number().int().positive().optional(),
+        minLevel: z.coerce.number().int().min(1).max(3).optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(50),
+      }),
+    );
     if (!q) return c.json({ error: "invalid_input" }, 400);
     const rows = await db
       .select()
       .from(aiActions)
-      .where(and(eq(aiActions.userId, c.get("user").id), q.tokenId ? eq(aiActions.tokenId, q.tokenId) : undefined))
+      .where(and(eq(aiActions.userId, c.get("user").id), q.tokenId ? eq(aiActions.tokenId, q.tokenId) : undefined, q.before ? lt(aiActions.id, q.before) : undefined, q.minLevel ? gte(aiActions.level, q.minLevel) : undefined))
       .orderBy(desc(aiActions.id))
       .limit(q.limit);
     return c.json({ actions: rows.map(actionView) });

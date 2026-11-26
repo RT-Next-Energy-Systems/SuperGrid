@@ -1,11 +1,14 @@
-// 個人設定的 AI 存取（ADR 0041、0042）：連接 Claude（OAuth）、連線的 App、待核准、操作紀錄與復原、個人 token；管理員另看所有成員的連線。
-import { type ReactNode, useEffect, useState } from "react";
+// 個人設定的 AI 存取（ADR 0041、0042）：待核准、已連線的 AI、連接 AI（摺疊）、個人 token（摺疊）；
+// 操作紀錄在獨立頁面 /settings/ai/activity；管理員另看成員的 AI 連線（摺疊）。
+import { useEffect, useState } from "react";
 import { AiScopeFields, type AiScopeValue } from "../../components/app/AiScopeFields";
+import { CollapsibleCard } from "../../components/app/CollapsibleCard";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
+import { MenuItem, Popover } from "../../components/app/Popover";
 import { EmptyState } from "../../components/app/StateView";
 import { button, input } from "../../components/app/styles";
-import { Badge, ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
+import { Badge, ErrorText, Field, Link, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
@@ -39,17 +42,6 @@ interface Approval {
   preview: { summary: string; items: Record<string, unknown>[] };
   expiresAt: string;
 }
-interface Action {
-  id: number;
-  tokenName: string;
-  tool: string;
-  level: 1 | 2 | 3;
-  outcome: string;
-  summary: string;
-  canUndo: boolean;
-  undoneAt: string | null;
-  createdAt: string;
-}
 interface AdminToken extends Token {
   owner: string;
   actions: number;
@@ -60,74 +52,51 @@ const UNUSED_MS = 14 * 24 * 60 * 60_000;
 const MCP_URL = `${window.location.origin}/api/mcp`;
 // Claude Code plugin（plugins/supergrid）：連線走 OAuth（ADR 0042），第一次使用時在瀏覽器登入並同意。
 const PLUGIN_CMD = ["/plugin marketplace add RT-Next-Energy-Systems/SuperGrid", "/plugin install supergrid@supergrid"].join("\n");
-const TONE = { active: "ok", expired: "idle", revoked: "idle" } as const;
 
 export function AiAccessPage({ me }: { me: Me }) {
   const tokens = useApi<{ tokens: Token[] }>("/ai/tokens");
   const approvals = useApi<{ approvals: Approval[] }>("/ai/approvals");
-  const actions = useApi<{ actions: Action[] }>("/ai/actions?limit=50");
   const projects = useApi<{ projects: { id: string; name: string }[] }>("/projects");
   const isAdmin = me.permissions.includes("system.members.manage");
   const [revoking, setRevoking] = useState<Token | null>(null);
-  // 「所有成員」的清單也要跟著自己的建立與撤銷更新：換 key 重新載入。
+  // 「成員的 AI 連線」也要跟著自己的建立與撤銷更新：換 key 重新載入。
   const [adminKey, setAdminKey] = useState(0);
   const reloadAll = () => {
     setAdminKey((k) => k + 1);
-    return Promise.all([tokens.reload(), approvals.reload(), actions.reload()]);
+    return Promise.all([tokens.reload(), approvals.reload()]);
   };
   const projectName = new Map((projects.state.status === "ready" ? projects.state.data.projects : []).map((p) => [p.id, p.name]));
+  // 撤銷後的連線不再列出（它做過的事仍在操作紀錄）。
+  const live = (kind: Token["kind"]) => (tokens.state.status === "ready" ? tokens.state.data.tokens.filter((tk) => tk.kind === kind && tk.status !== "revoked") : []);
+  const apps = live("oauth");
+  const pats = live("pat");
 
   return (
     <SettingsPage me={me}>
       <p className="text-sm text-muted-foreground">{t("ai.intro")}</p>
       <Approvals state={approvals.state} onChange={reloadAll} />
-      <ConnectCard />
-      <TokenList title={t("ai.apps")} empty={t("ai.apps.empty")} state={tokens.state} kind="oauth" projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll} />
 
-      <SectionCard title={t("ai.actions")}>
-        {actions.state.status === "loading" && <Skeleton rows={4} />}
-        {actions.state.status === "error" && <LoadError error={actions.state.error} />}
-        {actions.state.status === "ready" &&
-          (actions.state.data.actions.length === 0 ? (
-            <EmptyState>{t("ai.actions.empty")}</EmptyState>
-          ) : (
-            <ul className="flex flex-col">
-              {actions.state.data.actions.map((a) => (
-                <li key={a.id} className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-1.5 last:border-b-0">
-                  <Badge tone={a.level === 3 ? "warn" : "idle"}>{t(`ai.level.${a.level}`)}</Badge>
-                  <span className="min-w-0 flex-1 truncate text-sm">{a.summary || a.tool}</span>
-                  {a.outcome !== "ok" && <span className="text-xs text-danger">{tx(`ai.outcome.${a.outcome}`, a.outcome)}</span>}
-                  <span className="text-xs text-muted-foreground">{a.tokenName}</span>
-                  <span className="text-xs text-muted-foreground" title={formatFullDate(a.createdAt)}>
-                    {formatRelative(a.createdAt)}
-                  </span>
-                  {a.undoneAt ? (
-                    <span className="text-xs text-muted-foreground">{t("ai.undone")}</span>
-                  ) : (
-                    a.canUndo && (
-                      <button
-                        type="button"
-                        className={button.sm.ghost}
-                        onClick={async () => {
-                          const res = await api("POST", `/ai/actions/${a.id}/undo`);
-                          if (!res.ok) showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
-                          await actions.reload();
-                        }}
-                      >
-                        <G.undo size={14} aria-hidden />
-                        {t("ai.undo")}
-                      </button>
-                    )
-                  )}
-                </li>
-              ))}
-            </ul>
-          ))}
+      <SectionCard title={t("ai.apps")}>
+        <TokenList state={tokens.state} list={apps} empty={t("ai.apps.empty")} projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll} />
       </SectionCard>
 
-      <TokenList title={t("ai.tokens")} empty={t("ai.tokens.empty")} state={tokens.state} kind="pat" projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll}>
+      {/* 沒有任何連線時展開，引導第一次連接；之後收合，不佔版面。 */}
+      {tokens.state.status === "ready" && <ConnectCard defaultOpen={apps.length === 0} />}
+
+      <Link
+        href="/settings/ai/activity"
+        className="flex min-h-11 items-center gap-2 rounded-md border bg-card px-4 py-2 transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <G.history size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+        <span className="text-base font-medium">{t("ai.actions")}</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t("ai.actions.link")}</span>
+        <G.chevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+      </Link>
+
+      <CollapsibleCard title={t("ai.tokens")} summary={t("ai.tokens.summary")}>
         <CreateToken projects={projects.state.status === "ready" ? projects.state.data.projects : []} onCreated={reloadAll} />
-      </TokenList>
+        <TokenList state={tokens.state} list={pats} empty={t("ai.tokens.empty")} projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll} />
+      </CollapsibleCard>
 
       {isAdmin && <AdminTokens key={adminKey} />}
 
@@ -147,81 +116,84 @@ export function AiAccessPage({ me }: { me: Me }) {
   );
 }
 
-/** 連線的 App（OAuth）與個人 token 共用同一種清單。 */
+/** 連線的 AI（OAuth）與個人 token 共用同一種清單：兩行一列，主要動作是撤銷，其餘收進「更多」。 */
 function TokenList({
-  title,
-  empty,
   state,
-  kind,
+  list,
+  empty,
   projectName,
   onRevoke,
   onChanged,
-  children,
 }: {
-  title: string;
-  empty: string;
   state: ReturnType<typeof useApi<{ tokens: Token[] }>>["state"];
-  kind: Token["kind"];
+  list: Token[];
+  empty: string;
   projectName: Map<string, string>;
   onRevoke: (token: Token) => void;
   onChanged: () => Promise<unknown>;
-  children?: ReactNode;
 }) {
-  const list = state.status === "ready" ? state.data.tokens.filter((tk) => tk.kind === kind && !(kind === "oauth" && tk.status === "revoked")) : [];
+  if (state.status === "loading") return <Skeleton rows={2} />;
+  if (state.status === "error") return <LoadError error={state.error} />;
+  if (list.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
-  <SectionCard title={title}>
-    {children}
-      {state.status === "loading" && <Skeleton rows={3} />}
-      {state.status === "error" && <LoadError error={state.error} />}
-      {state.status === "ready" &&
-        (list.length === 0 ? (
-          <EmptyState>{empty}</EmptyState>
-        ) : (
-          <ul className="flex flex-col">
-            {list.map((tk) => (
-              <li key={tk.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0">
-                <span className="text-sm font-medium">{tk.name}</span>
-                {tk.kind === "oauth" ? <span className="text-xs text-muted-foreground">{tk.clientHost}</span> : <span className="font-mono text-xs text-muted-foreground">{tk.prefix}…</span>}
-                <StatusDot tone={TONE[tk.status]}>{t(`ai.status.${tk.status}`)}</StatusDot>
-                <span className="text-xs text-muted-foreground">{scopeText(tk, projectName)}</span>
-                <span className="text-xs text-muted-foreground">{tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")}</span>
-                {tk.status === "active" && Date.now() - new Date(tk.lastUsedAt ?? tk.createdAt).getTime() > UNUSED_MS && <Badge tone="warn">{t("ai.unusedHint")}</Badge>}
-                <span className="flex-1" />
-                {tk.status !== "revoked" && (
-                  <button
-                    type="button"
-                    className={button.sm.ghost}
-                    onClick={async () => {
-                      await api("PATCH", `/ai/tokens/${tk.id}`, { expiresInDays: 30 });
-                      await onChanged();
-                    }}
-                  >
-                    {t("ai.extend")}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={button.sm.ghost}
-                  onClick={async () => {
-                    const res = await api<{ undone: number; failed: unknown[] }>("POST", `/ai/tokens/${tk.id}/undo-all`);
-                    if (!res.ok) return showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
-                    showToast({ message: res.data.failed.length ? t("ai.undoAll.partial", { n: res.data.undone, failed: res.data.failed.length }) : t("ai.undoAll.done", { n: res.data.undone }) });
-                    await onChanged();
-                  }}
-                >
-                  {t("ai.undoAll")}
-                </button>
-                {tk.status !== "revoked" && (
-                  <button type="button" className={button.sm.danger} onClick={() => onRevoke(tk)}>
-                    {t("ai.revoke")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ))}
-    </SectionCard>
+    <ul className="flex flex-col">
+      {list.map((tk) => (
+        <TokenRow key={tk.id} tk={tk} projectName={projectName} onRevoke={onRevoke} onChanged={onChanged} />
+      ))}
+    </ul>
+  );
+}
 
+function TokenRow({ tk, projectName, onRevoke, onChanged }: { tk: Token; projectName: Map<string, string>; onRevoke: (token: Token) => void; onChanged: () => Promise<unknown> }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const unused = tk.status === "active" && Date.now() - new Date(tk.lastUsedAt ?? tk.createdAt).getTime() > UNUSED_MS;
+  const meta = [scopeText(tk, projectName), tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")].join(" ・ ");
+  const close = () => setAnchor(null);
+  return (
+    <li className="flex items-center gap-3 border-b border-border py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-medium">{tk.name}</span>
+          {tk.kind === "pat" && <span className="shrink-0 font-mono text-xs text-muted-foreground">{tk.prefix}…</span>}
+          {/* 有效是預設狀態，不用標出來；只標例外。 */}
+          {tk.status === "expired" && <Badge tone="idle">{t("ai.status.expired")}</Badge>}
+          {unused && <Badge tone="warn">{t("ai.unusedHint")}</Badge>}
+        </div>
+        <span className="truncate text-xs text-muted-foreground" title={meta}>
+          {meta}
+        </span>
+      </div>
+      <button type="button" className={button.sm.ghost} aria-haspopup="dialog" aria-label={t("ai.more")} title={t("ai.more")} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
+        <G.more size={16} aria-hidden />
+      </button>
+      <Popover anchor={anchor} open={anchor !== null} onClose={close} width={200} label={t("ai.more")}>
+        <MenuItem
+          onClick={async () => {
+            close();
+            const res = await api("PATCH", `/ai/tokens/${tk.id}`, { expiresInDays: 30 });
+            if (!res.ok) showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
+            await onChanged();
+          }}
+        >
+          {t("ai.extend")}
+        </MenuItem>
+        <MenuItem
+          icon={<G.undo size={14} aria-hidden />}
+          onClick={async () => {
+            close();
+            const res = await api<{ undone: number; failed: unknown[] }>("POST", `/ai/tokens/${tk.id}/undo-all`);
+            if (!res.ok) return showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
+            showToast({ message: res.data.failed.length ? t("ai.undoAll.partial", { n: res.data.undone, failed: res.data.failed.length }) : t("ai.undoAll.done", { n: res.data.undone }) });
+            await onChanged();
+          }}
+        >
+          {t("ai.undoAll")}
+        </MenuItem>
+      </Popover>
+      <button type="button" className={button.sm.danger} onClick={() => onRevoke(tk)}>
+        {t("ai.revoke")}
+      </button>
+    </li>
   );
 }
 
@@ -230,9 +202,10 @@ function scopeText(tk: Token, names: Map<string, string>) {
   if (tk.projectIds.length === 1) parts.push(names.get(tk.projectIds[0]!) ?? t("ai.projects.count", { n: 1 }));
   else if (tk.projectIds.length > 1) parts.push(t("ai.projects.count", { n: tk.projectIds.length }));
   if (tk.kb) parts.push(t("ai.kb"));
-  return parts.join(" · ");
+  return parts.join(" ・ ");
 }
 
+/** 待核准：沒有任何待核准時整塊不出現，不佔版面（收件匣的通知連到 #approvals）。 */
 function Approvals({ state, onChange }: { state: ReturnType<typeof useApi<{ approvals: Approval[] }>>["state"]; onChange: () => Promise<unknown> }) {
   const focus = useSearch().get("approval");
   const [busy, setBusy] = useState<string | null>(null);
@@ -241,6 +214,7 @@ function Approvals({ state, onChange }: { state: ReturnType<typeof useApi<{ appr
   }, [focus, state.status]);
   if (state.status === "loading") return <Skeleton rows={2} />;
   if (state.status === "error") return <LoadError error={state.error} />;
+  if (state.data.approvals.length === 0) return null;
 
   async function decide(a: Approval, decision: "approve" | "reject") {
     setBusy(a.id);
@@ -252,52 +226,48 @@ function Approvals({ state, onChange }: { state: ReturnType<typeof useApi<{ appr
 
   return (
     <SectionCard id="approvals" title={t("ai.approvals")}>
-      {state.data.approvals.length === 0 ? (
-        <EmptyState>{t("ai.approvals.empty")}</EmptyState>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {state.data.approvals.map((a) => (
-            <li key={a.id} id={`approval-${a.id}`} className={`flex flex-col gap-2 rounded-md border p-3 ${focus === a.id ? "border-ring" : ""}`}>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <G.warning size={16} aria-hidden className="text-warn" />
-                <span className="text-sm font-medium">{a.preview.summary}</span>
-                <span className="text-xs text-muted-foreground">{t("ai.approval.by", { name: a.tokenName })}</span>
-                <span className="text-xs text-muted-foreground">{t("ai.approval.expires", { time: formatFullDate(a.expiresAt) })}</span>
-              </div>
-              {/* 伺服器算出的實際差異（AI-5），不是 AI 寫的描述。 */}
-              <ul className="flex flex-col gap-1 rounded-md bg-muted/50 p-2 text-xs">
-                {a.preview.items.map((item, i) => (
-                  <li key={i} className="flex flex-col gap-0.5">
-                    <span className="font-medium">{String(item.title ?? item.taskId ?? "")}</span>
-                    {Array.isArray(item.changes) &&
-                      (item.changes as { field: string; from: unknown; to: unknown }[]).map((ch) => (
-                        <span key={ch.field} className="text-muted-foreground">
-                          {ch.field}：{show(ch.from)} → {show(ch.to)}
-                        </span>
-                      ))}
-                  </li>
-                ))}
-              </ul>
-              <div className="flex gap-2">
-                <button type="button" disabled={busy === a.id} className={button.sm.primary} onClick={() => void decide(a, "approve")}>
-                  {t("ai.approve")}
-                </button>
-                <button type="button" disabled={busy === a.id} className={button.sm.secondary} onClick={() => void decide(a, "reject")}>
-                  {t("ai.reject")}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="flex flex-col gap-3">
+        {state.data.approvals.map((a) => (
+          <li key={a.id} id={`approval-${a.id}`} className={`flex flex-col gap-2 rounded-md border p-3 ${focus === a.id ? "border-ring" : ""}`}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <G.warning size={16} aria-hidden className="text-warn" />
+              <span className="text-sm font-medium">{a.preview.summary}</span>
+              <span className="text-xs text-muted-foreground">{t("ai.approval.by", { name: a.tokenName })}</span>
+              <span className="text-xs text-muted-foreground">{t("ai.approval.expires", { time: formatFullDate(a.expiresAt) })}</span>
+            </div>
+            {/* 伺服器算出的實際差異（AI-5），不是 AI 寫的描述。 */}
+            <ul className="flex flex-col gap-1 rounded-md bg-muted/50 p-2 text-xs">
+              {a.preview.items.map((item, i) => (
+                <li key={i} className="flex flex-col gap-0.5">
+                  <span className="font-medium">{String(item.title ?? item.taskId ?? "")}</span>
+                  {Array.isArray(item.changes) &&
+                    (item.changes as { field: string; from: unknown; to: unknown }[]).map((ch) => (
+                      <span key={ch.field} className="text-muted-foreground">
+                        {ch.field}：{show(ch.from)} → {show(ch.to)}
+                      </span>
+                    ))}
+                </li>
+              ))}
+            </ul>
+            <div className="flex gap-2">
+              <button type="button" disabled={busy === a.id} className={button.sm.primary} onClick={() => void decide(a, "approve")}>
+                {t("ai.approve")}
+              </button>
+              <button type="button" disabled={busy === a.id} className={button.sm.secondary} onClick={() => void decide(a, "reject")}>
+                {t("ai.reject")}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </SectionCard>
   );
 }
 
 const show = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : Array.isArray(v) ? v.join("、") || "—" : String(v));
 
-/** 主要的連線方式（ADR 0042）：在 Claude 貼上網址，跳出 SuperGrid 的登入與同意頁。 */
-function ConnectCard() {
+/** 主要的連線方式（ADR 0042）：在 AI 貼上網址，跳出 SuperGrid 的登入與同意頁。 */
+function ConnectCard({ defaultOpen }: { defaultOpen: boolean }) {
   const [copied, setCopied] = useState<string | null>(null);
   async function copy(key: string, text: string) {
     if (await copyText(text)) {
@@ -311,7 +281,7 @@ function ConnectCard() {
     ["plugin", t("ai.connect.plugin"), PLUGIN_CMD],
   ];
   return (
-    <SectionCard title={t("ai.connect")}>
+    <CollapsibleCard title={t("ai.connect")} summary={t("ai.connect.summary")} defaultOpen={defaultOpen}>
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground">
         <li>{t("ai.connect.step1")}</li>
         <li>{t("ai.connect.step2")}</li>
@@ -329,7 +299,7 @@ function ConnectCard() {
           <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-all">{text}</pre>
         </div>
       ))}
-    </SectionCard>
+    </CollapsibleCard>
   );
 }
 
@@ -416,32 +386,34 @@ function CreateToken({ projects, onCreated }: { projects: { id: string; name: st
   );
 }
 
+/** 管理員：每位成員目前連著的 AI（只列有效的），可強制撤銷；預設收合。 */
 function AdminTokens() {
   const { state, reload } = useApi<{ tokens: AdminToken[] }>("/ai/admin/tokens");
   const [revoking, setRevoking] = useState<AdminToken | null>(null);
+  const live = state.status === "ready" ? state.data.tokens.filter((tk) => tk.status === "active") : [];
   return (
-    <SectionCard title={t("ai.admin")}>
+    <CollapsibleCard title={t("ai.admin")} summary={state.status === "ready" ? t("ai.admin.count", { n: live.length }) : undefined}>
       <p className="text-xs text-muted-foreground">{t("ai.admin.hint")}</p>
       {state.status === "loading" && <Skeleton rows={2} />}
       {state.status === "error" && <LoadError error={state.error} />}
       {state.status === "ready" &&
-        (state.data.tokens.length === 0 ? (
-          <EmptyState>{t("ai.tokens.empty")}</EmptyState>
+        (live.length === 0 ? (
+          <EmptyState>{t("ai.admin.empty")}</EmptyState>
         ) : (
           <ul className="flex flex-col">
-            {state.data.tokens.map((tk) => (
-              <li key={tk.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0">
-                <span className="text-sm font-medium">{tk.owner}</span>
-                <span className="text-sm">{tk.name}</span>
-                <StatusDot tone={TONE[tk.status]}>{t(`ai.status.${tk.status}`)}</StatusDot>
-                <span className="text-xs text-muted-foreground">{t("ai.admin.actions", { n: tk.actions, writes: tk.writes })}</span>
-                <span className="text-xs text-muted-foreground">{tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")}</span>
-                <span className="flex-1" />
-                {tk.status !== "revoked" && (
-                  <button type="button" className={button.sm.danger} onClick={() => setRevoking(tk)}>
-                    {t("ai.revoke")}
-                  </button>
-                )}
+            {live.map((tk) => (
+              <li key={tk.id} className="flex items-center gap-3 border-b border-border py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-sm font-medium">
+                    {tk.owner} ・ {tk.name}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {[t("ai.admin.usage", { n: tk.actions, writes: tk.writes }), tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")].join(" ・ ")}
+                  </span>
+                </div>
+                <button type="button" className={button.sm.danger} onClick={() => setRevoking(tk)}>
+                  {t("ai.revoke")}
+                </button>
               </li>
             ))}
           </ul>
@@ -458,6 +430,6 @@ function AdminTokens() {
           await reload();
         }}
       />
-    </SectionCard>
+    </CollapsibleCard>
   );
 }

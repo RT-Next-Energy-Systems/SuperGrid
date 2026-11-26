@@ -34,6 +34,9 @@ function useSettingsItems(me: Me) {
   return { personal, org };
 }
 
+/** 子頁面（例如 /settings/ai/activity）也算在所屬分頁底下。 */
+const isCurrent = (href: string, path: string) => path === href || path.startsWith(`${href}/`);
+
 /** 所有設定頁共用的外框：桌面左側是凍結的分頁側欄，手機與平板是頂列下方凍結的橫向分頁。 */
 export function SettingsPage({ me, children }: { me: Me; children: ReactNode }) {
   return (
@@ -55,7 +58,7 @@ function SettingsBar({ me }: { me: Me }) {
   return (
     <PageBar>
       <PageTitle>{t("nav.settings")}</PageTitle>
-      <Tabs label={t("nav.settings")} value={path} className="basis-full md:hidden" items={all.map((i) => ({ value: i.href, label: i.label, href: i.href }))} />
+      <Tabs label={t("nav.settings")} value={all.find((i) => isCurrent(i.href, path))?.href} className="basis-full md:hidden" items={all.map((i) => ({ value: i.href, label: i.label, href: i.href }))} />
     </PageBar>
   );
 }
@@ -65,7 +68,7 @@ function SettingsSidebar({ me }: { me: Me }) {
   const path = usePath();
   const { personal, org } = useSettingsItems(me);
   const item = (i: { href: string; label: string }) => {
-    const active = i.href === path;
+    const active = isCurrent(i.href, path);
     return (
       <Link
         key={i.href}

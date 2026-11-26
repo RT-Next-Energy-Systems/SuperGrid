@@ -96,9 +96,10 @@
 
 - **claude.ai、Claude 桌面、Claude 手機**：設定 → 連接器 → 新增自訂連接器 → 貼上網址 → 開啟 SuperGrid 的授權頁 → 選範圍 → 允許。Team、Enterprise 方案由管理員在組織設定新增，成員各自完成授權。
 - **Claude Code**：`claude mcp add --transport http supergrid https://<網址>/api/mcp`，或安裝本 repo 的 plugin `supergrid`（`/plugin marketplace add RT-Next-Energy-Systems/SuperGrid`、`/plugin install supergrid@supergrid`，附 `today`、`notes`、`tasks-from-text`、`setup` 指令與自動套用的 `guide`）。之後 `/mcp` → Authenticate，在瀏覽器授權。
-- 撤銷或改範圍：設定 → AI 存取 →「連線的 App」撤銷，再重新授權。
+- 撤銷或改範圍：設定 → AI 存取 →「已連線的 AI」撤銷，再重新授權。連接方式收在摺疊的「連接 AI」（還沒有任何連線時預設展開）。
+- 操作紀錄是獨立頁面 `/settings/ai/activity`（預設只列會修改的操作，可切換含讀取，分批載入）；`GET /ai/actions` 支援 `before`（翻頁）與 `minLevel`。
 
-**進階：個人 token（`sgai_`）**，給腳本或不支援 OAuth 的客戶端：設定 → AI 存取 →「個人 token」建立，加上標頭 `Authorization: Bearer <token>`。
+**進階：個人 token（`sgai_`）**，給腳本或不支援 OAuth 的客戶端：設定 → AI 存取 →「個人 token」（摺疊）建立，加上標頭 `Authorization: Bearer <token>`。
 
 技術細節（端點、客戶端識別、token 生命週期）見 ADR 0042。端點只用 POST、每次回 JSON（無 SSE、無工作階段）。
 

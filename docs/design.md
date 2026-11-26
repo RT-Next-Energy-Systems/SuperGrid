@@ -452,6 +452,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 載入、空、錯誤、禁止 | `StateView`（`components/app/StateView.tsx`）：`Skeleton`、`EmptyState`、`LoadError`、`Forbidden` | 載入用 Skeleton；空狀態一句原因加可選動作；錯誤是原因與下一步各一句；禁止顯示鎖頭與一句原因，不洩漏內容 |
 | 圖面檢視（KiCad 符號、封裝等伺服器畫好的 SVG） | `DrawingViewer`（`pages/project/DrawingViewer.tsx`） | 以 `<img>` 顯示；拖曳平移、滾輪與雙指縮放、雙擊或按鈕符合視窗；右下角工具列（縮小、放大、符合視窗、下載）；無動畫 |
 | AI 存取範圍（動作、專案、有效期、知識庫） | `AiScopeFields`（`components/app/AiScopeFields.tsx`） | 建立個人 token 與 OAuth 同意頁共用（ADR 0041、0042）；專案多選用 `Popover`＋`MenuItem` |
+| 可摺疊的區塊（設定頁的次要內容：連接方式、進階 token、管理員清單） | `CollapsibleCard`（`components/app/CollapsibleCard.tsx`） | 標題列整列是按鈕（觸控 ≥44px），`aria-expanded`；收合時右側可放一句摘要；預設收合，只有「空的時候需要引導」才預設展開；沒有動畫 |
 | 複製連結或文字 | `copyText()`（`lib/clipboard.ts`） | 失敗以錯誤 Toast 顯示，不用 `window.prompt` |
 | 橫向捲動列（窄螢幕放不下的切換器、按鈕列） | `ScrollStrip`（`components/app/ScrollStrip.tsx`）；自刻容器時用 `useScrollStrip()`（`lib/scrollStrip.ts`）。`Tabs` 與知識庫麵包屑已內建 | 目前項目捲進畫面、可捲的一側淡出；不顯示捲軸（6.4 M7） |
 | 浮層定位（fixed 的選單、建議選單） | `placeFloating()`、`onVisibleAreaChange()`（`lib/viewport.ts`） | 以 `visualViewport` 為準，螢幕鍵盤開著也看得到；下方放不下翻到上方；頂端讓出 WCO 標題列（6.4 M5） |
