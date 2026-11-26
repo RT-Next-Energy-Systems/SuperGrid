@@ -154,12 +154,15 @@ export function PageView({
   hrefFor,
   spaces,
   onTreeChanged,
+  embedded = false,
 }: {
   pageId: string;
   me: Me;
   hrefFor: (id: string) => string;
   spaces: SpaceRef[];
   onTreeChanged: () => void;
+  /** 嵌在專案分頁內：專案已有第一層頂列，這一條疊在它下方，不能也黏在最頂端蓋住專案的分頁。 */
+  embedded?: boolean;
 }) {
   const { state, reload } = useApi<PageDetail>(`/kb/pages/${pageId}`);
   const [title, setTitle] = useState("");
@@ -260,7 +263,7 @@ export function PageView({
 
   return (
     <article className="flex min-w-0 flex-col">
-      <PageBar>
+      <PageBar secondary={embedded} frozen={embedded}>
         <Breadcrumb page={p} space={space} pages={pages} hrefFor={hrefFor} />
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {/* KB-43、KB-44：鎖定與限制要看得出來（圖示加文字，不只靠顏色）。 */}

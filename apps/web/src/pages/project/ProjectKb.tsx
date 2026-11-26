@@ -55,7 +55,7 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
       }
     >
       {pageId ? (
-        <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={[{ id: spaceId, label: project.name, kind: "project", rootHref: `/projects/${project.id}?tab=kb` }]} onTreeChanged={() => void reload()} />
+        <PageView key={pageId} embedded pageId={pageId} me={me} hrefFor={hrefFor} spaces={[{ id: spaceId, label: project.name, kind: "project", rootHref: `/projects/${project.id}?tab=kb` }]} onTreeChanged={() => void reload()} />
       ) : (
         <p className="px-2 py-6 text-sm text-muted-foreground">{t("kb.choosePage")}</p>
       )}
