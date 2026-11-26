@@ -264,6 +264,9 @@ describe("手機的底部面板（docs/mobile-tablet.md M13、ADR 0047）", () =
   it("手機底部分頁列有橫向滑動手勢，但只是捷徑：每格仍是連結或按鈕，連結不可被瀏覽器原生拖曳取消", () => {
     const shell = read("components/app/Shell.tsx");
     expect(shell).toContain("useBarSwipe");
+    // 拖曳中版面固定、藥丸 1:1 跟著手指：data-active 是真正的目前項目，不是手指下的那一格
+    expect(shell).toMatch(/follow: navX/);
+    expect(shell).toMatch(/data-tab data-active=\{real\}/);
     expect(shell).toMatch(/draggable=\{false\} data-tab/);
     expect(shell).toMatch(/onClick=\{\(\) => setPaletteOpen\(true\)\}/);
   });

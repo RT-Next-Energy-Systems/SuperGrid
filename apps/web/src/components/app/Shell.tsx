@@ -127,12 +127,14 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const navTab = path === "/" ? "home" : path.startsWith("/projects") ? "projects" : path.startsWith("/kb") ? "kb" : settingsActive ? "me" : "";
   // 橫向滑動底部列：藥丸跟著手指，放開才切換；順序與下方 navItems 一致（首頁、專案、知識庫、搜尋、我）。
   const navTargets = ["/", "/projects", "/kb", null, "/settings/account"] as const;
-  const { drag: navDrag, handlers: navSwipe } = useBarSwipe((i) => {
+  const { drag: navDrag, x: navX, handlers: navSwipe } = useBarSwipe((i) => {
     const to = navTargets[i];
     if (to === null) setPaletteOpen(true);
     else if (to !== undefined && NAV_KEYS[i] !== navTab) navigate(to);
   });
-  const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navDrag === null ? navTab : NAV_KEYS[navDrag], { className: "rounded-full bg-selected" });
+  // 拖曳中：版面（誰展開）維持在「真正的目前項目」不動，只有藥丸 1:1 跟著手指、縮成一格寬；
+  // 手指下的那一格字色換成選取字色。放開才切換，藥丸從手指位置滑到新位置（useIndicator 的 follow）。
+  const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navTab, { className: "rounded-full bg-selected", follow: navX, followWidth: 48 });
   const projectList = projects.status === "ready" ? projects.data.projects.slice(0, 8) : [];
 
   const pinButton = (
@@ -267,8 +269,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { key: "search", href: null, label: t("nav.search"), icon: G.search, real: false },
     { key: "me", href: "/settings/account", label: t("nav.me"), icon: null, real: settingsActive },
   ];
-  const tabClass = (active: boolean) =>
-    `relative flex h-12 min-w-12 items-center justify-center gap-1.5 overflow-hidden rounded-full text-sm transition-colors duration-(--sg-dur-slide) ease-out ${focus} ${active ? "on-selected flex-[2] px-3 font-medium text-selected-foreground [&_svg]:stroke-2" : "flex-1 text-foreground"}`;
+  // layout：真正的目前項目（展開、顯示文字）；on：藥丸目前蓋在這一格上（字色用選取字色）。兩者只有拖曳中會不同。
+  const tabClass = (layout: boolean, on: boolean) =>
+    `relative flex h-12 min-w-12 items-center justify-center gap-1.5 overflow-hidden rounded-full text-sm transition-colors duration-(--sg-dur-slide) ease-out ${focus} ${layout ? "flex-[2] px-3 font-medium [&_svg]:stroke-2" : "flex-1"} ${on ? "on-selected text-selected-foreground" : "text-foreground"}`;
   // 浮動膠囊（2+4）：只有選中項顯示文字，其餘只留圖示；文字給螢幕閱讀器用 sr-only 保留。
   const tabLabel = (active: boolean, label: string) => <span className={active ? "truncate" : "sr-only"}>{label}</span>;
 
@@ -375,19 +378,19 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               <div ref={navPill} {...navSwipe} className="relative mx-auto flex max-w-(--bottom-nav-max-w) touch-none select-none items-center gap-1 rounded-full border border-border bg-sidebar p-1 shadow-md">
                 {navIndicator}
                 {navItems.map(({ key, href, label, icon: Icon, real }, i) => {
-                  const active = navDrag === null ? real : navDrag === i;
+                  const on = navDrag === null ? real : navDrag === i;
                   const inner = (
                     <>
                       {Icon ? <Icon size={24} aria-hidden /> : <Avatar name={me.name} src={me.avatarUrl} large />}
-                      {tabLabel(active, label)}
+                      {tabLabel(real, label)}
                     </>
                   );
                   return href ? (
-                    <Link key={key} href={href} draggable={false} data-tab data-active={active} aria-current={real ? "page" : undefined} className={tabClass(active)}>
+                    <Link key={key} href={href} draggable={false} data-tab data-active={real} aria-current={real ? "page" : undefined} className={tabClass(real, on)}>
                       {inner}
                     </Link>
                   ) : (
-                    <button key={key} type="button" data-tab data-active={active} onClick={() => setPaletteOpen(true)} className={tabClass(active)}>
+                    <button key={key} type="button" data-tab data-active={real} onClick={() => setPaletteOpen(true)} className={tabClass(real, on)}>
                       {inner}
                     </button>
                   );

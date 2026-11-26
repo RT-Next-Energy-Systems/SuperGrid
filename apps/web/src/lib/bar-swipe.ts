@@ -7,6 +7,8 @@ const THRESHOLD = 10; // 橫向移動超過這個距離才算滑動，之下仍�
 
 export function useBarSwipe(onCommit: (index: number) => void) {
   const [drag, setDrag] = useState<number | null>(null);
+  // 手指目前的 clientX（拖曳中才有值）：指示器 1:1 跟著手指。
+  const [x, setX] = useState<number | null>(null);
   const commit = useRef(onCommit);
   commit.current = onCommit;
   const st = useRef<{ id: number; x: number; rects: { l: number; r: number }[]; moved: boolean; idx: number | null } | null>(null);
@@ -21,6 +23,7 @@ export function useBarSwipe(onCommit: (index: number) => void) {
   const reset = useCallback(() => {
     st.current = null;
     setDrag(null);
+    setX(null);
   }, []);
 
   const handlers = {
@@ -40,6 +43,7 @@ export function useBarSwipe(onCommit: (index: number) => void) {
         s.moved = true;
         e.currentTarget.setPointerCapture(e.pointerId);
       }
+      setX(e.clientX);
       const idx = indexAt(e.clientX, s.rects);
       if (idx !== s.idx) {
         s.idx = idx;
@@ -67,5 +71,5 @@ export function useBarSwipe(onCommit: (index: number) => void) {
     },
   };
 
-  return { drag, handlers };
+  return { drag, x, handlers };
 }

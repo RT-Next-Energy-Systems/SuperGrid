@@ -15,13 +15,34 @@ interface Box {
 export function useIndicator<T extends HTMLElement = HTMLDivElement>(
   /** 選中值；變了就重新量。 */
   active: unknown,
-  { underline = false, className = "" }: { underline?: boolean; className?: string } = {},
+  {
+    underline = false,
+    className = "",
+    follow = null,
+    followWidth,
+  }: {
+    underline?: boolean;
+    className?: string;
+    /** 手勢拖曳中手指的 clientX：指示器改為 1:1 跟著手指（不補間），放開後從手指的位置滑回（或滑到新）選中項。 */
+    follow?: number | null;
+    /** 拖曳中的指示器寬度（預設沿用選中項的寬度）。 */
+    followWidth?: number;
+  } = {},
 ) {
   // 用 callback ref：容器可能晚一點才掛上（例如資料載入完才出現）。
   const [el, ref] = useState<T | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   // 第一次量到位置時沒有「從哪裡滑過來」，直接貼齊。
   const measured = useRef(false);
+  // 拖曳結束後的一小段時間內，指示器要補間滑回目標（否則放開瞬間會直接跳回去）。
+  const settling = useRef(false);
+  const dragging = follow !== null && !underline;
+  if (dragging) settling.current = true;
+  useLayoutEffect(() => {
+    if (dragging || !settling.current) return;
+    const id = setTimeout(() => (settling.current = false), 300);
+    return () => clearTimeout(id);
+  }, [dragging]);
 
   useLayoutEffect(() => {
     if (!el) return;
@@ -41,11 +62,24 @@ export function useIndicator<T extends HTMLElement = HTMLDivElement>(
     return () => ro.disconnect();
   }, [el, active]);
 
+  // 拖曳中：x 以容器內側左緣為 0，限制在容器內；寬度改變時才補間（開始拖曳時從選中項的寬度縮到手指下的寬度）。
+  let drag: { x: number; w: number } | null = null;
+  if (dragging && el && box) {
+    const r = el.getBoundingClientRect();
+    const w = followWidth ?? box.w;
+    drag = { w, x: Math.min(Math.max(follow! - r.left - el.clientLeft - w / 2, 0), Math.max(0, el.clientWidth - w)) };
+  }
+  const settle = box?.animate || settling.current;
   const indicator = box ? (
     <span
       aria-hidden
-      className={`pointer-events-none absolute left-0 ${underline ? "bottom-0" : "top-0"} ${box.animate ? "transition-[transform,width,height] duration-(--sg-dur-slide) ease-(--sg-ease-slide)" : ""} ${className}`}
-      style={{ width: box.w, height: underline ? 2 : box.h, transform: underline ? `translateX(${box.x}px)` : `translate(${box.x}px, ${box.y}px)` }}
+      data-dragging={drag ? "" : undefined}
+      className={`pointer-events-none absolute left-0 ${underline ? "bottom-0" : "top-0"} ${drag ? "transition-[width] duration-(--sg-dur-slide) ease-(--sg-ease-slide)" : settle ? "transition-[transform,width,height] duration-(--sg-dur-slide) ease-(--sg-ease-slide)" : ""} ${className}`}
+      style={{
+        width: drag ? drag.w : box.w,
+        height: underline ? 2 : box.h,
+        transform: underline ? `translateX(${box.x}px)` : `translate(${drag ? drag.x : box.x}px, ${box.y}px)`,
+      }}
     />
   ) : null;
 
