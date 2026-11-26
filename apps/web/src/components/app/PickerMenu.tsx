@@ -1,8 +1,9 @@
 // 列表內的快速選單：點圖示直接改狀態或優先級，不必開抽屜（design.md 第 7 節）。
 // 鍵盤：Enter 或空白鍵開啟，上下鍵移動，Enter 選取，Esc 關閉並回到觸發按鈕。
+// 浮層用標準的 Popover（Radix）：空間不夠時自動翻轉，不會跑到底部分頁列或螢幕外；手機自動變成貼底的底部面板（design.md 6.4 M5、ADR 0044）。
 import { G } from "./glyphs";
 import { type ReactNode, useId, useRef, useState } from "react";
-import { useOutsidePress } from "../../lib/dismiss";
+import { Popover } from "./Popover";
 
 export interface PickerOption<T extends string> {
   value: T;
@@ -27,12 +28,13 @@ export function PickerMenu<T extends string>({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const root = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const listId = useId();
 
-  // 點外面關閉：pointer 事件，iPad 點空白處才收得到（lib/dismiss.ts、ADR 0026）。
-  useOutsidePress(open, (target) => Boolean(root.current?.contains(target)), () => setOpen(false));
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
 
   function choose(v: T) {
     setOpen(false);
@@ -41,7 +43,7 @@ export function PickerMenu<T extends string>({
   }
 
   return (
-    <span ref={root} className="relative inline-flex" onClick={(e) => e.stopPropagation()}>
+    <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
       <button
         ref={trigger}
         type="button"
@@ -58,13 +60,16 @@ export function PickerMenu<T extends string>({
       >
         {children}
       </button>
-      {open && (
+      <Popover anchor={trigger.current} open={open} onClose={close} width={176} label={label}>
         <ul
           id={listId}
           role="listbox"
           aria-label={label}
           tabIndex={-1}
-          ref={(el) => el?.focus()}
+          // Radix 開啟後會把焦點放到浮層容器；下一個畫格再把焦點移到清單，上下鍵才收得到。
+          ref={(el) => {
+            if (el) requestAnimationFrame(() => el.focus());
+          }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
@@ -82,7 +87,7 @@ export function PickerMenu<T extends string>({
               trigger.current?.focus();
             } else if (e.key === "Tab") setOpen(false);
           }}
-          className="absolute left-0 top-full z-20 mt-1 min-w-36 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg outline-none"
+          className="outline-none"
         >
           {options.map((o, i) => (
             <li
@@ -99,7 +104,7 @@ export function PickerMenu<T extends string>({
             </li>
           ))}
         </ul>
-      )}
+      </Popover>
     </span>
   );
 }

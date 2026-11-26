@@ -382,7 +382,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 切換器 | 同組內互斥的選項（列表篩選、原理圖／PCB、權限的未設定／允許／拒絕）用 Segmented：灰底軌道，選中項白底；「拒絕」選中時用 `--danger`。表單內不用下拉選單做三選一 | `apps/web/src/components/app/Segmented.tsx` |
 | 未儲存的修改 | 抽屜與對話框內有未儲存的修改時，按 Esc 或關閉鈕先確認「放棄尚未儲存的修改？」 | `apps/web/src/components/app/ui.tsx`（Drawer） |
 | 設定頁區塊跳轉 | 設定頁超過兩個區塊時，左側（小螢幕為頂部）放區塊跳轉，點了捲到該區塊；從其他頁面可用 `#repos` 這類錨點直接連到區塊 | `apps/web/src/pages/project/SettingsTab.tsx` |
-| 快速選單 | 列表列的狀態與優先級圖示本身是按鈕：點一下開選單，選了立即儲存，不必開抽屜。上下鍵移動、Enter 選取、Esc 關閉。唯讀成員的圖示不可點 | `apps/web/src/components/app/PickerMenu.tsx`（SuperGrid 自行實作） |
+| 快速選單 | 列表列的狀態與優先級圖示本身是按鈕：點一下開選單，選了立即儲存，不必開抽屜。上下鍵移動、Enter 選取、Esc 關閉。唯讀成員的圖示不可點 | `apps/web/src/components/app/PickerMenu.tsx`（SuperGrid 自行實作；浮層用標準 `Popover`：空間不夠自動翻轉，手機變底部面板） |
 | 快速新增 | 列表最上方一列「＋ 新增任務」，輸入標題按 Enter 就建立，游標留在輸入框可連續新增。詳細欄位在建立後點列開抽屜補。電路與程式分頁需先選 repo | `apps/web/src/pages/project/WorkItems.tsx` |
 | 狀態與優先級圖示 | 使用 Circle 的圖示造型；狀態顏色改為 `--progress`／`--ok`／`--warn`／`--danger`／`--idle` token，且旁邊有文字 | `mock-data/status.tsx`、`mock-data/priorities.tsx` |
 | 卡片 | 只用於專案卡片與總覽摘要。1px 邊框，無陰影，hover 邊框加深 | `components/ui/card.tsx` |

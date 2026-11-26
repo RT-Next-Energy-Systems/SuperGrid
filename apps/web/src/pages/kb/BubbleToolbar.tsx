@@ -6,6 +6,7 @@ import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useRef, useState } from "react";
 import { G, type Glyph } from "../../components/app/glyphs";
+import { useDropdownPlacement } from "../../lib/useDropdownPlacement";
 import { MenuItem } from "../../components/app/Popover";
 import { t } from "../../i18n";
 import { type ColorName, TEXT_COLORS, activeColor, setColor } from "./layout";
@@ -53,6 +54,7 @@ function Mark({ editor, mark, label, icon: Icon }: { editor: Editor; mark: MarkN
 function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; setOpen: (v: boolean) => void }) {
   const text = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "textColor") });
   const bg = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "bgColor") });
+  const { ref: menuRef, placement } = useDropdownPlacement<HTMLDivElement>(open);
   const row = (kind: "textColor" | "bgColor", current: ColorName | null, label: string) => (
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <div className="px-1 text-xs text-muted-foreground">{label}</div>
@@ -83,7 +85,13 @@ function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; s
         <G.palette size={16} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
-        <div role="menu" aria-label={t("kb.color")} className="absolute left-0 top-full z-40 mt-1 flex w-68 max-w-[calc(100vw-24px)] flex-col gap-2 rounded-lg border border-border bg-popover p-2 shadow-lg">
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={t("kb.color")}
+          style={placement.maxHeight === undefined ? undefined : { maxHeight: placement.maxHeight }}
+          className={`absolute left-0 z-40 flex w-68 max-w-[calc(100vw-24px)] flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-popover p-2 shadow-lg ${placement.up ? "bottom-full mb-1" : "top-full mt-1"}`}
+        >
           {row("textColor", text, t("kb.color.text"))}
           {row("bgColor", bg, t("kb.color.background"))}
         </div>
@@ -98,6 +106,7 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
   const [url, setUrl] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const label = useEditorState({ editor, selector: ({ editor: e }) => currentTurnLabel(e) });
+  const { ref: turnRef, placement: turnPlacement } = useDropdownPlacement<HTMLDivElement>(turnOpen);
   const hasLink = useEditorState({ editor, selector: ({ editor: e }) => e.isActive("link") });
 
   useEffect(() => {
@@ -196,7 +205,13 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
               <G.chevronDown size={14} aria-hidden className="text-muted-foreground" />
             </button>
             {turnOpen && (
-              <div role="menu" aria-label={t("kb.turnInto")} className="absolute left-0 top-full z-40 mt-1 w-44 rounded-lg border border-border bg-popover p-1 shadow-lg">
+              <div
+                ref={turnRef}
+                role="menu"
+                aria-label={t("kb.turnInto")}
+                style={turnPlacement.maxHeight === undefined ? undefined : { maxHeight: turnPlacement.maxHeight }}
+                className={`absolute left-0 z-40 w-44 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg ${turnPlacement.up ? "bottom-full mb-1" : "top-full mt-1"}`}
+              >
                 <div className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">{t("kb.turnInto")}</div>
                 {TURN_INTO.map((i) => {
                   const Icon = i.icon;

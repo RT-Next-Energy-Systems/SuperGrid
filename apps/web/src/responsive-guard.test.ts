@@ -122,3 +122,44 @@ describe("用 useDevice 判斷裝置（design.md 6.2）", () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe("觸控尺寸規則不能把 Radix 勾選框與開關拉變形（design.md 6.4、ADR 0044、0045）", () => {
+  // shadcn 的 Checkbox／Switch 是 <button role="checkbox|switch">，外觀固定 16px（開關 32×18），點擊區靠 ::after 向外延伸。
+  // 任何對 button 設 min-height／min-width 的觸控規則若沒排除它們，勾選框會被拉成 16×44 的細長框（v0.6.1 的「已封存」）。
+  it("index.css 裡對 button 設最小尺寸的規則，都排除 role=switch 與 role=checkbox", () => {
+    const css = strip(read("index.css"));
+    const bad: string[] = [];
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = (m[1] ?? "").trim();
+      if (!/min-(height|width)\s*:/.test(m[2] ?? "")) continue;
+      if (!/\bbutton\b/.test(selector) || /\.prose-kb|\.touch-link|code-block-bar|callout/.test(selector)) continue;
+      // 只看直接以 button 為目標、沒有進一步限定（:has、屬性、class）的規則
+      for (const part of selector.split(/,(?![^(]*\))/)) {
+        const p = part.trim();
+        if (/\bbutton(?!\s*[.#\[])/.test(p) && !/\[role="(switch|checkbox)"\]|:has\(/.test(p) && !/\bbutton\[/.test(p)) bad.push(p.replace(/\s+/g, " ").slice(0, 160));
+      }
+    }
+    expect(bad, "這些觸控規則會把 Radix 勾選框／開關拉變形；在 :not(...) 加上 [role=\"switch\"], [role=\"checkbox\"]").toEqual([]);
+  });
+});
+
+describe("第三方元件的小按鈕不能被全域觸控規則撐大（ADR 0044）", () => {
+  it("Sonner 的關閉鈕排除在「按鈕至少 44px」之外，點擊區改用 ::after 延伸", () => {
+    const css = read("index.css");
+    // 排除 role=switch 的那幾條全域觸控規則（min-height 與 min-width，@media 與 data-device 兩版）都要一併排除 [data-close-button]
+    const lines = css.split("\n").filter((l) => /^\s*(& :is\()?button:not\(/.test(l) && l.includes('[role="switch"]'));
+    expect(lines.length).toBeGreaterThanOrEqual(4);
+    for (const l of lines) expect(l, "按鈕的觸控規則要排除 [data-close-button]").toContain("[data-close-button]");
+    expect(css).toMatch(/\[data-sonner-toast\] \[data-close-button\]::after \{[^}]*inset: -12px/);
+  });
+});
+
+describe("下拉要有碰撞處理（design.md 6.4 M5）", () => {
+  it("不用沒有碰撞處理的 absolute top-full 下拉；用 Popover，或 useDropdownPlacement 翻轉", () => {
+    const bad = offenders((t, f) => {
+      if (f === "lib/useDropdownPlacement.ts") return false;
+      return classStrings(t).some((c) => /\babsolute\b/.test(c) && /(^|\s)top-full(\s|$)/.test(c)) && !t.includes("useDropdownPlacement");
+    });
+    expect(bad, "固定往下展開的下拉在手機清單靠下時會被底部分頁列蓋住，改用 components/app/Popover，或用 useDropdownPlacement").toEqual([]);
+  });
+});

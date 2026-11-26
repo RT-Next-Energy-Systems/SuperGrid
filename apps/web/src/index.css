@@ -270,20 +270,20 @@ html {
 /* 觸控尺寸（ADR 0044）：真正的觸控裝置（pointer: coarse），以及手機與平板顯示模式（用滑鼠把視窗縮窄、或在個人設定強制指定時也一樣）。
    按鈕、輸入框、選單至少 44px；圖示按鈕至少 44 寬；勾選框與單選的整個標籤（含文字）至少 44 高。 */
 @media (pointer: coarse) {
-  button:not(.prose-kb *, [role="switch"], [role="checkbox"]),
+  button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button]),
   select,
   a.inline-flex:is(.h-8, .h-9),
   a[data-slot="pagination-link"],
   input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--touch-min); }
-  button:not([role="switch"], [role="checkbox"]),
+  button:not([role="switch"], [role="checkbox"], [data-close-button]),
   a[data-slot="pagination-link"] { min-width: var(--touch-min); }
   label:has(> input[type="checkbox"]),
   label:has(> [role="checkbox"]),
   label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 html:not([data-device="desktop"]) {
-  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"]), select, a.inline-flex:is(.h-8, .h-9), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"])) { min-height: var(--touch-min); }
-  & :is(button:not([role="switch"], [role="checkbox"]), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
+  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button]), select, a.inline-flex:is(.h-8, .h-9), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"])) { min-height: var(--touch-min); }
+  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button]), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 
@@ -303,6 +303,8 @@ html:not([data-device="desktop"]) .touch-link { min-height: var(--touch-min); mi
 html:not([data-device="desktop"]) :is([role="switch"], [role="checkbox"])::after { content: ""; position: absolute; inset: -14px; }
 /* Sonner 的提示放在 body 下；Radix 的對話框開著時 body 是 pointer-events: none，提示裡的「復原」要仍可點。 */
 [data-sonner-toast] { pointer-events: auto; }
+/* Sonner 的關閉鈕是 20px 的小圓，浮在提示左上角；不吃「按鈕至少 44px」的全域規則（否則會變成蓋住訊息的大圓），點擊區改用偽元素向外延伸到 44px（ADR 0044）。 */
+[data-sonner-toast] [data-close-button]::after { content: ""; position: absolute; inset: -12px; }
 
 button:not(:disabled),
 [role="button"] {
@@ -686,7 +688,7 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 html:not([data-device="desktop"]) [data-pagebar] {
   padding-block: 4px;
 }
-html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"]):not([type="radio"]) {
+html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"]) {
   min-height: var(--touch-min);
 }
 /* 禁止縮放（原生 App 體感）：手機與平板的輸入框 16px（iOS/iPadOS 聚焦不放大），禁雙擊與手勢縮放。 */
