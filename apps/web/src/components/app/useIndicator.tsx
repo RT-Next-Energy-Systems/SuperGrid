@@ -31,7 +31,8 @@ export function useIndicator<T extends HTMLElement = HTMLDivElement>(
       if (!a || a.offsetWidth === 0) return;
       const next = { x: a.offsetLeft, y: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight, animate: select && measured.current };
       measured.current = true;
-      setBox((p) => (p && p.x === next.x && p.y === next.y && p.w === next.w && p.h === next.h && p.animate === next.animate ? p : next));
+      // 位置與大小沒變就保留原狀：選項寬度跟著選取一起變時，ResizeObserver 會在滑動才開始的下一幀回報「沒變」，不能因此把動畫關掉（會被打斷）。
+      setBox((p) => (p && p.x === next.x && p.y === next.y && p.w === next.w && p.h === next.h && (p.animate === next.animate || !next.animate) ? p : next));
     };
     measure(true);
     const ro = new ResizeObserver(() => measure(false));

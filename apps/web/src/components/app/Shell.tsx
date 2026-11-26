@@ -18,6 +18,7 @@ import { useSidebarSwipe } from "../../lib/sidebar-swipe";
 import { PageSidebar } from "./PageSidebar";
 import { ExpandChevron, Reveal } from "./Reveal";
 import { Link } from "./ui";
+import { useIndicator } from "./useIndicator";
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
@@ -119,6 +120,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   }, [isPhone]);
 
   const settingsActive = path.startsWith("/settings");
+  // 手機底部膠囊：目前項目的底色藥丸滑到新項目（切換條指示器，docs/motion.md 3.4：180ms、不回彈）。
+  const navTab = path === "/" ? "home" : path.startsWith("/projects") ? "projects" : path.startsWith("/kb") ? "kb" : settingsActive ? "me" : "";
+  const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navTab, { className: "rounded-full bg-accent" });
   const projectList = projects.status === "ready" ? projects.data.projects.slice(0, 8) : [];
 
   const pinButton = (
@@ -252,7 +256,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { href: "/kb", label: t("nav.kb"), icon: G.kb, active: path.startsWith("/kb") },
   ];
   const tabClass = (active: boolean) =>
-    `flex h-11 flex-1 flex-col items-center justify-center gap-0.5 text-2xs transition-colors duration-120 ease-out ${focus} ${active ? "font-medium text-foreground [&_svg]:stroke-2" : "text-muted-foreground"}`;
+    `relative flex h-11 min-w-11 items-center justify-center gap-1.5 overflow-hidden rounded-full text-xs transition-colors duration-(--sg-dur-slide) ease-out ${focus} ${active ? "flex-[2] px-3 font-medium text-accent-foreground [&_svg]:stroke-2" : "flex-1 text-muted-foreground"}`;
+  // 浮動膠囊（2+4）：只有選中項顯示文字，其餘只留圖示；文字給螢幕閱讀器用 sr-only 保留。
+  const tabLabel = (active: boolean, label: string) => <span className={active ? "truncate" : "sr-only"}>{label}</span>;
 
   return (
     // 安裝成 PWA（iOS／iPadOS 狀態列透明）時，上方與左右、下方的安全區要讓出來，否則頂端會被狀態列遮住。
@@ -353,21 +359,24 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             {children}
           </div>
           {isPhone && (
-            <nav ref={bottomNav} aria-label={t("app.name")} className="flex shrink-0 border-t border-border bg-sidebar pt-2 pb-[max(0px,calc(env(safe-area-inset-bottom)_-_18px))] print:hidden">
-              {tabs.map(({ href, label, icon: Icon, active }) => (
-                <Link key={href} href={href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
-                  <Icon size={20} aria-hidden />
-                  {label}
+            <nav ref={bottomNav} aria-label={t("app.name")} className="shrink-0 px-(--bottom-nav-gap-x) pt-1 pb-(--bottom-nav-inset) print:hidden">
+              <div ref={navPill} className="relative mx-auto flex max-w-(--bottom-nav-max-w) items-center gap-1 rounded-full border border-border bg-sidebar p-1 shadow-md">
+                {navIndicator}
+                {tabs.map(({ href, label, icon: Icon, active }) => (
+                  <Link key={href} href={href} data-active={active} aria-current={active ? "page" : undefined} className={tabClass(active)}>
+                    <Icon size={20} aria-hidden />
+                    {tabLabel(active, label)}
+                  </Link>
+                ))}
+                <button type="button" data-active={false} onClick={() => setPaletteOpen(true)} className={tabClass(false)}>
+                  <G.search size={20} aria-hidden />
+                  {tabLabel(false, t("nav.search"))}
+                </button>
+                <Link href="/settings/account" data-active={settingsActive} aria-current={settingsActive ? "page" : undefined} className={tabClass(settingsActive)}>
+                  <Avatar name={me.name} src={me.avatarUrl} />
+                  {tabLabel(settingsActive, t("nav.me"))}
                 </Link>
-              ))}
-              <button type="button" onClick={() => setPaletteOpen(true)} className={tabClass(false)}>
-                <G.search size={20} aria-hidden />
-                {t("nav.search")}
-              </button>
-              <Link href="/settings/account" aria-current={settingsActive ? "page" : undefined} className={tabClass(settingsActive)}>
-                <Avatar name={me.name} src={me.avatarUrl} />
-                {t("nav.me")}
-              </Link>
+              </div>
             </nav>
           )}
         </div>
