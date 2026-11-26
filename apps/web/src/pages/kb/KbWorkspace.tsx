@@ -104,7 +104,7 @@ function Versions({ pageId, canEdit, onRestored }: { pageId: string; canEdit: bo
   );
 }
 
-/** 麵包屑：部門或專案／父頁面…／目前頁面；每一層都可點。窄螢幕只留最後兩層。 */
+/** 麵包屑：部門或專案／父頁面…／目前頁面；每一層都可點。手機只留目前頁面（右邊 5 顆 44px 的動作鈕已佔掉約 220px，再放上層會把目前頁面的標題擠到 6px）。 */
 function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: SpaceRef | undefined; pages: PageNode[]; hrefFor: (id: string) => string }) {
   const crumbs = useMemo(() => {
     const byId = new Map(pages.map((p) => [p.id, p]));
@@ -118,15 +118,14 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   if (space?.kind === "project") items.push({ key: "space", label: space.label, href: space.rootHref, icon: <G.project size={14} aria-hidden /> });
   for (const c of crumbs) items.push({ key: c.id, label: c.title || t("kb.untitled"), href: hrefFor(c.id), icon: <PageIcon page={c} /> });
   items.push({ key: page.id, label: page.title || t("kb.untitled"), href: null, icon: <PageIcon page={page} /> });
-  // 手機（design.md 6.4）：只留上一層與目前頁面；上一層最寬 96px，目前頁面可以縮短（截斷），
-  // 不能被擠成 0 寬——之前 `shrink-0` 與 `shrink` 同時出現，目前頁面的名稱在手機上完全看不到。
+  // 手機（design.md 6.4）：只留目前頁面，讓標題有空間；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
   const stripRef = useScrollStrip<HTMLElement>(page.id);
   return (
     <nav ref={stripRef} aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto text-sm">
       <ol className="flex min-w-0 items-center">
         {items.map((it, i) => {
           const last = i === items.length - 1;
-          const hide = i < items.length - 2 ? "hidden sm:flex" : "flex";
+          const hide = i < items.length - 1 ? "hidden sm:flex" : "flex";
           return (
             <li key={it.key} className={`${hide} min-w-0 items-center ${last ? "shrink" : "shrink-0"}`}>
               {it.href ? (
