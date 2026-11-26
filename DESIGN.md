@@ -51,7 +51,7 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 - **圓角：** `--radius: 0.625rem`；`rounded-sm` 6、`rounded-md` 8（按鈕、輸入框、卡片）、`rounded-lg` 10（浮層、對話框）、`rounded-xl` 14（底部面板上緣）、`rounded-full`（頭像、狀態燈）。
 - **版心：** `max-w-page`（1200）、`max-w-settings`（1100）、`max-w-board`（1000）、`max-w-list`（900）、`max-w-doc`（860）、`max-w-reading`（760）、`max-w-narrow`（720）。
 - **側邊欄：** `--sidebar-w`（244）、`--sidebar-rail-w`（52）。
-- **控制項高度：** 依階層 L／M／S／XS 取 token（`--control-h*`），觸控時 M 44、S 36 可見；**點擊區一律 ≥ 44px**（`--touch-min`，不夠的用 `.hit-ext` 補）。完整規範：[docs/component-sizing.md](docs/component-sizing.md)。
+- **控制項高度：** 依階層 L／M／S／XS 取 token（`--control-h*`），觸控時 M 40、S 32、L 48 可見；**點擊區一律 ≥ 44px**（`--touch-min`，不夠的用 `.hit-ext` 補）。完整規範：[docs/component-sizing.md](docs/component-sizing.md)。
 - 層級靠邊框，不靠陰影；只有浮層與對話框用單層陰影。焦點環：`focus-visible:ring-2 ring-ring`。
 
 ## 5. 響應式與裝置

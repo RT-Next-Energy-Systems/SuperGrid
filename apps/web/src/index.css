@@ -281,65 +281,78 @@ html {
 /* 觸控尺寸（ADR 0044）：真正的觸控裝置（pointer: coarse），以及手機與平板顯示模式（用滑鼠把視窗縮窄、或在個人設定強制指定時也一樣）。
    按鈕、輸入框、選單至少 44px；圖示按鈕至少 44 寬；勾選框與單選的整個標籤（含文字）至少 44 高。 */
 @media (pointer: coarse) {
-  button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext),
-  select,
+  button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item),
+  select:not(.ctl),
   a.inline-flex:is(.h-8, .h-9),
   a[data-slot="pagination-link"],
-  input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--touch-min); }
-  button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .touch-compact),
+  input:not([type="checkbox"]):not([type="radio"], .ctl) { min-height: var(--touch-min); }
+  button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item, .touch-compact),
   a[data-slot="pagination-link"] { min-width: var(--touch-min); }
   label:has(> input[type="checkbox"]),
   label:has(> [role="checkbox"]),
   label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 html:not([data-device="desktop"]) {
-  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext), select, a.inline-flex:is(.h-8, .h-9), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"])) { min-height: var(--touch-min); }
-  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
+  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item), select:not(.ctl), a.inline-flex:is(.h-8, .h-9), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"], .ctl)) { min-height: var(--touch-min); }
+  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item, .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 
-/* 元件尺寸階層（docs/component-sizing.md）：觸控裝置（pointer: coarse，或手機與平板顯示模式）把同一組 token 換成較大的值；
-   控制項的文字 16px（與輸入框一致，避免同一列出現 14 與 16 兩種字級）、圖示 20px、勾選框 22px、開關 48×28。 */
+/* 元件尺寸階層（docs/component-sizing.md、ADR 0046）：觸控裝置（pointer: coarse，或手機與平板顯示模式）把同一組 token 換成觸控的值。
+   可見尺寸與 44px 點擊區分開：M 40、S 32、L 48、勾選框 20、開關 42×24；按鈕類的點擊區用 ::after 補到 --touch-min。
+   控制項文字 16px（與輸入框一致，避免同一列出現 14 與 16 兩種字級）。 */
 @media (pointer: coarse) {
   :root {
-  --control-h: 2.75rem;
+  --control-h: 2.5rem;
   --control-h-lg: 3rem;
-  --control-h-s: 2.25rem;
+  --control-h-s: 2rem;
   --control-fs: 1rem;
-  --control-icon: 1.25rem;
-  --check-size: 1.375rem;
-  --switch-w: 3rem;
-  --switch-h: 1.75rem;
-  --switch-thumb: 1.5rem;
+  --control-icon: 1.125rem;
+  --check-size: 1.25rem;
+  --switch-w: 2.625rem;
+  --switch-h: 1.5rem;
+  --switch-thumb: 1.25rem;
   }
 html .ctl:not(.ctl-xs) { font-size: var(--control-fs); }
 html .ctl:not(.ctl-xs) svg:not([data-keep-size]) { width: var(--control-icon); height: var(--control-icon); }
+html .ctl { min-height: var(--control-h); min-width: var(--control-h); }
+html .ctl-lg { min-height: var(--control-h-lg); }
+html .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
+html .tab-item { min-height: var(--control-h); }
+html button.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
+html button.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 html [data-slot="checkbox"] { width: var(--check-size); height: var(--check-size); }
 html [data-slot="checkbox"] svg { width: calc(var(--check-size) - 0.25rem); height: calc(var(--check-size) - 0.25rem); }
 html [data-slot="switch"] { width: var(--switch-w); height: var(--switch-h); }
 html [data-slot="switch-thumb"] { width: var(--switch-thumb); height: var(--switch-thumb); }
 html [data-slot="native-select-icon"] { width: var(--control-icon); height: var(--control-icon); }
-html .seg-item::after { content: ""; position: absolute; inset-block: -4px; inset-inline: 0; }
+html .seg-item::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 }
 html:not([data-device="desktop"]) {
-  --control-h: 2.75rem;
+  --control-h: 2.5rem;
   --control-h-lg: 3rem;
-  --control-h-s: 2.25rem;
+  --control-h-s: 2rem;
   --control-fs: 1rem;
-  --control-icon: 1.25rem;
-  --check-size: 1.375rem;
-  --switch-w: 3rem;
-  --switch-h: 1.75rem;
-  --switch-thumb: 1.5rem;
+  --control-icon: 1.125rem;
+  --check-size: 1.25rem;
+  --switch-w: 2.625rem;
+  --switch-h: 1.5rem;
+  --switch-thumb: 1.25rem;
 }
 html:not([data-device="desktop"]) .ctl:not(.ctl-xs) { font-size: var(--control-fs); }
 html:not([data-device="desktop"]) .ctl:not(.ctl-xs) svg:not([data-keep-size]) { width: var(--control-icon); height: var(--control-icon); }
+html:not([data-device="desktop"]) .ctl { min-height: var(--control-h); min-width: var(--control-h); }
+html:not([data-device="desktop"]) .ctl-lg { min-height: var(--control-h-lg); }
+html:not([data-device="desktop"]) .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
+html:not([data-device="desktop"]) .tab-item { min-height: var(--control-h); }
+html:not([data-device="desktop"]) button.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
+html:not([data-device="desktop"]) button.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 html:not([data-device="desktop"]) [data-slot="checkbox"] { width: var(--check-size); height: var(--check-size); }
 html:not([data-device="desktop"]) [data-slot="checkbox"] svg { width: calc(var(--check-size) - 0.25rem); height: calc(var(--check-size) - 0.25rem); }
 html:not([data-device="desktop"]) [data-slot="switch"] { width: var(--switch-w); height: var(--switch-h); }
 html:not([data-device="desktop"]) [data-slot="switch-thumb"] { width: var(--switch-thumb); height: var(--switch-thumb); }
 html:not([data-device="desktop"]) [data-slot="native-select-icon"] { width: var(--control-icon); height: var(--control-icon); }
-html:not([data-device="desktop"]) .seg-item::after { content: ""; position: absolute; inset-block: -4px; inset-inline: 0; }
+html:not([data-device="desktop"]) .seg-item::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 /* 點擊區延伸 .hit-ext（S 階層的圖示鈕與列內小選單）：可見尺寸維持 --control-h-s，觸控裝置的點擊區用偽元素向外補到 --touch-min（44px）；已經夠大就不動。 */
 .hit-ext { position: relative; }
 @media (pointer: coarse) {
@@ -763,7 +776,7 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 html:not([data-device="desktop"]) [data-pagebar] {
   padding-block: 4px;
 }
-html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .seg-item) {
+html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .seg-item, .ctl, .tab-item) {
   min-height: var(--touch-min);
 }
 /* 禁止縮放（原生 App 體感）：手機與平板的輸入框 16px（iOS/iPadOS 聚焦不放大），禁雙擊與手勢縮放。 */

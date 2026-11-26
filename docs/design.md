@@ -338,7 +338,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | # | 不變條件 | 為什麼 | 標準做法 |
 |---|---|---|---|
 | M1 | 三種裝置都不能縮放：viewport、`html, body` 的 `touch-action`、手機與平板輸入框 16px 都不能放寬 | NFR-5；iOS 聚焦小於 16px 的輸入框會自動放大，放大後版面就亂了 | 見 6.2「全畫面禁止縮放」 |
-| M2 | 觸控裝置可點的目標至少 **44px**（ADR 0044，原為 40px）；不是 `<button>` 的選項（`role="option"`、`menuitem`）用固定高度時，要加 `pointer-coarse:h-11`（或更高） | 手指點不準；`index.css` 的 `@media (pointer: coarse)` 只會撐高 `<button>`、`<input>`、`<select>` | `MenuItem`、`SuggestionOption`、`PickerMenu`、指令面板的選項都已處理 |
+| M2 | 觸控裝置可點的目標**點擊區**至少 **44px**（ADR 0044；ADR 0046 起可見尺寸依階層，按鈕類用 `::after` 補到 44，文字欄位與下拉本身 40px）；不是 `<button>` 的選項（`role="option"`、`menuitem`）用固定高度時，要加 `pointer-coarse:h-11`（或更高） | 手指點不準；`index.css` 的 `@media (pointer: coarse)` 只會撐高 `<button>`、`<input>`、`<select>` | `MenuItem`、`SuggestionOption`、`PickerMenu`、指令面板的選項都已處理 |
 | M3 | 沒有只靠 hover 才找得到的功能：`opacity-0` 搭配 `hover:`／`group-hover:opacity-100` 時，同一個 class 要有 `pointer-coarse:opacity-100`；`hidden` 搭配 `group-hover:flex` 也一樣 | 觸控裝置沒有游標 | 列的「⋯」「＋」、封面與圖示按鈕 |
 | M4 | 不用 `100vh`、`h-screen`；全高用外框（Shell 的 `fixed` + `--app-height`）或 `dvh` | 手機瀏覽器的網址列、iOS 主畫面 App 會讓 `vh` 比實際螢幕高或矮（ADR 0027） | `#main` 已是捲動容器，頁面不必自己算高度 |
 | M5 | 浮層（選單、「/」指令、「@」提及）一律用 `lib/viewport.ts` 的 `placeFloating()` 定位；元件不得自己讀 `window.innerHeight`／`innerWidth` 或 `navigator.userAgent`（只有 `lib/device.ts`、`lib/pwa.ts`、`lib/viewport.ts` 可以） | 螢幕鍵盤彈出時 iOS 不縮小 `innerHeight`，只縮小 `visualViewport`；用 `innerHeight` 判斷，選單會被擺到鍵盤底下看不到 | `placeFloating(錨點, { w, h })`：下方放不下就翻到上方，左右夾在看得到的區域內，頂端讓出 WCO 標題列；`onVisibleAreaChange()` 在鍵盤開關時重新定位 |
@@ -348,7 +348,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | M9 | 在 flex 列裡要截斷的文字：可以縮的那一格用 `min-w-0 shrink`，不要同時寫 `shrink-0` 與 `shrink` | 兩個互相抵銷時結果取決於 CSS 產生順序；知識庫麵包屑因此在手機上把目前頁名擠成 0 寬（2026/11/25） | 父層 `min-w-0`，文字 `truncate`；手機上的上一層麵包屑最寬 96px（`max-w-24 sm:max-w-40`） |
 | M10 | 列表列尾端的欄位在手機不保留空白寬度：沒有內容時隱藏（`empty:hidden sm:empty:block`），把空間還給標題 | 手機只有 390px，空的 48px 日期欄會讓標題提早截斷 | 任務列的到期日（`WorkItems.tsx`） |
 
-| M11 | 控制項尺寸依 [component-sizing.md](component-sizing.md) 的階層（L／M／S／XS）：可見尺寸取 `--control-*` token，點擊區 ≥ 44px；頁面不自己用 `h-11`、`pointer-coarse:h-12` 決定標準控制項的高度 | 全部撐成 44px 且字級 14／16 混用，比例失衡（2026/11/26） | `ctl`、`.hit-ext`、`.seg`／`.seg-item` |
+| M11 | （ADR 0046）控制項尺寸依 [component-sizing.md](component-sizing.md) 的階層（L／M／S／XS）：可見尺寸取 `--control-*` token，點擊區 ≥ 44px；頁面不自己用 `h-11`、`pointer-coarse:h-12` 決定標準控制項的高度 | 全部撐成 44px 且字級 14／16 混用，比例失衡（2026/11/26） | `ctl`、`.hit-ext`、`.seg`／`.seg-item` |
 
 **交付前在瀏覽器檢查（自動檢查抓不到的）：**
 

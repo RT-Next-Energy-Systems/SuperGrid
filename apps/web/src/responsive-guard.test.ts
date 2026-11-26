@@ -178,21 +178,22 @@ describe("側邊欄導覽列不被壓扁（design.md 6.4）", () => {
 
 describe("元件尺寸階層（design.md 6.4 M11、docs/component-sizing.md）", () => {
   const css = read("index.css");
-  it("階層的 token 在桌面與觸控兩處都有定義，且觸控的 M 是 44px、S 可見 36px", () => {
+  it("階層的 token 在桌面與觸控兩處都有定義，且觸控的 M 可見 40px、S 32px、L 48px（ADR 0046）", () => {
     for (const t of ["--control-h", "--control-h-lg", "--control-h-s", "--control-fs", "--control-icon", "--check-size", "--switch-w", "--switch-h", "--switch-thumb"]) {
       const n = css.split(t + ":").length - 1;
       expect(n, t + " 要有桌面值與兩處觸控覆寫").toBe(3);
     }
-    expect(css).toMatch(/--control-h: 2\.75rem;/);
-    expect(css).toMatch(/--control-h-s: 2\.25rem;/);
+    expect(css).toMatch(/--control-h: 2\.5rem;/);
+    expect(css).toMatch(/--control-h-s: 2rem;/);
     expect(css).toMatch(/--control-fs: 1rem;/);
+    expect(css).toMatch(/--control-h-lg: 3rem;/);
   });
 
   it("基礎元件掛 ctl 標記：按鈕、輸入框、文字框、下拉、選單項目", () => {
     for (const f of ["components/ui/button.tsx", "components/ui/input.tsx", "components/ui/textarea.tsx", "components/ui/native-select.tsx"]) {
       expect(read(f), f).toMatch(/"ctl[ "]/);
     }
-    expect(read("components/app/Popover.tsx")).toMatch(/ctl flex h-8/);
+    expect(read("components/app/Popover.tsx")).toMatch(/ctl ctl-row flex h-8/);
   });
 
   it("切換器的外框高度由項目的 token 算出（不再用 pointer-coarse 各寫一個高度）", () => {
@@ -211,7 +212,18 @@ describe("元件尺寸階層（design.md 6.4 M11、docs/component-sizing.md）",
   });
 
   it("可見尺寸小於 44px 的觸控目標不被全域 44px 規則撐大（.seg-item、.hit-ext 在排除清單）", () => {
-    expect((css.match(/\.seg-item, \.hit-ext/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((css.match(/\.seg-item, \.hit-ext, \.ctl, \.tab-item/g) ?? []).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("控制項在觸控時高度吃 token：.ctl 40、.ctl-lg 48、.ctl-xs 32、分頁 .tab-item 40，選單列不補偽元素（.ctl-row）", () => {
+    expect(css).toMatch(/\.ctl \{ min-height: var\(--control-h\);/);
+    expect(css).toMatch(/\.ctl-lg \{ min-height: var\(--control-h-lg\);/);
+    expect(css).toMatch(/\.ctl-xs \{ min-height: var\(--control-h-s\);/);
+    expect(css).toMatch(/button\.ctl:not\(\.ctl-row\)::after \{[^}]*var\(--touch-min\)/);
+    expect(css).toMatch(/\.tab-item \{ min-height: var\(--control-h\);/);
+    expect(read("components/ui/button.tsx")).toMatch(/ctl-lg/);
+    expect(read("components/app/Tabs.tsx")).toMatch(/tab-item/);
+    expect(read("components/app/Popover.tsx")).toMatch(/ctl-row/);
   });
 
   it("頁面不用 pointer-coarse:h-12 這類自己決定標準控制項的高度", () => {

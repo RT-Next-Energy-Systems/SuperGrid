@@ -105,7 +105,7 @@ export function PickerMenu<T extends string>({
               aria-selected={o.value === value}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o.value)}
-              className={`ctl flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm pointer-coarse:h-(--control-h) ${i === active ? "bg-accent text-accent-foreground" : ""}`}
+              className={`ctl ctl-row flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm pointer-coarse:h-(--control-h) ${i === active ? "bg-accent text-accent-foreground" : ""}`}
             >
               {o.icon}
               <span className="flex-1 whitespace-nowrap">{o.label}</span>

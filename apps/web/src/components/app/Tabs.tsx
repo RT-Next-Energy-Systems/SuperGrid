@@ -48,7 +48,7 @@ export function Tabs<T extends string>({
   );
   const linked = items.some((i) => i.href);
   const cls = (active: boolean) =>
-    `relative inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out ${ring} pointer-coarse:h-11 ${
+    `tab-item relative inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-sm transition-colors duration-(--sg-dur-slide) ease-out ${ring} ${
       active ? "font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
     }`;
   const body = (
@@ -68,7 +68,7 @@ export function Tabs<T extends string>({
         );
         return first ? (
           <span key={`group-${i.group}`} className="contents">
-            <span className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap px-2 text-xs font-medium text-muted-foreground pointer-coarse:h-11 ${n > 0 ? "ml-1 border-l border-border pl-3" : ""}`}>{i.group}</span>
+            <span className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap px-2 text-xs font-medium text-muted-foreground ${n > 0 ? "ml-1 border-l border-border pl-3" : ""}`}>{i.group}</span>
             {tab}
           </span>
         ) : (
