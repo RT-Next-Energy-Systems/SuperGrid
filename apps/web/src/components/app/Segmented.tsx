@@ -22,7 +22,7 @@ export function Segmented<T extends string>({
       // 單選的 ToggleGroup 再按一次會變成空字串（取消選取）；切換器一定有一個選中，忽略它。
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
-      className="relative inline-flex h-8 w-fit max-w-full items-center gap-0 rounded-md bg-muted p-0.5 pointer-coarse:h-12"
+      className="seg relative inline-flex w-fit max-w-full items-center gap-0 rounded-md bg-muted p-0.5"
     >
       {indicator}
       {options.map((o) => (
@@ -30,7 +30,7 @@ export function Segmented<T extends string>({
           key={o.value}
           value={o.value}
           data-active={o.value === value}
-          className={`relative h-7 cursor-pointer rounded-sm bg-transparent px-3 text-sm hover:bg-transparent data-[state=on]:bg-transparent pointer-coarse:h-11 pointer-coarse:px-4 transition-colors duration-(--sg-dur-slide) ease-out ${
+          className={`seg-item relative cursor-pointer rounded-sm bg-transparent px-3 hover:bg-transparent data-[state=on]:bg-transparent pointer-coarse:px-4 transition-colors duration-(--sg-dur-slide) ease-out ${
             o.value === value ? `font-medium ${o.danger ? "text-danger data-[state=on]:text-danger" : "text-foreground data-[state=on]:text-foreground"}` : "text-muted-foreground hover:text-foreground"
           }`}
         >

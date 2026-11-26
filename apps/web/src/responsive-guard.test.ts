@@ -57,7 +57,7 @@ describe("觸控尺寸（design.md 6.4）", () => {
       for (const m of strip(read(f)).matchAll(/<(\w+)\b(?:=>|[^<>])*?role="(option|menuitem)"(?:=>|[^<>])*>/g)) {
         const tag = m[0];
         if (m[1] === "button") continue; // 全域規則已讓觸控裝置的按鈕 ≥ 44px
-        if (/\b(h|min-h)-(6|7|8|9|10)\b/.test(tag) && !/pointer-coarse:(min-)?h-(11|12|14)\b/.test(tag)) bad.push(f);
+        if (/\b(h|min-h)-(6|7|8|9|10)\b/.test(tag) && !/(pointer-coarse:(min-)?h-(11|12|14)\b|pointer-coarse:h-\(--control-h\))/.test(tag)) bad.push(f);
       }
     }
     expect(bad, "這些選項在手機與平板上太矮，手指點不準").toEqual([]);
@@ -173,5 +173,53 @@ describe("側邊欄導覽列不被壓扁（design.md 6.4）", () => {
     // 三顆圖示鈕併排，不能每顆都撐到 44px 寬把標題擠成「TP…」。
     expect(read("components/app/PageTree.tsx")).toContain("touch-compact");
     expect(read("index.css")).toMatch(/\.touch-compact \{ min-width: 2\.25rem/);
+  });
+});
+
+describe("元件尺寸階層（design.md 6.4 M11、docs/component-sizing.md）", () => {
+  const css = read("index.css");
+  it("階層的 token 在桌面與觸控兩處都有定義，且觸控的 M 是 44px、S 可見 36px", () => {
+    for (const t of ["--control-h", "--control-h-lg", "--control-h-s", "--control-fs", "--control-icon", "--check-size", "--switch-w", "--switch-h", "--switch-thumb"]) {
+      const n = css.split(t + ":").length - 1;
+      expect(n, t + " 要有桌面值與兩處觸控覆寫").toBe(3);
+    }
+    expect(css).toMatch(/--control-h: 2\.75rem;/);
+    expect(css).toMatch(/--control-h-s: 2\.25rem;/);
+    expect(css).toMatch(/--control-fs: 1rem;/);
+  });
+
+  it("基礎元件掛 ctl 標記：按鈕、輸入框、文字框、下拉、選單項目", () => {
+    for (const f of ["components/ui/button.tsx", "components/ui/input.tsx", "components/ui/textarea.tsx", "components/ui/native-select.tsx"]) {
+      expect(read(f), f).toMatch(/"ctl[ "]/);
+    }
+    expect(read("components/app/Popover.tsx")).toMatch(/ctl flex h-8/);
+  });
+
+  it("切換器的外框高度由項目的 token 算出（不再用 pointer-coarse 各寫一個高度）", () => {
+    const seg = read("components/app/Segmented.tsx");
+    expect(seg).toMatch(/\bseg\b/);
+    expect(seg).toMatch(/seg-item/);
+    expect(seg).not.toMatch(/pointer-coarse:h-1[0-9]/);
+    expect(css).toMatch(/\.seg \{ height: calc\(var\(--control-h-s\) \+ 0\.25rem\); \}/);
+  });
+
+  it("S 階層與 XS 標記的點擊區補到 44px：.hit-ext、.seg-item、勾選框與開關", () => {
+    expect(css).toMatch(/\.hit-ext::after \{[^}]*var\(--touch-min\)/);
+    expect(css).toMatch(/\.seg-item::after/);
+    expect(css).toMatch(/\[data-slot="checkbox"\] \{ width: var\(--check-size\)/);
+    expect(css).toMatch(/\[data-slot="switch"\] \{ width: var\(--switch-w\)/);
+  });
+
+  it("可見尺寸小於 44px 的觸控目標不被全域 44px 規則撐大（.seg-item、.hit-ext 在排除清單）", () => {
+    expect((css.match(/\.seg-item, \.hit-ext/g) ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("頁面不用 pointer-coarse:h-12 這類自己決定標準控制項的高度", () => {
+    const bad: string[] = [];
+    for (const f of files(SRC).map(rel)) {
+      if (f.endsWith(".test.ts") || f.endsWith(".test.tsx")) continue;
+      if (/pointer-coarse:h-1[2-9]\b/.test(strip(read(f)))) bad.push(f);
+    }
+    expect(bad, "高度改用 docs/component-sizing.md 的階層 token").toEqual([]);
   });
 });

@@ -129,9 +129,9 @@ export function MenuItem({
       onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
       aria-current={current ? "location" : undefined}
       style={indent ? { paddingLeft: 8 + indent } : undefined}
-      className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-11 ${danger ? "text-danger" : ""} ${active ? "bg-accent" : ""} ${current ? "font-medium" : ""}`}
+      className={`ctl flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-(--control-h) ${danger ? "text-danger" : ""} ${active ? "bg-accent" : ""} ${current ? "font-medium" : ""}`}
     >
-      {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground">{icon}</span>}
+      {icon && <span className="inline-flex size-(--control-icon) shrink-0 items-center justify-center text-muted-foreground">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {trailing}
     </button>

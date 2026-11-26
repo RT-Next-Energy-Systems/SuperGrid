@@ -348,6 +348,8 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | M9 | 在 flex 列裡要截斷的文字：可以縮的那一格用 `min-w-0 shrink`，不要同時寫 `shrink-0` 與 `shrink` | 兩個互相抵銷時結果取決於 CSS 產生順序；知識庫麵包屑因此在手機上把目前頁名擠成 0 寬（2026/11/25） | 父層 `min-w-0`，文字 `truncate`；手機上的上一層麵包屑最寬 96px（`max-w-24 sm:max-w-40`） |
 | M10 | 列表列尾端的欄位在手機不保留空白寬度：沒有內容時隱藏（`empty:hidden sm:empty:block`），把空間還給標題 | 手機只有 390px，空的 48px 日期欄會讓標題提早截斷 | 任務列的到期日（`WorkItems.tsx`） |
 
+| M11 | 控制項尺寸依 [component-sizing.md](component-sizing.md) 的階層（L／M／S／XS）：可見尺寸取 `--control-*` token，點擊區 ≥ 44px；頁面不自己用 `h-11`、`pointer-coarse:h-12` 決定標準控制項的高度 | 全部撐成 44px 且字級 14／16 混用，比例失衡（2026/11/26） | `ctl`、`.hit-ext`、`.seg`／`.seg-item` |
+
 **交付前在瀏覽器檢查（自動檢查抓不到的）：**
 
 1. 375×812、768×1024 兩種尺寸逐頁看：0 水平溢出（`document.documentElement.scrollWidth` 等於視窗寬、`#main` 沒有橫向捲動）、頂列沒有直立擠壓的文字。
