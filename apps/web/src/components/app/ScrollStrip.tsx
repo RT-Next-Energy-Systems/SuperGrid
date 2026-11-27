@@ -6,7 +6,8 @@ import { useScrollStrip } from "../../lib/scrollStrip";
 export function ScrollStrip({ active, className = "", children }: { active?: unknown; className?: string; children: ReactNode }) {
   const ref = useScrollStrip<HTMLDivElement>(active);
   return (
-    <div ref={ref} className={`no-scrollbar max-w-full overflow-x-auto ${className}`}>
+    // overflow-y-hidden：只橫向捲，內容比列高時直向滑動不會推動這一條（見 Tabs.tsx）；overscroll-x-contain：滑到底不連動整頁。
+    <div ref={ref} className={`no-scrollbar max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain ${className}`}>
       {children}
     </div>
   );

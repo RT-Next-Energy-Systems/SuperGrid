@@ -110,6 +110,13 @@ describe("放不下的列改橫向捲動（design.md 6.1、mobile-tablet.md 第 
     expect(bad).toEqual([]);
   });
 
+  it("橫向捲動列只能橫向捲：鎖住縱向（overflow-y-hidden）、滑到底不連動整頁（overscroll-x-contain）", () => {
+    // overflow-x: auto 會讓 overflow-y 也變成 auto；內容只要比列高 1px（觸控 40px 的分頁放進 36px 的列），
+    // 手機上直向滑過頂列就會把這一條上下推動，而不是捲動頁面（專案頂列的捲動錯誤，mobile-tablet.md M7）。
+    const bad = offenders((t) => classStrings(t).some((c) => /\bno-scrollbar\b/.test(c) && /\boverflow-x-auto\b/.test(c) && !(/\boverflow-y-hidden\b/.test(c) && /\boverscroll-x-contain\b/.test(c))));
+    expect(bad).toEqual([]);
+  });
+
   it("index.css 依 data-overflow 淡出邊緣", () => {
     const css = read("index.css");
     for (const edge of ["end", "start", "both"]) expect(css).toContain(`.no-scrollbar[data-overflow="${edge}"]`);

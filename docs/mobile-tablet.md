@@ -132,7 +132,7 @@ SuperGrid 在手機與平板上的版型、導覽、面板、觸控、鍵盤與�
 | M4 | 不用 `100vh`、`h-screen`；全高用 Shell 的 `fixed` + `--app-height` 或 `dvh` | 網址列與 iOS 主畫面 App 讓 `vh` 比實際螢幕高或矮 | `#main` 已是捲動容器 |
 | M5 | 浮層（選單、「/」指令、「@」提及）一律用 `lib/viewport.ts` 的 `placeFloating()` 或 `Popover`（內建 `keyboardInset()`）；元件不得自己讀 `window.innerHeight`／`innerWidth` 或 `navigator.userAgent`（只有 `lib/device.ts`、`lib/pwa.ts`、`lib/viewport.ts` 可以） | 鍵盤彈出時 iOS 不縮小 `innerHeight`，只縮小 `visualViewport` | `placeFloating(錨點, { w, h })`：下方放不下翻到上方，左右夾在可見區域內，頂端讓出 WCO 標題列 |
 | M6 | 手機的底部分頁列不能被蓋住：貼著視窗底部的 `fixed` 元素用 `var(--bottom-nav-h)` 墊高 | 提示（Toaster）曾蓋住底部分頁列，「復原」與導覽互相擋住 | `Shell` 以 `ResizeObserver` 寫入實際高度（含安全區）；非手機取 0 |
-| M7 | 放不下的分頁、麵包屑、切換器改橫向捲動時，用 `Tabs`（內建）、`ScrollStrip` 或 `useScrollStrip()`：目前項目自動捲進畫面，可捲的一側淡出 | 沒有捲軸，看不出還有分頁；目前分頁停在被切掉的位置 | 例外：專案設定的 `SettingsJump` 自帶底色且沒有「目前項目」 |
+| M7 | 放不下的分頁、麵包屑、切換器改橫向捲動時，用 `Tabs`（內建）、`ScrollStrip` 或 `useScrollStrip()`：目前項目自動捲進畫面，可捲的一側淡出；**只能橫向捲**：同時加 `overflow-y-hidden overscroll-x-contain` | 沒有捲軸，看不出還有分頁；目前分頁停在被切掉的位置；`overflow-x: auto` 會讓 `overflow-y` 也變成 auto，分頁（觸控 40px）比列（36px）高時，手機上直向滑過頂列會把整條分頁上下推動而不是捲動頁面，橫向滑到底還會連動整頁（2026/11/27 專案「程式」分頁實測重現） | 例外：專案設定的 `SettingsJump` 自帶底色且沒有「目前項目」 |
 | M8 | 只有 `lib/device.ts` 監聽 pointer、寬度的 media query；其他地方用 `useDevice()`（行為）或 Tailwind 的 `sm:`／`md:`／`pointer-coarse:`（樣式） | 偵測規則只有一份，摺疊裝置與手動顯示模式才會一致 | — |
 | M9 | 在 flex 列裡要截斷的文字：可以縮的那一格用 `min-w-0 shrink`，不要同時寫 `shrink-0` 與 `shrink` | 兩者互相抵銷時結果取決於 CSS 產生順序；麵包屑曾在手機把目前頁名擠成 0 寬 | 父層 `min-w-0`，文字 `truncate`；手機上的上一層麵包屑最寬 96px（`max-w-24 sm:max-w-40`） |
 | M10 | 列表列尾端的欄位在手機不保留空白寬度：沒有內容時隱藏（`empty:hidden sm:empty:block`） | 手機只有 390px，空的日期欄讓標題提早截斷 | 任務列的到期日（`WorkItems.tsx`） |

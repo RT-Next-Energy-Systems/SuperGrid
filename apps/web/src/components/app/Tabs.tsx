@@ -77,14 +77,16 @@ export function Tabs<T extends string>({
       })}
     </>
   );
-  const shared = `no-scrollbar relative flex min-w-0 max-w-full gap-1 overflow-x-auto ${className}`;
+  // 只能橫向捲：overflow-x 設 auto 時瀏覽器會把 overflow-y 也算成 auto，只要分頁比列高一點（觸控 40px 的分頁放進 36px 的列），
+  // 手機上直向滑過頂列就會把這一條上下推動，而不是捲動頁面；所以鎖住縱向、橫向滑到底也不連動整頁（mobile-tablet.md M7）。
+  const shared = `no-scrollbar relative flex min-w-0 max-w-full gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain ${className}`;
   return linked ? (
     <nav ref={ref} aria-label={label} className={shared}>
       {body}
     </nav>
   ) : (
     <ShadTabs value={value} onValueChange={(v) => onChange?.(v as T)} className="min-w-0 max-w-full gap-0">
-      <TabsList ref={ref} aria-label={label} className={`${shared} h-auto justify-start rounded-none bg-transparent p-0`}>
+      <TabsList ref={ref} aria-label={label} className={`${shared} h-auto justify-start rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto`}>
         {body}
       </TabsList>
     </ShadTabs>

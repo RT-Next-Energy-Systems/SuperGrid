@@ -121,7 +121,7 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   // 手機（mobile-tablet.md 第 8 節）：只留目前頁面，讓標題有空間；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
   const stripRef = useScrollStrip<HTMLElement>(page.id);
   return (
-    <nav ref={stripRef} aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto text-sm">
+    <nav ref={stripRef} aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain text-sm">
       <ol className="flex min-w-0 items-center">
         {items.map((it, i) => {
           const last = i === items.length - 1;
