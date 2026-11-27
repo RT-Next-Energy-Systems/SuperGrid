@@ -243,13 +243,12 @@ export function EventDrawer({
         <Switch checked={draft.allDay} onChange={(allDay) => set({ allDay, endDate: allDay && draft.endDate < draft.startDate ? draft.startDate : draft.endDate })} label={t("cal.allDay")} />
       </div>
       {(["start", "end"] as const).map((k) => (
-        <div key={k} className="flex flex-wrap items-end gap-2">
+        <div key={k} className={`grid grid-cols-1 gap-2 ${draft.allDay ? "" : "sm:grid-cols-2"}`}>
           <Field label={`${t(`cal.event.${k}`)}・${t("cal.event.date")}`} htmlFor={`cal-${k}-date`}>
             <Input
               id={`cal-${k}-date`}
               type="date"
               required
-              className="w-44"
               value={k === "start" ? draft.startDate : draft.endDate}
               onChange={(e) => {
                 const v = e.target.value;
@@ -260,7 +259,7 @@ export function EventDrawer({
           </Field>
           {!draft.allDay && (
             <Field label={t("cal.event.time")} htmlFor={`cal-${k}-time`}>
-              <Input id={`cal-${k}-time`} type="time" required className="w-40" value={k === "start" ? draft.startTime : draft.endTime} onChange={(e) => set(k === "start" ? { startTime: e.target.value } : { endTime: e.target.value })} />
+              <Input id={`cal-${k}-time`} type="time" required value={k === "start" ? draft.startTime : draft.endTime} onChange={(e) => set(k === "start" ? { startTime: e.target.value } : { endTime: e.target.value })} />
             </Field>
           )}
         </div>

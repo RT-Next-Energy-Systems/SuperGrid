@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
 import { button } from "../../../components/app/styles";
 import { useDevice } from "../../../lib/device";
+import { useScrollStrip } from "../../../lib/scrollStrip";
 import { Pager, PAGE_SIZE, usePage } from "../../../components/app/Pager";
 import { Drawer, ErrorText, LoadError, Skeleton } from "../../../components/app/ui";
 import { errorMessage, t } from "../../../i18n";
@@ -85,7 +86,15 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
   const meta = metaState.state.status === "ready" ? metaState.state.data : null;
   const view: View | null = meta ? (meta.views.find((v) => v.id === viewId) ?? meta.views[0] ?? null) : null;
-  const { ref: viewTabsRef, indicator: viewIndicator } = useIndicator(view?.id, { underline: true, className: "bg-primary" });
+  const { ref: viewIndicatorRef, indicator: viewIndicator } = useIndicator(view?.id, { underline: true, className: "bg-primary" });
+  const viewStripRef = useScrollStrip<HTMLDivElement>(view?.id);
+  const viewTabsRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      viewIndicatorRef(node);
+      viewStripRef(node);
+    },
+    [viewIndicatorRef, viewStripRef],
+  );
   const config: ViewConfig = useMemo(() => (view ? { ...view.config, ...draft } : {}), [view, draft]);
   const canEdit = meta?.canEdit ?? false;
 
@@ -341,7 +350,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   }
 
   if (metaState.state.status === "loading") return <Skeleton rows={6} height="h-8" />;
-  if (metaState.state.status === "error") return <LoadError error={metaState.state.error} httpStatus={metaState.state.httpStatus} />;
+  if (metaState.state.status === "error") return <LoadError error={metaState.state.error} httpStatus={metaState.state.httpStatus} onRetry={() => void metaState.reload()} />;
   if (!meta || !view) return null;
 
   const sorts: SortSpec[] = config.sorts ?? [];
@@ -365,7 +374,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     <section aria-label={meta.title || t("kb.untitled")} className="flex min-w-0 flex-col gap-3">
       {/* 檢視分頁 */}
       <div className="flex flex-col gap-1">
-        <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="relative flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border">
+        <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="no-scrollbar relative flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border">
           {viewIndicator}
           {meta.views.map((v) => {
             const Icon = VIEW_ICONS[v.type];
@@ -429,7 +438,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
         </div>
       )}
 
-      {loadError ? <LoadError error={loadError.error} httpStatus={loadError.status} /> : !ctx ? <Skeleton rows={6} height="h-9" /> : (
+      {loadError ? <LoadError error={loadError.error} httpStatus={loadError.status} onRetry={() => void reloadRows()} /> : !ctx ? <Skeleton rows={6} height="h-9" /> : (
         <DbContext.Provider value={ctx}>
           {view.type === "table" && <TableView {...common} onFilterProperty={filterByProperty} onSortProperty={(id, direction) => void updateConfig({ sorts: [{ propertyId: id, direction }] })} onHideProperty={(id) => void updateConfig({ hidden: [...(config.hidden ?? []), id] })} />}
           {view.type === "board" && <BoardView {...common} />}
@@ -455,7 +464,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               {meta.templates.map((tpl) => (
                 <div key={tpl.id} className="group/tpl flex items-center rounded-md hover:bg-accent">
                   <button type="button" className="h-8 min-w-0 flex-1 truncate px-2 text-left text-sm" onClick={() => { setPanel(null); void addFromTemplate(tpl.id); }}>{tpl.name}</button>
-                  <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => void deleteTemplate(tpl.id)} className="mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><G.remove size={14} aria-hidden /></button>
+                  <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => void deleteTemplate(tpl.id)} className="hit-ext mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><G.remove size={14} aria-hidden /></button>
                 </div>
               ))}
             </Popover>

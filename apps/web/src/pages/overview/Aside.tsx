@@ -2,7 +2,7 @@
 // 今日日程自己載入（GET /overview/agenda，Google 慢或失敗只影響這一塊，不拖慢總覽首屏）。
 import { useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
-import { Reveal } from "../../components/app/Reveal";
+import { ExpandChevron, Reveal } from "../../components/app/Reveal";
 import { Segmented } from "../../components/app/Segmented";
 import { EmptyState } from "../../components/app/StateView";
 import { Link, LoadError, Skeleton } from "../../components/app/ui";
@@ -191,7 +191,8 @@ export function UpcomingCard({ upcoming, milestones, initial, meId, onOpen }: { 
           })}
           {stale.length > 0 && (
             <li>
-              <button type="button" aria-expanded={oldOpen} onClick={() => setOldOpen((v) => !v)} className="flex h-9 w-full items-center px-4 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <button type="button" aria-expanded={oldOpen} onClick={() => setOldOpen((v) => !v)} className="flex min-h-9 w-full items-center gap-1.5 px-4 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <ExpandChevron open={oldOpen} size={14} />
                 {t("overview.earlier", { count: stale.length })}
               </button>
               <Reveal open={oldOpen}>

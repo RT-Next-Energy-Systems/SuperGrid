@@ -164,7 +164,8 @@ function PartDetail({ projectId, name, onBack }: { projectId: string; name: stri
 export function ComponentLibrary({ project }: { project: ProjectDetail }) {
   const { state, reload } = useApi<{ sha: string; components: Component[] }>(`/projects/${project.id}/kicad-library`);
   const [query, setQuery] = useState("");
-  const { device } = useDevice();
+  const { isDesktop, isTabletLandscape } = useDevice();
+  const splitPane = isDesktop || isTabletLandscape;
   const search = useSearch();
   const selected = search.get("part");
 
@@ -207,7 +208,7 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
               type="button"
               aria-current={c.name === selected ? "true" : undefined}
               onClick={() => open(c.name)}
-              className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.name === selected ? "bg-accent" : ""}`}
+              className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.name === selected ? "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!" : "hover:bg-accent"}`}
             >
               <G.component size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">
@@ -221,8 +222,8 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
     </div>
   );
 
-  // 手機與平板：先清單，點了才進詳情（有返回鈕）；電腦：左右並排。
-  if (device !== "desktop") return selected ? <PartDetail key={selected} projectId={project.id} name={selected} onBack={() => open(null)} /> : listPane;
+  // 手機與平板直式：先清單，點了才進詳情（有返回鈕）；電腦與平板橫式：List-Detail 左右並排（display-modes.md M15）。
+  if (!splitPane) return selected ? <PartDetail key={selected} projectId={project.id} name={selected} onBack={() => open(null)} /> : listPane;
   return (
     <div className="grid grid-cols-[280px_minmax(0,1fr)] gap-6">
       {listPane}

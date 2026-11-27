@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
+import { useDevice } from "../../lib/device";
 import { navigate } from "../../lib/router";
 import { notifyTreeChanged } from "../../lib/tree-events";
+import { keyboardInset, onVisibleAreaChange } from "../../lib/viewport";
 
 interface Item {
   id: string;
@@ -28,6 +30,8 @@ interface SearchResult {
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { isPhone, isTablet, touch } = useDevice();
+  const [inset, setInset] = useState(0);
   const [query, setQuery] = useState("");
   const [projects, setProjects] = useState<Item[]>([]);
   const [tasks, setTasks] = useState<Item[]>([]);
@@ -35,6 +39,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [found, setFound] = useState<SearchResult | null>(null);
   const [teamSpace, setTeamSpace] = useState<string | null>(null);
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    const sync = () => setInset(keyboardInset());
+    sync();
+    return onVisibleAreaChange(sync);
+  }, [open]);
   // 常用動作（design.md 第 7 節）：新增知識庫頁面。團隊空間最上層只能放部門（KB-35），
   // 所以每個部門各一個「新增頁面」，頁面一定歸屬在明確的部門底下，不產生孤兒頁。
   const actions = useMemo<Item[]>(
@@ -151,18 +161,28 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return acc;
   }, []);
 
+  // 三模式位置與鍵盤避讓（display-modes.md D5）：手機靠上貼齊安全區並留出軟鍵盤空間，平板與電腦避開 WCO 標題列；觸控模式附關閉鈕。
+  const dialogCls = isPhone
+    ? "top-[max(12px,env(safe-area-inset-top))] w-[calc(100vw-24px)] translate-y-0 gap-0 sm:max-w-none"
+    : isTablet
+      ? "top-[max(8dvh,calc(var(--titlebar-h)+16px))] w-[min(600px,calc(100vw-48px))] translate-y-0 gap-0 sm:max-w-none"
+      : "top-[max(12dvh,calc(var(--titlebar-h)+24px))] w-[min(580px,calc(100vw-32px))] translate-y-0 gap-0 sm:max-w-none";
+
   return (
     <CommandDialog
       open={open}
       onOpenChange={(next) => !next && onClose()}
       title={t("nav.search")}
       description={t("nav.searchPlaceholder")}
-      showCloseButton={false}
+      showCloseButton={touch}
       shouldFilter={false}
-      className="top-[12vh] w-[min(560px,calc(100vw-32px))] translate-y-0 gap-0 sm:max-w-none"
+      className={dialogCls}
     >
-      <CommandInput value={query} onValueChange={setQuery} placeholder={t("nav.searchPlaceholder")} aria-label={t("nav.search")} />
-      <CommandList className="max-h-[50vh]">
+      <CommandInput value={query} onValueChange={setQuery} placeholder={t("nav.searchPlaceholder")} aria-label={t("nav.search")} className={touch ? "pr-10" : undefined} />
+      <CommandList
+        style={inset > 0 ? { maxHeight: `max(120px, calc(100dvh - ${inset}px - 116px))` } : undefined}
+        className={isPhone ? "max-h-[55dvh]" : "max-h-[50dvh]"}
+      >
         {query.trim() && found && items.length === 0 && <CommandEmpty>{t("palette.noResults")}</CommandEmpty>}
         {groups.map((g, gi) => {
           const entries = g.items.map((item) => (

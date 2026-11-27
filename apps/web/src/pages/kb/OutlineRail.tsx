@@ -143,7 +143,7 @@ export function OutlineRail({ items, active, goTo }: { items: OutlineItem[]; act
         </div>
         {open && (
           <div
-            className="absolute right-8 top-0 max-h-[60vh] w-60 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+            className="absolute right-8 top-0 max-h-[60dvh] w-60 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
             onMouseEnter={show}
             onMouseLeave={hide}
           >
@@ -176,7 +176,7 @@ export function OutlineButton({ items, active, goTo }: { items: OutlineItem[]; a
       </button>
       {open && (
         <Popover anchor={el} open onClose={() => setOpen(false)} width={256} label={t("kb.outline")}>
-          <div className="max-h-[60vh] overflow-y-auto">
+          <div className="max-h-[60dvh] overflow-y-auto">
             <OutlineList
               items={items}
               active={active}

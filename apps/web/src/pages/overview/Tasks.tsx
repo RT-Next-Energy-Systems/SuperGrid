@@ -86,7 +86,7 @@ export function MyTasksCard({
         />
       }
     >
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+      <div className="@container flex flex-wrap items-center gap-2 border-b px-4 py-2">
         {tab === "assigned" && (
           <Segmented
             label={t("task.status")}
@@ -99,7 +99,7 @@ export function MyTasksCard({
             ]}
           />
         )}
-        <Select size="sm" aria-label={t("task.project")} value={projectId} onChange={(e) => setProject(e.target.value)}>
+        <Select size="sm" aria-label={t("task.project")} value={projectId} onChange={(e) => setProject(e.target.value)} className="min-w-0 flex-1 @md:flex-none">
           <option value="all">{t("overview.allProjects")}</option>
           {projects.map(([id, name]) => (
             <option key={id} value={id}>
@@ -107,7 +107,7 @@ export function MyTasksCard({
             </option>
           ))}
         </Select>
-        <Select size="sm" aria-label={t("overview.group")} value={group} onChange={(e) => setGroup(e.target.value as "none" | "project")}>
+        <Select size="sm" aria-label={t("overview.group")} value={group} onChange={(e) => setGroup(e.target.value as "none" | "project")} className="min-w-0 flex-1 @md:flex-none">
           <option value="none">{t("overview.group.none")}</option>
           <option value="project">{t("overview.group.project")}</option>
         </Select>

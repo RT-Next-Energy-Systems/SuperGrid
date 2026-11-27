@@ -47,9 +47,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toolboxOpen, setToolboxOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const { isPhone, isTablet, touch, spanned: dual } = useDevice();
-  // 平板直式與橫式：橫式（寬 ≥ 1024，例如 iPad 橫放 1180）膠囊每格都顯示文字、抽屜更寬；直式只有目前項目顯示文字以外，額外多放日曆與收件匣。
-  const landscape = useMinWidth(1024);
+  const { isPhone, isTablet, isTabletLandscape, touch, spanned: dual } = useDevice();
+  // 平板直式與橫式：與 CSS data-tablet-layout 單一真相同步（display-modes.md D2）。
+  const landscape = isTabletLandscape;
   // 桌面大螢幕（≥1280px）可以釘選側邊欄：固定 244px 佔位、推開內容；視窗縮到 <1280px 時暫時退回覆蓋式 rail（設定仍保留）。
   const wide = useMinWidth(PIN_MIN_WIDTH);
   const [pinPref, setPinPref] = useState(readPinned);
@@ -96,21 +96,29 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen(true);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "\\" && !touchNav && !spanned && !docked) {
+        const el = e.target as HTMLElement | null;
+        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+        e.preventDefault();
+        setCollapsed((c) => !c);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [touchNav, spanned, docked]);
 
-  // 展開的側邊欄蓋在內容上，按 Esc 收回（對話框自己處理 Esc 時不重複處理）。
+  // 展開的側邊欄與觸控抽屜按 Esc 收回（有 Radix 對話框開著時不重複處理，display-modes.md D3）。
   useEffect(() => {
-    if (collapsed || docked) return;
+    const railOpen = !touchNav && !spanned && !docked && !collapsed;
+    if (!railOpen && !drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) setCollapsed(true);
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (drawerOpen) setDrawerOpen(false);
+      else if (railOpen) setCollapsed(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [collapsed, docked]);
+  }, [touchNav, spanned, docked, collapsed, drawerOpen]);
 
   // 手機的底部分頁列實際高度（含安全區）寫進 --bottom-nav-h：提示（Toaster）等貼底的浮層停在它上方，
   // 不蓋住導覽（mobile-tablet.md 第 8 節）。其他裝置沒有底部分頁列，變數不存在，取預設 0。
@@ -168,12 +176,13 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   );
 
   // 收合時只留 icon（rail）。已在目前頁面再點一次同一個按鈕，切換展開與收合。
-  const renderSidebar = (rail: boolean) => {
+  const renderSidebar = (rail: boolean, inDrawer = false) => {
     const tall = touch ? "!h-11" : "";
     const item = (active: boolean) => `${navItem} ${tall} ${rail ? "justify-center px-0" : ""} ${active ? navActive : ""}`;
     // 已經在這一頁，再點一次同一個按鈕：收合的就展開，展開的就收合。
     const again = (active: boolean) => () => {
-      if (active && !spanned && !docked) setCollapsed((c) => !c);
+      if (inDrawer) setDrawerOpen(false);
+      else if (active && !spanned && !docked) setCollapsed((c) => !c);
     };
     const label = (text: string) => (rail ? <span className="sr-only">{text}</span> : text);
     const homeActive = path === "/";
@@ -181,20 +190,32 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     const projectsActive = path === "/projects" || path.startsWith("/projects/");
     return (
       <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-        {!titlebar && (
+        {(!titlebar || inDrawer) && (
           <div className={`flex h-12 shrink-0 items-center gap-2 ${rail ? "justify-center px-2" : "px-3"}`}>
             {!rail && <span className="flex-1 font-brand text-xl uppercase italic tracking-brand">{t("app.name")}</span>}
-            {!rail && canPin && pinButton}
-            {!isPhone && !spanned && !docked && (
+            {!rail && !inDrawer && canPin && pinButton}
+            {inDrawer ? (
               <button
                 type="button"
-                className={`${sideIcon}`}
-                aria-label={rail ? t("nav.expand") : t("nav.collapse")}
-                title={rail ? t("nav.expand") : t("nav.collapse")}
-                onClick={() => setCollapsed(!rail)}
+                className={sideIcon}
+                aria-label={t("task.close")}
+                title={t("task.close")}
+                onClick={() => setDrawerOpen(false)}
               >
-                {rail ? <G.sidebarOpen size={16} aria-hidden /> : <G.sidebarClose size={16} aria-hidden />}
+                <G.close size={16} aria-hidden />
               </button>
+            ) : (
+              !isPhone && !spanned && !docked && (
+                <button
+                  type="button"
+                  className={`${sideIcon}`}
+                  aria-label={rail ? t("nav.expand") : t("nav.collapse")}
+                  title={rail ? t("nav.expand") : t("nav.collapse")}
+                  onClick={() => setCollapsed(!rail)}
+                >
+                  {rail ? <G.sidebarOpen size={16} aria-hidden /> : <G.sidebarClose size={16} aria-hidden />}
+                </button>
+              )
             )}
           </div>
         )}
@@ -307,7 +328,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     // 整個外框（含底部分頁列）會被往上推、底下露出空白，看起來像元件被蓋住；clip 不能被捲動（mobile-tablet.md M14）。
     <div
       style={{ height: "var(--app-height, 100%)" }}
-      className={`fixed inset-x-0 top-0 flex flex-col overflow-clip print:!static print:!block print:!h-auto print:!overflow-visible print:!p-0 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${isPhone ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
+      className={`fixed inset-x-0 top-0 flex flex-col overflow-clip print:!static print:!block print:!h-auto print:!overflow-visible print:!p-0 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${touchNav ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
     >
       <a
         href="#main"
@@ -369,11 +390,11 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
         </div>
       )}
 
-      {/* 手機與平板：抽屜（完整導覽與頁面樹）；平板加寬，橫式再寬一些，頁面樹不必一直截斷。 */}
+      {/* 手機與平板：抽屜（完整導覽與頁面樹）；平板加寬，橫式再寬一些，頁面樹不必一直截斷；頂端附關閉鈕（display-modes.md D4）。 */}
       {touchNav && drawer.mounted && (
         <div className="group fixed inset-0 z-40 print:hidden" data-motion="drawer-left" data-state={drawer.state}>
           <button type="button" data-part="scrim" aria-label={t("task.close")} className=" absolute inset-0 bg-scrim" onClick={() => setDrawerOpen(false)} />
-          <aside data-part="panel" className={`absolute inset-y-0 left-0 bg-sidebar pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] pl-[env(safe-area-inset-left)] shadow-lg ${tabletNav ? (landscape ? "w-[min(40vw,400px)]" : "w-[min(60vw,360px)]") : "w-[min(86vw,320px)]"}`}>{renderSidebar(false)}</aside>
+          <aside data-part="panel" className={`absolute inset-y-0 left-0 bg-sidebar pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-lg ${tabletNav ? (landscape ? "w-[min(40vw,400px)]" : "w-[min(60vw,360px)]") : "w-[min(86vw,320px)]"}`}>{renderSidebar(false, true)}</aside>
         </div>
       )}
 
@@ -384,14 +405,14 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               <button type="button" className={`${iconButton} inline-flex`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
                 <G.menu size={18} aria-hidden />
               </button>
+              {/* 桌面 PWA 的標題列已經有品牌字，精簡列不重複；品牌固定緊接選單鈕，未讀收件匣靠最右（display-modes.md D4）。 */}
+              {!titlebar && <span className="font-brand text-base uppercase italic tracking-brand">{t("app.name")}</span>}
               {unread > 0 && !tabletNav && (
                 <Link href="/inbox" aria-label={t("inbox.unreadCount", { n: unread })} className={`${iconButton} relative ml-auto inline-flex`}>
                   <G.inbox size={18} aria-hidden />
                   <span aria-hidden className="absolute right-1 top-1 min-w-4 rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground">{unread > 99 ? "99+" : unread}</span>
                 </Link>
               )}
-              {/* 桌面 PWA 的標題列已經有品牌字，精簡列不重複。 */}
-              {!titlebar && <span className="font-brand text-base uppercase italic tracking-brand">{t("app.name")}</span>}
               {/* 平板常接實體鍵盤：頂端精簡列多一顆搜尋（Ctrl/Cmd+K 也可以），手機的搜尋收在工具箱。 */}
               {tabletNav && (
                 <button type="button" className={`${iconButton} ml-auto inline-flex`} aria-label={t("nav.search")} title={`${t("nav.search")} (Ctrl K)`} onClick={() => setPaletteOpen(true)}>

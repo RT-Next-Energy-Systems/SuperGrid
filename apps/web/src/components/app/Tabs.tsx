@@ -79,7 +79,7 @@ export function Tabs<T extends string>({
   );
   // 只能橫向捲：overflow-x 設 auto 時瀏覽器會把 overflow-y 也算成 auto，只要分頁比列高一點（觸控 40px 的分頁放進 36px 的列），
   // 手機上直向滑過頂列就會把這一條上下推動，而不是捲動頁面；所以鎖住縱向、橫向滑到底也不連動整頁（mobile-tablet.md M7）。
-  const shared = `no-scrollbar relative flex min-w-0 max-w-full gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain ${className}`;
+  const shared = `no-scrollbar relative flex min-w-0 max-w-full items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain ${className}`;
   return linked ? (
     <nav ref={ref} aria-label={label} className={shared}>
       {body}

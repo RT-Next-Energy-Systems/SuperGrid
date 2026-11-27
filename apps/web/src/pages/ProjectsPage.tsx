@@ -9,8 +9,9 @@ import { Avatar } from "../components/app/Avatar";
 import { PageBar, PageTitle } from "../components/app/PageBar";
 import { PageBarFilters } from "../components/app/PageBarFilters";
 import { Segmented } from "../components/app/Segmented";
+import { EmptyState } from "../components/app/StateView";
 import { button } from "../components/app/styles";
-import { Badge, Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
+import { Badge, Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, Skeleton, StatusDot } from "../components/app/ui";
 import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";
 import type { Me } from "../lib/auth-client";
@@ -70,12 +71,12 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
       href={`/projects/${project.id}`}
       className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2 transition-colors duration-120 ease-out last:border-b-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-14"
     >
-      <span className="flex min-w-0 basis-full items-center gap-2 md:basis-56 md:flex-1">
+      <span className="flex min-w-0 basis-full items-center gap-2 @2xl:basis-56 @2xl:flex-1">
         <span className="min-w-0 truncate text-sm font-medium">{project.name}</span>
         {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
         {project.kind !== "standard" && <Badge>{t(`project.kind.${project.kind}`)}</Badge>}
       </span>
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 md:flex-none">
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 @2xl:flex-none">
         {parts.map((tab) => {
           const pr = project.progress[tab]!;
           const pct = Math.round((pr.done / pr.total) * 100);
@@ -175,11 +176,12 @@ export function ProjectsPage({ me }: { me: Me }) {
   if (status) query.set("status", status);
   if (group) query.set("group", group);
   if (archived) query.set("archived", "true");
-  const { state } = useApi<{ projects: ProjectSummary[] }>(`/projects?${query}`);
+  const { state, reload } = useApi<{ projects: ProjectSummary[] }>(`/projects?${query}`);
   const [creating, setCreating] = useState(false);
   const [dirty, setDirty] = useState(false);
   const canCreate = me.permissions.includes("project.create");
   const pg = usePage(state.status === "ready" ? state.data.projects.length : 0);
+  const hasFilters = Boolean(status || group || archived);
 
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(window.location.search);
@@ -189,17 +191,16 @@ export function ProjectsPage({ me }: { me: Me }) {
     navigate(`/projects${next.toString() ? `?${next}` : ""}`, { replace: true });
   }
 
+  function clearFilters() {
+    const next = new URLSearchParams(window.location.search);
+    for (const k of ["status", "group", "archived", "page"]) next.delete(k);
+    navigate(`/projects${next.toString() ? `?${next}` : ""}`, { replace: true });
+  }
+
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pb-6">
+    <main className="@container mx-auto flex w-full max-w-page flex-col gap-4 px-4 pb-6">
       <PageBar>
         <PageTitle>{t("project.list")}</PageTitle>
-        {canCreate && (
-          // 手機：按鈕緊接標題、靠右（只留圖示），篩選按鈕同一列；平板、電腦：回到最右邊（order-last）。
-          <button type="button" aria-label={t("project.new")} className={`${button.sm.primary} ml-auto md:order-last`} onClick={() => setCreating(true)}>
-            <G.add size={16} aria-hidden />
-            <span className="max-md:sr-only">{t("project.new")}</span>
-          </button>
-        )}
         <PageBarFilters activeCount={(status ? 1 : 0) + (group ? 1 : 0) + (archived ? 1 : 0)}>
         <Select aria-label={t("project.status")} size="sm" value={status} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">{t("project.filter.allStatuses")}</option>
@@ -226,30 +227,38 @@ export function ProjectsPage({ me }: { me: Me }) {
             { value: "list", label: t("project.layout.list") },
           ]}
         />
-        <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+        <label className="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
           <Checkbox className="size-4" checked={archived} onCheckedChange={(checked) => setFilter("archived", (checked === true) ? "true" : "")} />
           {t("project.filter.archived")}
         </label>
         </PageBarFilters>
+        {canCreate && (
+          <button type="button" aria-label={t("project.new")} className={`${button.sm.primary} ml-auto shrink-0`} onClick={() => setCreating(true)}>
+            <G.add size={16} aria-hidden />
+            <span className="max-md:sr-only">{t("project.new")}</span>
+          </button>
+        )}
       </PageBar>
 
-      {state.status === "loading" && (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} aria-hidden className="h-44 rounded-md bg-muted" />
-          ))}
-        </div>
-      )}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "loading" && <Skeleton rows={6} height="h-36" />}
+      {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />}
       {state.status === "ready" &&
         (state.data.projects.length === 0 ? (
-          canCreate && !status && !group && !archived ? (
-            <div>
-              <button type="button" className={button.primary} onClick={() => setCreating(true)}>
-                {t("project.new")}
-              </button>
-            </div>
-          ) : null
+          <EmptyState
+            action={
+              hasFilters ? (
+                <button type="button" className={button.secondary} onClick={clearFilters}>
+                  {t("overview.clearFilter")}
+                </button>
+              ) : canCreate ? (
+                <button type="button" className={button.primary} onClick={() => setCreating(true)}>
+                  {t("project.new")}
+                </button>
+              ) : undefined
+            }
+          >
+            {hasFilters ? t("kb.noMatch") : t("overview.noProjects")}
+          </EmptyState>
         ) : layout === "list" ? (
           <div className="overflow-hidden rounded-md border border-border bg-card">
             {state.data.projects.slice(pg.from, pg.to).map((p) => (
@@ -257,7 +266,7 @@ export function ProjectsPage({ me }: { me: Me }) {
             ))}
           </div>
         ) : (
-          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))]">
             {state.data.projects.slice(pg.from, pg.to).map((p) => (
               <ProjectCard key={p.id} project={p} />
             ))}

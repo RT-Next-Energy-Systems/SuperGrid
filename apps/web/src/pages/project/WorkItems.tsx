@@ -286,7 +286,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   }));
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="@container flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {view === "list" && (
           <Segmented
@@ -315,7 +315,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           type="button"
           aria-pressed={mine}
           onClick={() => setMine((v) => !v)}
-          className={`${button.sm.secondary} ${mine ? "bg-accent text-accent-foreground" : ""}`}
+          className={`${button.sm.secondary} ${mine ? "on-selected border-transparent bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
         >
           {t("task.filter.mine")}
         </button>

@@ -42,15 +42,15 @@ interface Pull {
 
 function Pulls({ base }: { base: string }) {
   const [all, setAll] = useState(false);
-  const { state } = useApi<{ pulls: Pull[] }>(`${base}/pulls${all ? "?state=all" : ""}`);
+  const { state, reload } = useApi<{ pulls: Pull[] }>(`${base}/pulls${all ? "?state=all" : ""}`);
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex h-8 items-center gap-2 text-sm text-muted-foreground">
+      <label className="flex min-h-8 items-center gap-2 text-sm text-muted-foreground">
         <Checkbox className="size-4" checked={all} onCheckedChange={(checked) => setAll((checked === true))} />
         {t("pr.showAll")}
       </label>
       {state.status === "loading" && <Skeleton rows={5} height="h-12" />}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />}
       {state.status === "ready" && state.data.pulls.length > 0 && (
         <ul className="rounded-md border border-border bg-card">
           {state.data.pulls.map((pr) => (
@@ -89,9 +89,9 @@ interface Run {
 }
 
 function Ci({ base }: { base: string }) {
-  const { state } = useApi<{ latest: Run | null; runs: Run[] }>(`${base}/ci`);
+  const { state, reload } = useApi<{ latest: Run | null; runs: Run[] }>(`${base}/ci`);
   if (state.status === "loading") return <Skeleton rows={5} />;
-  if (state.status === "error") return <LoadError error={state.error} />;
+  if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />;
   const { latest, runs } = state.data;
   if (!latest) return <EmptyState>{t("ci.none")}</EmptyState>;
   return (
@@ -120,7 +120,7 @@ function Ci({ base }: { base: string }) {
       <ul className="rounded-md border border-border bg-card">
         {runs.map((r) => (
           <li key={r.runId} className="border-b border-border last:border-b-0">
-            <a href={r.url} target="_blank" rel="noreferrer" className="flex h-9 items-center gap-3 px-4 hover:bg-muted">
+            <a href={r.url} target="_blank" rel="noreferrer" className="flex min-h-9 items-center gap-3 px-4 py-1 hover:bg-muted pointer-coarse:min-h-11">
               <CiIcon status={r.status} conclusion={r.conclusion} />
               <span className="min-w-0 flex-1 truncate text-sm">{r.workflowName}</span>
               <span className="font-mono text-xs text-muted-foreground">{r.branch}</span>
@@ -134,13 +134,13 @@ function Ci({ base }: { base: string }) {
 }
 
 function Releases({ base }: { base: string }) {
-  const { state } = useApi<{ releases: { tag: string; name: string | null; publishedAt: string | null; url: string }[]; tags: { name: string; sha: string }[] }>(
+  const { state, reload } = useApi<{ releases: { tag: string; name: string | null; publishedAt: string | null; url: string }[]; tags: { name: string; sha: string }[] }>(
     `${base}/releases`,
   );
   if (state.status === "loading") return <Skeleton rows={5} />;
-  if (state.status === "error") return <LoadError error={state.error} />;
+  if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 @3xl:grid-cols-2">
       <ul className="rounded-md border border-border bg-card">
         {state.data.releases.map((r) => (
           <li key={r.tag} className="border-b border-border last:border-b-0">

@@ -17,7 +17,7 @@ import { LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { type Me, linkGoogleCalendar } from "../../lib/auth-client";
-import { useDevice, useMinWidth } from "../../lib/device";
+import { useDevice } from "../../lib/device";
 import { navigate, useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { type DrawerState, draftAt, EventDrawer } from "./EventDrawer";
@@ -46,8 +46,7 @@ function store(key: string, value: string) {
 
 export function CalendarPage({ me }: { me: Me }) {
   const search = useSearch();
-  const { isPhone, isDesktop, touch } = useDevice();
-  const landscape = useMinWidth(1024);
+  const { isPhone, isTabletLandscape, touch } = useDevice();
   const allowed: View[] = isPhone ? ["month", "day", "agenda"] : [...VIEWS];
   const rawView = (search.get("view") ?? readStored(VIEW_KEY) ?? "month") as View;
   const view: View = allowed.includes(rawView) ? rawView : "month";
@@ -151,7 +150,7 @@ export function CalendarPage({ me }: { me: Me }) {
   const layerCount = LAYERS.length - layers.size + (tasksAll ? 1 : 0);
   const days = useMemo(() => (view === "week" ? weekDays(date) : [startOfDay(date)]), [view, date]);
   const selectedDay = startOfDay(date);
-  const sidePanel = !isPhone && !isDesktop && landscape && view === "month";
+  const sidePanel = isTabletLandscape && view === "month";
   const belowPanel = touch && view === "month" && !sidePanel;
 
   const body = (() => {
@@ -189,7 +188,7 @@ export function CalendarPage({ me }: { me: Me }) {
               <legend className="sr-only">{t("cal.layers")}</legend>
               <div className="flex flex-wrap gap-x-3 gap-y-1">
                 {LAYERS.map((l) => (
-                  <label key={l} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm md:min-h-8">
+                  <label key={l} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
                     <Checkbox checked={layers.has(l)} onCheckedChange={() => toggleLayer(l)} aria-label={t(`cal.layer.${l}`)} />
                     <span aria-hidden className={`cal-${l} size-2.5 rounded-full bg-(--cal-fg)`} />
                     {t(`cal.layer.${l}`)}
@@ -222,7 +221,7 @@ export function CalendarPage({ me }: { me: Me }) {
         </div>
       </PageBar>
       {/* 日期導覽與檢視切換：頂列下方的次要工具列（M12 允許；頂列本身維持單列）。內容區自己捲動，這一列不必黏頂。 */}
-      <div role="toolbar" aria-label={t("cal.view")} className="-mx-4 flex min-h-11 items-center gap-2 border-b border-border bg-container px-4 py-1">
+      <div role="toolbar" aria-label={t("cal.view")} className="-mx-4 flex min-h-11 items-center gap-1.5 border-b border-border bg-container px-4 py-1 sm:gap-2">
         <div className="flex shrink-0 items-center gap-1">
           <button type="button" className={button.sm.ghost} aria-label={t("cal.prev")} title={t("cal.prev")} onClick={() => setDate(stepDate(view, date, -1))}>
             <G.chevronLeft size={16} aria-hidden />
@@ -266,7 +265,7 @@ export function CalendarPage({ me }: { me: Me }) {
           )}
         </div>
       )}
-      <div className="-mx-4 flex min-h-0 flex-1 flex-col touch-pan-y pb-[var(--bottom-nav-h,0px)]" {...swipeHandlers}>
+      <div className="-mx-4 flex min-h-0 flex-1 flex-col touch-pan-y" {...swipeHandlers}>
         {body}
       </div>
       <EventDrawer

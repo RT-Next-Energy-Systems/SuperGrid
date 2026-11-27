@@ -1,6 +1,8 @@
 # 手機與平板規範（mobile-tablet）
 
-SuperGrid 在手機與平板上的版型、導覽、面板、觸控、鍵盤與摺疊裝置的**唯一規範**。新增或修改任何介面前先讀；與 [design.md](design.md)、[component-sizing.md](component-sizing.md)、[motion.md](motion.md) 互補（控制項尺寸看 component-sizing，開合動畫看 motion）。決策見 [ADR 0047](adr/0047-mobile-tablet-standard.md)；平板改用膠囊導覽與工具箱見 [ADR 0048](adr/0048-calendar-and-tablet-nav.md)（整併 ADR 0016、0017、0026、0044、0046 的手機與平板部分）。
+> **已統整至 [docs/display-modes.md](display-modes.md)（ADR 0050，2026/11/27）**：SuperGrid 現以 [display-modes.md](display-modes.md) 作為**電腦、平板（直／橫）、手機三種顯示模式的唯一規範來源**（涵蓋本文所有內容並補上電腦模式、三大典型版面、平板單一方向真相 `data-tablet-layout` 與不變條件 D1–D5、M1–M16）。新增或修改任何介面前請先讀 [display-modes.md](display-modes.md)；本文保留供既有 ADR 與註解參照，若兩邊有差異以 `display-modes.md` 為準。
+
+SuperGrid 在手機與平板上的版型、導覽、面板、觸控、鍵盤與摺疊裝置的規範。與 [display-modes.md](display-modes.md)、[design.md](design.md)、[component-sizing.md](component-sizing.md)、[motion.md](motion.md) 互補（控制項尺寸看 component-sizing，開合動畫看 motion）。決策見 [ADR 0047](adr/0047-mobile-tablet-standard.md)、[ADR 0048](adr/0048-calendar-and-tablet-nav.md)、[ADR 0050](adr/0050-three-mode-display-standard.md)。
 
 自動檢查：`apps/web/src/responsive-guard.test.ts`（第 8 節的不變條件）。要放寬任何一條，先改本文件並寫出原因，再改測試的例外清單。
 

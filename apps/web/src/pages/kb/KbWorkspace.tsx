@@ -115,10 +115,21 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   if (space?.kind === "project") items.push({ key: "space", label: space.label, href: space.rootHref, icon: <G.project size={14} aria-hidden /> });
   for (const c of crumbs) items.push({ key: c.id, label: c.title || t("kb.untitled"), href: hrefFor(c.id), icon: <PageIcon page={c} /> });
   items.push({ key: page.id, label: page.title || t("kb.untitled"), href: null, icon: <PageIcon page={page} /> });
-  // 手機（mobile-tablet.md 第 8 節）：只留目前頁面，讓標題有空間；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
+  // 手機（display-modes.md 第 7 節）：顯示目前頁面，有上層時附一鍵回上層箭頭；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
+  const parent = items.length > 1 ? items[items.length - 2] : undefined;
   const stripRef = useScrollStrip<HTMLElement>(page.id);
   return (
     <nav ref={stripRef} aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain text-sm">
+      {parent?.href && (
+        <Link
+          href={parent.href}
+          aria-label={parent.label}
+          title={parent.label}
+          className="hit-ext mr-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:hidden"
+        >
+          <G.chevronLeft size={16} aria-hidden />
+        </Link>
+      )}
       <ol className="flex min-w-0 items-center">
         {items.map((it, i) => {
           const last = i === items.length - 1;
@@ -488,7 +499,7 @@ export function PageView({
             <h2 className="text-xs font-medium text-muted-foreground">{t("kb.backlinks")}</h2>
             <ul className="flex flex-col">
               {p.backlinks.map((b) => (
-                <li key={b.id} className="flex h-8 items-center">
+                <li key={b.id} className="flex min-h-8 items-center pointer-coarse:min-h-11">
                   {b.forbidden ? (
                     <span className="text-sm text-muted-foreground">{t("kb.noPermission")}</span>
                   ) : (
@@ -526,7 +537,7 @@ function onTreeChanged_(fn: () => void) {
 
 export function KbLayout({ tree, children }: { tree: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="grid min-h-[60vh] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
+    <div className="grid min-h-[60dvh] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
       <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--pagebar-h,44px)+8px)] lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto">{tree}</aside>
       <div className="min-w-0">{children}</div>
     </div>

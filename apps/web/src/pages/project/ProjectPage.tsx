@@ -24,7 +24,7 @@ const ProjectKb = lazy(() => import("./ProjectKb").then((m) => ({ default: m.Pro
 function GeneralTab({ project }: { project: ProjectDetail }) {
   const { state } = useApi<{ activity: Parameters<typeof ActivityList>[0]["items"] }>(`/projects/${project.id}/activity`);
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_360px]">
       <WorkItemsPanel project={project} tab="general" repos={[]} />
       <aside className="flex flex-col gap-2">
         <h2 className="text-lg font-medium">{t("overview.activity")}</h2>
@@ -67,17 +67,17 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const current: DetailTab = tabs.includes(wantedTab as DetailTab) ? (wantedTab as DetailTab) : (tabs[0] ?? "settings");
 
   return (
-    <main className="mx-auto flex w-full max-w-page flex-col gap-3 px-4 pb-6">
+    <main className="@container mx-auto flex w-full max-w-page flex-col gap-3 px-4 pb-6">
       <PageBar wrap>
-        {/* 手機與平板：名稱、狀態、標章留在同一列不換行（名稱過長就截斷），分頁自成一列（mobile-tablet.md M12）。 */}
-        <div className="flex min-w-0 max-w-full items-center gap-x-3 max-md:flex-nowrap">
+        {/* 手機與平板：名稱、狀態、標章留在同一列不換行（名稱過長就截斷），近況按鈕在手機靠右對齊，分頁自成一列（display-modes.md M12）。 */}
+        <div className="flex min-w-0 max-w-full items-center gap-x-3 max-md:w-full max-md:flex-nowrap">
           <PageTitle>{project.name}</PageTitle>
           {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
           <span className="shrink-0"><StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot></span>
           {project.archivedAt && <span className="shrink-0"><Badge tone="warn">{t("project.archived")}</Badge></span>}
           {project.kind !== "standard" && <span className="shrink-0 max-md:hidden"><Badge>{t(`project.kind.${project.kind}`)}</Badge></span>}
           {/* 近況與里程碑（OVR-9、OVR-10）：所有專案都有，不受分頁隱藏與特殊專案的設定鎖定影響。 */}
-          <button type="button" className={`${button.sm.ghost} shrink-0`} onClick={() => setInfoOpen(true)} aria-label={t("projectInfo.title")}>
+          <button type="button" className={`${button.sm.ghost} shrink-0 max-md:ml-auto`} onClick={() => setInfoOpen(true)} aria-label={t("projectInfo.title")}>
             <G.status size={16} aria-hidden />
             <span className="max-md:sr-only">{t("projectInfo.title")}</span>
           </button>

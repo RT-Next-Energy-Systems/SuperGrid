@@ -339,7 +339,7 @@ describe("裁切容器不可被捲動（mobile-tablet.md M14）", () => {
   });
 });
 
-describe("手機與平板的底部分頁列與工具箱（mobile-tablet.md 第 3 節、ADR 0048）", () => {
+describe("手機與平板的底部分頁列與工具箱（display-modes.md 第 3 節、ADR 0048）", () => {
   it("平板與手機用同一套膠囊導覽；搜尋格換成工具箱，工具箱列出所有頁面", () => {
     const shell = read("components/app/Shell.tsx");
     expect(shell).toContain("const touchNav = isPhone || (isTablet && !spanned)");
@@ -349,5 +349,75 @@ describe("手機與平板的底部分頁列與工具箱（mobile-tablet.md 第 3
     for (const href of ['"/inbox"', '"/"', '"/projects"', '"/kb"', '"/calendar"']) expect(box).toContain(`href: ${href}`);
     expect(box).toContain("useSettingsGroups");
     expect(box).toContain("<SheetGrabber");
+  });
+});
+
+describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15–M16、ADR 0050）", () => {
+  it("D1：主要多欄頁面主容器使用 @container 容器查詢", () => {
+    for (const f of ["pages/OverviewPage.tsx", "pages/ProjectsPage.tsx", "pages/project/ProjectPage.tsx", "pages/settings/SettingsNav.tsx"]) {
+      expect(read(f), f).toContain("@container");
+    }
+  });
+
+  it("D2：平板直／橫單一真相由 lib/device.ts 輸出 data-tablet-layout 與 isTabletLandscape，CSS 不另用 orientation 覆寫平板膠囊", () => {
+    const dev = read("lib/device.ts");
+    expect(dev).toContain("dataset.tabletLayout");
+    expect(dev).toContain("isTabletLandscape");
+    const css = read("index.css");
+    expect(css).toContain('html[data-device="tablet"][data-tablet-layout="landscape"]');
+    expect(css).not.toMatch(/@media \(orientation: landscape\) \{\s*html\[data-device="tablet"\]/);
+    expect(read("components/app/Shell.tsx")).toContain("isTabletLandscape");
+    expect(read("pages/calendar/CalendarPage.tsx")).toContain("isTabletLandscape");
+  });
+
+  it("D3：Esc 攔截檢查 Radix 對話框 [role=dialog]/[role=alertdialog]，不再殘留已淘汰的 dialog[open]", () => {
+    expect(offenders((t) => t.includes('dialog[open]'))).toEqual([]);
+    expect(read("components/app/Shell.tsx")).toContain('[role="dialog"], [role="alertdialog"]');
+    expect(read("components/app/ExpandPanel.tsx")).toContain('[role="dialog"], [role="alertdialog"]');
+  });
+
+  it("D4：觸控左側抽屜附關閉鈕、外框不重複墊平板底部安全區，手機頂端列品牌在未讀收件匣之前", () => {
+    const shell = read("components/app/Shell.tsx");
+    expect(shell).toContain("renderSidebar(false, true)");
+    expect(shell).toContain('touchNav ? "" : "pb-[env(safe-area-inset-bottom)]"');
+    const hdrStart = shell.indexOf("<header className=");
+    const hdr = shell.slice(hdrStart, shell.indexOf("</header>", hdrStart));
+    expect(hdr.indexOf('t("app.name")')).toBeGreaterThan(-1);
+    expect(hdr.indexOf('href="/inbox"')).toBeGreaterThan(hdr.indexOf('t("app.name")'));
+  });
+
+  it("D5：按鈕連結（a.ctl）與按鈕觸控對等；CommandPalette 與 Drawer 避讓螢幕鍵盤與安全區；ExpandPanel 讓出左右安全區", () => {
+    const css = read("index.css");
+    expect(css).toContain("a.inline-flex:is(.h-8, .h-9):not(.ctl)");
+    expect(css).toMatch(/a\.ctl:not\(\.ctl-row\)::after \{[^}]*var\(--touch-min\)/);
+    const palette = read("components/app/CommandPalette.tsx");
+    expect(palette).toContain("keyboardInset()");
+    expect(palette).toContain("--titlebar-h");
+    expect(palette).not.toMatch(/\b(top|max-h)-\[\d+vh\]/);
+    const ui = read("components/app/ui.tsx");
+    expect(ui).toContain("keyboardInset()");
+    expect(ui).toContain("env(safe-area-inset-right)");
+    expect(ui).toContain("env(safe-area-inset-left)");
+    const exp = read("components/app/ExpandPanel.tsx");
+    expect(exp).toContain("env(safe-area-inset-right)");
+    expect(exp).toContain("env(safe-area-inset-left)");
+  });
+
+  it("M6 補充：日曆主內容在 #main 內（位於膠囊上方），不再重複墊 --bottom-nav-h", () => {
+    expect(read("pages/calendar/CalendarPage.tsx")).not.toContain("--bottom-nav-h");
+  });
+
+  it("M15：平板橫式（isTabletLandscape）啟用日曆、元件庫與專案知識庫雙欄並排", () => {
+    for (const f of ["pages/calendar/CalendarPage.tsx", "pages/project/ComponentLibrary.tsx", "pages/project/ProjectKb.tsx"]) {
+      expect(read(f), f).toContain("isTabletLandscape");
+    }
+  });
+
+  it("M16：專案列表頂列篩選在新增按鈕之前，不以 order-last 在手機與桌面顛倒順序", () => {
+    const proj = read("pages/ProjectsPage.tsx");
+    expect(proj).not.toContain("md:order-last");
+    const bar = proj.slice(proj.indexOf("<PageBar>"), proj.indexOf("</PageBar>"));
+    expect(bar.indexOf("<PageBarFilters")).toBeGreaterThan(-1);
+    expect(bar.indexOf('t("project.new")')).toBeGreaterThan(bar.indexOf("<PageBarFilters"));
   });
 });

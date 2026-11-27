@@ -47,7 +47,7 @@ const isCurrent = (href: string, path: string) => path === href || path.startsWi
 /** 所有設定頁共用的外框：桌面左側是凍結的分頁側欄，手機與平板是頂列下方凍結的橫向分頁。 */
 export function SettingsPage({ me, children }: { me: Me; children: ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-settings px-4 pb-6">
+    <main className="@container mx-auto w-full max-w-settings px-4 pb-6">
       <SettingsBar me={me} />
       <div className="flex flex-col gap-4 pt-4 md:flex-row md:items-start md:gap-6">
         <SettingsSidebar me={me} />

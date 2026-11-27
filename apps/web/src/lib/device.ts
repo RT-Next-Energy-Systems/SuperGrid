@@ -63,30 +63,39 @@ export function detectFold(win: Pick<Window, "matchMedia"> & { visualViewport?: 
 interface State {
   mode: DisplayMode;
   detected: Device;
+  /** 視窗寬度 ≥ 1024px（平板橫式／寬平板判斷用，與 CSS data-tablet-layout 單一真相同步，display-modes.md D2）。 */
+  wide: boolean;
   fold: Fold;
 }
 
-let state: State = typeof window === "undefined" ? { mode: "auto", detected: "desktop", fold: { hinge: null, posture: "continuous" } } : { mode: readMode(), detected: detectDevice(), fold: detectFold() };
+const isWide = (win: Pick<Window, "innerWidth"> = window) => win.innerWidth >= DEVICE_BREAKPOINTS.desktop;
+
+let state: State =
+  typeof window === "undefined"
+    ? { mode: "auto", detected: "desktop", wide: true, fold: { hinge: null, posture: "continuous" } }
+    : { mode: readMode(), detected: detectDevice(), wide: isWide(), fold: detectFold() };
 const listeners = new Set<() => void>();
 
 function apply() {
   const device = state.mode === "auto" ? state.detected : state.mode;
   document.documentElement.dataset.device = device;
   document.documentElement.dataset.display = state.mode;
+  if (device === "tablet") document.documentElement.dataset.tabletLayout = state.wide ? "landscape" : "portrait";
+  else delete document.documentElement.dataset.tabletLayout;
   document.documentElement.dataset.fold = state.fold.hinge === "horizontal" ? "spanned" : state.fold.hinge === "vertical" ? "stacked" : "none";
   document.documentElement.dataset.posture = state.fold.posture;
 }
 
 function update(next: Partial<State>) {
   const merged = { ...state, ...next };
-  if (merged.mode === state.mode && merged.detected === state.detected && merged.fold.hinge === state.fold.hinge && merged.fold.posture === state.fold.posture) return;
+  if (merged.mode === state.mode && merged.detected === state.detected && merged.wide === state.wide && merged.fold.hinge === state.fold.hinge && merged.fold.posture === state.fold.posture) return;
   state = merged;
   apply();
   for (const l of listeners) l();
 }
 
 function refresh() {
-  update({ detected: detectDevice(), fold: detectFold() });
+  update({ detected: detectDevice(), wide: isWide(), fold: detectFold() });
 }
 
 let started = false;
@@ -122,13 +131,14 @@ const subscribe = (cb: () => void) => {
 };
 const snapshot = () => state;
 
-/** 目前生效的裝置類型、使用者選的模式、以及自動偵測的結果。 */
+/** 目前生效的裝置類型、使用者選的模式、平板方向與自動偵測的結果。 */
 export function useDevice() {
   const s = useSyncExternalStore(subscribe, snapshot, snapshot);
   const device: Device = s.mode === "auto" ? s.detected : s.mode;
   // 並排雙螢幕（鉸鏈在左右）：除非使用者強制指定手機，否則至少是平板，並把導覽放在一個螢幕、內容放在另一個。
   const spanned = s.fold.hinge === "horizontal" && s.mode !== "phone";
-  return { device, mode: s.mode, detected: s.detected, fold: s.fold, spanned, folded: s.fold.posture === "folded", isPhone: device === "phone", isTablet: device === "tablet", isDesktop: device === "desktop", touch: device !== "desktop" };
+  const isTabletLandscape = device === "tablet" && s.wide;
+  return { device, mode: s.mode, detected: s.detected, fold: s.fold, spanned, folded: s.fold.posture === "folded", isPhone: device === "phone", isTablet: device === "tablet", isTabletLandscape, isDesktop: device === "desktop", touch: device !== "desktop" };
 }
 
 /** 視窗寬度是否至少 px（例如桌面大螢幕釘選側邊欄）；只有這個檔案監聽寬度 media query（responsive-guard）。 */

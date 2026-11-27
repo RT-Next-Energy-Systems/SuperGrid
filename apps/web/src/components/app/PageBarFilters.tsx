@@ -22,7 +22,7 @@ export function PageBarFilters({
   label?: string;
   className?: string;
 }) {
-  const { isDesktop } = useDevice();
+  const { isDesktop, isPhone } = useDevice();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const name = label ?? t("filters.title");
@@ -37,14 +37,20 @@ export function PageBarFilters({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={activeCount > 0 ? `${name} (${activeCount})` : name}
-        className={`${button.sm.secondary} ${className}`}
+        className={`${button.sm.secondary} shrink-0 ${className}`}
         onClick={() => setOpen((v) => !v)}
       >
         <G.filter size={16} aria-hidden />
         <span>{name}</span>
-        {activeCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{activeCount}</span>}
+        {activeCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{activeCount}</span>}
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label={name} width={288}>
+        {isPhone && (
+          <div className="flex items-center justify-between border-b border-border px-2 pb-2">
+            <span className="text-sm font-medium">{name}</span>
+            {activeCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{activeCount}</span>}
+          </div>
+        )}
         <div className="flex flex-col gap-3 p-2">{children}</div>
       </Popover>
     </>

@@ -11,7 +11,7 @@
 | docs/motion.md | 新增或修改任何**展開、收合、開啟、關閉**、動畫、轉場前（第 3 節：開合依展示目的分類，每種只有一套；有自動檢查）。 |
 | docs/design.md 7.2 | 新增或修改任何選單、選擇器、改名、確認、空狀態前（同一種能力只有一套 UI，有自動檢查）。 |
 | docs/component-sizing.md | 新增或修改任何按鈕、輸入框、下拉、切換器、勾選框、開關、選單項目前（元件尺寸階層 L／M／S／XS 與 token，可見尺寸與 44px 點擊區分開；有自動檢查） |
-| docs/mobile-tablet.md | 新增或修改任何介面前（**手機與平板的唯一規範**，ADR 0047：依 Apple HIG、Material 3、WCAG 2.2、NN/g 查證；裝置模型、導覽、底部面板、觸控、鍵盤與安全區、摺疊裝置、不變條件 M1–M13，有自動檢查）。 |
+| docs/display-modes.md | **新增或修改任何介面前先讀**（**電腦、平板、手機三種顯示模式的唯一規範**，ADR 0050；統整原 `docs/mobile-tablet.md`）：依 Circle、shadcn/ui、GitHub Primer、big-calendar、Apple HIG、Material 3、WCAG 2.2；裝置模型、三模式導覽、三大典型版面、頂列與篩選、鍵盤與安全區、摺疊裝置、不變條件 D1–D5 與 M1–M16（有自動檢查）。 |
 | docs/ai-access.md | 新增或修改任何功能前（要不要、怎麼讓 AI 操作，並更新能力登記表）；以及你自己要操作 SuperGrid 時（操作守則）。 |
 | docs/plans/ | 已完成的升級計畫與盤點紀錄（2026-11-upgrade.md，階段 0 至 3 已完成）；只在追溯當時決策時讀。 |
 | docs/design.md | 實作任何介面前。設計介面時先查 Circle（ADR 0014） |
@@ -81,7 +81,7 @@ API 的跨模組共用：`http.ts`（輸入驗證、錯誤回應、`clientIp`）
 6. 後端變更附測試，變更說明引用對應的需求編號。介面變更以 docs/design.md 第 15 節為準。
 7. 設計或實作任何介面前，先採用 Circle（https://github.com/ln-dev7/circle，MIT）：在專案目錄外的暫存資料夾 clone，找對應的版型與元件，依它的結構與尺寸做；沒有對應才自行設計並回寫 design.md。複製程式碼的規定見 ADR 0014 與 docs/design.md 第 0、13 節。
 8. 頁面頂部只留一條 44px 的頂列（標題、分頁、篩選、動作併同一列），並依 docs/design.md 6.1 決定哪些固定在最上方、不受捲動影響；用 `components/app/PageBar.tsx`，不要自己堆多列標題。
-9. 介面要依裝置類型（手機、平板、電腦）各自優化，不是只縮小電腦版：用 `lib/device.ts` 的 `useDevice()` 判斷，規則見 docs/mobile-tablet.md（ADR 0016、0047）；新頁面交付前三種裝置都要在瀏覽器檢查（該文件第 11 節）。**改任何介面都不能破壞 mobile-tablet.md 第 8 節的手機與平板不變條件 M1–M13**（觸控點擊區 44px、不靠 hover、浮層用 `placeFloating()` 避開螢幕鍵盤、貼底元素墊 `--bottom-nav-h`、手機底部面板有把手、橫向捲動列用 `ScrollStrip`／`useScrollStrip()`、不用 `100vh`）；`apps/web/src/responsive-guard.test.ts` 會檢查，要放寬先改 mobile-tablet.md 第 8 節寫出原因。
+9. 介面要依三種顯示模式（電腦、平板直／橫、手機）各自優化，不是只縮小電腦版：用 `lib/device.ts` 的 `useDevice()` 判斷，規則見 `docs/display-modes.md`（ADR 0016、0047、0048、0050）；新頁面交付前四種視窗（375×812、768×1024、1180×820、1440×900）都要在瀏覽器檢查（該文件第 8 節）。**改任何介面都不能破壞 `docs/display-modes.md` 第 6 節的不變條件 D1–D5 與 M1–M16**（`@container` 欄數、`data-tablet-layout` 單一真相、Radix Esc 檢查、觸控抽屜關閉鈕、點擊區 44px、`a.ctl` 對等、不靠 hover、浮層與抽屜避開螢幕鍵盤、貼底 fixed 元素墊 `--bottom-nav-h`、橫向捲動列用 `ScrollStrip`／`useScrollStrip()`、不用 `100vh`）；`apps/web/src/responsive-guard.test.ts` 會檢查，要放寬先改 `docs/display-modes.md` 第 6 節寫出原因。
 10. 介面文字不要重複：上層已出現的詞，分頁、欄位、按鈕不再說一次（例如「設定」頁底下的群組是「個人」「組織」，不是「個人設定」「組織設定」；群組「個人」底下的項目是「帳號」，不再叫「個人」），規則見 docs/design.md 2.2；新增字串前先看同一畫面已有哪些詞。
 11. 圖示一律從 `components/app/glyphs.ts` 以語意名稱取用，不直接 import lucide-react、不用文字符號當圖示；對照表在 docs/design.md 7.1。
 

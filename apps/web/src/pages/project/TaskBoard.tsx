@@ -8,6 +8,7 @@ import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { PickerMenu, type PickerOption } from "../../components/app/PickerMenu";
 import { EmptyState } from "../../components/app/StateView";
 import { t } from "../../i18n";
+import { useDevice } from "../../lib/device";
 import { DueBadge } from "../OverviewPage";
 import { RepoSelect } from "./RepoSelect";
 import type { Repo, WorkItem } from "./types";
@@ -135,12 +136,20 @@ export function TaskBoard({
   /** GitHub Issue 可選的 repo（多個時才顯示選擇器）。 */
   repos?: Repo[];
 }) {
+  const { isPhone } = useDevice();
   const columns = boardColumns(native, group);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
 
   return (
-    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]" data-testid="task-board">
+    <div
+      className={
+        isPhone
+          ? "flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2"
+          : "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))]"
+      }
+      data-testid="task-board"
+    >
       {columns.map((col) => {
         const cards = items.filter((i) => columnOf(i, group) === col.key);
         return (
@@ -162,7 +171,7 @@ export function TaskBoard({
               setOverKey(null);
               if (item && editable && columnOf(item, group) !== col.key) onPatch(item, moveChanges(group, col.key));
             }}
-            className={`flex min-h-32 flex-col gap-2 rounded-md border bg-muted/40 p-2 ${overKey === col.key ? "ring-2 ring-ring" : ""}`}
+            className={`flex min-h-32 flex-col gap-2 rounded-md border bg-muted/40 p-2 ${isPhone ? "w-[84%] max-w-80 shrink-0 snap-start" : ""} ${overKey === col.key ? "ring-2 ring-ring" : ""}`}
           >
             <header className="flex items-center gap-2 px-1 text-sm font-medium">
               <span className="inline-flex size-4 items-center justify-center">{col.icon}</span>

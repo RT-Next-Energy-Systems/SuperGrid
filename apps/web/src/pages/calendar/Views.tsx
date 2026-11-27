@@ -4,6 +4,7 @@
 import { addDays, format, isSameDay, isToday, startOfDay, startOfWeek } from "date-fns";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
+import { button } from "../../components/app/styles";
 import { t } from "../../i18n";
 import {
   blockStyle,
@@ -322,7 +323,7 @@ export function DayList({ day, items, onOpen, onCreate }: { day: Date; items: Fe
         <h3 className="text-sm font-medium">
           {format(day, "M 月 d 日")}（{weekdayShort(day)}）
         </h3>
-        <button type="button" className={`inline-flex min-h-11 items-center rounded-md px-2 text-sm text-primary hover:bg-accent ${focus}`} onClick={() => onCreate(day)}>
+        <button type="button" className={button.sm.ghost} onClick={() => onCreate(day)}>
           {t("cal.new")}
         </button>
       </div>

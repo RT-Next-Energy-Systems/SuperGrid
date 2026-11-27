@@ -294,7 +294,7 @@ html {
 @media (pointer: coarse) {
   button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item),
   select:not(.ctl),
-  a.inline-flex:is(.h-8, .h-9),
+  a.inline-flex:is(.h-8, .h-9):not(.ctl),
   a[data-slot="pagination-link"],
   input:not([type="checkbox"]):not([type="radio"], .ctl) { min-height: var(--touch-min); }
   button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item, .touch-compact),
@@ -304,7 +304,7 @@ html {
   label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 html:not([data-device="desktop"]) {
-  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item), select:not(.ctl), a.inline-flex:is(.h-8, .h-9), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"], .ctl)) { min-height: var(--touch-min); }
+  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item), select:not(.ctl), a.inline-flex:is(.h-8, .h-9):not(.ctl), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"], .ctl)) { min-height: var(--touch-min); }
   & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item, .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
@@ -330,8 +330,10 @@ html .ctl { min-height: var(--control-h); min-width: var(--control-h); }
 html .ctl-lg { min-height: var(--control-h-lg); }
 html .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
 html .tab-item { min-height: var(--control-h); }
-html button.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
+html button.ctl:not(.ctl-row, .absolute, .fixed, .sticky),
+html a.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
 html button.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
+html a.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 html [data-slot="checkbox"] { width: var(--check-size); height: var(--check-size); }
 html [data-slot="checkbox"] svg { width: calc(var(--check-size) - 0.25rem); height: calc(var(--check-size) - 0.25rem); }
 html [data-slot="switch"] { width: var(--switch-w); height: var(--switch-h); }
@@ -356,8 +358,10 @@ html:not([data-device="desktop"]) .ctl { min-height: var(--control-h); min-width
 html:not([data-device="desktop"]) .ctl-lg { min-height: var(--control-h-lg); }
 html:not([data-device="desktop"]) .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
 html:not([data-device="desktop"]) .tab-item { min-height: var(--control-h); }
-html:not([data-device="desktop"]) button.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
+html:not([data-device="desktop"]) button.ctl:not(.ctl-row, .absolute, .fixed, .sticky),
+html:not([data-device="desktop"]) a.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
 html:not([data-device="desktop"]) button.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
+html:not([data-device="desktop"]) a.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 html:not([data-device="desktop"]) [data-slot="checkbox"] { width: var(--check-size); height: var(--check-size); }
 html:not([data-device="desktop"]) [data-slot="checkbox"] svg { width: calc(var(--check-size) - 0.25rem); height: calc(var(--check-size) - 0.25rem); }
 html:not([data-device="desktop"]) [data-slot="switch"] { width: var(--switch-w); height: var(--switch-h); }
@@ -850,8 +854,9 @@ html[data-wco="on"] {
   }
 }
 
-/* 平板的底部膠囊與工具箱（mobile-tablet.md 第 3 節）：平板與手機同一種浮動膠囊，但格數較多，
-   直式限寬 40rem、橫式 48rem 置中（拇指在左右兩側都搆得到，不拉成一整條）；工具箱的欄數隨寬度增加。 */
+/* 平板的底部膠囊與工具箱（display-modes.md 第 2、3 節、D2）：平板與手機同一種浮動膠囊，但格數較多，
+   直式限寬 40rem、橫式 48rem 置中；橫式條件與 JS（useDevice().isTabletLandscape）共用 data-tablet-layout="landscape"，
+   不再各自用 @media (orientation: landscape) 猜測，確保手動切換模式與實機一致。 */
 :root { --toolbox-cols: repeat(4, minmax(0, 1fr)); --toolbox-max-w: 100%; }
 @media (min-width: 480px) { :root { --toolbox-cols: repeat(5, minmax(0, 1fr)); } }
 html[data-device="tablet"] {
@@ -860,12 +865,10 @@ html[data-device="tablet"] {
   --toolbox-cols: repeat(6, minmax(0, 1fr));
   --toolbox-max-w: 40rem;
 }
-@media (orientation: landscape) {
-  html[data-device="tablet"] {
-    --bottom-nav-max-w: 48rem;
-    --toolbox-cols: repeat(7, minmax(0, 1fr));
-    --toolbox-max-w: 48rem;
-  }
+html[data-device="tablet"][data-tablet-layout="landscape"] {
+  --bottom-nav-max-w: 48rem;
+  --toolbox-cols: repeat(7, minmax(0, 1fr));
+  --toolbox-max-w: 48rem;
 }
 
 /* 選取底色（--selected）上的次要文字與圖示：元件內常有 text-muted-foreground 的小圖示、計數與標籤，

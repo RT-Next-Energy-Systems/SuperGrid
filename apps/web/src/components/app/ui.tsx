@@ -3,7 +3,9 @@ import { G } from "./glyphs";
 import { type ReactNode, useEffect, useState } from "react";
 import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
+import { useDevice } from "../../lib/device";
 import { linkClick } from "../../lib/router";
+import { keyboardInset, onVisibleAreaChange } from "../../lib/viewport";
 import { Badge as ShadBadge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Progress as ShadProgress } from "@/components/ui/progress";
@@ -108,10 +110,19 @@ export function LoadError({ error, httpStatus, onRetry }: { error: ApiError; htt
   );
 }
 
-/** 抽屜：用於檢視與編輯詳情（design.md 第 7 節、ADR 0045）：shadcn/ui 的 Sheet（Radix Dialog），焦點鎖定與 Esc 由 Radix 處理；開合走 data-motion="drawer"。 */
+/** 抽屜：用於檢視與編輯詳情（design.md 第 7 節、display-modes.md D5、ADR 0045）：shadcn/ui 的 Sheet（Radix Dialog），焦點鎖定與 Esc 由 Radix 處理；開合走 data-motion="drawer"。 */
 export function Drawer({ open, title, onClose, dirty = false, headerAction, children }: { open: boolean; title: string; onClose: () => void; /** 有未儲存的修改時，關閉前先確認。 */ dirty?: boolean; /** 標題列右側、關閉鈕左邊的動作（例如「前往專案」）。 */ headerAction?: ReactNode; children: ReactNode }) {
+  const { isPhone, isTablet } = useDevice();
   const [asking, setAsking] = useState(false);
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    const sync = () => setInset(keyboardInset());
+    sync();
+    return onVisibleAreaChange(sync);
+  }, [open]);
   const requestClose = () => (dirty ? setAsking(true) : onClose());
+  const widthCls = isPhone ? "max-w-none border-l-0 pl-[env(safe-area-inset-left)]" : isTablet ? "max-w-130 border-l sm:max-w-130" : "max-w-140 border-l sm:max-w-140";
   return (
     <>
       <Sheet open={open} onOpenChange={(next) => !next && requestClose()}>
@@ -119,16 +130,21 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
           side="right"
           showCloseButton={false}
           aria-describedby={undefined}
-          className="h-dvh w-full max-w-140 gap-0 border-l border-border bg-card p-0 pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] text-foreground sm:max-w-140"
+          className={`h-dvh w-full gap-0 border-border bg-card p-0 pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] pr-[env(safe-area-inset-right)] text-foreground ${widthCls}`}
         >
-          <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
             <SheetTitle className="min-w-0 flex-1 truncate text-base font-medium">{title}</SheetTitle>
             {headerAction}
             <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={requestClose}>
               <G.close size={16} strokeWidth={1.5} aria-hidden />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(16px,env(safe-area-inset-bottom))]">{open ? children : null}</div>
+          <div
+            style={inset > 0 ? { paddingBottom: inset + 16 } : undefined}
+            className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(16px,env(safe-area-inset-bottom))]"
+          >
+            {open ? children : null}
+          </div>
         </SheetContent>
       </Sheet>
       <ConfirmDialog

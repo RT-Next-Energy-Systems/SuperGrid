@@ -1,7 +1,7 @@
 # SuperGrid design.md
 
-版本：v0.4（依 ADR 0014 以 Circle 為基礎；手機與平板規則於 2026/11/26 移到 mobile-tablet.md，ADR 0047）
-用途：Claude Code 與 Design 實作 SuperGrid 介面的視覺與互動依據。相關文件：[mobile-tablet.md](mobile-tablet.md)（手機與平板）、[component-sizing.md](component-sizing.md)（控制項尺寸）、[motion.md](motion.md)（開合動畫）。
+版本：v0.5（依 ADR 0014 以 Circle 為基礎；三種顯示模式規則於 2026/11/27 統整至 display-modes.md，ADR 0050）
+用途：Claude Code 與 Design 實作 SuperGrid 介面的視覺與互動依據。相關文件：[display-modes.md](display-modes.md)（電腦、平板、手機三種顯示模式）、[component-sizing.md](component-sizing.md)（控制項尺寸）、[motion.md](motion.md)（開合動畫）。
 
 ## 0. 文件定位
 
@@ -202,9 +202,9 @@
 
 **疊層順序（捲動時誰蓋住誰）**：頁面內容 ≤ `z-10`（黏左的表格首欄、浮在預覽右上角的按鈕、日曆的時間線）＜ 疊在頂列下方的列 `z-[14]`（次要工具列、專案設定的區塊跳轉列；次要列在手機不黏頂、會捲進頂列下方，所以必須比頂列低）＜ 頂列 `z-[15]` ＜ 平板側邊欄遮罩 `z-20`／側邊欄 `z-30` ＜ 全螢幕專注檢視、手機抽屜 `z-40` ＜ 浮層 `z-50`。黏頂列原本是 `z-10`，跟內容同層、後出現的會畫在上面：手機上捲動專案的「電路」分頁時，KiCad 預覽的「全螢幕」按鈕蓋在頂列上（2026/11/27 重現）。內部需要更高疊層的元件（知識庫資料庫表格的黏頂欄標題與凍結欄）在自己的外層加 `isolate`，讓它們的 z-index 不跟頂列比；`responsive-guard.test.ts` 會檢查。
 
-### 6.2 手機與平板
+### 6.2 三種顯示模式（電腦、平板、手機）
 
-手機、平板、電腦各自換版型，不是把電腦版縮小。**裝置偵測、導覽、底部面板、觸控、鍵盤、安全區、摺疊裝置與不變條件 M1–M13 全部寫在 [mobile-tablet.md](mobile-tablet.md)**，本文件不再重複；新頁面與新元件交付前照該文件第 10、11 節在三種裝置各檢查一次。
+手機、平板（直式／橫式）、電腦各自換版型，不是把電腦版縮小。**裝置偵測、導覽、典型版面（List-Detail／Supporting Pane／Feed）、底部面板、觸控、鍵盤、安全區、摺疊裝置與不變條件 D1–D5、M1–M16 全部寫在 [display-modes.md](display-modes.md)**（統整原 [mobile-tablet.md](mobile-tablet.md)），本文件不再重複；新頁面與新元件交付前照該文件第 8 節在四種視窗各檢查一次。
 
 與本文件有關的結論：
 
@@ -236,7 +236,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 ### 6.4 不變條件
 
-手機與平板「不管之後怎麼改，哪些事一定要成立」是 [mobile-tablet.md](mobile-tablet.md) 第 8 節的 M1–M13，每一條都有自動檢查（`apps/web/src/responsive-guard.test.ts`）。要放寬任何一條，先改該文件並寫出原因，再改測試的例外清單。
+三種顯示模式「不管之後怎麼改，哪些事一定要成立」是 [display-modes.md](display-modes.md) 第 6 節的 D1–D5 與 M1–M16，每一條都有自動檢查（`apps/web/src/responsive-guard.test.ts`）。要放寬任何一條，先改該文件並寫出原因，再改測試的例外清單。
 
 ### 頁面範本
 

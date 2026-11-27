@@ -19,7 +19,7 @@ export function ExpandPanel({ title, children }: { /** 展開後頂列顯示的�
   useEffect(() => {
     if (!expanded) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) setExpanded(false);
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="alertdialog"]')) setExpanded(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -38,7 +38,7 @@ export function ExpandPanel({ title, children }: { /** 展開後頂列顯示的�
       data-motion={expanded ? "focus" : undefined}
       className={
         expanded
-          ? "fixed inset-0 z-40 flex h-dvh flex-col bg-background pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] pb-[env(safe-area-inset-bottom)]"
+          ? "fixed inset-0 z-40 flex h-dvh flex-col bg-background pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
           : "relative"
       }
     >

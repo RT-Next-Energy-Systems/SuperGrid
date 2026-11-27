@@ -72,7 +72,7 @@ export function KbOverview() {
         <PageTitle>{t("nav.kb")}</PageTitle>
         <div className="relative min-w-0 flex-1 basis-24 sm:max-w-xs">
           <G.search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("kb.searchPages")} aria-label={t("kb.searchPages")} className={`!h-8 pl-8`} />
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("kb.searchPages")} aria-label={t("kb.searchPages")} className="h-8 pl-8" />
         </div>
         <PageBarFilters activeCount={kind === "all" ? 0 : 1}>
         <ScrollStrip active={kind}>
@@ -109,7 +109,7 @@ export function KbOverview() {
                     e.preventDefault();
                     navigate(hrefForSpace(space)(page.id));
                   }}
-                  className="flex h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
                 >
                   <PageIcon page={page} />
                   <span className="min-w-0 truncate">{page.title || t("kb.untitled")}</span>

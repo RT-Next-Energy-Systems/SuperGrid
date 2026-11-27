@@ -1,7 +1,7 @@
 # DESIGN.md
 
 SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在動手前先讀**（ADR 0044）。
-這份是「匯出的速查」，不是第二份真相：完整規範與理由在 [docs/design.md](docs/design.md)，手機與平板在 [docs/mobile-tablet.md](docs/mobile-tablet.md)，控制項尺寸在 [docs/component-sizing.md](docs/component-sizing.md)，開合動畫在 [docs/motion.md](docs/motion.md)，互動與狀態規範在 [.claude/rules/ux-guidelines.md](.claude/rules/ux-guidelines.md)。數值以 `apps/web/src/index.css` 為準；兩邊不一致時改 `index.css` 與 `design.md`，再更新這裡。
+這份是「匯出的速查」，不是第二份真相：完整規範與理由在 [docs/design.md](docs/design.md)，三種顯示模式（電腦、平板、手機）在 [docs/display-modes.md](docs/display-modes.md)（統整原 [docs/mobile-tablet.md](docs/mobile-tablet.md)），控制項尺寸在 [docs/component-sizing.md](docs/component-sizing.md)，開合動畫在 [docs/motion.md](docs/motion.md)，互動與狀態規範在 [.claude/rules/ux-guidelines.md](.claude/rules/ux-guidelines.md)。數值以 `apps/web/src/index.css` 為準；兩邊不一致時改 `index.css` 與 `design.md`，再更新這裡。
 
 ## 1. 來源與元件策略
 
@@ -55,19 +55,19 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 - **控制項高度：** 依階層 L／M／S／XS 取 token（`--control-h*`），觸控時 M 40、S 32、L 48 可見；**點擊區一律 ≥ 44px**（`--touch-min`，不夠的用 `.hit-ext` 補；文字欄位與下拉本身 40px 是唯一放寬）。完整規範：[docs/component-sizing.md](docs/component-sizing.md)。
 - 層級靠邊框，不靠陰影；只有浮層與對話框用單層陰影。焦點環：`focus-visible:ring-2 ring-ring`。
 
-## 5. 響應式與裝置
+## 5. 響應式與三種顯示模式
 
-**完整規範在 [docs/mobile-tablet.md](docs/mobile-tablet.md)**（ADR 0047，依 Apple HIG、Material 3／Android、WCAG 2.2、NN/g 查證）；這裡只留速查。用 `lib/device.ts` 的 `useDevice()` 判斷裝置（不是只縮小桌面版）；樣式用 `sm:`／`md:`／`lg:`／`pointer-coarse:`；內容欄數用容器查詢（`@container`）。
+**完整規範在 [docs/display-modes.md](docs/display-modes.md)**（ADR 0050，依 Circle、shadcn/ui、GitHub Primer、big-calendar、Apple HIG、Material 3、WCAG 2.2 查證）；這裡只留速查。用 `lib/device.ts` 的 `useDevice()` 判斷裝置與平板方向（不是只縮小桌面版）；樣式用 `sm:`／`md:`／`lg:`／`pointer-coarse:`；內容欄數用容器查詢（`@container`）。
 
 | 裝置 | 導覽 | 次要操作、篩選、確認 |
 |---|---|---|
-| 電腦（≥ 1024） | 左側 52px rail，展開 244px 蓋在內容上，≥ 1280px 可釘選；`Ctrl/Cmd+K` 全域搜尋 | 錨定浮層、置中對話框 |
-| 平板（640–1023，含觸控且 ≤ 1366 的橫放平板） | 52px rail，展開 18rem 蓋在內容上，可左右滑動 | 錨定浮層、置中對話框 |
-| 手機（< 640） | 左側抽屜 + 底部分頁列（5 格，永遠顯示、不停用） | **底部面板（Bottom Sheet）**：`Popover` 與 `ConfirmDialog` 自動改貼底，頂端有把手（可拖、可點），一次一層 |
+| 電腦（≥ 1024） | 左側 52px rail，展開 244px 蓋在內容上，≥ 1280px 可釘選；`Ctrl/Cmd+K` 全域搜尋、`Ctrl/Cmd+\` 切側欄 | 錨定浮層、置中對話框、右側抽屜（≤ 560px） |
+| 平板（640–1023，含觸控且 ≤ 1366 的橫放平板） | 頂端精簡列（含搜尋）＋底部 7 格浮動膠囊（直式限寬 40rem 僅選中項顯字；橫式 `data-tablet-layout="landscape"` 限寬 48rem 全格顯字）＋左側抽屜（附關閉鈕）；並排雙螢幕改左螢幕常駐側欄 | 錨定浮層、置中對話框、右側抽屜（≤ 520px）；工具箱為限寬置中的底部面板；橫式啟用 List-Detail／Supporting Pane 雙欄 |
+| 手機（< 640） | 頂端精簡列（品牌在左、未讀收件匣靠右）＋底部 5 格浮動膠囊（含工具箱）＋左側抽屜（附關閉鈕） | **底部面板（Bottom Sheet）**：`Popover` 與 `ConfirmDialog` 自動改貼底，頂端有把手（可拖、可點），一次一層；右側抽屜滿寬 |
 
-- 點擊區 ≥ 44×44px（可見尺寸依 component-sizing.md）；貼底元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，橫放時左右讓出 `env(safe-area-inset-left/right)`；不用 `100vh`；不靠 hover；全畫面禁止縮放。
-- 多欄資料表在手機：矩陣用 `ScrollStrip`（可捲一側淡出）加首欄凍結（`sticky left-0`）；列表改為卡片或單欄列。
-- 不變條件 M1–M13（有自動檢查）在 mobile-tablet.md 第 8 節。
+- 點擊區 ≥ 44×44px（可見尺寸依 component-sizing.md，`a.ctl` 與 `button.ctl` 同規）；貼底 `fixed` 元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，橫放時左右讓出 `env(safe-area-inset-left/right)`；不用 `100vh`；不靠 hover；全畫面禁止縮放。
+- 多欄資料表在手機：矩陣用 `ScrollStrip`（可捲一側淡出）加首欄凍結（`sticky left-0`）；看板採橫向貼齊捲動；列表改為卡片或單欄列。
+- 不變條件 D1–D5 與 M1–M16（有自動檢查）在 `docs/display-modes.md` 第 6 節。
 
 ## 6. 狀態與回饋（每個頁面都要有）
 

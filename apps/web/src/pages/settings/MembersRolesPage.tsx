@@ -9,7 +9,7 @@ import { PAGE_SIZE, Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, errorText } from "../../components/app/styles";
-import { StatusDot } from "../../components/app/ui";
+import { LoadError, Skeleton, StatusDot } from "../../components/app/ui";
 import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
@@ -76,20 +76,14 @@ export function MembersRolesPage({ me }: { me: Me }) {
   if (loadError) {
     return (
       <Page me={me}>
-        <p role="alert" className={errorText}>
-          {errorMessage(loadError)}
-        </p>
+        <LoadError error={loadError} onRetry={() => void reload()} />
       </Page>
     );
   }
   if (!members || (canManageRoles && !roles)) {
     return (
       <Page me={me}>
-        <div aria-hidden className="flex flex-col gap-2">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-9 rounded-md bg-muted" />
-          ))}
-        </div>
+        <Skeleton rows={6} />
       </Page>
     );
   }

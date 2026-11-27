@@ -11,11 +11,13 @@ SuperGrid 的互動與狀態規範（ADR 0044）。改任何介面前先讀 [DES
 - 禁止寫死色碼與任意像素值（`text-[#123456]`、`p-[13px]`）；用 Tailwind 主題與 `index.css` 的 CSS 變數。
 - 新增元件同時支援淺色與深色，用語意變數（`bg-background`、`text-muted-foreground`、`border-border`），不寫 `bg-white`、`text-black`。
 
-## 3. 跨裝置
-完整規範在 [docs/mobile-tablet.md](../../docs/mobile-tablet.md)（ADR 0047）；以下是動手前的速查。
-- 電腦：左側 52px rail（≥ 1280px 可釘選），`Ctrl/Cmd+K` 全域搜尋。平板：52px 圖示欄，展開時蓋在內容上，可左右滑動。手機：底部分頁列（永遠顯示）加側邊抽屜；次要操作、篩選器、確認視窗用底部面板（頂端有把手、一次一層），不用置中對話框。
-- 觸控點擊區 ≥ 44×44px（可見尺寸依 [component-sizing.md](../../docs/component-sizing.md)：M 40、S 32、L 48）；貼底元素與頁尾留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，橫放時左右讓出安全區。
-- 多欄資料表在手機：卡片列表，或明確的橫向捲動提示加首欄凍結。
+## 3. 跨裝置（三種顯示模式）
+完整規範在 [docs/display-modes.md](../../docs/display-modes.md)（ADR 0050，統整原 `docs/mobile-tablet.md`）；以下是動手前的速查。
+- 電腦：左側 52px rail（≥ 1280px 可釘選），`Ctrl/Cmd+K` 全域搜尋、`Ctrl/Cmd+\` 切換側欄；頂列直接放篩選。
+- 平板：頂端精簡列（含搜尋）＋底部 7 格浮動膠囊（直式限寬 40rem 僅選中項顯字；橫式 `data-tablet-layout="landscape"` 限寬 48rem 全格顯字）＋左側抽屜（附關閉鈕）；錨定浮層與置中確認；橫式啟用 List-Detail／Supporting Pane 雙欄。
+- 手機：底部分頁列（5 格浮動膠囊＋工具箱，永遠顯示）加左側抽屜（附關閉鈕）；次要操作、篩選器、確認視窗用底部面板（頂端有把手、一次一層），不用置中對話框。
+- 觸控點擊區 ≥ 44×44px（可見尺寸依 [component-sizing.md](../../docs/component-sizing.md)：M 40、S 32、L 48；`a.ctl` 與 `button.ctl` 同規）；貼底 `fixed` 元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，浮層與抽屜避開螢幕鍵盤，橫放時左右讓出安全區。
+- 多欄資料表在手機：卡片列表，或明確的橫向捲動提示加首欄凍結；任務看板改橫向貼齊捲動。
 - 不靠 hover；手勢只是捷徑，所有功能都要有可點的按鈕。
 
 ## 4. 團隊管理系統的模式

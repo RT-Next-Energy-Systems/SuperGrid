@@ -98,7 +98,7 @@ export function OverviewPage({ me }: { me: Me }) {
         <Reveal open={prefsOpen}>
           <div role="group" aria-label={t("overview.sections")} className="flex flex-wrap gap-x-4 gap-y-1">
             {SECTIONS.map((s) => (
-              <label key={s} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <label key={s} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
                 <Checkbox checked={prefs.shown(s)} onCheckedChange={() => prefs.toggle(s)} />
                 {t(`overview.section.${s}`)}
               </label>
@@ -190,7 +190,7 @@ export function OverviewPage({ me }: { me: Me }) {
             onClose={() => setOpenItem(null)}
             onChanged={reloadAll}
             headerAction={
-              <Link href={itemHref(openItem)} className={`${button.sm.secondary} pointer-coarse:min-h-11`}>
+              <Link href={itemHref(openItem)} className={button.sm.secondary}>
                 {t("task.openProject")}
               </Link>
             }
