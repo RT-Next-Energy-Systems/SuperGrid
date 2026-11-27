@@ -21,6 +21,7 @@ export const PERMISSIONS = {
   "system.invitations.manage": { defaultFor: [], requirement: "AUTH-7" },
   "system.server.view": { defaultFor: [], requirement: "SYS-2" },
   "system.server.fan": { defaultFor: [], requirement: "SYS-5" },
+  "system.server.memory": { defaultFor: [], requirement: "SYS-6" },
   "project.create": { defaultFor: MANAGERS, requirement: "PRJ-3" },
   "project.manage": { defaultFor: MANAGERS, requirement: "PRJ-3" },
   "project.members.manage": { defaultFor: MANAGERS, requirement: "PRJ-3" },

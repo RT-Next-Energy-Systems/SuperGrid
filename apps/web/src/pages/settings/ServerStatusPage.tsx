@@ -9,9 +9,10 @@ import { Tabs } from "../../components/app/Tabs";
 import { t, tx } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useDevice } from "../../lib/device";
-import { formatRelative } from "../../lib/format";
+import { formatBytes, formatRelative } from "../../lib/format";
 import { useApi, useInterval } from "../../lib/use-api";
 import { FanControl } from "./FanControl";
+import { MemoryRelease } from "./MemoryRelease";
 import { SettingsPage } from "./SettingsNav";
 
 interface Build {
@@ -70,16 +71,7 @@ export const HISTORY = 60;
 const TABS = ["overview", "cpu", "memory", "disk", "network", "gpu", "cooling", "power", "info"] as const;
 type Tab = (typeof TABS)[number];
 
-function bytes(n: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let v = n;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
-}
+const bytes = formatBytes;
 const rate = (n: number) => `${bytes(n)}/s`;
 const pct = (n: number) => `${Math.round(n)}%`;
 
@@ -381,6 +373,7 @@ function MemoryTab({ s, history }: { s: Status; history: Sample[] }) {
       />
       {s.swap && <UsageRow label={t("server.swap")} value={s.swap.percent} detail={`${bytes(s.swap.used)} / ${bytes(s.swap.total)}`} />}
       <Stat label={t("server.free")} value={bytes(s.memory.available)} />
+      <MemoryRelease />
     </SectionCard>
   );
 }

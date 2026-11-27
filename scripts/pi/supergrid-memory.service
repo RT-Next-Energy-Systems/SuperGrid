@@ -1,0 +1,17 @@
+[Unit]
+Description=SuperGrid 釋放記憶體：依 api 的請求清除頁面快取並整理記憶體碎片
+After=local-fs.target
+
+[Service]
+Type=simple
+# 寫 /proc/sys/vm 需要 root。腳本只讀請求檔裡的 id 與時間，且每次釋放至少間隔 10 秒，見 SYS-6。
+ExecStart=/usr/bin/env bash @DIR@/scripts/pi/memory-release.sh @DATA_ROOT@/control/memory.json @DATA_ROOT@/status/memory.json
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=@DATA_ROOT@/status
+
+[Install]
+WantedBy=multi-user.target

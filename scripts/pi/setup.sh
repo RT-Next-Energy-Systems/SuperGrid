@@ -113,6 +113,14 @@ if ask "安裝風扇控制服務？（以 root 執行，只接受 auto／manual 
   sleep 3; cat "$DATA_ROOT/status/fan.json" || echo "還沒有輸出，查看：journalctl -u supergrid-fan"
 fi
 
+say "10. 釋放記憶體（設定 → 伺服器狀態 → 記憶體，有權限的管理員可清除頁面快取）"
+if ask "安裝釋放記憶體服務？（以 root 執行，只清頁面快取與整理碎片，不會停止任何服務，見 SYS-6）"; then
+  sed -e "s|@DIR@|$DEPLOY|g" -e "s|@DATA_ROOT@|$DATA_ROOT|g" "$DEPLOY/scripts/pi/supergrid-memory.service" | sudo tee /etc/systemd/system/supergrid-memory.service >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now supergrid-memory.service
+  sleep 3; cat "$DATA_ROOT/status/memory.json" || echo "還沒有輸出，查看：journalctl -u supergrid-memory"
+fi
+
 say "完成。接下來"
 cat <<NEXT
 1. 編輯 $DEPLOY/.env，填入所有 <…>（網域、Google、Cloudflare Tunnel token、你的 Email…）。

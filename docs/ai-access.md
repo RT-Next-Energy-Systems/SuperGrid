@@ -93,7 +93,7 @@
 | 通知（NTF） | 對外發送（Zulip、Discord、Slack 等） | L3 | 專案設定 | 規劃 |
 | 核准 | `get_approval` | L1 | 只限同一把 token | 已實作 |
 | 全站搜尋（OVR-5） | `search` | L1 | 依各結果的權限，再依 token 範圍過濾（缺 `projectId`／`spaceId` 的結果一律丟掉） | 已實作 |
-| 系統（SYS）、成員、部門、風扇、伺服器狀態、整合、邀請 | 不提供 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
+| 系統（SYS）、成員、部門、風扇、釋放記憶體、伺服器狀態、整合、邀請 | 不提供 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
 | token 管理、核准、復原 | 不提供（只能由本人在介面操作） | — | `aiRouteAllowed` 拒絕 `/ai/*` | 不提供 |
 | 電路、程式、Git（CKT、COD、GIT） | 尚未決定，第二版再評估（只讀為主） | — | — | 規劃 |
 

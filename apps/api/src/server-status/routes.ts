@@ -5,6 +5,7 @@ import { type AuthEnv, requirePermission } from "../auth/middleware.js";
 import { parseBody } from "../http.js";
 import { FAN_CURVE_NAMES, type FanService, FanUnavailableError, InvalidCurveError, validCustomCurve } from "./fan.js";
 import type { BuildService } from "./build.js";
+import { MemoryCooldownError, type MemoryService } from "./memory.js";
 import type { ServerStatusService } from "./service.js";
 
 const fanInput = z.discriminatedUnion("mode", [
@@ -14,7 +15,7 @@ const fanInput = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("custom"), points: z.array(z.object({ celsius: z.number().int(), percent: z.number().int() })).refine(validCustomCurve) }),
 ]);
 
-export function serverStatusRoutes(service: ServerStatusService, fan?: FanService, build?: BuildService) {
+export function serverStatusRoutes(service: ServerStatusService, fan?: FanService, build?: BuildService, memory?: MemoryService) {
   const app = new Hono<AuthEnv>();
   app.get("/server-status", requirePermission("system.server.view"), async (c) => {
     const status = await service.get();
@@ -44,6 +45,23 @@ export function serverStatusRoutes(service: ServerStatusService, fan?: FanServic
       throw err;
     }
     return c.json({ ...(await fan.state()), canControl: true });
+  });
+
+  // SYS-6：釋放記憶體。看得到狀態的人都看得到按鈕狀態；按下需要「釋放記憶體」權限。
+  app.get("/server-status/memory", requirePermission("system.server.view"), async (c) => {
+    if (!memory) return c.json({ supported: false });
+    return c.json({ ...(await memory.state()), canRelease: c.get("access").permissions.has("system.server.memory") });
+  });
+
+  app.post("/server-status/memory/release", requirePermission("system.server.memory"), async (c) => {
+    if (!memory) return c.json({ error: "memory_unavailable" }, 503);
+    try {
+      const result = await memory.release();
+      return c.json({ ...result, state: await memory.state() });
+    } catch (err) {
+      if (err instanceof MemoryCooldownError) return c.json({ error: "memory_cooldown", retryAfter: err.retryAfter }, 429);
+      throw err;
+    }
   });
 
   return app;

@@ -47,6 +47,9 @@ services:
       # 風扇控制（SYS-5、ADR 0023）：api 寫控制檔，主機的 supergrid-fan 服務套用並回報。
       FAN_CONTROL_FILE: /control/fan.json
       FAN_STATUS_FILE: /status/fan.json
+      # 釋放記憶體（SYS-6）：api 寫請求檔，主機的 supergrid-memory 服務清頁面快取並回報。
+      MEMORY_CONTROL_FILE: /control/memory.json
+      MEMORY_STATUS_FILE: /status/memory.json
       # 版本與建置狀態（SYS-2）：update.sh 寫更新狀態；BUILD_REPO 供查 GitHub Actions 的最新建置。
       UPDATE_STATUS_FILE: /status/update.json
       BUILD_REPO: ${BUILD_REPO:-RT-Next-Energy-Systems/SuperGrid}

@@ -122,3 +122,33 @@ ssh <使用者>@<Pi 的位址> 'sudo systemctl restart supergrid-fan && sleep 3 
 ```
 
 狀態檔裡有 `"version":2` 就是新版。以後只要 `fan-control.sh` 的 `SCRIPT_VERSION` 加了，都要重做這一步。
+
+## 釋放記憶體（SYS-6）
+
+「記憶體」分頁底部的「釋放記憶體」按鈕（需要 `system.server.memory`，預設只有管理員）。做兩件事：
+
+1. api 行程立刻跑一次垃圾回收（只影響 api 容器；worker、PostgreSQL 不受影響）。
+2. 主機的 `supergrid-memory.service`（root）看到請求後：`sync`，`echo 3 > /proc/sys/vm/drop_caches`，`echo 1 > /proc/sys/vm/compact_memory`，再把前後的可用記憶體寫進狀態檔，介面顯示結果。
+
+不會停止或重啟任何服務。代價：頁面快取被清掉，接下來幾秒讀檔會稍慢；所以兩次釋放至少間隔 10 秒（api 回 429，腳本也有同樣限制）。
+
+**預期效果要有分寸**：Linux 的頁面快取本來就是「可用」記憶體，伺服器狀態頁的使用率是以「可用」計算，所以釋放快取不會讓使用率百分比明顯下降，主要是「已使用加快取」的總量變少、碎片整理後大區塊配置較容易。沒有裝主機服務時，按鈕只回收 api 行程（可能只降幾十 MB）。
+
+```
+瀏覽器 ──POST──▶ api ──寫──▶ $DATA_ROOT/control/memory.json ──讀──▶ supergrid-memory.service（root）──寫──▶ /proc/sys/vm
+                  ▲                                                          └──寫──▶ $DATA_ROOT/status/memory.json
+                  └──────────────────────── 讀狀態檔 ◀─────────────────────────────┘
+```
+
+安裝（需要 sudo，在 Pi 上）：`bash ~/supergrid/scripts/pi/setup.sh` 的第 10 步，或只裝這個服務；`compose.prod.yml` 已設定 `MEMORY_CONTROL_FILE`、`MEMORY_STATUS_FILE`，要 `docker compose up -d` 讓 api 套用：
+
+```bash
+DR=$(grep ^DATA_ROOT= ~/supergrid/.env | cut -d= -f2)
+sudo mkdir -p "$DR/control" && sudo chown 1000:1000 "$DR/control"
+sed -e "s|@DIR@|$HOME/supergrid|g" -e "s|@DATA_ROOT@|$DR|g" ~/supergrid/scripts/pi/supergrid-memory.service | sudo tee /etc/systemd/system/supergrid-memory.service >/dev/null
+sudo systemctl daemon-reload && sudo systemctl enable --now supergrid-memory.service
+cat "$DR/status/memory.json"
+```
+
+腳本的情境測試（假的 /proc）：`bash scripts/pi/memory-release.test.sh`。自動更新只換映像、不更新主機的 `scripts/`，腳本改版（`SCRIPT_VERSION` 加 1）後要在 Pi 上 `sudo systemctl restart supergrid-memory`。
+

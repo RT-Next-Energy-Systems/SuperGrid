@@ -30,6 +30,7 @@ import { projectRoutes } from "./projects/routes.js";
 import { createBuildService, type BuildService } from "./server-status/build.js";
 import { serverStatusRoutes } from "./server-status/routes.js";
 import { createFanService, type FanService } from "./server-status/fan.js";
+import { createMemoryService, type MemoryService } from "./server-status/memory.js";
 import { createServerStatusService, type ServerStatusService } from "./server-status/service.js";
 import { workItemRoutes } from "./work-items/routes.js";
 import { mcpRoutes } from "./ai/mcp.js";
@@ -54,6 +55,8 @@ export interface AppDeps {
   fetch?: typeof fetch;
   /** 風扇（SYS-5）；測試時可替換。 */
   fan?: FanService;
+  /** 釋放記憶體（SYS-6）；測試時可替換。 */
+  memory?: MemoryService;
   /** 版本與建置狀態（SYS-2）；測試時可替換。 */
   build?: BuildService;
   /** 伺服器狀態（SYS-2）；測試時可替換。預設依 GLANCES_URL、PI_METRICS_FILE 建立。 */
@@ -140,6 +143,7 @@ export function createApp(deps: AppDeps) {
           updateStatusFile: config?.UPDATE_STATUS_FILE,
           fetch: deps.fetch,
         }),
+      deps.memory ?? createMemoryService({ controlFile: config?.MEMORY_CONTROL_FILE, statusFile: config?.MEMORY_STATUS_FILE }),
     ),
   );
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", { serverStatus }));

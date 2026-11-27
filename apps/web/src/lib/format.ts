@@ -41,3 +41,15 @@ export function daysUntil(date: string | null | undefined, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((parse(date).getTime() - today.getTime()) / 86_400_000);
 }
+
+/** 位元組轉成人看的大小（B、KB、MB、GB、TB；1024 進位）。伺服器狀態頁與釋放記憶體共用。 */
+export function formatBytes(n: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = n;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}

@@ -95,4 +95,16 @@ export const r2Messages = {
   "server.fan.manualNote": "手動模式下，溫度達 {celsius}°C 會自動切回自動模式。",
   "error.fan_unavailable": "風扇控制服務沒有在執行，或這台機器沒有可控制的風扇",
   "perm.system.server.fan": "控制風扇",
+  // 釋放記憶體（SYS-6）
+  "server.memory.release": "釋放記憶體",
+  "server.memory.releasing": "釋放中…",
+  "server.memory.releaseNote": "清除頁面快取並整理記憶體碎片，不會停止任何服務；接下來幾秒讀檔會稍慢。",
+  "server.memory.hostDown": "主機的釋放服務沒有在執行，只會回收 API 行程的記憶體。見 docs/operations/server-status.md。",
+  "server.memory.apiDone": "API 行程：{before} → {after}",
+  "server.memory.hostDone": "主機：清掉快取 {freed}，可用記憶體 {before} → {after}",
+  "server.memory.hostWaiting": "等主機處理…",
+  "server.memory.hostTimeout": "主機沒有回報結果，請稍後重試。",
+  "error.memory_unavailable": "這台機器沒有啟用釋放記憶體",
+  "error.memory_cooldown": "剛釋放過，請隔幾秒再試",
+  "perm.system.server.memory": "釋放記憶體",
 } as const;
