@@ -4,6 +4,8 @@ import { createApp } from "../app.js";
 import type { AuthService, CurrentUser } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import { type AiScope, aiRouteAllowed } from "./principal.js";
+import { PROMPTS, PROMPT_MAP } from "./prompts.js";
+import { resourceTemplates } from "./resources.js";
 import { toolAllowedFor } from "./runtime.js";
 import { createRateLimiter, generateToken, hashAiToken, tokenStatus } from "./tokens.js";
 import { defineTools, TOOLS } from "./tools.js";
@@ -169,5 +171,60 @@ describe("POST /api/mcp", () => {
   });
   it("only accepts POST", async () => {
     expect((await app.request("/api/mcp")).status).toBe(405);
+  });
+});
+
+describe("deeper AI integration (KB DB, Engineering, Prompts, Resources)", () => {
+  it("allows read-only repo views and KiCad library, while still blocking repo management", () => {
+    const ro = scope({ mode: "read" });
+    for (const suffix of ["pulls", "ci", "releases", "graph", "kicad"]) {
+      expect(aiRouteAllowed(ro, "GET", `/projects/${P1}/repos/${PAGE}/${suffix}`).ok, suffix).toBe(true);
+      expect(aiRouteAllowed(scope({ mode: "delete" }), "POST", `/projects/${P1}/repos/${PAGE}/${suffix}`).ok, `POST ${suffix}`).toBe(false);
+    }
+    expect(aiRouteAllowed(ro, "GET", `/projects/${P1}/kicad-library`).ok).toBe(true);
+    expect(aiRouteAllowed(ro, "GET", `/projects/${P1}/kicad-library/part`).ok).toBe(true);
+    expect(aiRouteAllowed(scope({ mode: "delete" }), "DELETE", `/projects/${P1}/repos/${PAGE}`).ok).toBe(false);
+  });
+
+  it("allows soft-deleting KB database rows with a write token", () => {
+    expect(aiRouteAllowed(scope({ mode: "write" }), "DELETE", `/kb/databases/${PAGE}/rows/${P1}`).ok).toBe(true);
+    expect(aiRouteAllowed(scope({ mode: "read" }), "DELETE", `/kb/databases/${PAGE}/rows/${P1}`).ok).toBe(false);
+    expect(aiRouteAllowed(scope({ kb: false }), "DELETE", `/kb/databases/${PAGE}/rows/${P1}`).ok).toBe(false);
+  });
+
+  it("registers and scopes KB database, engineering, and milestone tools properly", () => {
+    const dbRead = TOOLS.get("query_database")!;
+    const dbWrite = TOOLS.get("create_database_row")!;
+    const dbBulk = TOOLS.get("create_database_rows")!;
+    const engCi = TOOLS.get("get_repo_ci")!;
+    const milestone = TOOLS.get("create_milestone")!;
+
+    expect(dbRead.level).toBe(1);
+    expect(dbWrite.level).toBe(2);
+    expect(dbBulk.preview).toBeDefined();
+    expect(engCi.level).toBe(1);
+    expect(milestone.level).toBe(2);
+
+    expect(toolAllowedFor(dbRead, scope({ kb: false }))).toBe(false);
+    expect(toolAllowedFor(dbRead, scope({ mode: "read", kb: true }))).toBe(true);
+    expect(toolAllowedFor(dbWrite, scope({ mode: "read", kb: true }))).toBe(false);
+    expect(toolAllowedFor(engCi, scope({ mode: "read", kb: false }))).toBe(true);
+    expect(toolAllowedFor(milestone, scope({ mode: "read" }))).toBe(false);
+    expect(toolAllowedFor(milestone, scope({ mode: "write" }))).toBe(true);
+  });
+
+  it("provides MCP prompts and scope-filtered resource templates", () => {
+    expect(PROMPTS.length).toBeGreaterThanOrEqual(5);
+    const briefing = PROMPT_MAP.get("project_briefing")!;
+    expect(briefing.render({ projectName: "SuperGrid" }).messages[0]!.content.text).toContain("SuperGrid");
+
+    const noKbTemplates = resourceTemplates(scope({ kb: false })).map((t) => t.uriTemplate);
+    expect(noKbTemplates).toContain("supergrid://projects/{projectId}");
+    expect(noKbTemplates).not.toContain("supergrid://kb/pages/{pageId}");
+    expect(noKbTemplates).not.toContain("supergrid://kb/databases/{databaseId}");
+
+    const kbTemplates = resourceTemplates(scope({ kb: true })).map((t) => t.uriTemplate);
+    expect(kbTemplates).toContain("supergrid://kb/pages/{pageId}");
+    expect(kbTemplates).toContain("supergrid://kb/databases/{databaseId}");
   });
 });

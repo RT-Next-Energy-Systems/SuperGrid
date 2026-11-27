@@ -35,12 +35,15 @@ export function AiScopeFields({
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
+  const allSelected = projects.length > 0 && projects.every((p) => value.projectIds.includes(p.id));
   const picked =
     value.projectIds.length === 0
       ? t("ai.projects.none")
-      : value.projectIds.length === 1
-        ? (projects.find((p) => p.id === value.projectIds[0])?.name ?? t("ai.projects.count", { n: 1 }))
-        : t("ai.projects.count", { n: value.projectIds.length });
+      : allSelected
+        ? t("ai.projects.all")
+        : value.projectIds.length === 1
+          ? (projects.find((p) => p.id === value.projectIds[0])?.name ?? t("ai.projects.count", { n: 1 }))
+          : t("ai.projects.count", { n: value.projectIds.length });
 
   return (
     <>
@@ -76,6 +79,17 @@ export function AiScopeFields({
         </div>
       </Field>
       <Popover anchor={anchor.current} open={open} onClose={() => setOpen(false)} label={t("ai.projects")} width={260}>
+        {projects.length > 0 && (
+          <div className="mb-1 border-b border-border pb-1">
+            <MenuItem
+              active={allSelected}
+              icon={allSelected ? <G.check size={14} /> : <span />}
+              onClick={() => onChange({ ...value, projectIds: allSelected ? [] : projects.map((p) => p.id) })}
+            >
+              {t("ai.projects.all")}
+            </MenuItem>
+          </div>
+        )}
         {projects.map((p) => {
           const on = value.projectIds.includes(p.id);
           return (

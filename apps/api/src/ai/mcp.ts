@@ -5,6 +5,8 @@ import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { type AiRuntime, toolAllowedFor } from "./runtime.js";
 import { ACCESS_PREFIX, authenticateAccessToken, DEFAULT_SCOPE, type OauthUrls } from "./oauth.js";
+import { PROMPT_MAP, PROMPTS } from "./prompts.js";
+import { listResources, readResource, resourceTemplates } from "./resources.js";
 import { authenticateToken, scopeOf, touchToken } from "./tokens.js";
 import { TOOLS } from "./tools.js";
 
@@ -76,6 +78,9 @@ export function mcpRoutes(db: Db, runtime: AiRuntime, urls: OauthUrls) {
     const { token, user } = auth;
     const now = Date.now();
     if (now - (lastTouch.get(token.id) ?? 0) > 60_000) {
+      if (lastTouch.size > 500) {
+        for (const [k, ts] of lastTouch) if (now - ts > 60_000) lastTouch.delete(k);
+      }
       lastTouch.set(token.id, now);
       await touchToken(db, token.id);
     }
@@ -101,13 +106,48 @@ export function mcpRoutes(db: Db, runtime: AiRuntime, urls: OauthUrls) {
           const requested = msg.params?.protocolVersion;
           return rpcResult(id, {
             protocolVersion: SUPPORTED_VERSIONS.includes(requested) ? requested : SUPPORTED_VERSIONS[0],
-            capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "supergrid", title: "SuperGrid", version: "1.0.0" },
+            capabilities: {
+              tools: { listChanged: false },
+              prompts: { listChanged: false },
+              resources: { subscribe: false, listChanged: false },
+            },
+            serverInfo: { name: "supergrid", title: "SuperGrid", version: "1.1.0" },
             instructions: INSTRUCTIONS,
           });
         }
         case "ping":
           return rpcResult(id, {});
+        case "prompts/list":
+          return rpcResult(id, {
+            prompts: PROMPTS.map((p) => ({ name: p.name, title: p.title, description: p.description, arguments: p.arguments })),
+          });
+        case "prompts/get": {
+          const name = msg.params?.name;
+          if (typeof name !== "string") return rpcError(id, -32602, "Missing prompt name");
+          const prompt = PROMPT_MAP.get(name);
+          if (!prompt) return rpcError(id, -32602, `Unknown prompt: ${name}`);
+          const rawArgs = (msg.params?.arguments ?? {}) as Record<string, unknown>;
+          const args: Record<string, string> = {};
+          for (const a of prompt.arguments) {
+            const val = rawArgs[a.name];
+            if (a.required && (typeof val !== "string" || val.trim() === "")) {
+              return rpcError(id, -32602, `Missing required argument: ${a.name}`);
+            }
+            if (typeof val === "string") args[a.name] = val;
+          }
+          return rpcResult(id, prompt.render(args));
+        }
+        case "resources/list":
+          return rpcResult(id, { resources: await listResources(runtime, token, user, scope) });
+        case "resources/templates/list":
+          return rpcResult(id, { resourceTemplates: resourceTemplates(scope) });
+        case "resources/read": {
+          const uri = msg.params?.uri;
+          if (typeof uri !== "string" || !uri) return rpcError(id, -32602, "Missing resource uri");
+          const out = await readResource(runtime, token, user, uri);
+          if (!out.ok) return rpcError(id, out.code, out.message);
+          return rpcResult(id, { contents: out.contents });
+        }
         case "tools/list": {
           const tools = [...TOOLS.values()]
             .filter((t) => toolAllowedFor(t, scope))

@@ -24,7 +24,7 @@ const MODE_RANK = { read: 0, write: 1, delete: 2 } as const;
 
 export function toolAllowedFor(tool: ToolDef<any>, scope: AiScope) {
   if (tool.mode && MODE_RANK[scope.mode] < MODE_RANK[tool.mode]) return false;
-  if (!scope.kb && /kb_/.test(tool.name)) return false;
+  if (!scope.kb && (tool.kb || /kb_|database/.test(tool.name))) return false;
   return true;
 }
 

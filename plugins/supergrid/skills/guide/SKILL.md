@@ -35,18 +35,21 @@ metadata:
 | 想做的事 | 工具 |
 |---|---|
 | 我是誰、這次授權能碰哪些專案 | `whoami` |
-| 列專案、找專案 id | `list_projects` |
+| 列專案、找專案 id、專案詳情（含 Repo/CI） | `list_projects`、`get_project_details` |
 | 找成員 id（指派用） | `list_members` |
 | 列任務、看一個任務 | `list_tasks`（tab：general 一般任務，circuit、code 是 GitHub Issue）、`get_task` |
 | 我的待辦、即將到期與今明兩天日程 | `my_agenda` |
 | 團隊的工作負載、待分派、風險 | `team_overview` |
-| 專案里程碑、發布專案近況 | `list_project_milestones`、`post_project_update` |
+| 專案里程碑、動態、近況 | `list_project_milestones`、`create_milestone`、`update_milestone`、`list_project_activity`、`list_project_updates`、`post_project_update` |
+| Repo PR、CI/ERC/DRC、Commits、Release、KiCad | `list_repo_pulls`、`get_repo_ci`、`list_repo_commits`、`list_repo_releases`、`get_repo_kicad` |
+| KiCad 元件庫搜尋與零件詳情 | `list_kicad_components`、`get_kicad_component` |
 | 全站搜尋 | `search` |
 | 新增、修改任務 | `create_task`、`update_task`、`update_tasks`（多筆） |
 | 刪除任務 | `delete_task`（L3） |
-| 知識庫空間與頁面樹 | `list_kb_spaces`、`list_kb_pages` |
-| 讀頁面 | `read_kb_page`（Markdown） |
-| 新增頁面、追加內容、移到垃圾桶 | `create_kb_page`、`append_kb_page`、`trash_kb_page` |
+| 知識庫空間、頁面樹與範本 | `list_kb_spaces`、`list_kb_pages`、`list_kb_templates` |
+| 讀頁面與歷史版本 | `read_kb_page`（Markdown）、`list_kb_versions`、`get_kb_version` |
+| 新增頁面、套用範本、追加、改名、移到垃圾桶 | `create_kb_page`、`apply_kb_template`、`append_kb_page`、`rename_kb_page`、`trash_kb_page` |
+| 知識庫資料庫（查詢與讀寫列） | `list_databases`、`get_database`、`query_database`、`get_database_row`、`create_database_row`、`update_database_row`、`delete_database_row`、`create_database_rows` |
 | 收件匣 | `list_notifications`、`mark_notifications_read` |
 | 查核准結果 | `get_approval` |
 

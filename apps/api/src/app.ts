@@ -4,7 +4,7 @@ import { type AccessLoader, type AuthEnv, requireUser } from "./auth/middleware.
 import type { Config } from "./config.js";
 import type { Cipher } from "./crypto.js";
 import type { Db } from "./db/client.js";
-import { githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/routes.js";
+import { clearGraphCache, githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/routes.js";
 import type { GitHubService } from "./github/service.js";
 import { calendarAccountRoutes } from "./calendar/routes.js";
 import { calendarEventRoutes } from "./calendar/events.js";
@@ -143,7 +143,7 @@ export function createApp(deps: AppDeps) {
           updateStatusFile: config?.UPDATE_STATUS_FILE,
           fetch: deps.fetch,
         }),
-      deps.memory ?? createMemoryService({ controlFile: config?.MEMORY_CONTROL_FILE, statusFile: config?.MEMORY_STATUS_FILE }),
+      deps.memory ?? createMemoryService({ controlFile: config?.MEMORY_CONTROL_FILE, statusFile: config?.MEMORY_STATUS_FILE, onRelease: clearGraphCache }),
     ),
   );
   protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", { serverStatus }));

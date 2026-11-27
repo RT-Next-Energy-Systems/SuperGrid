@@ -10,7 +10,7 @@ import * as overview from "./schema-overview.js";
 const schema = { ...core, ...integrations, ...kb, ...invitations, ...ai, ...overview };
 
 export function createDb(databaseUrl: string) {
-  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 10, idleTimeoutMillis: 30_000, allowExitOnIdle: true });
   return { db: drizzle(pool, { schema }), pool };
 }
 

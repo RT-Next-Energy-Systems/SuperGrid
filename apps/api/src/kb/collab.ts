@@ -71,7 +71,9 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
       pageId,
       setTimeout(() => {
         versionTimers.delete(pageId);
-        createVersion(db, pageId, doc, lastEditor.get(pageId) ?? null).catch((err) => console.error("[collab] version failed", err));
+        const editor = lastEditor.get(pageId) ?? null;
+        lastEditor.delete(pageId);
+        createVersion(db, pageId, doc, editor).catch((err) => console.error("[collab] version failed", err));
       }, VERSION_IDLE_MS),
     );
   }

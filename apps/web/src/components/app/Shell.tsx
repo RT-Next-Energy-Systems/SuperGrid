@@ -238,10 +238,6 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             <G.overview size={16} aria-hidden className="shrink-0" />
             {label(t("nav.home"))}
           </Link>
-          <Link href="/calendar" aria-current={calendarActive ? "page" : undefined} title={rail ? t("nav.calendar") : undefined} onClick={again(calendarActive)} className={item(calendarActive)}>
-            <G.calendarPage size={16} aria-hidden className="shrink-0" />
-            {label(t("nav.calendar"))}
-          </Link>
           <div className="flex items-center">
             <Link
               href="/projects"
@@ -284,6 +280,10 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           <PageSidebar rail={rail} onRepeat={() => setCollapsed((c) => !c)} />
         </nav>
         <div className={`flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border py-2 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
+          <Link href="/calendar" aria-current={calendarActive ? "page" : undefined} title={rail ? t("nav.calendar") : undefined} onClick={again(calendarActive)} className={item(calendarActive)}>
+            <G.calendarPage size={16} aria-hidden className="shrink-0" />
+            {label(t("nav.calendar"))}
+          </Link>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}

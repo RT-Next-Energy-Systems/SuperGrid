@@ -61,7 +61,11 @@ export function projectRoutes(db: Db, timeZone = "Asia/Taipei") {
     access: c.get("access"),
   });
 
-  app.get("/users", async (c) => c.json({ users: await listUsers(db) }));
+  app.get("/users", async (c) => {
+    const perms = c.get("access").permissions;
+    const includeEmail = perms.has("system.members.manage") || perms.has("project.members.manage");
+    return c.json({ users: await listUsers(db, includeEmail) });
+  });
 
   app.get("/projects", async (c) => {
     const query = parseQuery(c, listProjectsQuery);

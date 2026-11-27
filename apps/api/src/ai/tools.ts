@@ -3,65 +3,29 @@
 // 工具只透過 ctx.call 呼叫既有的 route，權限檢查與介面完全相同；不直接寫資料表。
 import { z } from "zod";
 import { NATIVE_STATUSES, PRIORITIES } from "../db/schema.js";
-import type { AiScope } from "./principal.js";
+import { DB_TOOLS } from "./tools-db.js";
+import { ENG_TOOLS } from "./tools-eng.js";
+import { EXTRA_TOOLS } from "./tools-extra.js";
+import {
+  type CallResult,
+  inProject,
+  inScope,
+  kbPage,
+  kbSpaces,
+  type Level,
+  need,
+  type Preview,
+  requireProject,
+  type ToolCtx,
+  type ToolDef,
+  ToolError,
+  type ToolOutput,
+  type UndoStep,
+  uuid,
+} from "./tools-shared.js";
 
-export type Level = 1 | 2 | 3;
-
-export interface CallResult {
-  status: number;
-  data: any;
-}
-
-export interface UndoStep {
-  method: "POST" | "PATCH" | "DELETE" | "PUT";
-  path: string;
-  body?: unknown;
-}
-
-export interface ToolCtx {
-  scope: AiScope;
-  userId: string;
-  bulkThreshold: number;
-  /** 以 AI 身分呼叫內部 route（path 不含 /api）。 */
-  call(method: string, path: string, body?: unknown): Promise<CallResult>;
-}
-
-export interface ToolOutput {
-  data: unknown;
-  summary: string;
-  /** L2 的復原步驟；null 表示這個操作不需要復原（例如標記已讀）。 */
-  undo?: UndoStep[] | null;
-}
-
-export interface Preview {
-  summary: string;
-  items: unknown[];
-}
-
-export class ToolError extends Error {
-  constructor(
-    public code: string,
-    public detail?: unknown,
-  ) {
-    super(code);
-  }
-}
-
-export interface ToolDef<S extends z.ZodType = z.ZodType> {
-  name: string;
-  /** 給人看的名稱（Claude 的工具清單與權限設定會顯示，ADR 0042）。 */
-  title: string;
-  level: Level;
-  description: string;
-  input: S;
-  /** token 至少要有的動作範圍（AI-3）。 */
-  mode?: "write" | "delete";
-  /** 依參數提高級別（例如一次超過 N 筆，AI-8）。 */
-  levelFor?(args: z.infer<S>, ctx: ToolCtx): Level;
-  /** L3 必須提供：由伺服器讀取目前資料算出的實際差異（AI-5）。 */
-  preview?(ctx: ToolCtx, args: z.infer<S>): Promise<Preview>;
-  run(ctx: ToolCtx, args: z.infer<S>): Promise<ToolOutput>;
-}
+export type { CallResult, Level, Preview, ToolCtx, ToolDef, ToolOutput, UndoStep };
+export { ToolError };
 
 /** 註冊工具：沒有宣告級別、L3 沒有 preview、名稱重複，都無法註冊（AI-4）。 */
 export function defineTools(list: ToolDef<any>[]): Map<string, ToolDef<any>> {
@@ -78,12 +42,6 @@ export function defineTools(list: ToolDef<any>[]): Map<string, ToolDef<any>> {
   return map;
 }
 
-const need = (r: CallResult) => {
-  if (r.status >= 400) throw new ToolError(r.data?.error ?? `http_${r.status}`, { status: r.status, ...r.data });
-  return r.data;
-};
-
-const uuid = z.uuid();
 const tab = z.enum(["general", "circuit", "code"]);
 const fields = z
   .object({
@@ -96,32 +54,6 @@ const fields = z
   })
   .partial();
 type Fields = z.infer<typeof fields>;
-
-function inScope(scope: AiScope, projectId: string | null | undefined) {
-  return !projectId || scope.projectIds.includes(projectId.toLowerCase());
-}
-
-/** 一定屬於某個專案的資料（任務、PR、專案本身）：缺 projectId 就拒絕，不像 inScope 把空值當成「不屬於專案」。 */
-function inProject(scope: AiScope, projectId: unknown) {
-  return typeof projectId === "string" && projectId.length > 0 && scope.projectIds.includes(projectId.toLowerCase());
-}
-
-function requireProject(scope: AiScope, projectId: string) {
-  if (!inScope(scope, projectId)) throw new ToolError("ai_project_out_of_scope", { projectId });
-}
-
-/** 知識庫頁面：除了 kb 範圍，專案空間的頁面還要專案在範圍內。 */
-async function kbPage(ctx: ToolCtx, pageId: string) {
-  const page = need(await ctx.call("GET", `/kb/pages/${pageId}`));
-  // projectId 缺欄位時也拒絕；只有明確為 null（團隊空間）才算不屬於任何專案。
-  if (page.projectId === undefined || !inScope(ctx.scope, page.projectId)) throw new ToolError("ai_project_out_of_scope", { projectId: page.projectId });
-  return page;
-}
-
-async function kbSpaces(ctx: ToolCtx) {
-  const { spaces } = need(await ctx.call("GET", "/kb/spaces"));
-  return (spaces as { id: string; kind: string; projectId: string | null; name: string | null }[]).filter((s) => inScope(ctx.scope, s.projectId));
-}
 
 const APPROVAL_KIND = "ai.approval_requested";
 
@@ -644,6 +576,9 @@ export const TOOLS = defineTools([
       return { data: { deleted: args.taskId }, summary: "刪除任務" };
     },
   },
+  ...DB_TOOLS,
+  ...ENG_TOOLS,
+  ...EXTRA_TOOLS,
 ]);
 
 export function effectiveLevel(tool: ToolDef<any>, args: unknown, ctx: ToolCtx): Level {

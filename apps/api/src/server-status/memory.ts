@@ -17,6 +17,8 @@ export interface MemoryOptions {
   /** 測試用：取代真正的 gc 與 RSS 讀取。 */
   gc?: () => void;
   rss?: () => number;
+  /** 釋放記憶體時一併清掉可重建的應用層快取。 */
+  onRelease?: () => void;
 }
 
 /** 與 scripts/pi/memory-release.sh 的 SCRIPT_VERSION 一致。 */
@@ -111,6 +113,7 @@ export function createMemoryService(opts: MemoryOptions = {}) {
     lastRequestAt = t;
     const id = randomUUID();
     const rssBefore = rss();
+    opts.onRelease?.();
     gc();
     const rssAfter = rss();
     let hostRequested = false;

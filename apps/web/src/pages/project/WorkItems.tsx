@@ -266,6 +266,9 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
       {!isNative && repos.length > 1 && (
         <RepoSelect repos={repos} value={quickRepo} onChange={setQuickRepo} />
       )}
+      <button type="button" onClick={() => setCreating(true)} className={button.sm.secondary}>
+        {t("task.fullForm")}
+      </button>
       {quickTitle.trim() && (
         <button type="submit" disabled={quickBusy} className={button.sm.primary}>
           {t("task.create")}
@@ -326,7 +329,13 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           </Select>
         )}
         {!editable && <span className="ml-auto text-xs text-muted-foreground">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>}
-        <div className={editable ? "ml-auto" : undefined}>
+        {editable && (isNative || repos.length > 0) && (
+          <button type="button" onClick={() => setCreating(true)} className={`${button.sm.primary} ml-auto`}>
+            <G.add size={16} aria-hidden />
+            {newLabel}
+          </button>
+        )}
+        <div className={editable && !(isNative || repos.length > 0) ? "ml-auto" : undefined}>
           <Segmented
             label={t("task.view")}
             value={view}
@@ -438,14 +447,18 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         }}
       >
         <WorkItemForm
+          key={creating ? `create-${quickRepo}` : "closed"}
           project={project}
           tab={tab}
           repos={repos}
           editable={editable}
+          initialTitle={quickTitle}
+          initialRepoId={quickRepo}
           onDirtyChange={setDirty}
           onDone={async () => {
             setDirty(false);
             setCreating(false);
+            setQuickTitle("");
             await reload();
             await reloadSync();
           }}
@@ -528,6 +541,8 @@ export function WorkItemForm({
   repos,
   item,
   editable,
+  initialTitle,
+  initialRepoId,
   onDirtyChange,
   onDone,
 }: {
@@ -536,12 +551,14 @@ export function WorkItemForm({
   repos: Repo[];
   item?: WorkItem;
   editable: boolean;
+  initialTitle?: string;
+  initialRepoId?: string;
   onDirtyChange?: (dirty: boolean) => void;
   onDone: (close: boolean) => Promise<void>;
 }) {
   const isNative = tab === "general";
   const statuses = isNative ? (["todo", "in_progress", "done"] as const) : (["open", "closed"] as const);
-  const [title, setTitle] = useState(item?.title ?? "");
+  const [title, setTitle] = useState(item?.title ?? initialTitle ?? "");
   const [body, setBody] = useState(item?.body ?? "");
   const [status, setStatus] = useState<string>(item?.status ?? statuses[0]);
   const [priority, setPriority] = useState<string>(item?.priority ?? "");
@@ -549,7 +566,7 @@ export function WorkItemForm({
   const [assignees, setAssignees] = useState<string[]>(item?.assignees.map((a) => a.userId).filter((v): v is string => Boolean(v)) ?? []);
   const [labels, setLabels] = useState(item?.labels.map((l) => l.name).join(", ") ?? "");
   const [depts, setDepts] = useState<string[]>(item?.labels.map((l) => l.name) ?? []);
-  const [repoId, setRepoId] = useState(item?.repo?.id ?? (repos.length === 1 ? repos[0]!.id : ""));
+  const [repoId, setRepoId] = useState(item?.repo?.id ?? (initialRepoId || (repos.length === 1 ? repos[0]!.id : "")));
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

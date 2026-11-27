@@ -23,6 +23,7 @@ export const aiMessages = {
   "ai.mode.delete": "完整",
   "ai.projects": "專案",
   "ai.projects.none": "未選擇",
+  "ai.projects.all": "全部專案",
   "ai.projects.count": "{n} 個專案",
   "ai.kb": "知識庫",
   "ai.expires": "有效期",

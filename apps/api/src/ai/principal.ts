@@ -48,7 +48,8 @@ const DENIED = [
   /^\/overview\/(notices|agenda|alerts)(\/|$)/,
   new RegExp(`^/kb/pages/${UUID}/(access|lock|permanent)$`, "i"),
 ];
-const PROJECT_DENIED = /^\/(members|groups|repos|convert|integrations|notification-rules|pin)(\/|$)/;
+const PROJECT_DENIED = /^\/(members|groups|convert|integrations|notification-rules|pin)(\/|$)/;
+const REPO_VIEW_GET = new RegExp(`^/repos/${UUID}/(pulls|ci|releases|graph|kicad)$`, "i");
 
 /** 唯讀 token 可用的 POST（只查詢、不改資料）。 */
 const READ_POSTS = [new RegExp(`^/kb/databases/${UUID}/query$`, "i")];
@@ -65,8 +66,10 @@ export function aiRouteAllowed(scope: AiScope, method: string, path: string): Gu
 
   if (m !== "GET" && m !== "HEAD") {
     if (scope.mode === "read" && !READ_POSTS.some((re) => re.test(path))) return { ok: false, reason: "ai_read_only" };
-    // 可寫的 token 只能把知識庫頁面移到垃圾桶（可復原）；其餘刪除需要「完整」。
-    if (m === "DELETE" && scope.mode !== "delete" && !new RegExp(`^/(kb/pages|calendar/events)/${UUID}$`, "i").test(path)) return { ok: false, reason: "ai_delete_not_allowed" };
+    // 可寫的 token 只能把知識庫頁面、資料庫列、日曆事件移到垃圾桶（可復原）；其餘刪除需要「完整」。
+    if (m === "DELETE" && scope.mode !== "delete" && !new RegExp(`^/(kb/pages|calendar/events|kb/databases/${UUID}/rows)/${UUID}$`, "i").test(path)) {
+      return { ok: false, reason: "ai_delete_not_allowed" };
+    }
   }
 
   const project = PROJECT_PATH.exec(path);
@@ -74,6 +77,8 @@ export function aiRouteAllowed(scope: AiScope, method: string, path: string): Gu
     if (!scope.projectIds.includes(project[1]!.toLowerCase())) return { ok: false, reason: "ai_project_out_of_scope" };
     const rest = project[2] ?? "";
     if (PROJECT_DENIED.test(rest)) return { ok: false, reason: "ai_route_denied" };
+    // repo 管理（新增、改名、移除）不開放；唯讀檢視（PR、CI、Release、Git 圖、KiCad）只允許 GET。
+    if (/^\/repos(\/|$)/.test(rest) && !(m === "GET" && REPO_VIEW_GET.test(rest))) return { ok: false, reason: "ai_route_denied" };
     // 專案本身的設定（改名、刪除）不開放；任務、知識庫空間、活動可以。
     if (rest === "" && m !== "GET") return { ok: false, reason: "ai_route_denied" };
     if (rest.startsWith("/kb-space") && !scope.kb) return { ok: false, reason: "ai_kb_out_of_scope" };

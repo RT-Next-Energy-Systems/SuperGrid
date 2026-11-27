@@ -67,22 +67,23 @@
 | 模組 | 工具 | 級別 | 權限檢查 | 狀態 |
 |---|---|---|---|---|
 | 身分 | `whoami` | L1 | token | 已實作 |
-| 專案（PRJ） | `list_projects` | L1 | `GET /projects`，再依 token 範圍過濾 | 已實作 |
-| 專案（PRJ） | 改名、刪除、成員、repo、群組、轉換 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
+| 專案（PRJ） | `list_projects`、`get_project_details` | L1 | `GET /projects`、`GET /projects/:id`，再依 token 範圍過濾 | 已實作 |
+| 專案（PRJ） | 改名、刪除、成員、repo 管理、群組、轉換 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
 | 成員 | `list_members` | L1 | `GET /users` | 已實作 |
 | 任務（TSK） | `list_tasks`、`get_task` | L1 | `withProject`＋token 範圍 | 已實作 |
 | 任務（TSK） | `create_task`、`update_task` | L2 | `withProject`、分頁編輯權限；復原：刪除／改回舊值 | 已實作 |
 | 任務（TSK） | `update_tasks`（≤N 筆 L2，>N 筆 L3） | L2／L3 | 同上；L3 的 preview 列出每筆的欄位差異 | 已實作 |
 | 任務（TSK） | `delete_task` | L3 | 同上，token 需「完整」 | 已實作 |
 | 任務（TSK） | 留言 | — | — | 規劃 |
-| 知識庫（KB） | `list_kb_spaces`、`list_kb_pages`、`read_kb_page`（回傳 Markdown） | L1 | `pageWithAccess`；專案空間另需專案在範圍內 | 已實作 |
-| 知識庫（KB） | `create_kb_page`、`append_kb_page`、`trash_kb_page` | L2 | 編輯權限，鎖定頁 423、連結頁 409；復原：移到垃圾桶／還原追加前的版本／從垃圾桶還原 | 已實作 |
+| 知識庫（KB） | `list_kb_spaces`、`list_kb_pages`、`read_kb_page`（回傳 Markdown）、`list_kb_templates`、`list_kb_versions`、`get_kb_version` | L1 | `pageWithAccess`；專案空間另需專案在範圍內 | 已實作 |
+| 知識庫（KB） | `create_kb_page`、`apply_kb_template`、`append_kb_page`、`rename_kb_page`、`trash_kb_page` | L2 | 編輯權限，鎖定頁 423、連結頁 409；復原：移到垃圾桶／還原版本／改回原名／從垃圾桶還原 | 已實作 |
 | 知識庫（KB） | 永久刪除、頁面權限、鎖定 | — | `aiRouteAllowed` 拒絕 | 不提供 |
-| 資料庫（KB-14 起） | 查詢與寫入列 | — | — | 規劃 |
+| 資料庫（KB-14 起） | `list_databases`、`get_database`、`query_database`、`get_database_row` | L1 | `databaseWithAccess`＋`scope.kb`＋專案範圍 | 已實作 |
+| 資料庫（KB-14 起） | `create_database_row`、`update_database_row`、`delete_database_row`、`create_database_rows`（≤N 筆 L2，>N 筆 L3） | L2／L3 | 編輯權限＋`scope.kb`＋專案範圍；復原：刪除／改回原值／還原 | 已實作 |
 | 日曆（CAL） | `my_agenda`（待辦、即將到期與今明兩天的日程） | L1 | `GET /overview` 只取任務；日程另讀 `GET /calendar/feed`（不含 Google），依範圍過濾；絕不轉發待核准、收件匣、知識庫捷徑與公告 | 已實作 |
 | 總覽（OVR-6、OVR-9、OVR-10） | `team_overview`（團隊視角：工作負載、待分派、趨勢、風險、里程碑） | L1 | `GET /overview?scope=team`；路由只用 token 範圍內的專案，工具再逐項過濾；不轉發 `actionQueue`、`kbShortcuts`、`notices` | 已實作 |
-| 專案（OVR-10） | `list_project_milestones` | L1 | `withProject`＋token 範圍 | 已實作 |
-| 專案（OVR-9） | `post_project_update`（發布近況） | L2 | `withProject`、專案管理者或成員、寫入 token；復原：刪除那則近況 | 已實作 |
+| 專案（OVR-10） | `list_project_milestones`、`list_project_activity`、`list_project_updates` | L1 | `withProject`＋token 範圍 | 已實作 |
+| 專案（OVR-9、OVR-10） | `post_project_update`、`create_milestone`、`update_milestone` | L2 | `withProject`、專案管理者或成員、寫入 token；復原：刪除或改回原值 | 已實作 |
 | 總覽（OVR-8、OVR-11、OVR-12） | 專案釘選、公告管理、日程與環境警示（`/overview/agenda`、`/overview/alerts`） | — | `aiRouteAllowed` 拒絕：釘選是成員個人的；公告由成員管理；日程含 Google 日曆（CAL-9）；警示含伺服器狀態 | 不提供 |
 | 日曆頁（CAL-9） | `list_calendar`（個人、團隊、專案事件與任務、專案日期；最長 92 天） | L1 | `GET /calendar/feed`；有專案的項目只留範圍內的；**不含成員的 Google 日曆**（外部資料，不經 AI 外流） | 已實作 |
 | 日曆頁（CAL-9） | `create_calendar_event`、`update_calendar_event`、`delete_calendar_event` | L2 | `POST`／`PATCH`／`DELETE /calendar/events`；專案事件檢查專案範圍；刪除是可復原的（`restore`），所以可寫的 token 就能刪；復原：刪除／改回原值／還原 | 已實作 |
@@ -95,7 +96,8 @@
 | 全站搜尋（OVR-5） | `search` | L1 | 依各結果的權限，再依 token 範圍過濾（缺 `projectId`／`spaceId` 的結果一律丟掉） | 已實作 |
 | 系統（SYS）、成員、部門、風扇、釋放記憶體、伺服器狀態、整合、邀請 | 不提供 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
 | token 管理、核准、復原 | 不提供（只能由本人在介面操作） | — | `aiRouteAllowed` 拒絕 `/ai/*` | 不提供 |
-| 電路、程式、Git（CKT、COD、GIT） | 尚未決定，第二版再評估（只讀為主） | — | — | 規劃 |
+| 電路、程式、Git（CKT、COD、GIT） | `list_repo_pulls`、`get_repo_ci`、`list_repo_releases`、`list_repo_commits`、`get_repo_kicad`、`list_kicad_components`、`get_kicad_component` | L1 | `withProject`＋token 範圍；repo 管理（增刪改）仍由 `aiRouteAllowed` 拒絕 | 已實作 |
+| MCP 協定（Prompts / Resources） | `prompts/list`、`prompts/get`、`resources/list`、`resources/templates/list`、`resources/read` | L1 | 內部走 `runtime.callTool`，完全沿用 token 範圍與成員權限 | 已實作 |
 
 ## 7. 連線方式
 

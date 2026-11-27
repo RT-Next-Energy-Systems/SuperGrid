@@ -183,6 +183,7 @@ export const zhTW = {
 
   "task.new": "新增任務",
   "task.newIssue": "新增 Issue",
+  "task.fullForm": "詳細設定",
   "task.create": "建立",
   "task.save": "儲存變更",
   "task.delete": "刪除任務",

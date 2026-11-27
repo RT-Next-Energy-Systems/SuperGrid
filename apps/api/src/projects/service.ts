@@ -536,11 +536,16 @@ export async function removeRepo(db: Db, ctx: ProjectContext, repoId: string): P
   return deleted.length > 0 ? ok(null) : fail("not_found");
 }
 
-/** 選擇負責人、成員用的使用者清單（啟用中的成員）。 */
-export async function listUsers(db: Db) {
+/** 選擇負責人、成員用的使用者清單（啟用中的成員）。只有具成員管理權限者才看得到 Email。 */
+export async function listUsers(db: Db, includeEmail = false) {
   return db
-    .select({ id: users.id, name: users.name, email: users.email, avatarUrl: users.image })
+    .select({
+      id: users.id,
+      name: users.name,
+      ...(includeEmail ? { email: users.email } : {}),
+      avatarUrl: users.image,
+    })
     .from(users)
-    .where(or(eq(users.isActive, true)))
+    .where(eq(users.isActive, true))
     .orderBy(asc(users.name));
 }

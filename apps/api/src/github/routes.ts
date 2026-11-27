@@ -64,8 +64,13 @@ interface GraphCommitInfo {
   parents: string[];
 }
 
-// 排版結果以 refs 的指紋快取在記憶體；refs 不變時不重算。
+// 排版結果以 refs 的指紋快取在記憶體（LRU 上限 16 筆，避免長期執行佔用過多記憶體）；refs 不變時不重算。
+const MAX_GRAPH_CACHE = 16;
 const graphCache = new Map<string, { key: string; rows: ReturnType<typeof layoutGraph>; bySha: Map<string, GraphCommitInfo> }>();
+
+export function clearGraphCache() {
+  graphCache.clear();
+}
 
 /** 專案內 repo 的唯讀檢視。 */
 export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
@@ -110,6 +115,15 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
         bySha.set(cm.sha, { message: cm.message.split("\n")[0]!, author: cm.authorLogin ?? cm.authorName, committedAt: cm.committedAt, parents: cm.parentShas });
       }
       cached = { key, rows: layoutGraph(filtered, mainTip), bySha };
+      graphCache.delete(cacheKey);
+      graphCache.set(cacheKey, cached);
+      while (graphCache.size > MAX_GRAPH_CACHE) {
+        const oldest = graphCache.keys().next().value;
+        if (oldest === undefined) break;
+        graphCache.delete(oldest);
+      }
+    } else {
+      graphCache.delete(cacheKey);
       graphCache.set(cacheKey, cached);
     }
     const refsBySha = new Map<string, { kind: string; name: string }[]>();
