@@ -124,9 +124,10 @@ describe("放不下的列改橫向捲動（design.md 6.1、mobile-tablet.md 第 
 });
 
 describe("捲動時黏頂列蓋住內容（design.md 6.1 疊層順序）", () => {
-  it("黏頂列在內容（≤ z-10）之上、平板側邊欄遮罩（z-20）之下", () => {
-    expect(read("components/app/PageBar.tsx")).toMatch(/className=\{`z-\[15\] /);
-    expect(read("pages/project/SettingsTab.tsx")).toMatch(/sticky top-\[var\(--pagebar-h,44px\)\] z-\[15\]/);
+  it("黏頂列在內容（≤ z-10）之上、平板側邊欄遮罩（z-20）之下；疊在第一層下方的列（z-[14]）不蓋過第一層（z-[15]）", () => {
+    // 次要列在手機不黏頂、會捲進第一層下方；同層又出現在後面，就會畫在第一層上面（2026/11/27 電路分頁實測）。
+    expect(read("components/app/PageBar.tsx")).toContain('${secondary ? "z-[14]" : "z-[15]"}');
+    expect(read("pages/project/SettingsTab.tsx")).toMatch(/sticky top-\[var\(--pagebar-h,44px\)\] z-\[14\]/);
   });
 
   it("頁面內容不用高於 z-10 的疊層，除非是 fixed 浮層、浮動選單，或包在 isolate 的容器裡", () => {

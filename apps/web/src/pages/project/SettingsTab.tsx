@@ -447,7 +447,7 @@ function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; 
 function SettingsJump({ sections }: { sections: { id: string; label: string }[] }) {
   if (sections.length < 3) return null;
   return (
-    <nav aria-label={t("nav.settings")} className="no-scrollbar sticky top-[var(--pagebar-h,44px)] z-[15] -mx-4 flex gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border bg-container px-4 py-1 md:top-[calc(var(--pagebar-h,44px)+8px)] md:mx-0 md:w-40 md:shrink-0 md:flex-col md:self-start md:overflow-visible md:border-0 md:bg-transparent md:p-0">
+    <nav aria-label={t("nav.settings")} className="no-scrollbar sticky top-[var(--pagebar-h,44px)] z-[14] -mx-4 flex gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border bg-container px-4 py-1 md:top-[calc(var(--pagebar-h,44px)+8px)] md:mx-0 md:w-40 md:shrink-0 md:flex-col md:self-start md:overflow-visible md:border-0 md:bg-transparent md:p-0">
       {sections.map((s) => (
         <button
           key={s.id}
