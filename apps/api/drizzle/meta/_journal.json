@@ -141,6 +141,13 @@
       "when": 1795604902164,
       "tag": "0019_kb_restricted_index",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795748397241,
+      "tag": "0020_calendar_events",
+      "breakpoints": true
     }
   ]
 }

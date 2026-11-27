@@ -85,13 +85,46 @@ export function aiRoutes(db: Db, runtime: AiRuntime) {
     return c.json({ token, ...view(row!) }, 201);
   });
 
-  // 延長到期日（從今天起算）。
+  // 調整範圍（AI-3）：動作、專案、知識庫，以及延長到期日（從今天起算）。連線的 AI（OAuth）與個人 token 都可以改；
+  // 範圍每次請求都重讀 ai_tokens，改了立刻生效，不必重新連線。專案只能選自己看得到的。
   app.patch("/ai/tokens/:id", async (c) => {
-    const row = await ownToken(c.get("user").id, c.req.param("id"));
-    const input = await parseBody(c, z.object({ expiresInDays: z.number().int().min(1).max(MAX_EXPIRES_DAYS) }));
+    const user = c.get("user");
+    const row = await ownToken(user.id, c.req.param("id"));
+    const input = await parseBody(
+      c,
+      z
+        .object({
+          expiresInDays: z.number().int().min(1).max(MAX_EXPIRES_DAYS).optional(),
+          mode: z.enum(["read", "write", "delete"]).optional(),
+          projectIds: z.array(z.uuid()).max(200).optional(),
+          kb: z.boolean().optional(),
+          name: z.string().trim().min(1).max(60).optional(),
+        })
+        .refine((v) => Object.values(v).some((x) => x !== undefined)),
+    );
     if (!row) return c.json({ error: "not_found" }, 404);
     if (!input || row.revokedAt) return c.json({ error: "invalid_input" }, 400);
-    const [updated] = await db.update(aiTokens).set({ expiresAt: new Date(Date.now() + input.expiresInDays * DAY) }).where(eq(aiTokens.id, row.id)).returning();
+    const set: Partial<typeof aiTokens.$inferInsert> = {};
+    if (input.expiresInDays !== undefined) set.expiresAt = new Date(Date.now() + input.expiresInDays * DAY);
+    if (input.mode !== undefined) set.mode = input.mode;
+    if (input.kb !== undefined) set.kb = input.kb;
+    if (input.name !== undefined) set.name = input.name;
+    if (input.projectIds !== undefined) {
+      const visible = new Set((await visibleProjectIds(db, user.id, c.get("access"))).map((p) => p.id));
+      const projectIds = [...new Set(input.projectIds.map((p) => p.toLowerCase()))];
+      // 已經在範圍內、但成員後來看不到的專案可以保留或移除，不能新增看不到的。
+      const before = new Set(row.projectIds);
+      if (projectIds.some((p) => !visible.has(p) && !before.has(p))) return c.json({ error: "invalid_input", field: "projectIds" }, 400);
+      set.projectIds = projectIds;
+    }
+    const [updated] = await db.update(aiTokens).set(set).where(eq(aiTokens.id, row.id)).returning();
+    // 降級成唯讀或縮小範圍：尚未核准、已不在範圍內的操作一併作廢，免得核准後越權。
+    const rank = { read: 0, write: 1, delete: 2 } as const;
+    const narrowed =
+      (input.mode !== undefined && rank[input.mode] < rank[row.mode]) ||
+      (input.kb === false && row.kb) ||
+      (set.projectIds !== undefined && row.projectIds.some((p) => !set.projectIds!.includes(p)));
+    if (narrowed) await settleTokenApprovals(db, row.id);
     return c.json(view(updated!));
   });
 

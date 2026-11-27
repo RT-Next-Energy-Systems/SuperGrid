@@ -348,6 +348,31 @@ export const TOOLS = defineTools([
     },
   },
 
+  {
+    name: "list_calendar",
+    title: "查看日曆",
+    level: 1,
+    description:
+      "列出一段期間的日曆（CAL-9）：個人、團隊、專案事件，任務到期日與專案的開始／截止。layer 是分類（personal、team、project、task）。不含成員的 Google 日曆。期間最長 92 天。",
+    input: z.object({
+      from: z.iso.date(),
+      to: z.iso.date(),
+      layers: z.array(z.enum(["personal", "team", "project", "task"])).min(1).default(["personal", "team", "project", "task"]),
+      tasks: z.enum(["mine", "all"]).default("mine"),
+    }),
+    async run(ctx, args) {
+      const days = (new Date(args.to).getTime() - new Date(args.from).getTime()) / 86_400_000;
+      if (days < 0 || days > 92) throw new ToolError("invalid_input", { field: "to" });
+      const q = new URLSearchParams({ from: `${args.from}T00:00:00Z`, to: `${args.to}T23:59:59Z`, layers: args.layers.join(","), tasks: args.tasks });
+      const r = need(await ctx.call("GET", `/calendar/feed?${q}`));
+      // 有專案的項目只留範圍內的；個人與團隊事件不屬於專案。
+      const items = (r.items as any[]).filter((i) => inScope(ctx.scope, i.projectId)).map((i) => ({
+        eventId: i.eventId, layer: i.layer, title: i.title, start: i.start, end: i.end, allDay: i.allDay, location: i.location, description: i.description,
+        projectId: i.projectId, projectName: i.projectName, taskId: i.workItemId, done: i.done, editable: i.editable,
+      }));
+      return { data: { items }, summary: `查看 ${args.from} 至 ${args.to} 的日曆` };
+    },
+  },
   // ---------- L2 可復原的寫 ----------
   {
     name: "create_task",
@@ -452,6 +477,71 @@ export const TOOLS = defineTools([
       const page = await kbPage(ctx, args.pageId);
       need(await ctx.call("DELETE", `/kb/pages/${args.pageId}`));
       return { data: { pageId: args.pageId }, summary: `把「${page.title}」移到垃圾桶`, undo: [{ method: "POST", path: `/kb/pages/${args.pageId}/restore` }] };
+    },
+  },
+  {
+    name: "create_calendar_event",
+    title: "新增日曆事件",
+    level: 2,
+    mode: "write",
+    description:
+      "在日曆新增事件（CAL-9）。scope：personal 只有本人看得到、team 全組織、project 專案（需要 projectId）。時間用含時區的 ISO（例如 2026-12-01T14:00:00+08:00）；全天事件 allDay=true，start／end 用當天 00:00。復原：刪除這個事件。",
+    input: z.object({
+      scope: z.enum(["personal", "team", "project"]),
+      title: z.string().trim().min(1).max(200),
+      start: z.iso.datetime({ offset: true }),
+      end: z.iso.datetime({ offset: true }),
+      allDay: z.boolean().default(false),
+      description: z.string().max(10_000).default(""),
+      location: z.string().max(200).default(""),
+      projectId: uuid.nullable().default(null),
+      taskId: uuid.nullable().default(null),
+    }),
+    async run(ctx, args) {
+      if (args.projectId) requireProject(ctx.scope, args.projectId);
+      if (args.taskId && !args.projectId) throw new ToolError("invalid_input", { field: "projectId", hint: "掛在任務上的事件要一併給 projectId" });
+      const { taskId, ...rest } = args;
+      const e = need(await ctx.call("POST", "/calendar/events", { ...rest, workItemId: taskId }));
+      return { data: { event: { id: e.eventId, title: args.title, start: e.start, end: e.end } }, summary: `新增日曆事件「${args.title}」`, undo: [{ method: "DELETE", path: `/calendar/events/${e.eventId}` }] };
+    },
+  },
+  {
+    name: "update_calendar_event",
+    title: "修改日曆事件",
+    level: 2,
+    mode: "write",
+    description: "修改日曆事件的標題、時間、地點或說明（只有 SuperGrid 的事件，eventId 來自 list_calendar）。復原：改回原本的值。",
+    input: z.object({
+      eventId: uuid,
+      title: z.string().trim().min(1).max(200).optional(),
+      start: z.iso.datetime({ offset: true }).optional(),
+      end: z.iso.datetime({ offset: true }).optional(),
+      allDay: z.boolean().optional(),
+      description: z.string().max(10_000).optional(),
+      location: z.string().max(200).optional(),
+    }),
+    async run(ctx, args) {
+      const before = need(await ctx.call("GET", `/calendar/events/${args.eventId}`));
+      if (before.projectId) requireProject(ctx.scope, before.projectId);
+      const { eventId, ...patch } = args;
+      need(await ctx.call("PATCH", `/calendar/events/${eventId}`, patch));
+      const restore: Record<string, unknown> = {};
+      for (const k of Object.keys(patch)) restore[k] = before[k];
+      return { data: { eventId }, summary: `修改日曆事件「${before.title}」`, undo: [{ method: "PATCH", path: `/calendar/events/${eventId}`, body: restore }] };
+    },
+  },
+  {
+    name: "delete_calendar_event",
+    title: "刪除日曆事件",
+    level: 2,
+    mode: "write",
+    description: "刪除 SuperGrid 的日曆事件（可復原）。復原：還原這個事件。",
+    input: z.object({ eventId: uuid }),
+    async run(ctx, args) {
+      const before = need(await ctx.call("GET", `/calendar/events/${args.eventId}`));
+      if (before.projectId) requireProject(ctx.scope, before.projectId);
+      need(await ctx.call("DELETE", `/calendar/events/${args.eventId}`));
+      return { data: { eventId: args.eventId }, summary: `刪除日曆事件「${before.title}」`, undo: [{ method: "POST", path: `/calendar/events/${args.eventId}/restore` }] };
     },
   },
   {

@@ -2,6 +2,7 @@
 // 與 API 分開執行：npm run worker -w @supergrid/api。
 import { createAuth } from "./auth/auth.js";
 import { authTokenProvider } from "./calendar/tokens.js";
+import { purgeDeletedCalendarEvents } from "./calendar/events.js";
 import { createAdapters } from "./adapters.js";
 import { loadConfig } from "./config.js";
 import { createCipher } from "./crypto.js";
@@ -53,4 +54,5 @@ await Promise.all([
   every("due-dates", 15 * 60_000, () => emitDueDateEvents(db, new Date(), config.APP_TIMEZONE)),
   every("github-sync", 10 * 60_000, () => github.syncAll()),
   every("purge", 6 * 60 * 60_000, () => purgeOldEvents(db, new Date())),
+  every("calendar-purge", 24 * 60 * 60_000, () => purgeDeletedCalendarEvents(db, new Date())),
 ]);

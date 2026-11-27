@@ -1,0 +1,342 @@
+// 日曆的四種檢視（CAL-5）：月、週、日、議程。版型參考 lramos33/big-calendar（MIT）的 month-view、week-and-day-view、agenda-view，
+// 依 SuperGrid 的裝置規範改寫（mobile-tablet.md）：觸控裝置的月格整格可點（選日期，不靠點小標籤），
+// 時間軸的空白處可點來新增；所有手勢都有按鈕可替代。
+import { addDays, format, isSameDay, isToday, startOfDay, startOfWeek } from "date-fns";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EmptyState } from "../../components/app/StateView";
+import { t } from "../../i18n";
+import {
+  blockStyle,
+  layoutDay,
+  coversDay,
+  type FeedItem,
+  isMultiDay,
+  itemLastDay,
+  itemStart,
+  itemTimeText,
+  monthCells,
+  timeLabel,
+  WEEK,
+  WEEKDAY_HEADERS,
+  weekdayShort,
+  weekSlots,
+} from "./model";
+
+const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+
+/** 一個事件的標籤（月格與全天列）：分類顏色、已完成刪除線。 */
+function Chip({ item, onOpen, showTitle = true, interactive }: { item: FeedItem; onOpen: (i: FeedItem) => void; showTitle?: boolean; interactive: boolean }) {
+  const cls = `cal-${item.layer} inline-flex h-5 w-full min-w-0 items-center justify-start gap-1 rounded-sm bg-(--cal-bg) px-1.5 text-xs whitespace-nowrap text-(--cal-fg) ${item.done ? "line-through opacity-70" : ""}`;
+  const text = (
+    <>
+      {!item.allDay && showTitle && <span className="shrink-0 tabular-nums opacity-80">{timeLabel(itemStart(item))}</span>}
+      <span className="truncate">{showTitle ? item.title : " "}</span>
+    </>
+  );
+  if (!interactive) return <span className={cls}>{text}</span>;
+  return (
+    <button
+      type="button"
+      title={`${item.title}・${itemTimeText(item)}`}
+      className={`${cls} ${focus}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(item);
+      }}
+    >
+      {text}
+    </button>
+  );
+}
+
+const dot = (item: FeedItem) => <span key={item.key} aria-hidden className={`cal-${item.layer} size-1.5 rounded-full bg-(--cal-fg)`} />;
+
+export function MonthView({
+  date,
+  items,
+  touch,
+  compact,
+  selected,
+  onSelectDay,
+  onOpen,
+  onCreate,
+}: {
+  date: Date;
+  items: FeedItem[];
+  /** 觸控：整格點擊選日期（不讓 20px 高的標籤當觸控目標，M2）。 */
+  touch: boolean;
+  /** 手機：格子只顯示圓點。 */
+  compact: boolean;
+  selected: Date | null;
+  onSelectDay: (d: Date) => void;
+  onOpen: (i: FeedItem) => void;
+  onCreate: (d: Date) => void;
+}) {
+  const cells = monthCells(date);
+  const weeks: Date[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7).map((c) => c.date));
+  // 每格最多幾列標籤：手機只有圓點；觸控（平板）2 列，讓下方的當天清單露出來；電腦 3 列。
+  const rows = compact ? 0 : touch ? 2 : 3;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" role="grid" aria-label={format(date, "yyyy-MM")}>
+      <div role="row" className="grid grid-cols-7 border-b border-border text-center text-xs text-muted-foreground">
+        {WEEKDAY_HEADERS.map((w) => (
+          <div key={w} role="columnheader" className="py-1.5">
+            {w}
+          </div>
+        ))}
+      </div>
+      <div className="grid min-h-0 flex-1 auto-rows-fr">
+        {weeks.map((week) => {
+          const slots = weekSlots(week, items);
+          return (
+            <div key={week[0]!.toISOString()} role="row" className="grid grid-cols-7 border-b border-border last:border-b-0">
+              {week.map((day) => {
+                const inMonth = day.getMonth() === date.getMonth();
+                const dayItems = items.filter((i) => coversDay(i, day)).sort((a, b) => (slots.get(a.key) ?? 0) - (slots.get(b.key) ?? 0));
+                const shown = dayItems.filter((i) => (slots.get(i.key) ?? 0) < rows);
+                const hidden = dayItems.length - shown.length;
+                const isSel = selected !== null && isSameDay(day, selected);
+                const label = `${format(day, "M 月 d 日")}（${weekdayShort(day)}）${dayItems.length ? `，${dayItems.length} 項` : ""}`;
+                const body = (
+                  <>
+                    <span
+                      className={`mx-auto inline-flex size-7 items-center justify-center rounded-full text-xs tabular-nums md:mx-0 ${
+                        isToday(day) ? "bg-primary font-medium text-primary-foreground" : isSel ? "on-selected bg-selected text-selected-foreground" : inMonth ? "text-foreground" : "text-muted-foreground"
+                      }`}
+                    >
+                      {day.getDate()}
+                    </span>
+                    {compact ? (
+                      <span className="flex min-h-1.5 justify-center gap-0.5">{dayItems.slice(0, 3).map(dot)}</span>
+                    ) : (
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        {Array.from({ length: Math.min(rows, Math.max(0, ...shown.map((i) => (slots.get(i.key) ?? 0) + 1))) }, (_, r) => {
+                          const it = shown.find((i) => slots.get(i.key) === r);
+                          if (!it) return <span key={r} aria-hidden className="h-5" />;
+                          // 跨日事件：只在開始那天或每週第一天顯示標題，其餘延續色條。
+                          const head = isSameDay(startOfDay(itemStart(it)), day) || day.getDay() === WEEK.weekStartsOn;
+                          return <Chip key={it.key} item={it} onOpen={onOpen} showTitle={head || !isMultiDay(it)} interactive={!touch} />;
+                        })}
+                        {hidden > 0 &&
+                          (touch ? (
+                            <span className="px-1 text-left text-2xs text-muted-foreground">{t("cal.more", { n: hidden })}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={`rounded-sm px-1 text-left text-2xs text-muted-foreground hover:bg-accent ${focus}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectDay(day);
+                              }}
+                            >
+                              {t("cal.more", { n: hidden })}
+                            </button>
+                          ))}
+                      </span>
+                    )}
+                  </>
+                );
+                const cellCls = `flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-border p-0.5 last:border-r-0 md:p-1 ${inMonth ? "" : "bg-muted/30"} ${compact ? "min-h-12" : touch ? "min-h-20" : "min-h-24"}`;
+                return touch ? (
+                  <button key={day.toISOString()} type="button" role="gridcell" aria-selected={isSel} aria-label={label} className={`${cellCls} text-left ${focus} active:bg-accent`} onClick={() => onSelectDay(day)}>
+                    {body}
+                  </button>
+                ) : (
+                  // 電腦：點空白處新增這一天的事件；點標籤開啟事件；點日期數字看這一天。
+                  <div key={day.toISOString()} role="gridcell" aria-selected={isSel} aria-label={label} className={`${cellCls} cursor-default hover:bg-accent/30`} onClick={() => onCreate(day)}>
+                    {body}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const HOUR_PX = 48;
+
+/** 週與日的時間軸（big-calendar 的 week-and-day-view）：上方全天列，下方 24 小時可捲動，現在時間畫一條線。 */
+export function TimeGrid({ days, items, onOpen, onCreateAt }: { days: Date[]; items: FeedItem[]; onOpen: (i: FeedItem) => void; onCreateAt: (d: Date) => void }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  // 打開時捲到 08:00（或現在時間的前一小時），不是半夜。
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const hour = days.some((d) => isToday(d)) ? Math.max(0, new Date().getHours() - 1) : 8;
+    el.scrollTop = hour * HOUR_PX;
+    // 只在換期間時捲動
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days[0]?.toISOString(), days.length]);
+
+  const allDay = items.filter((i) => isMultiDay(i));
+  const timed = items.filter((i) => !isMultiDay(i));
+  const cols = `3rem repeat(${days.length}, minmax(0, 1fr))`;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid border-b border-border" style={{ gridTemplateColumns: cols }}>
+        <div />
+        {days.map((d) => (
+          <div key={d.toISOString()} className="flex flex-col items-center gap-0.5 py-1.5 text-xs text-muted-foreground">
+            <span>{weekdayShort(d)}</span>
+            <span className={`inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums ${isToday(d) ? "bg-primary font-medium text-primary-foreground" : "text-foreground"}`}>{d.getDate()}</span>
+          </div>
+        ))}
+      </div>
+      {allDay.length > 0 && (
+        <div className="grid max-h-28 overflow-y-auto border-b border-border py-1" style={{ gridTemplateColumns: cols }}>
+          <div className="pr-1 text-right text-2xs text-muted-foreground">{t("cal.allDay")}</div>
+          {days.map((d) => (
+            <div key={d.toISOString()} className="flex min-w-0 flex-col gap-0.5 px-0.5">
+              {allDay
+                .filter((i) => coversDay(i, d))
+                .map((i) => (
+                  <Chip key={i.key} item={i} onOpen={onOpen} showTitle={isSameDay(startOfDay(itemStart(i)), d) || isSameDay(d, days[0]!)} interactive />
+                ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="relative grid" style={{ gridTemplateColumns: cols, height: 24 * HOUR_PX }}>
+          <div className="relative">
+            {Array.from({ length: 24 }, (_, h) => (
+              <span key={h} className="absolute right-1 -translate-y-1/2 text-2xs text-muted-foreground tabular-nums" style={{ top: h * HOUR_PX }}>
+                {h === 0 ? "" : `${String(h).padStart(2, "0")}:00`}
+              </span>
+            ))}
+          </div>
+          {days.map((d) => {
+            const dayTimed = timed.filter((i) => coversDay(i, d));
+            const layout = layoutDay(dayTimed);
+            return (
+              <div key={d.toISOString()} className="relative border-l border-border">
+                {Array.from({ length: 24 }, (_, h) => (
+                  // 每小時一格，點空白處在這個時間新增（每格 48px 高，觸控也點得到）。
+                  <button
+                    key={h}
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={`${format(d, "M/d")} ${String(h).padStart(2, "0")}:00 ${t("cal.new")}`}
+                    className="absolute inset-x-0 border-t border-border/60 hover:bg-accent/30"
+                    style={{ top: h * HOUR_PX, height: HOUR_PX }}
+                    onClick={() => {
+                      const at = new Date(d);
+                      at.setHours(h, 0, 0, 0);
+                      onCreateAt(at);
+                    }}
+                  />
+                ))}
+                {dayTimed.map((i) => {
+                  const { col, cols } = layout.get(i.key) ?? { col: 0, cols: 1 };
+                  return (
+                    <button
+                      key={i.key}
+                      type="button"
+                      title={`${i.title}・${itemTimeText(i)}`}
+                      onClick={() => onOpen(i)}
+                      className={`cal-${i.layer} absolute flex flex-col items-start overflow-hidden rounded-md border border-background bg-(--cal-bg) px-1.5 py-0.5 text-left text-xs leading-tight text-(--cal-fg) ${focus} ${i.done ? "line-through opacity-70" : ""}`}
+                      style={blockStyle(i, d, col, cols)}
+                    >
+                      <span className="w-full truncate font-medium">{i.title}</span>
+                      <span className="w-full truncate text-2xs opacity-80 tabular-nums">{itemTimeText(i)}</span>
+                    </button>
+                  );
+                })}
+                {isToday(d) && (
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger" style={{ top: ((now.getHours() * 60 + now.getMinutes()) / 1440) * 24 * HOUR_PX }}>
+                    <span className="absolute -top-1.5 -left-1.5 size-3 rounded-full bg-danger" />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const weekDays = (date: Date) => Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(date, WEEK), i));
+
+/** 一個事件列（議程與手機的當日清單）：整列 ≥ 44px 可點。 */
+export function AgendaRow({ item, onOpen }: { item: FeedItem; onOpen: (i: FeedItem) => void }) {
+  return (
+    <li>
+      <button type="button" onClick={() => onOpen(item)} className={`flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-accent ${focus}`}>
+        <span aria-hidden className={`cal-${item.layer} h-8 w-1 shrink-0 rounded-full bg-(--cal-fg)`} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={`truncate text-sm ${item.done ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {[item.allDay ? t("cal.allDay") : itemTimeText(item), t(`cal.layer.${item.layer}`), item.projectName, item.location].filter(Boolean).join("・")}
+          </span>
+        </span>
+        {item.done && <span className="shrink-0 text-xs text-muted-foreground">{t("cal.done")}</span>}
+      </button>
+    </li>
+  );
+}
+
+/** 議程：依日期分組的清單；跨日事件在每一天都列出（從期間第一天開始）。 */
+export function AgendaView({ from, to, items, onOpen, empty }: { from: Date; to: Date; items: FeedItem[]; onOpen: (i: FeedItem) => void; empty?: ReactNode }) {
+  const days: Date[] = [];
+  for (let d = startOfDay(from); d < to; d = addDays(d, 1)) days.push(d);
+  const groups = days.map((d) => ({ d, list: items.filter((i) => coversDay(i, d)) })).filter((g) => g.list.length > 0);
+  if (groups.length === 0) return <div className="p-4">{empty ?? <EmptyState>{t("cal.empty")}</EmptyState>}</div>;
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
+      {groups.map(({ d, list }) => (
+        <section key={d.toISOString()} className="flex flex-col pt-3" aria-label={format(d, "M 月 d 日")}>
+          <h3 className={`sticky top-0 z-10 flex items-baseline gap-2 bg-container px-2 py-1 text-xs font-medium ${isToday(d) ? "text-primary" : "text-muted-foreground"}`}>
+            <span className="text-base tabular-nums text-foreground">{format(d, "M/d")}</span>
+            <span>{weekdayShort(d)}</span>
+            {isToday(d) && <span>{t("cal.today")}</span>}
+          </h3>
+          <ul className="flex flex-col">
+            {list.map((i) => (
+              <AgendaRow key={`${i.key}-${d.toISOString()}`} item={i} onOpen={onOpen} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** 選取日期的清單（手機月格下方、平板橫式月格右側）。 */
+export function DayList({ day, items, onOpen, onCreate }: { day: Date; items: FeedItem[]; onOpen: (i: FeedItem) => void; onCreate: (d: Date) => void }) {
+  const list = items.filter((i) => coversDay(i, day)).sort((a, b) => Number(b.allDay) - Number(a.allDay) || itemStart(a).getTime() - itemStart(b).getTime());
+  return (
+    <section className="flex min-h-0 flex-col" aria-label={format(day, "M 月 d 日")}>
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <h3 className="text-sm font-medium">
+          {format(day, "M 月 d 日")}（{weekdayShort(day)}）
+        </h3>
+        <button type="button" className={`inline-flex min-h-11 items-center rounded-md px-2 text-sm text-primary hover:bg-accent ${focus}`} onClick={() => onCreate(day)}>
+          {t("cal.new")}
+        </button>
+      </div>
+      {list.length === 0 ? (
+        <p className="px-3 pb-3 text-sm text-muted-foreground">{t("cal.emptyDay")}</p>
+      ) : (
+        <ul className="flex flex-col px-1 pb-2">
+          {list.map((i) => (
+            <AgendaRow key={i.key} item={i} onOpen={onOpen} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export { itemLastDay };

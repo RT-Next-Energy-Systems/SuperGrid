@@ -7,6 +7,7 @@ import { CollapsibleCard } from "../../components/app/CollapsibleCard";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
 import { MenuItem, Popover } from "../../components/app/Popover";
+import { Reveal } from "../../components/app/Reveal";
 import { EmptyState } from "../../components/app/StateView";
 import { button, input } from "../../components/app/styles";
 import { Badge, ErrorText, Field, Link, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
@@ -66,7 +67,8 @@ export function AiAccessPage({ me }: { me: Me }) {
     setAdminKey((k) => k + 1);
     return Promise.all([tokens.reload(), approvals.reload()]);
   };
-  const projectName = new Map((projects.state.status === "ready" ? projects.state.data.projects : []).map((p) => [p.id, p.name]));
+  const projectList = projects.state.status === "ready" ? projects.state.data.projects : [];
+  const projectName = new Map(projectList.map((p) => [p.id, p.name]));
   // 撤銷後的連線不再列出（它做過的事仍在操作紀錄）。
   const live = (kind: Token["kind"]) => (tokens.state.status === "ready" ? tokens.state.data.tokens.filter((tk) => tk.kind === kind && tk.status !== "revoked") : []);
   const apps = live("oauth");
@@ -78,7 +80,7 @@ export function AiAccessPage({ me }: { me: Me }) {
       <Approvals state={approvals.state} onChange={reloadAll} />
 
       <SectionCard title={t("ai.apps")}>
-        <TokenList state={tokens.state} list={apps} empty={t("ai.apps.empty")} projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll} />
+        <TokenList state={tokens.state} list={apps} empty={t("ai.apps.empty")} projectName={projectName} projects={projectList} onRevoke={setRevoking} onChanged={reloadAll} />
       </SectionCard>
 
       {/* 沒有任何連線時展開，引導第一次連接；之後收合，不佔版面。 */}
@@ -95,8 +97,8 @@ export function AiAccessPage({ me }: { me: Me }) {
       </Link>
 
       <CollapsibleCard title={t("ai.tokens")} summary={t("ai.tokens.summary")}>
-        <CreateToken projects={projects.state.status === "ready" ? projects.state.data.projects : []} onCreated={reloadAll} />
-        <TokenList state={tokens.state} list={pats} empty={t("ai.tokens.empty")} projectName={projectName} onRevoke={setRevoking} onChanged={reloadAll} />
+        <CreateToken projects={projectList} onCreated={reloadAll} />
+        <TokenList state={tokens.state} list={pats} empty={t("ai.tokens.empty")} projectName={projectName} projects={projectList} onRevoke={setRevoking} onChanged={reloadAll} />
       </CollapsibleCard>
 
       {isAdmin && <AdminTokens key={adminKey} />}
@@ -123,6 +125,7 @@ function TokenList({
   list,
   empty,
   projectName,
+  projects,
   onRevoke,
   onChanged,
 }: {
@@ -130,6 +133,7 @@ function TokenList({
   list: Token[];
   empty: string;
   projectName: Map<string, string>;
+  projects: { id: string; name: string }[];
   onRevoke: (token: Token) => void;
   onChanged: () => Promise<unknown>;
 }) {
@@ -139,61 +143,122 @@ function TokenList({
   return (
     <ul className="flex flex-col">
       {list.map((tk) => (
-        <TokenRow key={tk.id} tk={tk} projectName={projectName} onRevoke={onRevoke} onChanged={onChanged} />
+        <TokenRow key={tk.id} tk={tk} projectName={projectName} projects={projects} onRevoke={onRevoke} onChanged={onChanged} />
       ))}
     </ul>
   );
 }
 
-function TokenRow({ tk, projectName, onRevoke, onChanged }: { tk: Token; projectName: Map<string, string>; onRevoke: (token: Token) => void; onChanged: () => Promise<unknown> }) {
+function TokenRow({
+  tk,
+  projectName,
+  projects,
+  onRevoke,
+  onChanged,
+}: {
+  tk: Token;
+  projectName: Map<string, string>;
+  projects: { id: string; name: string }[];
+  onRevoke: (token: Token) => void;
+  onChanged: () => Promise<unknown>;
+}) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  // 調整範圍（AI-3）：在這一列下方原地展開（Reveal），改完立刻生效，AI 不必重新連線。
+  const [editing, setEditing] = useState(false);
+  const [scope, setScope] = useState<AiScopeValue>({ mode: tk.mode, projectIds: tk.projectIds, kb: tk.kb, days: "30" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
   const unused = tk.status === "active" && Date.now() - new Date(tk.lastUsedAt ?? tk.createdAt).getTime() > UNUSED_MS;
   const meta = [scopeText(tk, projectName), tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")].join(" ・ ");
   const close = () => setAnchor(null);
+  const startEdit = () => {
+    setScope({ mode: tk.mode, projectIds: tk.projectIds, kb: tk.kb, days: "30" });
+    setError(null);
+    setEditing(true);
+  };
+  const changed = scope.mode !== tk.mode || scope.kb !== tk.kb || scope.projectIds.length !== tk.projectIds.length || scope.projectIds.some((p) => !tk.projectIds.includes(p));
+  async function save() {
+    setSaving(true);
+    setError(null);
+    const res = await api("PATCH", `/ai/tokens/${tk.id}`, { mode: scope.mode, projectIds: scope.projectIds, kb: scope.kb });
+    setSaving(false);
+    if (!res.ok) return setError(res.error);
+    setEditing(false);
+    showToast({ message: t("ai.scope.saved") });
+    await onChanged();
+  }
   return (
-    <li className="flex items-center gap-3 border-b border-border py-2.5 first:pt-0 last:border-b-0 last:pb-0">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium">{tk.name}</span>
-          {tk.kind === "pat" && <span className="shrink-0 font-mono text-xs text-muted-foreground">{tk.prefix}…</span>}
-          {/* 有效是預設狀態，不用標出來；只標例外。 */}
-          {tk.status === "expired" && <Badge tone="idle">{t("ai.status.expired")}</Badge>}
-          {unused && <Badge tone="warn">{t("ai.unusedHint")}</Badge>}
+    <li className="flex flex-col border-b border-border py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm font-medium">{tk.name}</span>
+            {tk.kind === "pat" && <span className="shrink-0 font-mono text-xs text-muted-foreground">{tk.prefix}…</span>}
+            {/* 有效是預設狀態，不用標出來；只標例外。 */}
+            {tk.status === "expired" && <Badge tone="idle">{t("ai.status.expired")}</Badge>}
+            {unused && <Badge tone="warn">{t("ai.unusedHint")}</Badge>}
+          </div>
+          <span className="truncate text-xs text-muted-foreground" title={meta}>
+            {meta}
+          </span>
         </div>
-        <span className="truncate text-xs text-muted-foreground" title={meta}>
-          {meta}
-        </span>
+        <button type="button" className={button.sm.secondary} aria-expanded={editing} onClick={() => (editing ? setEditing(false) : startEdit())}>
+          {t("ai.scope.edit")}
+        </button>
+        <button type="button" className={button.sm.ghost} aria-haspopup="dialog" aria-label={t("ai.more")} title={t("ai.more")} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
+          <G.more size={16} aria-hidden />
+        </button>
+        <Popover anchor={anchor} open={anchor !== null} onClose={close} width={200} label={t("ai.more")}>
+          <MenuItem
+            onClick={async () => {
+              close();
+              const res = await api("PATCH", `/ai/tokens/${tk.id}`, { expiresInDays: 30 });
+              if (!res.ok) showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
+              await onChanged();
+            }}
+          >
+            {t("ai.extend")}
+          </MenuItem>
+          <MenuItem
+            icon={<G.undo size={14} aria-hidden />}
+            onClick={async () => {
+              close();
+              const res = await api<{ undone: number; failed: unknown[] }>("POST", `/ai/tokens/${tk.id}/undo-all`);
+              if (!res.ok) return showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
+              showToast({ message: res.data.failed.length ? t("ai.undoAll.partial", { n: res.data.undone, failed: res.data.failed.length }) : t("ai.undoAll.done", { n: res.data.undone }) });
+              await onChanged();
+            }}
+          >
+            {t("ai.undoAll")}
+          </MenuItem>
+          <MenuItem
+            danger
+            onClick={() => {
+              close();
+              onRevoke(tk);
+            }}
+          >
+            {t("ai.revoke")}
+          </MenuItem>
+        </Popover>
       </div>
-      <button type="button" className={button.sm.ghost} aria-haspopup="dialog" aria-label={t("ai.more")} title={t("ai.more")} onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}>
-        <G.more size={16} aria-hidden />
-      </button>
-      <Popover anchor={anchor} open={anchor !== null} onClose={close} width={200} label={t("ai.more")}>
-        <MenuItem
-          onClick={async () => {
-            close();
-            const res = await api("PATCH", `/ai/tokens/${tk.id}`, { expiresInDays: 30 });
-            if (!res.ok) showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
-            await onChanged();
-          }}
-        >
-          {t("ai.extend")}
-        </MenuItem>
-        <MenuItem
-          icon={<G.undo size={14} aria-hidden />}
-          onClick={async () => {
-            close();
-            const res = await api<{ undone: number; failed: unknown[] }>("POST", `/ai/tokens/${tk.id}/undo-all`);
-            if (!res.ok) return showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
-            showToast({ message: res.data.failed.length ? t("ai.undoAll.partial", { n: res.data.undone, failed: res.data.failed.length }) : t("ai.undoAll.done", { n: res.data.undone }) });
-            await onChanged();
-          }}
-        >
-          {t("ai.undoAll")}
-        </MenuItem>
-      </Popover>
-      <button type="button" className={button.sm.danger} onClick={() => onRevoke(tk)}>
-        {t("ai.revoke")}
-      </button>
+      <Reveal open={editing}>
+        <div className="mt-3 flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <AiScopeFields idPrefix={`ai-edit-${tk.id}`} value={scope} onChange={setScope} projects={projects} days={null} />
+          </div>
+          <p className="text-xs text-muted-foreground">{t("ai.scope.hint")}</p>
+          <ErrorText error={error} />
+          <div className="flex gap-2">
+            <button type="button" className={button.sm.primary} disabled={!changed || saving} onClick={() => void save()}>
+              {t("ai.scope.save")}
+            </button>
+            <button type="button" className={button.sm.secondary} onClick={() => setEditing(false)}>
+              {t("ai.scope.cancel")}
+            </button>
+          </div>
+        </div>
+      </Reveal>
     </li>
   );
 }

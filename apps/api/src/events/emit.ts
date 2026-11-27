@@ -25,6 +25,8 @@ export const EVENT_TYPES = [
   "kb.page_updated",
   // CAL-4 的「重試」
   "calendar.resync",
+  // 日曆頁的事件（CAL-6）：建立、修改、刪除、復原都送同一種，adapter 依資料庫現況決定 Google 上要有什麼
+  "calendar_event.changed",
   // 新綁定的 repo：GitHub adapter 做第一次同步
   "repo.added",
 ] as const;

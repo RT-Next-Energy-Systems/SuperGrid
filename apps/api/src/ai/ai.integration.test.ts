@@ -389,3 +389,43 @@ describe("admin view (AI-6)", () => {
     expect((await mcp(token, "ping")).status).toBe(401);
   });
 });
+
+describe("editing a token's scope (AI-3)", () => {
+  it("changes mode, projects and kb in place and takes effect on the next call", async () => {
+    const { token, id } = await newToken(director, { projectIds: [projectId] });
+    let names = (await mcp(token, "tools/list")).json.result.tools.map((t: any) => t.name);
+    expect(names).not.toContain("create_task");
+
+    const res = await call(director, "PATCH", `/ai/tokens/${id}`, { mode: "write", projectIds: [projectId, otherProject], kb: true });
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ mode: "write", kb: true });
+    expect(res.json.projectIds.sort()).toEqual([projectId, otherProject].sort());
+
+    names = (await mcp(token, "tools/list")).json.result.tools.map((t: any) => t.name);
+    expect(names).toContain("create_task");
+  });
+
+  it("rejects projects the member cannot see and tokens of other members", async () => {
+    const { id } = await newToken(outsider, {});
+    expect((await call(outsider, "PATCH", `/ai/tokens/${id}`, { projectIds: [projectId] })).status).toBe(400);
+    expect((await call(member, "PATCH", `/ai/tokens/${id}`, { mode: "write" })).status).toBe(404);
+    expect((await call(outsider, "PATCH", `/ai/tokens/${id}`, {})).status).toBe(400);
+  });
+});
+
+describe("calendar tools (CAL-9)", () => {
+  it("lists only in-scope items, creates an undoable event and refuses out-of-scope projects", async () => {
+    const { token } = await newToken(director, { mode: "write", projectIds: [projectId] });
+    await call(director, "POST", "/calendar/events", { scope: "project", projectId: otherProject, title: "範圍外", start: "2026-12-02T09:00:00+08:00", end: "2026-12-02T10:00:00+08:00" });
+    const made = await tool(token, "create_calendar_event", { scope: "project", projectId, title: "AI 排的會議", start: "2026-12-03T09:00:00+08:00", end: "2026-12-03T10:00:00+08:00" });
+    expect(made.isError).toBe(false);
+    const listed = await tool(token, "list_calendar", { from: "2026-12-01", to: "2026-12-31" });
+    expect(listed.out.data.items.map((i: any) => i.title)).toEqual(["AI 排的會議"]);
+    const out = await tool(token, "create_calendar_event", { scope: "project", projectId: otherProject, title: "x", start: "2026-12-03T09:00:00+08:00", end: "2026-12-03T10:00:00+08:00" });
+    expect(out.isError).toBe(true);
+
+    const [action] = await db.select().from(aiActions).where(eq(aiActions.tool, "create_calendar_event"));
+    expect((await call(director, "POST", `/ai/actions/${action!.id}/undo`)).status).toBe(200);
+    expect((await tool(token, "list_calendar", { from: "2026-12-01", to: "2026-12-31" })).out.data.items).toHaveLength(0);
+  });
+});

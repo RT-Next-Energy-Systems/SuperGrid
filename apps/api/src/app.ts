@@ -7,6 +7,7 @@ import type { Db } from "./db/client.js";
 import { githubAccountRoutes, repoViewRoutes, webhookRoutes } from "./github/routes.js";
 import type { GitHubService } from "./github/service.js";
 import { calendarAccountRoutes } from "./calendar/routes.js";
+import { calendarEventRoutes } from "./calendar/events.js";
 import { deviceRoutes, touchSession } from "./devices/routes.js";
 import { inboxRoutes } from "./inbox/routes.js";
 import { invitationRoutes } from "./invitations/routes.js";
@@ -56,6 +57,8 @@ export interface AppDeps {
   build?: BuildService;
   /** 伺服器狀態（SYS-2）；測試時可替換。預設依 GLANCES_URL、PI_METRICS_FILE 建立。 */
   serverStatus?: ServerStatusService;
+  /** 日曆頁讀取本人 Google 日曆用的 access token（CAL-7）；沒有時 Google 分類停用。 */
+  calendarTokens?: import("./calendar/google.js").TokenProvider;
   /** AI 的限流（AI-8）；測試時可替換。 */
   aiLimiter?: ReturnType<typeof createRateLimiter>;
   /** OAuth 抓 CIMD 文件用（ADR 0042）；測試時以假的取代。 */
@@ -117,6 +120,7 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
   protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
   protectedRoutes.route("/", calendarAccountRoutes(db));
+  protectedRoutes.route("/", calendarEventRoutes(db, { tokenFor: deps.calendarTokens ?? null, fetch: deps.fetch }));
   protectedRoutes.route("/", githubAccountRoutes(db, config));
   protectedRoutes.route(
     "/",

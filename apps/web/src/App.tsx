@@ -25,6 +25,8 @@ import { MembersRolesPage } from "./pages/settings/MembersRolesPage";
 // 重元件延遲載入（design.md 第 12 節）：專案詳情含 Git 樹狀圖、KiCanvas、編輯器；知識庫含 Tiptap。
 const ProjectPage = lazy(() => import("./pages/project/ProjectPage").then((m) => ({ default: m.ProjectPage })));
 const KbPage = lazy(() => import("./pages/kb/KbPage").then((m) => ({ default: m.KbPage })));
+// 日曆頁與 date-fns 動態載入（NFR-6）。
+const CalendarPage = lazy(() => import("./pages/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 
 function NotFound() {
   return (
@@ -57,7 +59,7 @@ export function App() {
 
   // 分頁標題跟著頁面走，瀏覽器的分頁列與歷史紀錄才看得出在哪一頁。
   useEffect(() => {
-    const names: [string, string][] = [["/inbox", t("nav.inbox")], ["/projects", t("nav.projects")], ["/kb", t("nav.kb")], ["/settings", t("nav.settings")]];
+    const names: [string, string][] = [["/inbox", t("nav.inbox")], ["/projects", t("nav.projects")], ["/kb", t("nav.kb")], ["/calendar", t("nav.calendar")], ["/settings", t("nav.settings")]];
     const hit = path === "/" ? t("nav.home") : names.find(([p]) => path.startsWith(p))?.[1];
     if (!path.startsWith("/projects/")) document.title = hit ? `${hit} · ${t("app.name")}` : t("app.name");
   }, [path]);
@@ -78,6 +80,7 @@ export function App() {
 
   if (path === "/") page = <OverviewPage />;
   else if (path === "/inbox") page = <InboxPage />;
+  else if (path === "/calendar") page = <CalendarPage me={me} />;
   else if (path === "/projects") page = <ProjectsPage me={me} />;
   else if ((params = match("/projects/:id/:tab?", path))) page = <ProjectPage key={params.id} me={me} projectId={params.id!} tab={params.tab} />;
   else if (path === "/kb") page = <KbPage me={me} pageId={null} />;
@@ -103,7 +106,8 @@ export function App() {
         }
       >
         <ErrorBoundary key={pageKey(path)}>
-          <div>{page}</div>
+          {/* 日曆頁自己管理捲動（月格、時間軸在內容區內捲動，頂列與日期導覽不跟著捲走），需要確定的高度。 */}
+          <div className={path === "/calendar" ? "h-full" : undefined}>{page}</div>
         </ErrorBoundary>
       </Suspense>
       <Toaster />

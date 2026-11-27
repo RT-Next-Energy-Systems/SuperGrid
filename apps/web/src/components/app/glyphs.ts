@@ -124,6 +124,14 @@ import {
   Webhook,
   X,
   type LucideIcon,
+  Toolbox,
+  CalendarDays,
+  Users,
+  Server,
+  Bot,
+  Plug,
+  MailPlus,
+  UserCog,
 } from "lucide-react";
 
 export type Glyph = LucideIcon;
@@ -196,6 +204,16 @@ export const G = {
   page: FileText,
   database: Database,
   overview: LayoutDashboard,
+  /** 手機與平板底部分頁列的「工具箱」：收齊所有頁面的入口。 */
+  toolbox: Toolbox,
+  /** 日曆頁（CAL-5）。 */
+  calendarPage: CalendarDays,
+  members: Users,
+  server: Server,
+  ai: Bot,
+  integrations: Plug,
+  invitations: MailPlus,
+  account: UserCog,
   task: ListTodo,
   favorite: Star,
   unfavorite: StarOff,

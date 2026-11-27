@@ -619,7 +619,7 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `calendar_target_id` | FK → calendar_targets | |
-| `subject_type` | text | 值：`work_item`、`project_start`、`project_due` |
+| `subject_type` | text | 值：`work_item`、`project_start`、`project_due`、`calendar_event`（日曆頁的事件，CAL-6） |
 | `subject_id` | uuid | |
 | `google_event_id` | text，可空 | |
 | `status` | text | 值：`synced`、`pending`、`failed` |
@@ -627,6 +627,25 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `synced_at` | timestamptz，可空 | |
 
 唯一（`calendar_target_id`、`subject_type`、`subject_id`）。
+
+### calendar_events
+
+對應 CAL-5 至 CAL-8（ADR 0048）。日曆頁的 SuperGrid 事件。任務到期日與專案日期不存在這裡（feed 即時計算），Google 事件也不存（每次向 Google 查詢）。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `scope` | text | 值：`personal`（只有本人）、`team`（全組織）、`project`（看得到專案的人） |
+| `title`、`description`、`location` | text | |
+| `start_at`、`end_at` | timestamptz | 全天事件存當天 00:00Z（`end_at` 為最後一天，含）；`end_at >= start_at` |
+| `all_day` | boolean | |
+| `owner_id` | FK → users | 建立者；推到 Google 時是這個人的日曆 |
+| `project_id` | FK → projects，可空 | `scope = 'project'` 必填（check）；掛在任務上的事件也記專案 |
+| `department_id` | uuid，可空 | 團隊事件標的部門（kb_pages 的 department 節點）；null = 全組織 |
+| `work_item_id` | FK → work_items，可空 | 與任務有關的事件，日曆上歸在「任務」分類 |
+| `push_to_google` | boolean | 同步到建立者本人的 Google 日曆 |
+| `deleted_at` | timestamptz，可空 | 可復原的刪除；30 天後由 worker 清除 |
+
+索引：（`start_at`、`end_at`）、`project_id`。
 
 ## 7. 系統
 

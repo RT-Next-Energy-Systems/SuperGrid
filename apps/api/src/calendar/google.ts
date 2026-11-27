@@ -73,3 +73,66 @@ export async function deleteEvent(client: GoogleCalendarClient, calendarId: stri
   const res = await client.request("DELETE", `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`);
   if (res.status >= 300 && res.status !== 404 && res.status !== 410) throw new Error(`Delete event failed (${res.status})`);
 }
+
+/** 有時間的事件（日曆頁建立的個人事件推送到 Google，CAL-6）。 */
+export interface TimedEvent {
+  summary: string;
+  description: string;
+  location: string;
+  /** 全天：YYYY-MM-DD（end 為最後一天，含）；有時間：ISO 字串。 */
+  start: string;
+  end: string;
+  allDay: boolean;
+  key: string;
+}
+
+/** 建立或更新事件（全天或有時間）；回傳 Google 事件 id。原事件被手動刪除時重新建立。 */
+export async function upsertEvent(client: GoogleCalendarClient, calendarId: string, eventId: string | null, event: TimedEvent) {
+  const body = {
+    summary: event.summary,
+    description: event.description,
+    location: event.location || undefined,
+    start: event.allDay ? { date: event.start } : { dateTime: event.start },
+    end: event.allDay ? { date: nextDay(event.end) } : { dateTime: event.end },
+    extendedProperties: { private: { supergrid: event.key } },
+  };
+  const cal = encodeURIComponent(calendarId);
+  if (eventId) {
+    const res = await client.request<{ id: string }>("PUT", `/calendars/${cal}/events/${encodeURIComponent(eventId)}`, body);
+    if (res.status < 300 && res.data) return res.data.id;
+    if (res.status !== 404 && res.status !== 410) throw new Error(`Update event failed (${res.status})`);
+  }
+  const res = await client.request<{ id: string }>("POST", `/calendars/${cal}/events`, body);
+  if (res.status >= 300 || !res.data) throw new Error(`Create event failed (${res.status})`);
+  return res.data.id;
+}
+
+export interface GoogleEventItem {
+  id: string;
+  summary?: string;
+  description?: string;
+  location?: string;
+  htmlLink?: string;
+  status?: string;
+  start?: { date?: string; dateTime?: string };
+  end?: { date?: string; dateTime?: string };
+  extendedProperties?: { private?: Record<string, string> };
+}
+
+/**
+ * 讀取本人 primary 日曆在區間內的事件（CAL-7，日曆頁的「Google」分類）。展開週期性事件、最多 250 筆；
+ * SuperGrid 自己推上去的事件（extendedProperties.private.supergrid）略過，避免同一件事出現兩次。
+ */
+export async function listEvents(client: GoogleCalendarClient, calendarId: string, from: Date, to: Date): Promise<GoogleEventItem[]> {
+  const q = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+  const res = await client.request<{ items?: GoogleEventItem[] }>("GET", `/calendars/${encodeURIComponent(calendarId)}/events?${q}`);
+  if (res.status >= 300) throw new Error(`List events failed (${res.status})`);
+  return (res.data?.items ?? []).filter((e) => e.status !== "cancelled" && !e.extendedProperties?.private?.supergrid);
+}
+
+/** Google 全天事件的 end.date 是「隔天」（不含）；轉成最後一天（含）。 */
+export function lastDay(endDate: string) {
+  const d = new Date(`${endDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}

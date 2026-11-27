@@ -74,7 +74,7 @@
 |---|---|
 | 浮層、換頁 | 沒有動畫；換頁沒有轉場，直接換 |
 | 目錄軌、「新增圖示」、hover 才出現的按鈕與列 | 沒有動畫與補間，即時出現 |
-| 側邊欄 | 見 3.1「側邊欄寬度」；平板的手指滑動仍跟著手指走（`sidebar-swipe.ts`） |
+| 側邊欄 | 見 3.1「側邊欄寬度」（電腦）；平板自 ADR 0048 起改用手機的膠囊導覽與抽屜，不再有側邊欄滑動 |
 | 切換條、分頁底線 | 指示器 180ms 滑到新選項，**不回彈** |
 | 按鈕、列、卡片的 hover／焦點 | 只改顏色，120ms；**不位移、不放大、不加陰影動畫** |
 | 開關（Switch） | 圓點位移 120ms |
@@ -97,7 +97,7 @@
 - `animate-bounce`、`animate-pulse`、`animate-ping`
 - `duration-(250 以上)`、超過 250ms 的 CSS 時間
 - 控制點超出 0–1 的 `cubic-bezier`（回彈）
-- 除了 `useIndicator` 與 `lib/sidebar-swipe.ts` 以外，對 `width`、`height` 使用長於 200ms 的補間
+- 除了 `useIndicator` 以外，對 `width`、`height` 使用長於 200ms 的補間
 
 ## 5. 新增動畫前的自問
 

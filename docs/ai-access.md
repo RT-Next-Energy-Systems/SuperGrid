@@ -80,6 +80,9 @@
 | 知識庫（KB） | 永久刪除、頁面權限、鎖定 | — | `aiRouteAllowed` 拒絕 | 不提供 |
 | 資料庫（KB-14 起） | 查詢與寫入列 | — | — | 規劃 |
 | 日曆（CAL） | `my_agenda`（待辦與即將到期，個人日曆的來源） | L1 | `GET /overview`，依範圍過濾 | 已實作 |
+| 日曆頁（CAL-9） | `list_calendar`（個人、團隊、專案事件與任務、專案日期；最長 92 天） | L1 | `GET /calendar/feed`；有專案的項目只留範圍內的；**不含成員的 Google 日曆**（外部資料，不經 AI 外流） | 已實作 |
+| 日曆頁（CAL-9） | `create_calendar_event`、`update_calendar_event`、`delete_calendar_event` | L2 | `POST`／`PATCH`／`DELETE /calendar/events`；專案事件檢查專案範圍；刪除是可復原的（`restore`），所以可寫的 token 就能刪；復原：刪除／改回原值／還原 | 已實作 |
+| AI 存取設定（AI-3） | 不提供 | — | 成員在 AI 存取頁「調整範圍」改既有連線的動作、專案、知識庫（`PATCH /ai/tokens/:id`），立即生效；AI 不能改自己的範圍（`/ai` 永遠拒絕） | — |
 | 日曆（CAL） | 日曆事件的建立與刪除 | — | SuperGrid 沒有獨立的事件，日曆由任務到期日同步 | 不提供 |
 | 通知（NTF） | `list_notifications` | L1 | 本人；只回不屬於專案或專案在範圍內的通知，沒有知識庫範圍時不回知識庫的通知 | 已實作 |
 | 通知（NTF） | `mark_notifications_read` | L2 | 同上的範圍；「要求核准」的通知只能由本人處理；不需要復原 | 已實作 |

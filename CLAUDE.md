@@ -40,6 +40,7 @@
 | 特殊專案、KiCad 元件庫（PRJ-11、PRJ-12，ADR 0037） | `projects/kinds.ts`（特殊專案種類登記）、`projects/service.ts` 的 `convertProject`、`lockSpecialProject`（設定鎖定）、`kicad/`（元件庫：kicadts 解析、`render.ts` 畫成 SVG，ADR 0039；kicadts 隨 repo 附帶於 `apps/api/vendor/kicadts`） | 專案設定的「特殊專案」（`SettingsTab.tsx`，可「不啟用」切回一般）、「元件庫」分頁（`pages/project/ComponentLibrary.tsx`、`DrawingViewer.tsx`、`Model3D.tsx`，three.js 與 occt-import-js 動態載入） |
 | AI 存取（AI-1 至 AI-15，ADR 0041、0042 提議中） | `ai`（`mcp.ts` MCP 端點 `/api/mcp`、`oauth.ts`／`oauth-routes.ts` OAuth 授權伺服器與 `/.well-known`、`tools.ts` 工具與級別、`runtime.ts` 核准與復原、`principal.ts` token 範圍檢查）；`kb/routes.ts` 的 `/text`、`/append` | `/settings/ai`（`pages/settings/AiAccessPage.tsx`）、OAuth 同意頁 `/oauth/authorize`（`pages/OAuthConsentPage.tsx`）；總覽與專案活動標示「由 AI 執行」；Claude Code plugin 在 `plugins/supergrid`（marketplace：根目錄 `.claude-plugin/marketplace.json`） |
 | 總覽（OVR） | `overview` | `/` |
+| 日曆頁（CAL-5 至 CAL-9，ADR 0048 提議中；參考 lramos33/big-calendar，MIT） | `calendar/events.ts`（feed、事件 CRUD、可復原刪除）、`calendar/google.ts`（讀 primary 日曆、推有時間的事件）、`calendar/adapter.ts`（`calendar_event` 推到建立者的 Google） | `/calendar`：`pages/calendar/`（`model.ts` 排版演算法、`Views.tsx` 月週日議程、`EventDrawer.tsx`）；手機與平板的工具箱 `components/app/Toolbox.tsx` |
 | 備份、部署（OPS、NFR-1） | `Dockerfile`、`compose.prod.yml`、`scripts/` | docs/operations/ |
 
 介面已依 ADR 0014 遷移到 Circle 風格（docs/design.md v0.3）：token 在 `apps/web/src/index.css`，外框在 `components/app/Shell.tsx`，列表列的快速選單與快速新增在 `pages/project/WorkItems.tsx`。

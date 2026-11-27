@@ -52,7 +52,8 @@
 | [0044](./0044-ux-engineering-guidelines.md) | UX 與前端工程規範：DESIGN.md 與 ux-guidelines、token 禁止寫死值、WCAG AA、44px 觸控、手機底部面板、400ms 骨架、重試與離線橫幅、清單分頁 | 已採納 |
 | [0045](./0045-adopt-shadcn-ui.md) | 全站基礎元件改用 shadcn/ui（Radix、cmdk、sonner）；共用元件對外介面不變；取代 0035 的自家實作與 0043 的原生 dialog | 已採納 |
 | [0046](./0046-component-size-hierarchy.md) | 元件尺寸階層：可見尺寸與 44px 點擊區分開（L／M／S／XS；docs/component-sizing.md；修訂 0044 第 5 點） | 已採納 |
-| [0047](./0047-mobile-tablet-standard.md) | 手機與平板規範整併：依 Apple HIG、Material 3、WCAG 2.2、NN/g 校正，單一文件 docs/mobile-tablet.md；底部面板把手（整併 0016、0017、0026、0044 的手機規則） | 已採納 |
+| [0047](./0047-mobile-tablet-standard.md) | 手機與平板規範整併：依 Apple HIG、Material 3、WCAG 2.2、NN/g 校正，單一文件 docs/mobile-tablet.md；底部面板把手（整併 0016、0017、0026、0044 的手機規則）；平板導覽的部分由 0048 取代 | 已採納 |
+| [0048](./0048-calendar-and-tablet-nav.md) | 日曆頁（參考 big-calendar，MIT）：個人、團隊、專案、任務、Google 分類；平板改用與手機相同的膠囊導覽、搜尋格改工具箱；AI 範圍可在設定頁調整；裁切容器改 overflow: clip | 提議中 |
 
 ## 新增 ADR
 

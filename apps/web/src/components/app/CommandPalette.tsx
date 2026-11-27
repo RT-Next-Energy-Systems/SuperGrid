@@ -38,8 +38,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   // 常用動作（design.md 第 7 節）：新增知識庫頁面。團隊空間最上層只能放部門（KB-35），
   // 所以每個部門各一個「新增頁面」，頁面一定歸屬在明確的部門底下，不產生孤兒頁。
   const actions = useMemo<Item[]>(
-    () =>
-      teamSpace
+    () => [
+      { id: "a-calendar", label: t("nav.calendar"), href: "/calendar", icon: G.calendarPage },
+      ...(teamSpace
         ? departments.map((d) => ({
             id: `a-new-page-${d.id}`,
             label: t("nav.newPage"),
@@ -53,7 +54,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               }
             },
           }))
-        : [],
+        : []),
+    ],
     [teamSpace, departments],
   );
 

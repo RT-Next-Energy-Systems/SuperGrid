@@ -29,7 +29,8 @@ export function AiScopeFields({
   onChange: (value: AiScopeValue) => void;
   projects: { id: string; name: string }[];
   modes?: AiMode[];
-  days?: string[];
+  /** null：不顯示有效期（例如調整既有連線的範圍）。 */
+  days?: string[] | null;
   idPrefix: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -58,15 +59,17 @@ export function AiScopeFields({
           <G.chevronDown size={14} aria-hidden />
         </button>
       </Field>
-      <Field label={t("ai.expires")} htmlFor={`${idPrefix}-days`}>
-        <Select id={`${idPrefix}-days`} value={value.days} onChange={(e) => onChange({ ...value, days: e.target.value })}>
-          {days.map((d) => (
-            <option key={d} value={d}>
-              {t("ai.days", { n: d })}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {days && (
+        <Field label={t("ai.expires")} htmlFor={`${idPrefix}-days`}>
+          <Select id={`${idPrefix}-days`} value={value.days} onChange={(e) => onChange({ ...value, days: e.target.value })}>
+            {days.map((d) => (
+              <option key={d} value={d}>
+                {t("ai.days", { n: d })}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <Field label={t("ai.kb")}>
         <div className="flex h-9 items-center">
           <Switch checked={value.kb} onChange={(kb) => onChange({ ...value, kb })} label={t("ai.kb")} />

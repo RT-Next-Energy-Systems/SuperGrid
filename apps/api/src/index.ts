@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import { appOauthUrls, createApp } from "./app.js";
 import { wellKnownRoutes } from "./ai/oauth-routes.js";
 import { createAuth, toAuthService } from "./auth/auth.js";
+import { authTokenProvider } from "./calendar/tokens.js";
 import { loadConfig } from "./config.js";
 import { createCipher } from "./crypto.js";
 import { createDb } from "./db/client.js";
@@ -24,7 +25,8 @@ if (config.MIGRATE_ON_START) {
   console.log("Database migrations applied.");
 }
 
-const auth = toAuthService(createAuth(db, config));
+const betterAuth = createAuth(db, config);
+const auth = toAuthService(betterAuth);
 const cipher = createCipher(config.BETTER_AUTH_SECRET);
 const github = createGitHubService(db, config);
 const collab = createCollab(db, auth, config.BETTER_AUTH_URL);
@@ -32,7 +34,7 @@ const collab = createCollab(db, auth, config.BETTER_AUTH_URL);
 await seedPermissions(db, config.INITIAL_ADMIN_EMAILS);
 await ensureTeamSpace(db);
 
-const api = createApp({ auth, db, config, cipher, github, kb: collab.service });
+const api = createApp({ auth, db, config, cipher, github, kb: collab.service, calendarTokens: authTokenProvider(betterAuth, db) });
 
 // 站台根目錄：OAuth 的 .well-known（ADR 0042）＋ API；正式環境再加前端靜態檔（ADR 0001）。
 const site = new Hono();

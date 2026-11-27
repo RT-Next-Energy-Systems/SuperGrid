@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { projects, repos, timestamps, users } from "./schema.js";
+import { projects, repos, timestamps, users, workItems } from "./schema.js";
 
 export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "bytea",
@@ -91,7 +91,7 @@ export const calendarSync = pgTable(
     calendarTargetId: uuid("calendar_target_id")
       .notNull()
       .references(() => calendarTargets.id, { onDelete: "cascade" }),
-    subjectType: text("subject_type", { enum: ["work_item", "project_start", "project_due"] }).notNull(),
+    subjectType: text("subject_type", { enum: ["work_item", "project_start", "project_due", "calendar_event"] }).notNull(),
     subjectId: uuid("subject_id").notNull(),
     googleEventId: text("google_event_id"),
     status: text("status", { enum: ["synced", "pending", "failed"] }).notNull().default("pending"),
@@ -100,6 +100,44 @@ export const calendarSync = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex("calendar_sync_unique").on(t.calendarTargetId, t.subjectType, t.subjectId)],
+);
+
+// ---------- 日曆頁的事件（CAL-5 至 CAL-8，ADR 0048） ----------
+// SuperGrid 自己的事件，依層級分類：personal（只有本人看得到）、team（全組織，可標部門）、project（專案看得到的人）。
+// 任務（到期日）與專案（開始、截止）不另存事件，由日曆的 feed 從 work_items 與 projects 即時算出；
+// Google 日曆的事件也不存，每次讀取時向 Google 查詢（只讀本人的 primary 日曆）。
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scope: text("scope", { enum: ["personal", "team", "project"] }).notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    location: text("location").notNull().default(""),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+    endAt: timestamp("end_at", { withTimezone: true }).notNull(),
+    // 全天事件：start_at、end_at 是當地日期的 00:00（end 為最後一天，含）。
+    allDay: boolean("all_day").notNull().default(false),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    // 團隊事件可標部門（kb_pages 的 department 節點）；null 表示全組織。
+    departmentId: uuid("department_id"),
+    // 與某個任務有關（例如審查會議）：日曆上歸在「任務」分類，點開可前往任務。
+    workItemId: uuid("work_item_id").references(() => workItems.id, { onDelete: "set null" }),
+    // 同步到建立者本人的 Google 日曆（CAL-2 的個人日曆）。
+    pushToGoogle: boolean("push_to_google").notNull().default(false),
+    // 可復原的刪除（UX-2）：刪除後保留 30 天，可在提示中「復原」。
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("calendar_events_range_idx").on(t.startAt, t.endAt),
+    index("calendar_events_project_idx").on(t.projectId),
+    check("calendar_events_project_scope", sql`${t.scope} <> 'project' or ${t.projectId} is not null`),
+    check("calendar_events_range", sql`${t.endAt} >= ${t.startAt}`),
+  ],
 );
 
 // ---------- GitHub 快取（GIT、COD、CKT；只由同步程序寫入） ----------

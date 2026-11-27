@@ -5,6 +5,7 @@ import { r3Messages } from "./r3";
 import { r4Messages } from "./r4";
 import { r5Messages } from "./r5";
 import { aiMessages } from "./ai";
+import { calendarMessages } from "./calendar";
 
 export const zhTW = {
   "app.name": "SuperGrid",
@@ -59,6 +60,7 @@ export const zhTW = {
   "perm.project.view_private": "檢視所有私有專案",
   "perm.tab.edit_any": "編輯任何分頁（跨組）",
   "perm.kb.departments.manage": "管理知識庫的部門",
+  "perm.calendar.team.manage": "管理別人建立的團隊事件",
   "perm.kb.pages.override": "覆寫知識庫的單頁權限",
 
   "error.forbidden": "需要「{permission}」權限。",
@@ -470,6 +472,7 @@ export const zhTW = {
   ...r4Messages,
   ...r5Messages,
   ...aiMessages,
+  ...calendarMessages,
 } as const;
 
 export type MessageKey = keyof typeof zhTW;

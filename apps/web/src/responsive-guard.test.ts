@@ -299,3 +299,30 @@ describe("頁面頂列在手機與平板不換成第二排（mobile-tablet.md M1
     });
   }
 });
+
+describe("裁切容器不可被捲動（mobile-tablet.md M14）", () => {
+  const css = readFileSync(join(SRC, "index.css"), "utf8");
+  it("Shell 的外框與欄位用 overflow-clip，不會被 scrollIntoView 或聚焦推上去", () => {
+    const shell = read("components/app/Shell.tsx");
+    expect(shell).toContain("fixed inset-x-0 top-0 flex flex-col overflow-clip");
+    expect(shell).toContain('"flex min-h-0 flex-1 overflow-clip"');
+    expect(shell).toContain("flex h-full flex-col overflow-clip bg-container");
+  });
+  it("Reveal 的內層用 overflow: clip、欄寬固定 minmax(0, 1fr)", () => {
+    expect(css).toMatch(/\[data-motion="reveal"\] > \* \{[^}]*overflow: clip/);
+    expect(css).toMatch(/\[data-motion="reveal"\] \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  });
+});
+
+describe("手機與平板的底部分頁列與工具箱（mobile-tablet.md 第 3 節、ADR 0048）", () => {
+  it("平板與手機用同一套膠囊導覽；搜尋格換成工具箱，工具箱列出所有頁面", () => {
+    const shell = read("components/app/Shell.tsx");
+    expect(shell).toContain("const touchNav = isPhone || (isTablet && !spanned)");
+    expect(shell).toMatch(/key: "toolbox"/);
+    expect(shell).not.toMatch(/key: "search", href: null/);
+    const box = read("components/app/Toolbox.tsx");
+    for (const href of ['"/inbox"', '"/"', '"/projects"', '"/kb"', '"/calendar"']) expect(box).toContain(`href: ${href}`);
+    expect(box).toContain("useSettingsGroups");
+    expect(box).toContain("<SheetGrabber");
+  });
+});

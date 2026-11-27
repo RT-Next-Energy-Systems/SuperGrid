@@ -29,6 +29,8 @@ export const PERMISSIONS = {
   "kb.departments.manage": { defaultFor: MANAGERS, requirement: "KB-35" },
   // 覆寫單頁權限（KB-44，ADR 0032）：不受頁面「私人／唯讀／指定成員」的限制，也能改任何頁面的權限設定。
   "kb.pages.override": { defaultFor: MANAGERS, requirement: "KB-44" },
+  // 修改與刪除別人建立的團隊事件（CAL-8，ADR 0048）；建立團隊事件不需要權限。
+  "calendar.team.manage": { defaultFor: MANAGERS, requirement: "CAL-8" },
 } as const satisfies Record<string, { defaultFor: readonly SystemRoleKey[]; requirement: string }>;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

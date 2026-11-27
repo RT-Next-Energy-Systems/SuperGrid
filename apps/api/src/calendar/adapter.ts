@@ -6,9 +6,11 @@ import type { Db } from "../db/client.js";
 import { calendarSync, calendarTargets } from "../db/schema-integrations.js";
 import { accounts, projects, repos, workItemAssignees, workItems } from "../db/schema.js";
 import { type Adapter, type AdapterContext, type EventRow, PermanentError } from "../events/dispatcher.js";
-import { deleteEvent, GoogleAuthError, GoogleCalendarClient, type TokenProvider, upsertAllDayEvent } from "./google.js";
+import { calendarEvents } from "../db/schema-integrations.js";
+import { calendarEventAudience } from "./events.js";
+import { deleteEvent, GoogleAuthError, GoogleCalendarClient, type TokenProvider, upsertAllDayEvent, upsertEvent } from "./google.js";
 
-type SubjectType = "work_item" | "project_start" | "project_due";
+type SubjectType = "work_item" | "project_start" | "project_due" | "calendar_event";
 
 export interface CalendarAdapterOptions {
   /** 取得成員的 Google access token（由 better-auth 保管）。 */
@@ -47,6 +49,7 @@ function isRelevant(event: EventRow) {
     return changed.some((k) => k === "dueDate" || k === "title" || k === "status" || k === "assigneeIds" || k === "assignees");
   }
   if (event.type === "work_item.deleted" || event.type === "calendar.resync") return true;
+  if (event.type === "calendar_event.changed") return true;
   if (event.type === "project.created") return true;
   if (event.type === "project.updated") return payload.calendarRelevant === true;
   return false;
@@ -54,6 +57,7 @@ function isRelevant(event: EventRow) {
 
 /** 這個主題應該出現在哪些成員的日曆。 */
 async function audience(db: Db, subjectType: SubjectType, subjectId: string): Promise<string[]> {
+  if (subjectType === "calendar_event") return calendarEventAudience(db, subjectId);
   if (subjectType === "work_item") {
     const rows = await db.select({ userId: workItemAssignees.userId }).from(workItemAssignees).where(eq(workItemAssignees.workItemId, subjectId));
     return rows.map((r) => r.userId).filter((u): u is string => Boolean(u));
@@ -68,7 +72,9 @@ export function calendarAdapter(options: CalendarAdapterOptions): Adapter {
     name: "google_calendar",
     async targets(ctx, event) {
       if (!isRelevant(event)) return [];
-      const subjects: [SubjectType, string][] = isWorkItemEvent(event)
+      const subjects: [SubjectType, string][] = event.type === "calendar_event.changed" || (event.type === "calendar.resync" && event.subjectType === "calendar_event")
+        ? [["calendar_event", event.subjectId]]
+        : isWorkItemEvent(event)
         ? [["work_item", event.subjectId]]
         : [
             ["project_start", event.subjectId],
@@ -113,11 +119,25 @@ interface Desired {
   summary: string;
   description: string;
   date: string;
+  /** 日曆頁的事件（有時間或多天）；沒有時是任務與專案的單日全天事件。 */
+  timed?: { start: string; end: string; allDay: boolean; location: string };
 }
 
 async function desiredEvent(ctx: AdapterContext, subjectType: SubjectType, subjectId: string, userId: string): Promise<Desired | null> {
   const appUrl = ctx.config.BETTER_AUTH_URL;
   if (!(await audience(ctx.db, subjectType, subjectId)).includes(userId)) return null;
+  if (subjectType === "calendar_event") {
+    const [row] = await ctx.db.select().from(calendarEvents).where(eq(calendarEvents.id, subjectId));
+    if (!row || row.deletedAt) return null;
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    return {
+      summary: row.title,
+      description: `${row.description ? `${row.description}
+` : ""}${appUrl}/calendar?date=${day(row.startAt)}&event=${row.id}`,
+      date: day(row.startAt),
+      timed: { start: row.allDay ? day(row.startAt) : row.startAt.toISOString(), end: row.allDay ? day(row.endAt) : row.endAt.toISOString(), allDay: row.allDay, location: row.location },
+    };
+  }
   if (subjectType === "work_item") {
     const [row] = await ctx.db
       .select({ item: workItems, project: projects, repo: repos })
@@ -165,10 +185,10 @@ export async function syncSubject(
     const client = new GoogleCalendarClient(target.userId, options.tokenFor, ctx.fetch);
     const desired = await desiredEvent(ctx, subjectType, subjectId, target.userId);
     if (desired) {
-      const eventId = await upsertAllDayEvent(client, target.googleCalendarId, state?.googleEventId ?? null, {
-        ...desired,
-        key: `${subjectType}:${subjectId}`,
-      });
+      const key = `${subjectType}:${subjectId}`;
+      const eventId = desired.timed
+        ? await upsertEvent(client, target.googleCalendarId, state?.googleEventId ?? null, { summary: desired.summary, description: desired.description, ...desired.timed, key })
+        : await upsertAllDayEvent(client, target.googleCalendarId, state?.googleEventId ?? null, { ...desired, key });
       await ctx.db
         .insert(calendarSync)
         .values({ calendarTargetId: targetId, subjectType, subjectId, googleEventId: eventId, status: "synced", syncedAt: ctx.now() })

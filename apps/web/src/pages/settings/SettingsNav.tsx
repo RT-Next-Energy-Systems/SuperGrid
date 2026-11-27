@@ -18,7 +18,7 @@ export function orgSettingsHref(me: Me): string | null {
 }
 
 /** 只顯示有權限的項目，分兩個群組（design.md 7.2「分組導覽」）：個人、組織；沒有任何組織權限時不顯示組織。 */
-function useSettingsGroups(me: Me): NavGroup[] {
+export function useSettingsGroups(me: Me): NavGroup[] {
   const has = (p: string) => me.permissions.includes(p);
   return [
     {

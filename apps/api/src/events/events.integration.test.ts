@@ -334,6 +334,26 @@ describe("Google Calendar（個人日曆，CAL）", () => {
     expect(after).toMatchObject({ status: "synced", googleEventId: "gev2" });
   });
 
+  it("pushes a calendar-page event to the creator's own Google calendar only when asked, and removes it on delete (CAL-6)", async () => {
+    const plain = await call(admin, "POST", "/calendar/events", { scope: "team", title: "週會", start: "2026-12-01T10:00:00+08:00", end: "2026-12-01T11:00:00+08:00" });
+    await dispatchAll();
+    expect(calls.some((c) => c.method === "POST" && c.url.includes("/calendars/"))).toBe(false);
+
+    await call(admin, "PATCH", `/calendar/events/${plain.json.eventId}`, { pushToGoogle: true, location: "會議室" });
+    await dispatchAll();
+    const insert = calls.find((c) => c.url.endsWith("/calendars/primary/events") && c.method === "POST");
+    expect(insert?.body).toMatchObject({ summary: "週會", location: "會議室", start: { dateTime: "2026-12-01T02:00:00.000Z" }, end: { dateTime: "2026-12-01T03:00:00.000Z" } });
+
+    const allDay = await call(admin, "POST", "/calendar/events", { scope: "personal", title: "特休", start: "2026-12-24T00:00:00.000Z", end: "2026-12-26T00:00:00.000Z", allDay: true, pushToGoogle: true });
+    await dispatchAll();
+    expect(calls.find((c) => c.method === "POST" && c.body?.summary === "特休")?.body).toMatchObject({ start: { date: "2026-12-24" }, end: { date: "2026-12-27" } });
+
+    calls = [];
+    await call(admin, "DELETE", `/calendar/events/${allDay.json.eventId}`);
+    await dispatchAll();
+    expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/events/gev1"))).toBe(true);
+  });
+
   it("reports the personal link status (CAL-2)", async () => {
     const res = await call(admin, "GET", "/me/calendar");
     expect(res.json).toMatchObject({ hasGoogle: true, linked: true });

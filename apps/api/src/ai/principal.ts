@@ -64,7 +64,7 @@ export function aiRouteAllowed(scope: AiScope, method: string, path: string): Gu
   if (m !== "GET" && m !== "HEAD") {
     if (scope.mode === "read" && !READ_POSTS.some((re) => re.test(path))) return { ok: false, reason: "ai_read_only" };
     // 可寫的 token 只能把知識庫頁面移到垃圾桶（可復原）；其餘刪除需要「完整」。
-    if (m === "DELETE" && scope.mode !== "delete" && !new RegExp(`^/kb/pages/${UUID}$`, "i").test(path)) return { ok: false, reason: "ai_delete_not_allowed" };
+    if (m === "DELETE" && scope.mode !== "delete" && !new RegExp(`^/(kb/pages|calendar/events)/${UUID}$`, "i").test(path)) return { ok: false, reason: "ai_delete_not_allowed" };
   }
 
   const project = PROJECT_PATH.exec(path);
@@ -81,5 +81,8 @@ export function aiRouteAllowed(scope: AiScope, method: string, path: string): Gu
   if (path.startsWith("/kb/")) return scope.kb ? { ok: true } : { ok: false, reason: "ai_kb_out_of_scope" };
   if (path === "/me" || path === "/users" || path === "/search" || path === "/overview") return m === "GET" ? { ok: true } : { ok: false, reason: "ai_route_denied" };
   if (path.startsWith("/me/notifications")) return { ok: true };
+  // 日曆（CAL-9）：feed 與事件；專案事件的專案範圍由工具檢查（route 的 projectId 在 body 裡）。
+  if (path === "/calendar/feed") return m === "GET" ? { ok: true } : { ok: false, reason: "ai_route_denied" };
+  if (path === "/calendar/events" || new RegExp(`^/calendar/events/${UUID}(/restore)?$`, "i").test(path)) return { ok: true };
   return { ok: false, reason: "ai_route_denied" };
 }

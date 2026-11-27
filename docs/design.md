@@ -288,6 +288,10 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 複製（連結、文字） | `Copy` | 建立副本 | `CopyPlus` |
 | 設定 | `Settings` | 篩選 | `ListFilter` |
 | 部門 | `Building2` | 專案 | `FolderKanban` |
+| 工具箱（手機與平板底部分頁列，ADR 0048） | `Toolbox` | 日曆頁 | `CalendarDays` |
+| 帳號設定 | `UserCog` | AI 存取 | `Bot` |
+| 成員與角色 | `Users` | 伺服器狀態 | `Server` |
+| 外部整合 | `Plug` | 邀請 | `MailPlus` |
 | 知識庫 | `BookOpen` | 知識庫頁面 | `FileText` |
 | 資料庫 | `Database` | 我的最愛 | `Star` |
 | 檢視：表格 | `Table2` | 檢視：看板 | `Columns3` |
