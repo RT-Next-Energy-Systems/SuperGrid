@@ -32,6 +32,15 @@
  * shadcn 標準變數的數值取自 Circle 的 app/globals.css（MIT，見 THIRD_PARTY_NOTICES.md）。
  * 元件只用下方 @theme 映射出的語意名稱，不寫色碼。 */
 @custom-variant dark (&:is(.dark *));
+/* 觸控樣式（pointer-coarse:*）同時套用在真實觸控裝置與手動切換成手機／平板顯示模式（html:not([data-device="desktop"])），與下方 token 覆寫保持單一真相。 */
+@custom-variant pointer-coarse {
+  @media (pointer: coarse) {
+    @slot;
+  }
+  &:where(html:not([data-device="desktop"]) *) {
+    @slot;
+  }
+}
 
 :root {
   --background: oklch(0.975 0.001 286.375);
@@ -876,4 +885,17 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
    不分層（unlayered）所以一定贏過 Tailwind 的 utilities；docs/design.md 3.3。 */
 .on-selected .text-muted-foreground {
   color: color-mix(in oklab, var(--selected-foreground) 78%, transparent);
+}
+
+/* 手機模式（html[data-device="phone"]）將 PageBar 按鈕文字摺疊為圖示（保留螢幕閱讀器文字），平板與電腦完整顯示文字（display-modes.md 2.2）。 */
+html[data-device="phone"] .phone-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
 }

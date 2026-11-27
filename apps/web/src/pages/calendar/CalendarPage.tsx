@@ -216,7 +216,7 @@ export function CalendarPage({ me }: { me: Me }) {
           </PageBarFilters>
           <button type="button" aria-label={t("cal.new")} className={`${button.sm.primary} shrink-0`} onClick={() => createOnDay(touch ? selectedDay : startOfDay(new Date()))}>
             <G.add size={16} aria-hidden />
-            <span className="max-md:sr-only">{t("cal.new")}</span>
+            <span className="phone-sr-only">{t("cal.new")}</span>
           </button>
         </div>
       </PageBar>

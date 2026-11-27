@@ -13,7 +13,7 @@ import { type ColorName, TEXT_COLORS, activeColor, setColor } from "./layout";
 import { TURN_INTO, currentTurnLabel } from "./turnInto";
 
 const btn =
-  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:bg-accent aria-pressed:text-foreground pointer-coarse:size-11";
+  "ctl ctl-xs hit-ext inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:bg-accent aria-pressed:text-foreground";
 
 /** 沒有通訊協定的網址補上 https://（mailto:、tel: 等有協定的不動）。 */
 export function normalizeUrl(input: string): string {
@@ -59,7 +59,7 @@ function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; s
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       <div className="px-1 text-xs text-muted-foreground">{label}</div>
       <div className="flex flex-wrap gap-1">
-        <button type="button" aria-label={t("kb.color.default")} aria-pressed={current === null} onMouseDown={(e) => e.preventDefault()} onClick={() => setColor(editor, kind, null)} className="inline-flex size-7 items-center justify-center rounded-md border border-border text-xs hover:bg-accent pointer-coarse:size-11">
+        <button type="button" aria-label={t("kb.color.default")} aria-pressed={current === null} onMouseDown={(e) => e.preventDefault()} onClick={() => setColor(editor, kind, null)} className="hit-ext inline-flex size-7 items-center justify-center rounded-md border border-border text-xs hover:bg-accent pointer-coarse:size-9">
           A
         </button>
         {TEXT_COLORS.map((c) => (
@@ -71,7 +71,7 @@ function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; s
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setColor(editor, kind, current === c ? null : c)}
             {...(kind === "textColor" ? { "data-color": c } : { "data-bg": c })}
-            className={`inline-flex size-7 items-center justify-center rounded-md border border-border text-sm font-medium pointer-coarse:size-11 ${current === c ? "ring-2 ring-ring" : ""}`}
+            className={`hit-ext inline-flex size-7 items-center justify-center rounded-md border border-border text-sm font-medium pointer-coarse:size-9 ${current === c ? "ring-2 ring-ring" : ""}`}
           >
             A
           </button>
@@ -170,7 +170,7 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
             inputMode="url"
             autoCapitalize="off"
             autoCorrect="off"
-            className="h-8 w-56 max-w-[60vw] rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+            className="ctl h-8 w-56 max-w-[60vw] rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <button type="submit" className={btn} aria-label={t("kb.link.apply")} title={t("kb.link.apply")}>
             <G.check size={16} aria-hidden />
@@ -199,7 +199,7 @@ export function BubbleToolbar({ editor, linkOpen, setLinkOpen }: { editor: Edito
               aria-expanded={turnOpen}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setTurnOpen((v) => !v)}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:h-11"
+              className="ctl ctl-xs hit-ext inline-flex h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className="max-w-24 truncate">{label}</span>
               <G.chevronDown size={14} aria-hidden className="text-muted-foreground" />

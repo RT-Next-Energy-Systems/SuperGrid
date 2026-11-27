@@ -90,7 +90,7 @@ export function KbOverview() {
         </PageBarFilters>
         <button type="button" ref={setTrashEl} aria-haspopup="dialog" aria-label={t("side.trash")} className={`${button.sm.ghost} ml-auto`} onClick={() => setShowTrash((v) => !v)}>
           <G.remove size={16} aria-hidden />
-          <span className="max-md:sr-only">{t("side.trash")}</span>
+          <span className="phone-sr-only">{t("side.trash")}</span>
         </button>
       </PageBar>
       {showTrash && <TrashPopover anchor={trashEl} spaces={editableSpaces} onClose={() => setShowTrash(false)} onChanged={() => void reload()} />}

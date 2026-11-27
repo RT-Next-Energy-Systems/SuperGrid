@@ -79,7 +79,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
           {/* 近況與里程碑（OVR-9、OVR-10）：所有專案都有，不受分頁隱藏與特殊專案的設定鎖定影響。 */}
           <button type="button" className={`${button.sm.ghost} shrink-0 max-md:ml-auto`} onClick={() => setInfoOpen(true)} aria-label={t("projectInfo.title")}>
             <G.status size={16} aria-hidden />
-            <span className="max-md:sr-only">{t("projectInfo.title")}</span>
+            <span className="phone-sr-only">{t("projectInfo.title")}</span>
           </button>
         </div>
         <Tabs

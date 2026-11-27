@@ -727,8 +727,8 @@ export function WorkItemForm({
       <ErrorText error={error} />
       {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       {editable && (
-        <div className="flex items-center gap-2">
-          <button type="submit" className={button.primary} disabled={saving}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
             {item ? t("task.save") : t("task.create")}
           </button>
           {item?.pending && (
@@ -738,7 +738,7 @@ export function WorkItemForm({
             </span>
           )}
           {item && item.source === "native" && (
-            <button type="button" className={`${button.danger} ml-auto`} onClick={() => setConfirmDelete(true)}>
+            <button type="button" className={`${button.danger} w-full sm:ml-auto sm:w-auto`} onClick={() => setConfirmDelete(true)}>
               {t("task.delete")}
             </button>
           )}

@@ -290,12 +290,12 @@ export function EventDrawer({
         </div>
       )}
       <ErrorText error={error} />
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className={button.primary} disabled={busy || !draft.title.trim() || (draft.scope === "project" && !draft.projectId)}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={busy || !draft.title.trim() || (draft.scope === "project" && !draft.projectId)}>
           {state?.mode === "new" ? t("cal.event.create") : t("cal.event.save")}
         </button>
         {item?.eventId && (
-          <button type="button" className={`${button.danger} ml-auto`} onClick={() => void remove()}>
+          <button type="button" className={`${button.danger} w-full sm:ml-auto sm:w-auto`} onClick={() => void remove()}>
             <G.remove size={16} aria-hidden />
             {t("cal.event.delete")}
           </button>

@@ -429,4 +429,16 @@ describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15�
     expect(bar.indexOf("<PageBarFilters")).toBeGreaterThan(-1);
     expect(bar.indexOf('t("project.new")')).toBeGreaterThan(bar.indexOf("<PageBarFilters"));
   });
+
+  it("三模式按鈕與互動元件：pointer-coarse 同步手動模式、PageBar 按鈕只在手機收成圖示、圖面工具列與資料庫工具列具完整點擊區與無障礙標籤", () => {
+    const css = read("index.css");
+    expect(css).toContain("@custom-variant pointer-coarse");
+    expect(css).toContain('html[data-device="phone"] .phone-sr-only');
+    expect(offenders((t) => t.includes("max-md:sr-only"))).toEqual([]);
+    expect(read("components/app/Shell.tsx")).toContain("const iconButton = `ctl ");
+    expect(read("pages/project/DrawingViewer.tsx")).toContain("ctl-xs hit-ext");
+    const db = read("pages/kb/database/DatabaseView.tsx");
+    expect(db).toContain("aria-label={label}");
+    expect(db).toContain('isPhone ? "sr-only" : undefined');
+  });
 });

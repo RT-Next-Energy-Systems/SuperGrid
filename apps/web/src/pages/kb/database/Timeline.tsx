@@ -137,7 +137,7 @@ export function TimelineView(p: ViewProps) {
             </button>
           ))}
         </span>
-        <button type="button" className="h-8 rounded-md border px-3 text-sm hover:bg-accent" onClick={(e) => { const box = e.currentTarget.closest("[data-timeline]")?.querySelector<HTMLElement>("[data-scroll]"); box?.scrollTo({ left: (today - origin) * ppd - 120, behavior: "smooth" }); }}>
+        <button type="button" className="ctl h-8 rounded-md border px-3 text-sm hover:bg-accent" onClick={(e) => { const box = e.currentTarget.closest("[data-timeline]")?.querySelector<HTMLElement>("[data-scroll]"); box?.scrollTo({ left: (today - origin) * ppd - 120, behavior: "smooth" }); }}>
           {t("db.calendar.today")}
         </button>
         <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">{dateProp.name}</span>

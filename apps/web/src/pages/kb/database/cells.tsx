@@ -394,7 +394,7 @@ export function DateEditor({ prop, value, anchor, onChange, onClose }: { prop: P
           />
           {t("db.dateTime")}
         </label>
-        <button type="button" className="h-8 rounded-md px-2 text-left text-sm text-danger hover:bg-danger-soft" onClick={() => { onChange(null); onClose(); }}>
+        <button type="button" className="ctl ctl-row h-8 rounded-md px-2 text-left text-sm text-danger hover:bg-danger-soft" onClick={() => { onChange(null); onClose(); }}>
           {t("db.clear")}
         </button>
       </div>

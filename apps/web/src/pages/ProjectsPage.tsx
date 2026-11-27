@@ -235,7 +235,7 @@ export function ProjectsPage({ me }: { me: Me }) {
         {canCreate && (
           <button type="button" aria-label={t("project.new")} className={`${button.sm.primary} ml-auto shrink-0`} onClick={() => setCreating(true)}>
             <G.add size={16} aria-hidden />
-            <span className="max-md:sr-only">{t("project.new")}</span>
+            <span className="phone-sr-only">{t("project.new")}</span>
           </button>
         )}
       </PageBar>

@@ -26,7 +26,7 @@ import { navigate } from "../../lib/router";
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
 const navActive = "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!";
-const sideIcon = `inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
+const sideIcon = `inline-flex hit-ext size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
 const PIN_KEY = "sg:sidebar-pinned";
 const PIN_MIN_WIDTH = 1280;
@@ -309,7 +309,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     );
   };
 
-  const iconButton = `size-9 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
+  const iconButton = `ctl size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground ${focus}`;
 
   // layout：真正的目前項目（展開、顯示文字）；on：藥丸目前蓋在這一格上（字色用選取字色）。兩者只有拖曳中會不同。
   // 平板橫式：每格都顯示文字（寬度足夠，HIG 的 iPad 分頁列有標籤），選中項只靠底色與加粗；

@@ -132,7 +132,7 @@ function ConditionRow({ props, cond, onChange, onRemove }: { props: Property[]; 
         {ops.map((o) => <option key={o} value={o}>{t(`db.op.${o}` as any)}</option>)}
       </Select>
       {prop && <ValueInput prop={prop} cond={cond} onChange={(value) => onChange({ ...cond, value })} />}
-      <button type="button" aria-label={t("db.remove")} onClick={onRemove} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+      <button type="button" aria-label={t("db.remove")} onClick={onRemove} className="ctl inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
         <G.close size={16} aria-hidden />
       </button>
     </div>
@@ -163,16 +163,16 @@ function GroupEditor({ props, group, depth, onChange, onRemove }: { props: Prope
         </div>
       ))}
       <div className="flex gap-1">
-        <button type="button" className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => set([...group.children, defaultCondition(props[0]!)])}>
+        <button type="button" className="ctl inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => set([...group.children, defaultCondition(props[0]!)])}>
           <G.add size={16} aria-hidden /> {t("db.filter.add")}
         </button>
         {depth < 2 && (
-          <button type="button" className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => set([...group.children, { op: "or", children: [defaultCondition(props[0]!)] }])}>
+          <button type="button" className="ctl inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => set([...group.children, { op: "or", children: [defaultCondition(props[0]!)] }])}>
             <G.add size={16} aria-hidden /> {t("db.filter.addGroup")}
           </button>
         )}
         {onRemove && (
-          <button type="button" className="ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={onRemove}>
+          <button type="button" className="ctl ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={onRemove}>
             <G.remove size={16} aria-hidden /> {t("db.remove")}
           </button>
         )}
@@ -194,7 +194,7 @@ export function FilterMenu({ anchor, props, value, onChange, onClose }: { anchor
         {group.children.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("db.filter.empty")}</p>}
         <GroupEditor props={props} group={group} depth={0} onChange={(g) => onChange(g.children.length ? g : undefined)} />
         {group.children.length > 0 && (
-          <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={() => onChange(undefined)}>
+          <button type="button" className="ctl inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={() => onChange(undefined)}>
             <G.remove size={16} aria-hidden /> {t("db.filter.clear")}
           </button>
         )}
@@ -220,18 +220,18 @@ export function SortMenu({ anchor, props, value, onChange, onClose }: { anchor: 
               <option value="asc">{t("db.sort.asc")}</option>
               <option value="desc">{t("db.sort.desc")}</option>
             </Select>
-            <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+            <button type="button" aria-label={t("db.remove")} className="ctl inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
               <G.close size={16} aria-hidden />
             </button>
           </div>
         ))}
         {unused.length > 0 && (
-          <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => onChange([...value, { propertyId: unused[0]!.id, direction: "asc" }])}>
+          <button type="button" className="ctl inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => onChange([...value, { propertyId: unused[0]!.id, direction: "asc" }])}>
             <G.add size={16} aria-hidden /> {t("db.sort.add")}
           </button>
         )}
         {value.length > 0 && (
-          <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={() => onChange([])}>
+          <button type="button" className="ctl inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={() => onChange([])}>
             <G.remove size={16} aria-hidden /> {t("db.sort.clear")}
           </button>
         )}
@@ -322,7 +322,7 @@ export function GroupMenu({ anchor, props, view, onChange, onClose }: { anchor: 
               <Switch checked={group.hideEmpty} onChange={(v) => set({ hideEmpty: v })} label={t("db.group.hideEmpty")} />
             </label>
             {group.hiddenGroups.length > 0 && (
-              <button type="button" className="h-8 rounded-md px-2 text-left text-sm hover:bg-accent" onClick={() => set({ hiddenGroups: [] })}>
+              <button type="button" className="ctl ctl-row h-8 rounded-md px-2 text-left text-sm hover:bg-accent" onClick={() => set({ hiddenGroups: [] })}>
                 {t("db.group.showHidden", { n: group.hiddenGroups.length })}
               </button>
             )}
@@ -367,7 +367,7 @@ export function LayoutMenu({ anchor, props, view, onChange, onClose, hasSubItems
               <Switch checked={Boolean(cfg.subItems)} onChange={(subItems) => onChange({ subItems })} label={t("db.subItems.show")} />
             </label>
           ) : canEdit ? (
-            <button type="button" className="h-8 rounded-md border px-3 text-left text-sm hover:bg-accent" onClick={() => { onEnableSubItems(); onClose(); }}>{t("db.subItems.enable")}</button>
+            <button type="button" className="ctl h-8 rounded-md border px-3 text-left text-sm hover:bg-accent" onClick={() => { onEnableSubItems(); onClose(); }}>{t("db.subItems.enable")}</button>
           ) : null
         )}
         {view.type === "form" && <FormSettings props={props} cfg={cfg} onChange={onChange} />}

@@ -72,7 +72,7 @@ export interface SpaceRef {
 }
 
 const DB_VIEWS = ["table", "board", "list", "calendar", "timeline", "gallery", "form"] as const;
-const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:text-foreground";
+const iconBtn = "ctl inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:text-foreground";
 
 function Versions({ pageId, canEdit, onRestored }: { pageId: string; canEdit: boolean; onRestored: () => void }) {
   const { state } = useApi<{ versions: { id: string; title: string; createdAt: string; createdBy: string | null }[] }>(`/kb/pages/${pageId}/versions`);

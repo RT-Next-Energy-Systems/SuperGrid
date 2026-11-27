@@ -56,7 +56,7 @@ function OptionsEditor({ status, value, onChange }: { status: boolean; value: Op
                 <option value="complete">{t("db.group.complete")}</option>
               </Select>
             )}
-            <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+            <button type="button" aria-label={t("db.remove")} className="ctl inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange(value.filter((_, j) => j !== i))}>
               <G.close size={16} aria-hidden />
             </button>
           </li>
@@ -100,11 +100,11 @@ function ButtonConfig({ meta, config, selfId, onChange }: { meta: DbMeta; config
             {targets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
           {valueInput(a, i)}
-          <button type="button" aria-label={t("db.remove")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange({ actions: actions.filter((_, j) => j !== i) })}><G.close size={16} aria-hidden /></button>
+          <button type="button" aria-label={t("db.remove")} className="ctl inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent" onClick={() => onChange({ actions: actions.filter((_, j) => j !== i) })}><G.close size={16} aria-hidden /></button>
         </div>
       ))}
       {targets.length > 0 && actions.length < 10 && (
-        <button type="button" className="inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => { const p = targets[0]!; onChange({ actions: [...actions, { propertyId: p.id, value: p.type === "date" ? "__today" : p.type === "checkbox" ? true : null }] }); }}>
+        <button type="button" className="ctl inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => { const p = targets[0]!; onChange({ actions: [...actions, { propertyId: p.id, value: p.type === "date" ? "__today" : p.type === "checkbox" ? true : null }] }); }}>
           <G.add size={16} aria-hidden /> {t("db.button.addAction")}
         </button>
       )}
@@ -208,7 +208,7 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
           </label>
           <div className="flex flex-wrap gap-1">
             {meta.properties.filter((p) => p.id !== selfId).map((p) => (
-              <button key={p.id} type="button" className="h-6 rounded border border-border px-1.5 text-xs hover:bg-accent" onClick={() => setConfig({ expression: `${config.expression ?? ""}prop(${JSON.stringify(p.name)})` })}>{p.name}</button>
+              <button key={p.id} type="button" className="ctl-xs hit-ext h-6 rounded border border-border px-1.5 text-xs hover:bg-accent" onClick={() => setConfig({ expression: `${config.expression ?? ""}prop(${JSON.stringify(p.name)})` })}>{p.name}</button>
             ))}
           </div>
           <p className="px-1 text-xs text-muted-foreground">{t("db.formula.help")}</p>

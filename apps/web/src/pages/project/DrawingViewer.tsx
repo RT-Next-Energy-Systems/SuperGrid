@@ -104,7 +104,7 @@ export function DrawingViewer({ src, alt, download, dark = false, className = "h
     if (pointers.current.size < 2) pinch.current = null;
   };
 
-  const tool = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none bg-card/90 dark:hover:bg-foreground/10";
+  const tool = "ctl-xs hit-ext inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none bg-card/90 dark:hover:bg-foreground/10";
 
   return (
     <div

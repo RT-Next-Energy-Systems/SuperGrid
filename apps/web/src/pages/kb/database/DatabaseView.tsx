@@ -47,17 +47,18 @@ const VIEW_ICONS: Record<ViewType, Glyph> = { table: viewGlyph("table"), board: 
 const EMPTY_FILTER: FilterGroup = { op: "and", children: [] };
 
 function ToolbarButton({ label, active = false, count, icon: Icon, onClick, innerRef }: { label: string; active?: boolean; count?: number; icon: typeof G.filter; onClick: () => void; innerRef?: (el: HTMLButtonElement | null) => void }) {
-  const { touch } = useDevice();
+  const { isPhone } = useDevice();
   return (
     <button
       ref={innerRef}
       type="button"
       onClick={onClick}
+      aria-label={label}
       aria-haspopup="dialog"
-      className={`inline-flex h-8 ${touch ? "min-w-11 justify-center" : ""} items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-accent font-medium" : "text-muted-foreground hover:text-foreground"}`}
+      className={`ctl inline-flex h-8 ${isPhone ? "justify-center" : ""} items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-accent font-medium" : "text-muted-foreground hover:text-foreground"}`}
     >
       <Icon size={16} aria-hidden />
-      <span className="hidden sm:inline">{label}</span>
+      <span className={isPhone ? "sr-only" : undefined}>{label}</span>
       {count ? <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{count}</span> : null}
     </button>
   );
@@ -396,7 +397,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
             );
           })}
           {canEdit && (
-            <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="ctl-xs hit-ext inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               <G.add size={16} aria-hidden />
             </button>
           )}
@@ -410,10 +411,10 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={G.properties} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => setPanel(panel === "props" ? null : "props")} />}
           <ToolbarButton label={t("db.layout")} icon={G.layout} innerRef={setAnchor("layout")} onClick={() => setPanel(panel === "layout" ? null : "layout")} />
           {searching || search ? (
-            <span className="flex h-8 items-center gap-1 rounded-md border border-input px-2">
+            <span className="ctl flex h-8 items-center gap-1 rounded-md border border-input px-2">
               <G.search size={16} aria-hidden className="text-muted-foreground" />
               <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => !search && setSearching(false)} onKeyDown={(e) => { if (e.key === "Escape") { setSearch(""); setSearching(false); } }} placeholder={t("db.search")} aria-label={t("db.search")} className="w-32 bg-transparent text-sm outline-none" />
-              <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="text-muted-foreground hover:text-foreground"><G.close size={16} aria-hidden /></button>
+              <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="hit-ext inline-flex size-(--control-h-s) items-center justify-center rounded-md text-muted-foreground hover:text-foreground"><G.close size={16} aria-hidden /></button>
             </span>
           ) : <ToolbarButton label={t("db.search")} icon={G.search} onClick={() => setSearching(true)} />}
           <ToolbarButton label={t("db.more")} icon={G.more} innerRef={setAnchor("more")} onClick={() => setPanel(panel === "more" ? null : "more")} />

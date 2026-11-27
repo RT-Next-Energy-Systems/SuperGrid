@@ -86,7 +86,7 @@ export function RowMenuButton({ rowId, onDuplicate, onDelete, onAddSub, onSaveTe
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-        className={`inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}
+        className={`hit-ext inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}
       >
         <G.more size={16} aria-hidden />
       </button>
@@ -97,7 +97,7 @@ export function RowMenuButton({ rowId, onDuplicate, onDelete, onAddSub, onSaveTe
 
 export function AddRowButton({ onClick, label, className = "" }: { onClick: () => void; label?: string; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}>
+    <button type="button" onClick={onClick} className={`ctl inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground transition-colors duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}>
       <G.add size={16} aria-hidden />
       {label ?? t("db.newRow")}
     </button>

@@ -134,7 +134,7 @@ export function OverviewPage({ me }: { me: Me }) {
             className={button.sm.ghost}
           >
             <G.properties size={16} aria-hidden />
-            <span className="max-md:sr-only">{t("overview.sections")}</span>
+            <span className="phone-sr-only">{t("overview.sections")}</span>
             {hiddenCount > 0 && <span className="rounded-full bg-muted px-1.5 text-2xs font-medium tabular-nums text-muted-foreground">{SECTIONS.length - hiddenCount}/{SECTIONS.length}</span>}
           </button>
           <Popover anchor={prefsAnchor} open={prefsOpen} onClose={() => setPrefsOpen(false)} label={t("overview.sections")} width={240}>
@@ -155,7 +155,7 @@ export function OverviewPage({ me }: { me: Me }) {
           </Popover>
           <button type="button" className={button.sm.primary} onClick={() => setQuickOpen(true)} disabled={quickProjects.length === 0} aria-label={t("task.new")}>
             <G.add size={16} aria-hidden />
-            <span className="max-md:sr-only">{t("task.new")}</span>
+            <span className="phone-sr-only">{t("task.new")}</span>
           </button>
         </div>
       </PageBar>
