@@ -17,7 +17,19 @@ export interface ProjectAccess {
   groups: GroupKind[];
 }
 
-export interface ProjectSummary {
+/** 專案的健康度（OVR-9）：順利、有風險、落後。 */
+export type Health = "on_track" | "at_risk" | "off_track";
+
+/** 專案列表與詳情附帶的總覽資訊（OVR-8 至 OVR-10）。 */
+export interface ProjectExtras {
+  pinned: boolean;
+  latestUpdate: { id: string; health: Health; summary: string; createdAt: string; authorName: string | null } | null;
+  overdueCount: number;
+  nextMilestone: { id: string; title: string; dueDate: string } | null;
+  ciStatus: "success" | "failure" | "running" | null;
+}
+
+export interface ProjectSummary extends ProjectExtras {
   id: string;
   name: string;
   description: string;

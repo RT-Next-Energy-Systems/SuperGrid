@@ -56,6 +56,35 @@ describe("aiRouteAllowed (AI-3, AI-7)", () => {
     }
   });
 
+  it("keeps the overview's personal and environment parts away from AI (OVR-8, OVR-11, OVR-12, CAL-9)", () => {
+    const all = scope({ mode: "delete" });
+    // 釘選是成員個人的；公告、日程（含 Google 日曆）、環境警示（含伺服器狀態）AI 都不碰。
+    for (const [m, p] of [
+      ["POST", `/projects/${P1}/pin`],
+      ["DELETE", `/projects/${P1}/pin`],
+      ["GET", "/overview/notices"],
+      ["POST", "/overview/notices"],
+      ["DELETE", `/overview/notices/${PAGE}`],
+      ["GET", "/overview/agenda"],
+      ["GET", "/overview/alerts"],
+    ] as const) {
+      expect(aiRouteAllowed(all, m, p).ok, `${m} ${p}`).toBe(false);
+    }
+    // 總覽本身與專案的近況、里程碑可以（範圍與寫入級別照常檢查）。
+    expect(aiRouteAllowed(scope({ mode: "read" }), "GET", "/overview").ok).toBe(true);
+    expect(aiRouteAllowed(scope({ mode: "read" }), "GET", `/projects/${P1}/milestones`).ok).toBe(true);
+    expect(aiRouteAllowed(scope({ mode: "read" }), "POST", `/projects/${P1}/updates`)).toEqual({ ok: false, reason: "ai_read_only" });
+    expect(aiRouteAllowed(scope(), "POST", `/projects/${P1}/updates`).ok).toBe(true);
+    expect(aiRouteAllowed(scope(), "POST", `/projects/${P2}/updates`)).toEqual({ ok: false, reason: "ai_project_out_of_scope" });
+  });
+
+  it("registers the overview tools at the right level (AI-4)", () => {
+    expect(TOOLS.get("team_overview")!.level).toBe(1);
+    expect(TOOLS.get("list_project_milestones")!.level).toBe(1);
+    expect(TOOLS.get("post_project_update")!.level).toBe(2);
+    expect(TOOLS.get("post_project_update")!.mode).toBe("write");
+  });
+
   it("needs the kb flag for the knowledge base", () => {
     expect(aiRouteAllowed(scope({ kb: false }), "GET", "/kb/spaces")).toEqual({ ok: false, reason: "ai_kb_out_of_scope" });
     expect(aiRouteAllowed(scope({ kb: false }), "GET", `/projects/${P1}/kb-space`)).toEqual({ ok: false, reason: "ai_kb_out_of_scope" });

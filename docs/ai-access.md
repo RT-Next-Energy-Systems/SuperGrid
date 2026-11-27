@@ -79,7 +79,11 @@
 | 知識庫（KB） | `create_kb_page`、`append_kb_page`、`trash_kb_page` | L2 | 編輯權限，鎖定頁 423、連結頁 409；復原：移到垃圾桶／還原追加前的版本／從垃圾桶還原 | 已實作 |
 | 知識庫（KB） | 永久刪除、頁面權限、鎖定 | — | `aiRouteAllowed` 拒絕 | 不提供 |
 | 資料庫（KB-14 起） | 查詢與寫入列 | — | — | 規劃 |
-| 日曆（CAL） | `my_agenda`（待辦與即將到期，個人日曆的來源） | L1 | `GET /overview`，依範圍過濾 | 已實作 |
+| 日曆（CAL） | `my_agenda`（待辦、即將到期與今明兩天的日程） | L1 | `GET /overview` 只取任務；日程另讀 `GET /calendar/feed`（不含 Google），依範圍過濾；絕不轉發待核准、收件匣、知識庫捷徑與公告 | 已實作 |
+| 總覽（OVR-6、OVR-9、OVR-10） | `team_overview`（團隊視角：工作負載、待分派、趨勢、風險、里程碑） | L1 | `GET /overview?scope=team`；路由只用 token 範圍內的專案，工具再逐項過濾；不轉發 `actionQueue`、`kbShortcuts`、`notices` | 已實作 |
+| 專案（OVR-10） | `list_project_milestones` | L1 | `withProject`＋token 範圍 | 已實作 |
+| 專案（OVR-9） | `post_project_update`（發布近況） | L2 | `withProject`、專案管理者或成員、寫入 token；復原：刪除那則近況 | 已實作 |
+| 總覽（OVR-8、OVR-11、OVR-12） | 專案釘選、公告管理、日程與環境警示（`/overview/agenda`、`/overview/alerts`） | — | `aiRouteAllowed` 拒絕：釘選是成員個人的；公告由成員管理；日程含 Google 日曆（CAL-9）；警示含伺服器狀態 | 不提供 |
 | 日曆頁（CAL-9） | `list_calendar`（個人、團隊、專案事件與任務、專案日期；最長 92 天） | L1 | `GET /calendar/feed`；有專案的項目只留範圍內的；**不含成員的 Google 日曆**（外部資料，不經 AI 外流） | 已實作 |
 | 日曆頁（CAL-9） | `create_calendar_event`、`update_calendar_event`、`delete_calendar_event` | L2 | `POST`／`PATCH`／`DELETE /calendar/events`；專案事件檢查專案範圍；刪除是可復原的（`restore`），所以可寫的 token 就能刪；復原：刪除／改回原值／還原 | 已實作 |
 | AI 存取設定（AI-3） | 不提供 | — | 成員在 AI 存取頁「調整範圍」改既有連線的動作、專案、知識庫（`PATCH /ai/tokens/:id`），立即生效；AI 不能改自己的範圍（`/ai` 永遠拒絕） | — |

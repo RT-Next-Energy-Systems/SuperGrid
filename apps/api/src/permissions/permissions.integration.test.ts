@@ -84,6 +84,7 @@ describe("seedPermissions", () => {
       "calendar.team.manage",
       "kb.departments.manage",
       "kb.pages.override",
+      "overview.notices.manage",
       "project.create",
       "project.manage",
       "project.members.manage",

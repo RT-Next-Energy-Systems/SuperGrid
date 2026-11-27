@@ -246,7 +246,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 詳情頁 | 專案詳情 | 專案標題 + 分頁列 + 分頁內容，可帶右側屬性面板 |
 | 編輯頁 | 知識庫 | 頁面樹 + 編輯區 |
 | 設定頁 | 專案設定、系統設定 | 區塊式表單，每個區塊一個標題，底部固定儲存列 |
-| 總覽頁 | 總覽 | 摘要數字 + 兩欄清單 + 活動列表 |
+| 總覽頁 | 總覽 | 頂列（我的／團隊、部門、新增任務）、公告、待我處理、摘要數字 + 兩欄（左：任務或團隊、專案、知識庫捷徑；右：今日日程、即將到期與里程碑、近期活動）；ADR 0049 |
 | 專案列表 | 專案 | 篩選列 + 卡片格（不固定欄數，最小 280px），見 8.2 與第 7 節 |
 
 ## 7. 元件規則
@@ -336,6 +336,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 新增入口 | 頁面級：頂列最右一個「＋ 新增 X」（primary）；列表連續新增：頂部快速列；看板欄底的「新增」（單行輸入，Enter 送出、Esc 取消，帶入該欄的狀態或優先級）；樹內新增：游標移上去的「＋」 | 不再有第四種 |
 | 載入、空、錯誤、禁止 | `StateView`（`components/app/StateView.tsx`）：`Skeleton`、`EmptyState`、`LoadError`、`Forbidden` | 載入用 Skeleton；空狀態一句原因加可選動作；錯誤是原因與下一步各一句；禁止顯示鎖頭與一句原因，不洩漏內容 |
 | 圖面檢視（KiCad 符號、封裝等伺服器畫好的 SVG） | `DrawingViewer`（`pages/project/DrawingViewer.tsx`） | 以 `<img>` 顯示；拖曳平移、滾輪與雙指縮放、雙擊或按鈕符合視窗；右下角工具列（縮小、放大、符合視窗、下載）；無動畫 |
+| AI 待核准列表（核准、拒絕） | `AiApprovals`（`components/app/AiApprovals.tsx`） | 設定的 AI 存取頁與總覽的「待我處理」共用（ADR 0049）；顯示伺服器算出的實際差異；沒有待核准時整塊不出現 |
 | AI 存取範圍（動作、專案、有效期、知識庫） | `AiScopeFields`（`components/app/AiScopeFields.tsx`） | 建立個人 token 與 OAuth 同意頁共用（ADR 0041、0042）；專案多選用 `Popover`＋`MenuItem` |
 | 分組導覽（設定的側欄：個人、組織各一組） | `SideNav`（`components/app/SideNav.tsx`）；窄螢幕的橫向分頁用 `Tabs` 的 `group` 欄位，兩者吃同一份分組資料 | **層級要一眼看得出來：每個項目都屬於某個群組；群組標題是小字灰色、不可點（`text-xs font-medium text-muted-foreground`，高 28px），項目縮排在標題之下（比標題多 8px）；群組之間隔 16px。** 禁止「看起來像標題的連結」（例如標題與第一個項目同大小、同色）與「沒有標題的零散項目」；群組標題與項目名稱不重複（2.2），例如群組「個人」底下的項目是「帳號」而不是「個人」。窄螢幕以同一份分組在分頁前插入小字標題與分隔線，不另做一種版面。樹狀清單（側邊欄的專案、頁面樹）是另一種能力：用展開箭頭與縮排表示層級，列為例外 |
 | **開合（展開、收合、開啟、關閉）：依展示目的分類，每種只有一套動畫** | 原地展開 `Reveal`＋`ExpandChevron`（`components/app/Reveal.tsx`）、對話框 `ConfirmDialog`、邊緣面板 `Drawer`、提示 `Toaster`、專注展開 `ExpandPanel`、浮層 `Popover`（無動畫）；動畫與時間在 `index.css` 的開合區塊，規範在 docs/motion.md 第 3 節 | 元件只掛 `data-motion="reveal｜modal｜drawer｜drawer-left｜toast｜scrim｜focus"` 與 `data-state`；展開內容一律 `Reveal`、箭頭一律 `ExpandChevron`（預設朝右、展開轉 90°），不自換圖示、不用 `<details>`、不自己寫 `transition`；表格列只轉箭頭；新增東西先照 motion.md 3.2 選種類，沒有對應種類先改文件。`motion-guard.test.ts` 檢查 |

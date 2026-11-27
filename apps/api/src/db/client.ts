@@ -5,8 +5,9 @@ import * as integrations from "./schema-integrations.js";
 import * as invitations from "./schema-invitations.js";
 import * as kb from "./schema-kb.js";
 import * as ai from "./schema-ai.js";
+import * as overview from "./schema-overview.js";
 
-const schema = { ...core, ...integrations, ...kb, ...invitations, ...ai };
+const schema = { ...core, ...integrations, ...kb, ...invitations, ...ai, ...overview };
 
 export function createDb(databaseUrl: string) {
   const pool = new pg.Pool({ connectionString: databaseUrl });

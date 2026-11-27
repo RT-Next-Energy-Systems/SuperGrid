@@ -38,7 +38,9 @@ metadata:
 | 列專案、找專案 id | `list_projects` |
 | 找成員 id（指派用） | `list_members` |
 | 列任務、看一個任務 | `list_tasks`（tab：general 一般任務，circuit、code 是 GitHub Issue）、`get_task` |
-| 我的待辦與即將到期 | `my_agenda` |
+| 我的待辦、即將到期與今明兩天日程 | `my_agenda` |
+| 團隊的工作負載、待分派、風險 | `team_overview` |
+| 專案里程碑、發布專案近況 | `list_project_milestones`、`post_project_update` |
 | 全站搜尋 | `search` |
 | 新增、修改任務 | `create_task`、`update_task`、`update_tasks`（多筆） |
 | 刪除任務 | `delete_task`（L3） |

@@ -1,7 +1,8 @@
 // 專案詳情（PRJ-1）：專案標題 + 分頁列 + 分頁內容。被隱藏的分頁不顯示，設定分頁固定顯示（design.md 第 7 節）。
 import { G } from "../../components/app/glyphs";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
+import { button } from "../../components/app/styles";
 import { Badge, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
@@ -9,6 +10,7 @@ import { formatFullDate } from "../../lib/format";
 import { useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { ActivityList } from "../OverviewPage";
+import { ProjectInfoDrawer } from "./ProjectInfo";
 import { RepoTab } from "./RepoTab";
 import { Tabs } from "../../components/app/Tabs";
 import { SettingsTab } from "./SettingsTab";
@@ -40,6 +42,7 @@ function GeneralTab({ project }: { project: ProjectDetail }) {
 export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string; tab: string | undefined }) {
   const { state, reload } = useApi<ProjectDetail>(`/projects/${projectId}`);
   const search = useSearch();
+  const [infoOpen, setInfoOpen] = useState(false);
   // 分頁可以用路徑（/projects/:id/kb）或查詢參數（/projects/:id?tab=kb&item=…）指定；總覽與指令面板用後者。
   const wantedTab = tab ?? search.get("tab") ?? undefined;
 
@@ -73,6 +76,11 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
           <span className="shrink-0"><StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot></span>
           {project.archivedAt && <span className="shrink-0"><Badge tone="warn">{t("project.archived")}</Badge></span>}
           {project.kind !== "standard" && <span className="shrink-0 max-md:hidden"><Badge>{t(`project.kind.${project.kind}`)}</Badge></span>}
+          {/* 近況與里程碑（OVR-9、OVR-10）：所有專案都有，不受分頁隱藏與特殊專案的設定鎖定影響。 */}
+          <button type="button" className={`${button.sm.ghost} shrink-0`} onClick={() => setInfoOpen(true)} aria-label={t("projectInfo.title")}>
+            <G.status size={16} aria-hidden />
+            <span className="max-md:sr-only">{t("projectInfo.title")}</span>
+          </button>
         </div>
         <Tabs
           label={project.name}
@@ -87,6 +95,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
           </span>
         )}
       </PageBar>
+      <ProjectInfoDrawer project={project} meId={me.id} open={infoOpen} onClose={() => setInfoOpen(false)} onChanged={() => void reload()} />
       {current === "general" && <GeneralTab project={project} />}
       {current === "circuit" && <RepoTab project={project} category="circuit" onChanged={() => void reload()} />}
       {current === "code" && <RepoTab project={project} category="code" onChanged={() => void reload()} />}

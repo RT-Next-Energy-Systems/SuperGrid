@@ -21,6 +21,7 @@ import { kbTaskLinkRoutes } from "./kb/task-links.js";
 import { kbTemplateRoutes } from "./kb/templates.js";
 import { kbTreeRoutes } from "./kb/tree.js";
 import type { KbService } from "./kb/service.js";
+import { projectExtrasRoutes } from "./overview/project-extras-routes.js";
 import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
 import { searchRoutes } from "./search/routes.js";
 import { loadAccess } from "./permissions/access.js";
@@ -112,21 +113,22 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", searchRoutes(db));
   protectedRoutes.route("/", permissionRoutes(db));
   protectedRoutes.route("/", invitationRoutes({ db, config, cipher }));
-  protectedRoutes.route("/", projectRoutes(db));
+  protectedRoutes.route("/", projectRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
   protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db, config?.DATA_DIR));
   protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
   protectedRoutes.route("/projects/:projectId/kicad-library", kicadLibraryRoutes(db, github));
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
+  protectedRoutes.route("/projects/:projectId", projectExtrasRoutes(db));
   protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
   protectedRoutes.route("/", calendarAccountRoutes(db));
   protectedRoutes.route("/", calendarEventRoutes(db, { tokenFor: deps.calendarTokens ?? null, fetch: deps.fetch }));
   protectedRoutes.route("/", githubAccountRoutes(db, config));
+  const serverStatus = deps.serverStatus ?? createServerStatusService({ glancesUrl: config?.GLANCES_URL, piMetricsFile: config?.PI_METRICS_FILE, fetch: deps.fetch });
   protectedRoutes.route(
     "/",
     serverStatusRoutes(
-      deps.serverStatus ??
-        createServerStatusService({ glancesUrl: config?.GLANCES_URL, piMetricsFile: config?.PI_METRICS_FILE, fetch: deps.fetch }),
+      serverStatus,
       deps.fan ?? createFanService({ controlFile: config?.FAN_CONTROL_FILE, statusFile: config?.FAN_STATUS_FILE }),
       deps.build ??
         createBuildService({
@@ -140,7 +142,7 @@ export function createApp(deps: AppDeps) {
         }),
     ),
   );
-  protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
+  protectedRoutes.route("/", overviewRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", { serverStatus }));
   protectedRoutes.route("/", kbRoutes(db, deps.kb, config?.DATA_DIR, { embedHosts: deps.kbOptions?.embedHosts ?? config?.EMBED_ALLOWED_HOSTS, bookmark: deps.kbOptions?.bookmark }));
   protectedRoutes.route("/", kbTreeRoutes(db));
   protectedRoutes.route("/", kbTemplateRoutes(db, deps.kb));

@@ -3,6 +3,7 @@ import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
+import { localDate } from "../dates.js";
 import { GROUP_KINDS } from "../db/schema.js";
 import { parseBody, parseQuery, respond, uuidParam } from "../http.js";
 import { loadProjectContext, type ProjectContext } from "./access.js";
@@ -53,7 +54,7 @@ export const lockSpecialProject = createMiddleware<ProjectEnv>(async (c, next) =
   await next();
 });
 
-export function projectRoutes(db: Db) {
+export function projectRoutes(db: Db, timeZone = "Asia/Taipei") {
   const app = new Hono<ProjectEnv>();
   const actor = (c: { get: ProjectEnv["Variables"] extends infer V ? <K extends keyof V>(k: K) => V[K] : never }) => ({
     id: c.get("user").id,
@@ -65,7 +66,7 @@ export function projectRoutes(db: Db) {
   app.get("/projects", async (c) => {
     const query = parseQuery(c, listProjectsQuery);
     if (!query) return c.json({ error: "invalid_input" }, 400);
-    return c.json({ projects: await listProjects(db, actor(c), query) });
+    return c.json({ projects: await listProjects(db, actor(c), query, localDate(new Date(), timeZone)) });
   });
 
   app.post("/projects", async (c) => {
@@ -77,7 +78,7 @@ export function projectRoutes(db: Db) {
   const project = new Hono<ProjectEnv>();
   project.use("*", withProject(db));
 
-  project.get("/", async (c) => c.json(await getProject(db, c.get("project"))));
+  project.get("/", async (c) => c.json(await getProject(db, c.get("project"), c.get("user").id, localDate(new Date(), timeZone))));
 
   project.patch("/", lockSpecialProject, async (c) => {
     const input = await parseBody(c, updateProjectInput);

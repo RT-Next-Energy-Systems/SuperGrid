@@ -17,7 +17,9 @@ import {
   users,
   workItems,
 } from "../db/schema.js";
+import { localDate } from "../dates.js";
 import { emit } from "../events/emit.js";
+import { projectExtras } from "../overview/extras.js";
 import { fail, isoDate, ok, type Result } from "../http.js";
 import type { Access } from "../permissions/rules.js";
 import { accessSummary, evaluateProjectAccess, type ProjectContext } from "./access.js";
@@ -109,7 +111,10 @@ async function progressByProject(db: Db, projectIds: string[]) {
 
 // ---------- 讀取 ----------
 
-export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof listProjectsQuery>) {
+const EMPTY_EXTRAS = { pinned: false, latestUpdate: null, overdueCount: 0, nextMilestone: null, ciStatus: null };
+
+/** today：依 APP_TIMEZONE 的今天；附帶釘選、最新近況、逾期數、下一個里程碑與 CI 燈號（OVR-8 至 OVR-10）。 */
+export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof listProjectsQuery>, today = localDate(new Date(), "Asia/Taipei")) {
   const conditions = [query.archived === "true" ? sql`${projects.archivedAt} is not null` : isNull(projects.archivedAt)];
   if (query.status) conditions.push(eq(projects.status, query.status));
   const rows = await db
@@ -120,7 +125,7 @@ export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof l
   const ids = rows.map((r) => r.id);
   if (ids.length === 0) return [];
 
-  const [memberships, groupRows, tabRows, owners, progress] = await Promise.all([
+  const [memberships, groupRows, tabRows, owners, progress, extras] = await Promise.all([
     db.select().from(projectMembers).where(and(inArray(projectMembers.projectId, ids), eq(projectMembers.userId, actor.id))),
     db
       .select({ projectId: projectGroups.projectId, kind: projectGroups.kind })
@@ -130,6 +135,7 @@ export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof l
     db.select().from(projectTabs).where(inArray(projectTabs.projectId, ids)),
     db.select({ id: users.id, name: users.name, image: users.image }).from(users),
     progressByProject(db, ids),
+    projectExtras(db, actor.id, ids, today),
   ]);
   const memberOf = new Set(memberships.map((m) => m.projectId));
   const ownerById = new Map(owners.map((o) => [o.id, o]));
@@ -152,6 +158,7 @@ export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof l
         tabs: visibleTabs,
         progress: progressFor(progress.get(project.id), visibleTabs.filter((t): t is Tab => t !== "library")),
         access: accessSummary(access),
+        ...(extras.get(project.id) ?? EMPTY_EXTRAS),
       };
     })
     .filter((p): p is NonNullable<typeof p> => p !== null)
@@ -198,9 +205,9 @@ function projectView(p: typeof projects.$inferSelect) {
   };
 }
 
-export async function getProject(db: Db, ctx: ProjectContext) {
+export async function getProject(db: Db, ctx: ProjectContext, userId: string, today = localDate(new Date(), "Asia/Taipei")) {
   const id = ctx.project.id;
-  const [tabRows, memberRows, groupRows, groupMemberRows, repoRows, progress] = await Promise.all([
+  const [tabRows, memberRows, groupRows, groupMemberRows, repoRows, progress, extras] = await Promise.all([
     db.select().from(projectTabs).where(eq(projectTabs.projectId, id)),
     db
       .select({ id: users.id, name: users.name, email: users.email, avatarUrl: users.image })
@@ -216,6 +223,7 @@ export async function getProject(db: Db, ctx: ProjectContext) {
       .where(eq(projectGroups.projectId, id)),
     db.select().from(repos).where(eq(repos.projectId, id)).orderBy(asc(repos.sortOrder), asc(repos.name)),
     progressByProject(db, [id]),
+    projectExtras(db, userId, [id], today),
   ]);
   const visibleTabs = visibleTabsOf(tabRows);
   const shownTabs = tabsFor(ctx.project.kind, visibleTabs);
@@ -234,6 +242,7 @@ export async function getProject(db: Db, ctx: ProjectContext) {
     repos: repoRows.map(repoView),
     progress: progressFor(progress.get(id), ctx.project.kind === "standard" ? visibleTabs : []),
     access: accessSummary(ctx),
+    ...(extras.get(id) ?? EMPTY_EXTRAS),
   };
 }
 

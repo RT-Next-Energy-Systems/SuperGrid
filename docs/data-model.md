@@ -647,6 +647,19 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 
 索引：（`start_at`、`end_at`）、`project_id`。
 
+### project_pins、project_updates、project_milestones、overview_notices
+
+對應 OVR-8 至 OVR-11（ADR 0049，遷移 `0021_overview_enhancements`，定義在 `schema-overview.ts`）。近況與公告是單向資訊，沒有留言。
+
+| 表 | 欄位 | 說明 |
+|---|---|---|
+| `project_pins` | `user_id`、`project_id`（FK，cascade）、`position`、`created_at` | 成員個人的專案釘選；主鍵（`user_id`、`project_id`） |
+| `project_updates` | `id`、`project_id`（FK，cascade）、`author_id`（FK → users，set null）、`health`、`summary`、`created_at` | `health` 值：`on_track`、`at_risk`、`off_track`；索引（`project_id`、`created_at` 遞減） |
+| `project_milestones` | `id`、`project_id`（FK，cascade）、`title`、`due_date`（date）、`status`、`completed_at`、`created_by`（FK，set null）、`created_at`、`updated_at` | `status` 值：`open`、`done`；索引（`project_id`、`due_date`） |
+| `overview_notices` | `id`、`title`、`page_id`（FK → kb_pages，set null，可空）、`department_id`（uuid，可空）、`pinned_by`（FK，set null）、`expires_at`（可空）、`created_at` | 沒有內文；連結的頁面看不到時不給連結；索引（`created_at` 遞減） |
+
+事件新增 `project.update_posted`（subject `project_update`）、`project.milestone_changed`（subject `project_milestone`，payload `to` 為 `created｜updated｜done｜reopened｜deleted`），近期活動讀它們。
+
 ## 7. 系統
 
 ### system_settings

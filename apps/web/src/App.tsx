@@ -78,7 +78,7 @@ export function App() {
   let page: React.ReactNode = null;
   let params: Record<string, string> | null;
 
-  if (path === "/") page = <OverviewPage />;
+  if (path === "/") page = <OverviewPage me={me} />;
   else if (path === "/inbox") page = <InboxPage />;
   else if (path === "/calendar") page = <CalendarPage me={me} />;
   else if (path === "/projects") page = <ProjectsPage me={me} />;

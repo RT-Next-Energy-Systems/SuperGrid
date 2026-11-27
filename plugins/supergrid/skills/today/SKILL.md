@@ -13,7 +13,7 @@ metadata:
 
 ## 步驟
 
-1. `my_agenda` 取得 `today`、`myTasks`、`upcoming`。
+1. `my_agenda` 取得 `today`、`myTasks`、`upcoming`，以及今明兩天的日程 `calendar`（不含成員的 Google 日曆）。
 2. `list_notifications`（`filter: "unread"`）取得未讀通知；其中 `kind` 為 `ai.approval_requested` 的是等他核准的 AI 操作。
 3. 使用者有指定專案（`$ARGUMENTS`）時，用 `list_projects` 找到 id，只保留那個專案的項目；找不到就說明授權範圍內有哪些專案。
 
@@ -26,6 +26,9 @@ metadata:
 
 ⚠ 逾期（2）
 - [主控板] 修正 ADC 取樣（到期 11/22，高）→ 連結
+
+今天的日程
+- 10:00 專案會議（主控板）
 
 今天到期 / 即將到期
 - ...

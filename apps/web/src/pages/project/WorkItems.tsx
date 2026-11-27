@@ -521,7 +521,8 @@ export function WorkItemDrawer({
   );
 }
 
-function WorkItemForm({
+/** 任務表單（專案頁的新增與詳情抽屜、總覽的快速新增共用）。 */
+export function WorkItemForm({
   project,
   tab,
   repos,

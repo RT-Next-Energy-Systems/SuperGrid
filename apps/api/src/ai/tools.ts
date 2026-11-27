@@ -269,12 +269,62 @@ export const TOOLS = defineTools([
     name: "my_agenda",
     title: "我的待辦",
     level: 1,
-    description: "成員的待辦與即將到期的任務（個人日曆的內容來源）。",
+    description: "成員的待辦、即將到期的任務與今明兩天的日程（個人、團隊、專案、任務；不含 Google 日曆）。",
     input: z.object({}),
     async run(ctx) {
+      // 只挑任務與日程，絕不原樣轉發總覽的其他區塊（待核准、收件匣、知識庫捷徑、公告是成員本人的，AI 另有專屬工具或不開放）。
       const o = need(await ctx.call("GET", "/overview"));
       const keep = (list: any[]) => list.filter((i) => inProject(ctx.scope, i.projectId)).map((i) => ({ ...taskView(i), projectName: i.projectName ?? "" }));
-      return { data: { today: o.today, myTasks: keep(o.myTasks ?? []), upcoming: keep(o.upcoming ?? []) }, summary: "查看待辦" };
+      // 今日日程另外讀日曆 feed，嚴守 CAL-9：不含 Google，有專案的項目只留範圍內的。
+      const day = (offset: number) => new Date(new Date(`${o.today}T00:00:00Z`).getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+      const q = new URLSearchParams({ from: `${o.today}T00:00:00Z`, to: `${day(1)}T23:59:59Z`, layers: "personal,team,project,task", tasks: "mine" });
+      const feed = await ctx.call("GET", `/calendar/feed?${q}`);
+      const calendar =
+        feed.status < 400
+          ? (feed.data.items as any[]).filter((i) => inScope(ctx.scope, i.projectId)).map((i) => ({ layer: i.layer, title: i.title, start: i.start, end: i.end, allDay: i.allDay, location: i.location, projectId: i.projectId, projectName: i.projectName, taskId: i.workItemId, done: i.done }))
+          : [];
+      return { data: { today: o.today, myTasks: keep(o.myTasks ?? []), upcoming: keep(o.upcoming ?? []), calendar }, summary: "查看待辦" };
+    },
+  },
+  {
+    name: "team_overview",
+    title: "團隊總覽",
+    level: 1,
+    description: "團隊視角的總覽（OVR）：各成員的工作負載、待分派的任務、近 14 天趨勢、狀態與優先級分佈、有風險的專案、卡住的任務、14 天內的里程碑。只含 token 範圍內的專案。",
+    input: z.object({ dept: z.string().trim().min(1).max(100).optional() }),
+    async run(ctx, args) {
+      const q = new URLSearchParams({ scope: "team", ...(args.dept ? { dept: args.dept } : {}) });
+      const o = need(await ctx.call("GET", `/overview?${q}`));
+      const t = o.team ?? {};
+      const keep = (list: any[]) => (list ?? []).filter((i) => inProject(ctx.scope, i.projectId));
+      // 路由已依 token 範圍計算；這裡再逐項檢查一次，並且不轉發 actionQueue、kbShortcuts、notices。
+      return {
+        data: {
+          today: o.today,
+          workload: t.workload ?? [],
+          triage: keep(t.triage).map((i) => ({ ...taskView(i), projectName: i.projectName ?? "" })),
+          triageCount: t.triageCount ?? 0,
+          trends: t.trends ?? [],
+          distribution: t.distribution ?? {},
+          totals: t.totals ?? {},
+          atRiskProjects: ((t.insights?.atRiskProjects ?? []) as any[]).filter((p) => inProject(ctx.scope, p.id)),
+          staleInProgress: keep(t.insights?.staleInProgress).map(taskView),
+          milestones: keep(o.milestones),
+        },
+        summary: "查看團隊總覽",
+      };
+    },
+  },
+  {
+    name: "list_project_milestones",
+    title: "列出專案里程碑",
+    level: 1,
+    description: "列出專案的里程碑（標題、日期、是否完成）。",
+    input: z.object({ projectId: uuid }),
+    async run(ctx, args) {
+      requireProject(ctx.scope, args.projectId);
+      const { milestones } = need(await ctx.call("GET", `/projects/${args.projectId}/milestones`));
+      return { data: { milestones }, summary: `列出 ${(milestones as unknown[]).length} 個里程碑` };
     },
   },
   {
@@ -433,6 +483,20 @@ export const TOOLS = defineTools([
       return { summary: `修改 ${items.length} 個任務`, items };
     },
     run: applyUpdates,
+  },
+  {
+    name: "post_project_update",
+    title: "發布專案近況",
+    level: 2,
+    mode: "write",
+    description: "在專案發布一則近況（health：on_track 順利、at_risk 有風險、off_track 落後；summary 是一段摘要）。近況是單向公告，不能留言。復原：刪除這則近況。",
+    input: z.object({ projectId: uuid, health: z.enum(["on_track", "at_risk", "off_track"]), summary: z.string().trim().min(1).max(2000) }),
+    async run(ctx, args) {
+      requireProject(ctx.scope, args.projectId);
+      const { projectId, ...body } = args;
+      const r = need(await ctx.call("POST", `/projects/${projectId}/updates`, body));
+      return { data: { update: { id: r.id, projectId, health: args.health } }, summary: `發布專案近況（${args.health}）`, undo: [{ method: "DELETE", path: `/projects/${projectId}/updates/${r.id}` }] };
+    },
   },
   {
     name: "create_kb_page",

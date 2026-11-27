@@ -17,6 +17,18 @@ import { loadProjectContext } from "../projects/access.js";
 import { calendarLinked } from "./adapter.js";
 import { GoogleAuthError, GoogleCalendarClient, lastDay, listEvents, type TokenProvider } from "./google.js";
 
+/** 逾時就丟錯（呼叫端把它當成 Google 暫時不可用）。 */
+function withTimeout<T>(promise: Promise<T>, ms?: number): Promise<T> {
+  if (!ms) return promise;
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e) => (clearTimeout(timer), reject(e)),
+    );
+  });
+}
+
 export const LAYERS = ["personal", "team", "project", "task", "google"] as const;
 export type Layer = (typeof LAYERS)[number];
 
@@ -177,25 +189,26 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
 
   // ---------- feed ----------
 
-  app.get("/calendar/feed", async (c) => {
-    const q = parseQuery(
-      c,
-      z.object({
-        from: z.iso.datetime({ offset: true }),
-        to: z.iso.datetime({ offset: true }),
-        layers: z.string().optional(),
-        // 任務：預設只看指派給我的；all 看得到的專案的所有任務。
-        tasks: z.enum(["mine", "all"]).default("mine"),
-        projectId: z.uuid().optional(),
-      }),
-    );
-    if (!q) return c.json({ error: "invalid_input" }, 400);
+  const feedQuery = z.object({
+    from: z.iso.datetime({ offset: true }),
+    to: z.iso.datetime({ offset: true }),
+    layers: z.string().optional(),
+    // 任務：預設只看指派給我的；all 看得到的專案的所有任務。
+    tasks: z.enum(["mine", "all"]).default("mine"),
+    projectId: z.uuid().optional(),
+  });
+  type FeedQuery = z.infer<typeof feedQuery>;
+  const rangeOk = (q: FeedQuery) => {
     const from = new Date(q.from);
     const to = new Date(q.to);
-    if (to <= from || to.getTime() - from.getTime() > MAX_RANGE_DAYS * DAY) return c.json({ error: "invalid_input", field: "to" }, 400);
+    return to > from && to.getTime() - from.getTime() <= MAX_RANGE_DAYS * DAY;
+  };
+
+  /** 日曆 feed 的組合（日曆頁與總覽的今日日程共用）。googleTimeoutMs：Google 太慢時降級為 error，不拖住整個回應。 */
+  async function buildFeed(user: { id: string }, access: Access, q: FeedQuery, googleTimeoutMs?: number) {
+    const from = new Date(q.from);
+    const to = new Date(q.to);
     const wanted = new Set<Layer>((q.layers ? q.layers.split(",") : LAYERS).filter((l): l is Layer => (LAYERS as readonly string[]).includes(l)));
-    const user = c.get("user");
-    const access = c.get("access");
     const scope = await projectScope(user.id, access);
     const projectIds = q.projectId ? scope.ids.filter((id) => id === q.projectId) : scope.ids;
     const items: FeedItem[] = [];
@@ -311,7 +324,8 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
       else {
         try {
           const client = new GoogleCalendarClient(user.id, deps.tokenFor, deps.fetch);
-          for (const g of await listEvents(client, "primary", from, to)) {
+          const found = await withTimeout(listEvents(client, "primary", from, to), googleTimeoutMs);
+          for (const g of found) {
             const allDay = Boolean(g.start?.date);
             const start = allDay ? dayStart(g.start!.date!) : (g.start?.dateTime ?? "");
             const end = allDay ? dayStart(lastDay(g.end?.date ?? g.start!.date!)) : (g.end?.dateTime ?? start);
@@ -348,7 +362,24 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
     }
 
     items.sort((a, b) => a.start.localeCompare(b.start) || Number(b.allDay) - Number(a.allDay) || a.title.localeCompare(b.title));
-    return c.json({ items, google });
+    return { items, google };
+  }
+
+  app.get("/calendar/feed", async (c) => {
+    const q = parseQuery(c, feedQuery);
+    if (!q) return c.json({ error: "invalid_input" }, 400);
+    if (!rangeOk(q)) return c.json({ error: "invalid_input", field: "to" }, 400);
+    return c.json(await buildFeed(c.get("user"), c.get("access"), q));
+  });
+
+  // 總覽的今日日程（OVR-7，ADR 0049）：今明兩天；與 feed 分開，Google 最多等 2.5 秒，失敗就降級，總覽首屏不等它。
+  // AI 不開放（CAL-9：不讀成員的 Google 日曆，aiRouteAllowed 拒絕）。
+  app.get("/overview/agenda", async (c) => {
+    const q = parseQuery(c, z.object({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }) }));
+    if (!q) return c.json({ error: "invalid_input" }, 400);
+    const full: FeedQuery = { ...q, layers: "personal,team,project,task,google", tasks: "mine" };
+    if (!rangeOk(full) || new Date(q.to).getTime() - new Date(q.from).getTime() > 3 * DAY) return c.json({ error: "invalid_input", field: "to" }, 400);
+    return c.json(await buildFeed(c.get("user"), c.get("access"), full, 2500));
   });
 
   // ---------- 事件 CRUD ----------

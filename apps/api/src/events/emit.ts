@@ -18,6 +18,9 @@ export const EVENT_TYPES = [
   // 其他事件（日曆同步、GitHub 回寫、近期活動）
   "project.created",
   "project.updated",
+  // 專案近況與里程碑（OVR-9、OVR-10）：與設定變更的 project.updated 分開，免得近期活動被設定異動洗版。
+  "project.update_posted",
+  "project.milestone_changed",
   "work_item.created",
   "work_item.updated",
   "work_item.deleted",

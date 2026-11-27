@@ -4,6 +4,7 @@ import { r2Messages } from "./r2";
 import { r3Messages } from "./r3";
 import { r4Messages } from "./r4";
 import { r5Messages } from "./r5";
+import { r6Messages } from "./r6";
 import { aiMessages } from "./ai";
 import { calendarMessages } from "./calendar";
 
@@ -471,6 +472,7 @@ export const zhTW = {
   ...r3Messages,
   ...r4Messages,
   ...r5Messages,
+  ...r6Messages,
   ...aiMessages,
   ...calendarMessages,
 } as const;

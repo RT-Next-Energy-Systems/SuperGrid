@@ -44,9 +44,11 @@ const DENIED = [
   /^\/me\/github/,
   /^\/kb\/settings/,
   /^\/kb\/departments/,
+  // 總覽（OVR-11、OVR-12，ADR 0049）：公告由成員管理；日程含成員的 Google 日曆（CAL-9）、警示含伺服器狀態，AI 都不碰。
+  /^\/overview\/(notices|agenda|alerts)(\/|$)/,
   new RegExp(`^/kb/pages/${UUID}/(access|lock|permanent)$`, "i"),
 ];
-const PROJECT_DENIED = /^\/(members|groups|repos|convert|integrations|notification-rules)(\/|$)/;
+const PROJECT_DENIED = /^\/(members|groups|repos|convert|integrations|notification-rules|pin)(\/|$)/;
 
 /** 唯讀 token 可用的 POST（只查詢、不改資料）。 */
 const READ_POSTS = [new RegExp(`^/kb/databases/${UUID}/query$`, "i")];

@@ -2,6 +2,7 @@
 // 操作紀錄在獨立頁面 /settings/ai/activity；管理員另看成員的 AI 連線（摺疊）。
 import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
+import { type Approval, AiApprovals } from "../../components/app/AiApprovals";
 import { AiScopeFields, type AiScopeValue } from "../../components/app/AiScopeFields";
 import { CollapsibleCard } from "../../components/app/CollapsibleCard";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -35,14 +36,6 @@ interface Token {
   expiresAt: string;
   lastUsedAt: string | null;
   createdAt: string;
-}
-interface Approval {
-  id: string;
-  tokenName: string;
-  tool: string;
-  status: "pending" | "approved" | "rejected" | "expired" | "failed";
-  preview: { summary: string; items: Record<string, unknown>[] };
-  expiresAt: string;
 }
 interface AdminToken extends Token {
   owner: string;
@@ -271,66 +264,12 @@ function scopeText(tk: Token, names: Map<string, string>) {
   return parts.join(" ・ ");
 }
 
-/** 待核准：沒有任何待核准時整塊不出現，不佔版面（收件匣的通知連到 #approvals）。 */
+/** 待核准：載入與錯誤狀態在這裡處理，列表本身是共用的 AiApprovals（總覽的「待我處理」也用它）。 */
 function Approvals({ state, onChange }: { state: ReturnType<typeof useApi<{ approvals: Approval[] }>>["state"]; onChange: () => Promise<unknown> }) {
-  const focus = useSearch().get("approval");
-  const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => {
-    if (focus && state.status === "ready") document.getElementById(`approval-${focus}`)?.scrollIntoView({ block: "center" });
-  }, [focus, state.status]);
   if (state.status === "loading") return <Skeleton rows={2} />;
   if (state.status === "error") return <LoadError error={state.error} />;
-  if (state.data.approvals.length === 0) return null;
-
-  async function decide(a: Approval, decision: "approve" | "reject") {
-    setBusy(a.id);
-    const res = await api<{ summary?: string }>("POST", `/ai/approvals/${a.id}/${decision}`);
-    setBusy(null);
-    if (!res.ok) showToast({ tone: "error", message: tx(`error.${res.error.error}`, res.error.error) });
-    await onChange();
-  }
-
-  return (
-    <SectionCard id="approvals" title={t("ai.approvals")}>
-      <ul className="flex flex-col gap-3">
-        {state.data.approvals.map((a) => (
-          <li key={a.id} id={`approval-${a.id}`} className={`flex flex-col gap-2 rounded-md border p-3 ${focus === a.id ? "border-ring" : ""}`}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <G.warning size={16} aria-hidden className="text-warn" />
-              <span className="text-sm font-medium">{a.preview.summary}</span>
-              <span className="text-xs text-muted-foreground">{t("ai.approval.by", { name: a.tokenName })}</span>
-              <span className="text-xs text-muted-foreground">{t("ai.approval.expires", { time: formatFullDate(a.expiresAt) })}</span>
-            </div>
-            {/* 伺服器算出的實際差異（AI-5），不是 AI 寫的描述。 */}
-            <ul className="flex flex-col gap-1 rounded-md bg-muted/50 p-2 text-xs">
-              {a.preview.items.map((item, i) => (
-                <li key={i} className="flex flex-col gap-0.5">
-                  <span className="font-medium">{String(item.title ?? item.taskId ?? "")}</span>
-                  {Array.isArray(item.changes) &&
-                    (item.changes as { field: string; from: unknown; to: unknown }[]).map((ch) => (
-                      <span key={ch.field} className="text-muted-foreground">
-                        {ch.field}：{show(ch.from)} → {show(ch.to)}
-                      </span>
-                    ))}
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-2">
-              <button type="button" disabled={busy === a.id} className={button.sm.primary} onClick={() => void decide(a, "approve")}>
-                {t("ai.approve")}
-              </button>
-              <button type="button" disabled={busy === a.id} className={button.sm.secondary} onClick={() => void decide(a, "reject")}>
-                {t("ai.reject")}
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </SectionCard>
-  );
+  return <AiApprovals approvals={state.data.approvals} onChange={onChange} />;
 }
-
-const show = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : Array.isArray(v) ? v.join("、") || "—" : String(v));
 
 /** 主要的連線方式（ADR 0042）：在 AI 貼上網址，跳出 SuperGrid 的登入與同意頁。 */
 function ConnectCard({ defaultOpen }: { defaultOpen: boolean }) {

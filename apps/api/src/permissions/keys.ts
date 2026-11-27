@@ -31,6 +31,8 @@ export const PERMISSIONS = {
   "kb.pages.override": { defaultFor: MANAGERS, requirement: "KB-44" },
   // 修改與刪除別人建立的團隊事件（CAL-8，ADR 0048）；建立團隊事件不需要權限。
   "calendar.team.manage": { defaultFor: MANAGERS, requirement: "CAL-8" },
+  // 新增與移除總覽的團隊置頂公告（OVR-11，ADR 0049）。
+  "overview.notices.manage": { defaultFor: MANAGERS, requirement: "OVR-11" },
 } as const satisfies Record<string, { defaultFor: readonly SystemRoleKey[]; requirement: string }>;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
