@@ -18,13 +18,14 @@ export function serverStatusRoutes(service: ServerStatusService, fan?: FanServic
   const app = new Hono<AuthEnv>();
   app.get("/server-status", requirePermission("system.server.view"), async (c) => {
     const status = await service.get();
-    return c.json({ configured: service.configured, ...status, build: build ? await build.get() : null });
+    return c.json({ configured: service.configured, ...status, history: service.history?.() ?? [], build: build ? await build.get() : null });
   });
 
   // SYS-5：風扇。即時轉速與狀態有「查看」權限者都看得到；調整需要「控制風扇」。
   app.get("/server-status/fan", requirePermission("system.server.view"), async (c) => {
     if (!fan) return c.json({ supported: false });
-    return c.json({ ...(await fan.state()), canControl: c.get("access").permissions.has("system.server.fan") });
+    const history = service.history?.().map((h) => h.fanRpm) ?? [];
+    return c.json({ ...(await fan.state()), history, canControl: c.get("access").permissions.has("system.server.fan") });
   });
 
   app.put("/server-status/fan", requirePermission("system.server.fan"), async (c) => {

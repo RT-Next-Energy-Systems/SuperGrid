@@ -44,6 +44,7 @@ interface Status {
   fanRpm: number | null;
   network: { interfaces: { name: string; isUp: boolean; speedMbps: number | null; rxBps: number; txBps: number; rxTotal: number; txTotal: number }[]; rxBps: number; txBps: number } | null;
   diskIo: { disks: { name: string; readBps: number; writeBps: number }[]; readBps: number; writeBps: number } | null;
+  history?: Sample[];
   build: Build | null;
 }
 
@@ -184,7 +185,13 @@ export function ServerStatusPage({ me }: { me: Me }) {
 
   const data = state.status === "ready" ? state.data : null;
   useEffect(() => {
-    if (!data || data.fetchedAt === lastAt.current) return;
+    if (!data) return;
+    if (data.history && data.history.length > 0) {
+      lastAt.current = data.fetchedAt;
+      setHistory(data.history.slice(-HISTORY));
+      return;
+    }
+    if (data.fetchedAt === lastAt.current) return;
     lastAt.current = data.fetchedAt;
     setHistory((h) => [...h, toSample(data)].slice(-HISTORY));
   }, [data]);

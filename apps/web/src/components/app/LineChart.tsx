@@ -89,9 +89,13 @@ export function LineChart({
                   segs.map((pts, k) =>
                     pts.length > 1 ? <polygon key={k} points={`${pts[0]!.split(",")[0]},${H} ${pts.join(" ")} ${pts[pts.length - 1]!.split(",")[0]},${H}`} fill={s.color} opacity={0.12} /> : null,
                   )}
-                {segs.map((pts, k) => (
-                  <polyline key={k} points={pts.join(" ")} fill="none" stroke={s.color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                ))}
+                {segs.map((pts, k) =>
+                  pts.length === 1 ? (
+                    <circle key={k} cx={pts[0]!.split(",")[0]} cy={pts[0]!.split(",")[1]} r={2} fill={s.color} />
+                  ) : (
+                    <polyline key={k} points={pts.join(" ")} fill="none" stroke={s.color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  ),
+                )}
               </g>
             );
           })}

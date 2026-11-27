@@ -16,6 +16,7 @@ import { createGitHubService } from "./github/service.js";
 import { createCollab } from "./kb/collab.js";
 import { ensureTeamSpace } from "./kb/service.js";
 import { seedPermissions } from "./permissions/seed.js";
+import { createServerStatusService } from "./server-status/service.js";
 
 const config = loadConfig();
 const { db, pool } = createDb(config.DATABASE_URL);
@@ -34,7 +35,10 @@ const collab = createCollab(db, auth, config.BETTER_AUTH_URL);
 await seedPermissions(db, config.INITIAL_ADMIN_EMAILS);
 await ensureTeamSpace(db);
 
-const api = createApp({ auth, db, config, cipher, github, kb: collab.service, calendarTokens: authTokenProvider(betterAuth, db) });
+const serverStatus = createServerStatusService({ glancesUrl: config.GLANCES_URL, piMetricsFile: config.PI_METRICS_FILE });
+const stopServerStatus = serverStatus.start();
+
+const api = createApp({ auth, db, config, cipher, github, kb: collab.service, serverStatus, calendarTokens: authTokenProvider(betterAuth, db) });
 
 // 站台根目錄：OAuth 的 .well-known（ADR 0042）＋ API；正式環境再加前端靜態檔（ADR 0001）。
 const site = new Hono();
@@ -74,6 +78,7 @@ server.on("upgrade", (request, socket, head) => {
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {
+    stopServerStatus();
     await collab.close();
     server.close();
     await pool.end();

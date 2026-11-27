@@ -33,6 +33,8 @@ interface FanInfo {
   safetyCelsius?: number;
   /** 主機上的 fan-control.sh 太舊，不認得曲線與自訂模式。 */
   scriptOutdated?: boolean;
+  /** 後端記憶體緩衝的近 60 筆風扇轉速取樣。 */
+  history?: (number | null)[];
 }
 
 const REFRESH_MS = 2000;
@@ -164,7 +166,12 @@ export function FanControl() {
   const data = state.status === "ready" ? state.data : null;
   useEffect(() => {
     if (!data?.supported) return;
-    setRpmHistory((h) => [...h, data.rpm ?? null].slice(-CAPACITY));
+    setRpmHistory((h) => {
+      if (h.length === 0 && data.history && data.history.length > 0) {
+        return data.history.slice(-CAPACITY);
+      }
+      return [...h, data.rpm ?? null].slice(-CAPACITY);
+    });
   }, [data]);
 
   if (state.status !== "ready") return null;

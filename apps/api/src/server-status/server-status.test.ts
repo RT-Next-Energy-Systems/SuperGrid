@@ -8,7 +8,7 @@ import type { AuthService, CurrentUser } from "../auth/auth.js";
 import type { Db } from "../db/client.js";
 import type { PermissionKey } from "../permissions/keys.js";
 import { buildStatus, parsePower, parseThrottled, parseUptime, pickFilesystems } from "./normalize.js";
-import { createServerStatusService } from "./service.js";
+import { createServerStatusService, HISTORY_LIMIT } from "./service.js";
 
 const GB = 1024 ** 3;
 const fs = (mnt: string, dev: string, type: string, size: number, used: number) => ({
@@ -189,12 +189,67 @@ describe("createServerStatusService", () => {
     expect(s.sources.pi).toBe(true);
     expect(s.gpu?.tempC).toBe(50);
   });
+
+  it("accumulates a ring buffer of samples and deduplicates identical timestamps", async () => {
+    let tick = 0;
+    const fetchFn = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith("/api/4/cpu")) return json({ total: 10 + tick, cpucore: 4 });
+      return new Response("no", { status: 404 });
+    }) as unknown as typeof fetch;
+    const svc = createServerStatusService({
+      glancesUrl: "http://glances:61208",
+      fetch: fetchFn,
+      now: () => new Date(1_700_000_000_000 + tick * 3000),
+    });
+    for (let i = 0; i < HISTORY_LIMIT + 5; i++) {
+      tick = i;
+      await svc.get();
+    }
+    const hist = svc.history();
+    expect(hist).toHaveLength(HISTORY_LIMIT);
+    expect(hist[0]?.cpu).toBe(15);
+    expect(hist.at(-1)?.cpu).toBe(10 + HISTORY_LIMIT + 4);
+  });
+
+  it("samples in the background when start() is called and stops cleanly", async () => {
+    vi.useFakeTimers();
+    try {
+      let tick = 0;
+      const fetchFn = vi.fn(async (url: string | URL | Request) => {
+        if (String(url).endsWith("/api/4/cpu")) return json({ total: 20 + tick, cpucore: 4 });
+        return new Response("no", { status: 404 });
+      }) as unknown as typeof fetch;
+      const svc = createServerStatusService({
+        glancesUrl: "http://glances:61208",
+        fetch: fetchFn,
+        now: () => new Date(1_700_000_000_000 + tick * 3000),
+      });
+      const stop = svc.start(3000);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(svc.history()).toHaveLength(1);
+      tick = 1;
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(svc.history()).toHaveLength(2);
+      stop();
+      tick = 2;
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(svc.history()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("GET /api/server-status (SYS-2)", () => {
   const user: CurrentUser = { id: "00000000-0000-4000-8000-000000000001", name: "A", email: "a@example.com", image: null, isActive: true };
   const auth: AuthService = { handler: vi.fn(), getUser: vi.fn(async () => user) };
-  const service = { configured: true, get: vi.fn(async () => buildStatus({ cpu: { total: 1, cpucore: 4 } }, null)) };
+  const sampleStatus = buildStatus({ cpu: { total: 1, cpucore: 4 } }, null);
+  const service = {
+    configured: true,
+    get: vi.fn(async () => sampleStatus),
+    history: vi.fn(() => [{ at: sampleStatus.fetchedAt, cpu: 1, perCore: [], mem: null, swap: null, temp: null, gpuTemp: null, rx: null, tx: null, read: null, write: null, ext5v: null, watts: null, fanRpm: null }]),
+    start: vi.fn(() => () => {}),
+  };
   const app = (perms: PermissionKey[]) =>
     createApp({ auth, db: {} as Db, serverStatus: service, loadAccess: async () => ({ level: 0, permissions: new Set(perms) }) });
 
@@ -207,8 +262,10 @@ describe("GET /api/server-status (SYS-2)", () => {
   it("returns the status with the permission", async () => {
     const res = await app(["system.server.view"]).request("/api/server-status");
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { configured: boolean; cpu: { percent: number } };
+    const body = (await res.json()) as { configured: boolean; cpu: { percent: number }; history: { cpu: number | null }[] };
     expect(body.configured).toBe(true);
     expect(body.cpu.percent).toBe(1);
+    expect(body.history).toHaveLength(1);
+    expect(body.history[0]?.cpu).toBe(1);
   });
 });

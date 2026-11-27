@@ -128,7 +128,7 @@ describe("createFanService", () => {
 describe("fan routes (SYS-5)", () => {
   const user: CurrentUser = { id: "00000000-0000-4000-8000-000000000001", name: "A", email: "a@example.com", image: null, isActive: true };
   const auth: AuthService = { handler: vi.fn(), getUser: vi.fn(async () => user) };
-  const service = { configured: true, get: vi.fn(async () => buildStatus({}, null)) };
+  const service = { configured: true, get: vi.fn(async () => buildStatus({}, null)), history: vi.fn(() => []), start: vi.fn(() => () => {}) };
 
   async function appWith(perms: PermissionKey[], opts?: Parameters<typeof rig>[0]) {
     const r = await rig(opts);

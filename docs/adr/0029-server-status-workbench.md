@@ -77,3 +77,13 @@
 4. 介面在 `scriptOutdated` 時停用省電、標準、性能、自訂，顯示一段說明與更新方式。
 5. 更新方式（因為腳本不在映像裡，沒有自動化）：把新版 `scripts/` 複製到 Pi 後 `sudo systemctl restart supergrid-fan`，見 operations/server-status.md。
 6. 測試：`fan.test.ts` 的舊腳本旗標與 409。
+
+## 補充三（2026/11/27）：後端記憶體環狀緩衝
+
+**問題：** 即時圖表僅在前端開啟 `/settings/server` 後才開始累積，每次進入頁面或重新整理都要等數十秒至 3 分鐘才看得到完整曲線。
+
+**決策：**
+
+1. 仍不寫入資料庫或引入時序資料庫（維持 NFR-6 單機輕量）。
+2. 在 `createServerStatusService` 維護最多 60 筆的記憶體環狀緩衝（`ServerStatusSample[]`）；`api` 啟動時若已設定 `GLANCES_URL` 或 `PI_METRICS_FILE`，透過 `service.start(3000)` 每 3 秒背景取樣一次。
+3. `GET /server-status` 與 `GET /server-status/fan` 一併回傳 `history`；前端進入頁面即可直接繪出既有曲線，並繼續每 3 秒（風扇 2 秒）更新。
