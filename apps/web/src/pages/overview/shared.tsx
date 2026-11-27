@@ -8,6 +8,7 @@ import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Badge, Link, StatusDot } from "../../components/app/ui";
 import { type ApiError, api } from "../../lib/api";
 import { errorMessage, t, tx } from "../../i18n";
+import { useDevice } from "../../lib/device";
 import { daysUntil, formatDate, formatRelative } from "../../lib/format";
 import { navigate, useSearch } from "../../lib/router";
 import { showToast } from "../../lib/toast";
@@ -61,7 +62,7 @@ export function ActivityList({ items }: { items: Activity[] }) {
             {a.external && <G.external size={14} aria-hidden className="mt-1 shrink-0 text-muted-foreground" />}
           </>
         );
-        const cls = "flex min-h-12 items-start gap-3 px-4 py-2 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+        const cls = "flex min-h-12 items-start gap-3 px-4 py-2.5 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
         return (
           <li key={a.id} className="border-b border-border last:border-b-0">
             {a.external ? (
@@ -80,30 +81,78 @@ export function ActivityList({ items }: { items: Activity[] }) {
   );
 }
 
-export function Stat({ label, value, tone = "default", active = false, onClick }: { label: string; value: number; tone?: "default" | "danger" | "warn"; active?: boolean; onClick: () => void }) {
+export function Stat({
+  label,
+  value,
+  icon,
+  tone = "default",
+  active = false,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  icon?: React.ReactNode;
+  tone?: "default" | "danger" | "warn";
+  active?: boolean;
+  onClick: () => void;
+}) {
+  const alert = value > 0 && (tone === "danger" || tone === "warn");
   const color = tone === "danger" && value > 0 ? "text-danger" : tone === "warn" && value > 0 ? "text-warn" : "text-foreground";
+  const surface = active
+    ? "border-selected bg-accent/60 ring-1 ring-selected/25"
+    : tone === "danger" && value > 0
+      ? "border-danger/35 bg-danger-soft/40 hover:border-danger/60"
+      : tone === "warn" && value > 0
+        ? "border-warn/35 bg-warn-soft/40 hover:border-warn/60"
+        : "border-border bg-card hover:border-foreground/30";
+  const iconCls = alert ? color : active ? "text-foreground" : "text-muted-foreground";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`flex flex-col gap-1 rounded-md border bg-card px-4 py-3 text-left transition-colors duration-120 ease-out hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "border-foreground/60 bg-accent/40" : ""}`}
+      className={`flex flex-col gap-1.5 rounded-md border px-3.5 py-2.5 text-left transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @2xl:px-4 @2xl:py-3 ${surface}`}
     >
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className={`text-2xl font-medium leading-none tabular-nums ${color}`}>{value}</span>
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
+        {icon && <span className={`shrink-0 ${iconCls}`}>{icon}</span>}
+      </span>
+      <span className={`text-2xl font-semibold leading-none tabular-nums ${color}`}>{value}</span>
     </button>
   );
 }
 
-export function Panel({ id, title, count, action, children }: { id: string; title: string; count?: number; action?: React.ReactNode; children: React.ReactNode }) {
+export function Panel({
+  id,
+  title,
+  icon,
+  count,
+  tone = "default",
+  action,
+  children,
+}: {
+  id: string;
+  title: string;
+  icon?: React.ReactNode;
+  count?: number;
+  tone?: "default" | "warn";
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const warn = tone === "warn";
   return (
-    <section aria-labelledby={id} className="flex flex-col rounded-md border bg-card [&_li:last-child]:rounded-b-md">
-      <div className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-1">
-        <h2 id={id} className="text-sm font-medium">
-          {title}
-        </h2>
-        {count !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
-        <span className="ml-auto">{action}</span>
+    <section aria-labelledby={id} className={`flex min-w-0 flex-col overflow-clip rounded-md border bg-card [&_li:last-child]:rounded-b-md ${warn ? "border-warn/40" : ""}`}>
+      <div className={`flex min-h-11 flex-wrap items-center justify-between gap-2 border-b px-4 py-2 ${warn ? "border-warn/30 bg-warn-soft/40" : ""}`}>
+        <div className="flex min-w-0 items-center gap-2">
+          {icon && <span className={`shrink-0 ${warn ? "text-warn" : "text-muted-foreground"}`}>{icon}</span>}
+          <h2 id={id} className="truncate text-sm font-medium">
+            {title}
+          </h2>
+          {count !== undefined && (
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${warn ? "bg-warn-soft text-warn" : "bg-muted text-muted-foreground"}`}>{count}</span>
+          )}
+        </div>
+        {action && <div className="flex max-w-full shrink-0 items-center">{action}</div>}
       </div>
       {children}
     </section>
@@ -132,13 +181,16 @@ const PRIORITIES = [null, "low", "medium", "high", "urgent"] as const;
 
 /**
  * 任務列：兩行（標題；專案與來源標籤），手機也顯示專案與來源（design.md 第 10 節：同列次要資訊最多三項）。
+ * 手機模式保留左側狀態快改、將優先級轉為次要列圖示（避免兩顆 44px 觸控按鈕相鄰誤觸，並釋放標題寬度），到期日空值不佔寬（M10）。
  * 優先級與狀態可以直接改（樂觀更新，失敗回滾）；完成時給「復原」提示。
  */
 export function TaskRow({ item: serverItem, today, onChanged, onOpen, showAssignees = false }: { item: OverviewItem; today: string; onChanged: () => Promise<void> | void; onOpen: (item: OverviewItem) => void; showAssignees?: boolean }) {
+  const { isPhone } = useDevice();
   // 樂觀更新：先在畫面上生效，失敗回滾；重新載入完成後以伺服器資料為準。
   const [local, setLocal] = useState<Partial<WorkItem>>({});
   const item: OverviewItem = { ...serverItem, ...local };
   const overdue = item.dueDate !== null && item.dueDate < today && !item.isCompleted;
+  const dueToday = item.dueDate !== null && item.dueDate === today && !item.isCompleted;
   const statuses = item.source === "native" ? NATIVE_STATUSES : GITHUB_STATUSES;
 
   const patch = useCallback(
@@ -169,16 +221,20 @@ export function TaskRow({ item: serverItem, today, onChanged, onOpen, showAssign
     [serverItem.id, serverItem.projectId, serverItem.title, onChanged],
   );
 
+  const sourceLabel = item.repo ? `${item.repo.displayName}${item.number ? `#${item.number}` : ""}` : t("overview.sourceNative");
+
   return (
-    <li className="flex min-h-12 items-center gap-1 border-b border-border px-3 py-1 last:border-b-0 hover:bg-muted">
-      <PickerMenu
-        label={t("task.priority")}
-        value={item.priority ?? "none"}
-        options={PRIORITIES.map((p) => ({ value: (p ?? "none") as string, label: t(`task.priority.${p ?? "none"}`), icon: <PriorityIcon priority={p} /> }))}
-        onSelect={(v) => void patch({ priority: v === "none" ? null : v })}
-      >
-        <PriorityIcon priority={item.priority} />
-      </PickerMenu>
+    <li className="flex min-h-12 items-center gap-1.5 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-muted">
+      {!isPhone && (
+        <PickerMenu
+          label={t("task.priority")}
+          value={item.priority ?? "none"}
+          options={PRIORITIES.map((p) => ({ value: (p ?? "none") as string, label: t(`task.priority.${p ?? "none"}`), icon: <PriorityIcon priority={p} /> }))}
+          onSelect={(v) => void patch({ priority: v === "none" ? null : v })}
+        >
+          <PriorityIcon priority={item.priority} />
+        </PickerMenu>
+      )}
       <PickerMenu
         label={t("task.status")}
         value={item.status}
@@ -187,22 +243,37 @@ export function TaskRow({ item: serverItem, today, onChanged, onOpen, showAssign
       >
         <StatusIcon status={item.status} />
       </PickerMenu>
-      <button type="button" onClick={() => onOpen(serverItem)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 pl-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate text-sm ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
-          <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+      <button type="button" onClick={() => onOpen(serverItem)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 pl-0.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className={`text-sm ${isPhone ? "line-clamp-2 font-medium" : "truncate"} ${item.isCompleted ? "font-normal text-muted-foreground line-through" : ""}`}>{item.title}</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            {isPhone && item.priority && (
+              <span className="inline-flex shrink-0 items-center" title={t(`task.priority.${item.priority}`)}>
+                <PriorityIcon priority={item.priority} />
+              </span>
+            )}
             <span className="truncate">{item.projectName}</span>
-            <span className="shrink-0 rounded-sm bg-muted px-1.5">{item.repo ? `${item.repo.displayName}${item.number ? `#${item.number}` : ""}` : t("overview.sourceNative")}</span>
+            <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-2xs">{sourceLabel}</span>
           </span>
         </span>
         {showAssignees && item.assignees.length > 0 && (
           <span className="flex shrink-0 -space-x-1.5" title={item.assignees.map((a) => a.name).join("、")}>
-            {item.assignees.slice(0, 3).map((a) => (
+            {item.assignees.slice(0, isPhone ? 2 : 3).map((a) => (
               <Avatar key={a.userId ?? a.githubLogin ?? a.name} name={a.name ?? "?"} src={a.avatarUrl} />
             ))}
           </span>
         )}
-        <span className={`w-16 shrink-0 text-right text-xs tabular-nums ${overdue ? "text-danger" : "text-muted-foreground"}`}>{item.dueDate ? formatDate(item.dueDate) : ""}</span>
+        {item.dueDate ? (
+          <span className="shrink-0 text-right">
+            {overdue || dueToday ? (
+              <DueBadge date={item.dueDate} />
+            ) : (
+              <span className="text-xs text-muted-foreground tabular-nums">{formatDate(item.dueDate)}</span>
+            )}
+          </span>
+        ) : !isPhone ? (
+          <span className="hidden w-14 shrink-0 @lg:block" />
+        ) : null}
       </button>
     </li>
   );

@@ -1,11 +1,14 @@
 // 團隊視角（OVR-6）：工作負載、待分派、趨勢與風險。資料來自 GET /overview?scope=team，全部已依成員看得到的專案過濾。
 import { Avatar } from "../../components/app/Avatar";
+import { G } from "../../components/app/glyphs";
 import { LineChart } from "../../components/app/LineChart";
 import { Pager, usePage } from "../../components/app/Pager";
+import { Segmented } from "../../components/app/Segmented";
 import { EmptyState } from "../../components/app/StateView";
 import { Tabs } from "../../components/app/Tabs";
 import { Link } from "../../components/app/ui";
 import { t } from "../../i18n";
+import { useDevice } from "../../lib/device";
 import { formatDate } from "../../lib/format";
 import { HealthDot, Panel, TaskRow } from "./shared";
 import type { OverviewItem, TeamData } from "./types";
@@ -27,14 +30,25 @@ function Workload({ rows }: { rows: TeamData["workload"] }) {
           <span role="columnheader" className="hidden w-12 shrink-0 text-right @lg:block">{t("overview.team.done7d")}</span>
         </div>
         {rows.slice(pg.from, pg.to).map((r) => (
-          <div key={r.userId} role="row" className="flex min-h-11 items-center gap-3 border-b border-border px-4 py-1 text-sm last:border-b-0">
-            <span role="cell" className="flex min-w-0 flex-1 items-center gap-2">
+          <div key={r.userId} role="row" className="flex min-h-12 items-center gap-3 border-b border-border px-4 py-1.5 text-sm last:border-b-0">
+            <span role="cell" className="flex min-w-0 flex-1 items-center gap-2.5">
               <Avatar name={r.name} src={r.avatarUrl} />
-              <span className="truncate">{r.name}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{r.name}</span>
+                <span className="truncate text-xs text-muted-foreground tabular-nums @lg:hidden">
+                  {t("overview.team.workloadSummary", { inProgress: r.inProgressCount, done: r.completedLast7dCount })}
+                </span>
+              </span>
             </span>
-            <span role="cell" className="w-12 shrink-0 text-right tabular-nums">{r.openCount}</span>
+            <span role="cell" className="w-12 shrink-0 text-right font-medium tabular-nums">{r.openCount}</span>
             <span role="cell" className="hidden w-12 shrink-0 text-right tabular-nums @lg:block">{r.inProgressCount}</span>
-            <span role="cell" className={`w-12 shrink-0 text-right tabular-nums ${r.overdueCount > 0 ? "text-danger" : "text-muted-foreground"}`}>{r.overdueCount}</span>
+            <span role="cell" className="flex w-12 shrink-0 justify-end tabular-nums">
+              {r.overdueCount > 0 ? (
+                <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">{r.overdueCount}</span>
+              ) : (
+                <span className="text-muted-foreground">0</span>
+              )}
+            </span>
             <span role="cell" className="hidden w-12 shrink-0 text-right tabular-nums text-muted-foreground @lg:block">{r.completedLast7dCount}</span>
           </div>
         ))}
@@ -157,23 +171,24 @@ function Risk({ team, today, onChanged, onOpen }: { team: TeamData; today: strin
 }
 
 export function TeamCard({ team, today, tab, setTab, onChanged, onOpen }: { team: TeamData; today: string; tab: TeamTab; setTab: (v: TeamTab) => void; onChanged: () => Promise<void> | void; onOpen: (i: OverviewItem) => void }) {
+  const { isDesktop } = useDevice();
+  const options = [
+    { value: "workload" as const, label: t("overview.team.workload") },
+    { value: "triage" as const, label: `${t("overview.team.triage")} ${team.triageCount}` },
+    { value: "risk" as const, label: t("overview.team.riskTab") },
+  ];
   return (
     <Panel
       id="team"
       title={t("overview.team")}
-      action={
-        <Tabs
-          label={t("overview.team")}
-          value={tab}
-          onChange={setTab}
-          items={[
-            { value: "workload", label: t("overview.team.workload") },
-            { value: "triage", label: `${t("overview.team.triage")} ${team.triageCount}` },
-            { value: "risk", label: t("overview.team.riskTab") },
-          ]}
-        />
-      }
+      icon={<G.members size={16} aria-hidden />}
+      action={isDesktop ? <Tabs label={t("overview.team")} value={tab} onChange={setTab} items={options} /> : undefined}
     >
+      {!isDesktop && (
+        <div className="border-b px-3.5 py-2">
+          <Segmented label={t("overview.team")} value={tab} onChange={setTab} options={options} />
+        </div>
+      )}
       {tab === "workload" && <Workload rows={team.workload} />}
       {tab === "triage" && <Triage items={team.triage} total={team.triageCount} today={today} onChanged={onChanged} onOpen={onOpen} />}
       {tab === "risk" && <Risk team={team} today={today} onChanged={onChanged} onOpen={onOpen} />}

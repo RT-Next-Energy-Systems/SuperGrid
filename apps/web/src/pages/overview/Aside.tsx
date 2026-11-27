@@ -2,11 +2,13 @@
 // 今日日程自己載入（GET /overview/agenda，Google 慢或失敗只影響這一塊，不拖慢總覽首屏）。
 import { useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
+import { G } from "../../components/app/glyphs";
 import { ExpandChevron, Reveal } from "../../components/app/Reveal";
 import { Segmented } from "../../components/app/Segmented";
 import { EmptyState } from "../../components/app/StateView";
 import { Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
+import { useDevice } from "../../lib/device";
 import { daysUntil, formatDate } from "../../lib/format";
 import { useApi } from "../../lib/use-api";
 import { coversDay, type FeedItem, type GoogleStatus, itemTimeText } from "../calendar/model";
@@ -28,17 +30,17 @@ function AgendaRow({ item }: { item: FeedItem }) {
   const body = (
     <>
       <span aria-hidden className={`cal-${item.layer} mt-1 h-8 w-1 shrink-0 rounded-full bg-(--cal-fg)`} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className={`truncate text-sm ${item.done ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={`truncate text-sm font-medium ${item.done ? "font-normal text-muted-foreground line-through" : ""}`}>{item.title}</span>
         <span className="truncate text-xs text-muted-foreground tabular-nums">
           {item.allDay ? t("cal.allDay") : itemTimeText(item)}
-          {item.projectName ? `　${item.projectName}` : ""}
+          {item.projectName ? `・${item.projectName}` : ""}
         </span>
       </span>
-      <span className="shrink-0 text-xs text-muted-foreground">{t(`cal.layer.${item.layer}`)}</span>
+      <span className={`cal-${item.layer} mt-0.5 shrink-0 rounded-sm bg-(--cal-bg) px-1.5 py-0.5 text-2xs font-medium text-(--cal-fg)`}>{t(`cal.layer.${item.layer}`)}</span>
     </>
   );
-  const cls = "flex min-h-12 items-start gap-3 px-4 py-2 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  const cls = "flex min-h-12 items-start gap-3 border-b border-border px-4 py-2.5 last:border-b-0 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
   if (!href) return <div className={cls}>{body}</div>;
   return external ? (
     <a href={href} target="_blank" rel="noreferrer" className={cls}>
@@ -57,8 +59,9 @@ export function AgendaCard() {
   const { state, reload } = useApi<{ items: FeedItem[]; google: GoogleStatus }>(`/overview/agenda?${q}`);
   const tomorrow = new Date(range.from);
   tomorrow.setDate(tomorrow.getDate() + 1);
+  const todayCount = state.status === "ready" ? state.data.items.filter((i) => coversDay(i, range.from)).length : undefined;
   return (
-    <Panel id="agenda" title={t("overview.agenda")} action={<ViewAll href="/calendar" />}>
+    <Panel id="agenda" title={t("overview.agenda")} icon={<G.calendarPage size={16} aria-hidden />} count={todayCount} action={<ViewAll href="/calendar" />}>
       {state.status === "loading" && (
         <div className="p-4">
           <Skeleton rows={3} height="h-10" />
@@ -91,7 +94,7 @@ export function AgendaCard() {
                   )}
                   {next.length > 0 && (
                     <>
-                      <div className="flex h-8 items-center bg-muted/50 px-4 text-xs text-muted-foreground">{t("overview.tomorrow")}</div>
+                      <div className="flex h-8 items-center bg-muted/50 px-4 text-xs font-medium text-muted-foreground">{t("overview.tomorrow")}</div>
                       {next.map((i) => (
                         <AgendaRow key={i.key} item={i} />
                       ))}
@@ -110,6 +113,7 @@ type UpcomingScope = "me" | "team";
 
 /** 即將到期：上方是 14 天內的里程碑，下方是 7 天內到期的任務（附負責人頭像）；「我的」與「全團隊」切換，逾期很久的收折。 */
 export function UpcomingCard({ upcoming, milestones, initial, meId, onOpen }: { upcoming: OverviewItem[]; milestones: Milestone[]; initial: UpcomingScope; meId: string; onOpen: (i: OverviewItem) => void }) {
+  const { isPhone } = useDevice();
   const [scope, setScope] = useState<UpcomingScope>(initial);
   const [oldOpen, setOldOpen] = useState(false);
   const mine = (i: OverviewItem) => i.assignees.some((a) => a.userId === meId);
@@ -120,18 +124,32 @@ export function UpcomingCard({ upcoming, milestones, initial, meId, onOpen }: { 
   const days = new Map<string, OverviewItem[]>();
   for (const i of fresh) if (i.dueDate) (days.get(i.dueDate) ?? days.set(i.dueDate, []).get(i.dueDate)!).push(i);
 
+  const scopeSwitch = (
+    <Segmented
+      label={t("overview.upcoming")}
+      value={scope}
+      onChange={setScope}
+      options={[
+        { value: "me", label: t("overview.scope.me") },
+        { value: "team", label: t("overview.scope.team") },
+      ]}
+    />
+  );
+
   const item = (i: OverviewItem) => (
-    <li key={i.id}>
-      <button type="button" onClick={() => onOpen(i)} className="flex min-h-12 w-full items-center gap-2 px-4 py-1.5 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm">{i.title}</span>
+    <li key={i.id} className="border-b border-border last:border-b-0">
+      <button type="button" onClick={() => onOpen(i)} className="flex min-h-12 w-full items-center gap-2.5 px-4 py-2 text-left transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-sm font-medium">{i.title}</span>
           <span className="truncate text-xs text-muted-foreground">{i.projectName}</span>
         </span>
-        <span className="flex shrink-0 -space-x-1.5">
-          {i.assignees.slice(0, 3).map((a) => (
-            <Avatar key={a.userId ?? a.githubLogin ?? a.name} name={a.name ?? "?"} src={a.avatarUrl} />
-          ))}
-        </span>
+        {i.assignees.length > 0 && (
+          <span className="flex shrink-0 -space-x-1.5">
+            {i.assignees.slice(0, isPhone ? 2 : 3).map((a) => (
+              <Avatar key={a.userId ?? a.githubLogin ?? a.name} name={a.name ?? "?"} src={a.avatarUrl} />
+            ))}
+          </span>
+        )}
       </button>
     </li>
   );
@@ -140,36 +158,35 @@ export function UpcomingCard({ upcoming, milestones, initial, meId, onOpen }: { 
     <Panel
       id="upcoming"
       title={t("overview.upcoming")}
-      count={list.length}
-      action={
-        <Segmented
-          label={t("overview.upcoming")}
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: "me", label: t("overview.scope.me") },
-            { value: "team", label: t("overview.scope.team") },
-          ]}
-        />
-      }
+      icon={<G.time size={16} aria-hidden />}
+      count={list.length + milestones.length}
+      action={isPhone ? undefined : scopeSwitch}
     >
+      {isPhone && <div className="border-b px-3.5 py-2">{scopeSwitch}</div>}
       {milestones.length > 0 && (
-        <ul className="border-b">
-          {milestones.map((m) => {
-            const d = daysUntil(m.dueDate);
-            return (
-              <li key={m.id}>
-                <Link href={`/projects/${m.projectId}`} className="flex min-h-12 items-center gap-2 px-4 py-1.5 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm">{m.title}</span>
-                    <span className="truncate text-xs text-muted-foreground">{m.projectName}</span>
-                  </span>
-                  <span className={`shrink-0 text-xs tabular-nums ${d !== null && d < 0 ? "text-danger" : d === 0 ? "text-warn" : "text-muted-foreground"}`}>{d === 0 ? t("project.dueToday") : d !== null && d < 0 ? t("project.overdue", { days: -d }) : formatDate(m.dueDate)}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="border-b">
+          <div className="flex h-8 items-center gap-1.5 bg-muted/50 px-4 text-xs font-medium text-muted-foreground">
+            <G.pin size={12} aria-hidden />
+            <span>{t("overview.milestone")}</span>
+            <span className="tabular-nums">{milestones.length}</span>
+          </div>
+          <ul>
+            {milestones.map((m) => {
+              const d = daysUntil(m.dueDate);
+              return (
+                <li key={m.id} className="border-b border-border last:border-b-0">
+                  <Link href={`/projects/${m.projectId}`} className="flex min-h-12 items-center gap-2.5 px-4 py-2 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-sm font-medium">{m.title}</span>
+                      <span className="truncate text-xs text-muted-foreground">{m.projectName}</span>
+                    </span>
+                    <span className={`shrink-0 text-xs font-medium tabular-nums ${d !== null && d < 0 ? "text-danger" : d === 0 ? "text-warn" : "text-muted-foreground"}`}>{d === 0 ? t("project.dueToday") : d !== null && d < 0 ? t("project.overdue", { days: -d }) : formatDate(m.dueDate)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       {list.length === 0 ? (
         <div className="px-4">
@@ -181,8 +198,8 @@ export function UpcomingCard({ upcoming, milestones, initial, meId, onOpen }: { 
             const d = daysUntil(date);
             return (
               <li key={date} className="border-b border-border last:border-b-0">
-                <div className="flex h-8 items-center gap-2 bg-muted/50 px-4 text-xs text-muted-foreground">
-                  <span className={d === 0 ? "font-medium text-warn" : d !== null && d < 0 ? "text-danger" : ""}>{d === 0 ? t("project.dueToday") : d === 1 ? t("overview.tomorrow") : formatDate(date)}</span>
+                <div className="flex h-8 items-center gap-2 bg-muted/50 px-4 text-xs font-medium text-muted-foreground">
+                  <span className={d === 0 ? "text-warn" : d !== null && d < 0 ? "text-danger" : "text-foreground"}>{d === 0 ? t("project.dueToday") : d === 1 ? t("overview.tomorrow") : formatDate(date)}</span>
                   <span className="tabular-nums">{items.length}</span>
                 </div>
                 <ul>{items.map(item)}</ul>
@@ -191,7 +208,7 @@ export function UpcomingCard({ upcoming, milestones, initial, meId, onOpen }: { 
           })}
           {stale.length > 0 && (
             <li>
-              <button type="button" aria-expanded={oldOpen} onClick={() => setOldOpen((v) => !v)} className="flex min-h-9 w-full items-center gap-1.5 px-4 text-xs text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <button type="button" aria-expanded={oldOpen} onClick={() => setOldOpen((v) => !v)} className="flex min-h-10 w-full items-center gap-1.5 px-4 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 <ExpandChevron open={oldOpen} size={14} />
                 {t("overview.earlier", { count: stale.length })}
               </button>
@@ -207,23 +224,22 @@ export function UpcomingCard({ upcoming, milestones, initial, meId, onOpen }: { 
 }
 
 export function ActivityCard({ items, filter, setFilter }: { items: Activity[]; filter: ActivityFilter; setFilter: (v: ActivityFilter) => void }) {
+  const { isPhone } = useDevice();
+  const filterSwitch = (
+    <Segmented
+      label={t("overview.activity")}
+      value={filter}
+      onChange={setFilter}
+      options={[
+        { value: "all", label: t("kb.all") },
+        { value: "mine", label: t("overview.activity.mine") },
+        { value: "ai", label: t("overview.activity.ai") },
+      ]}
+    />
+  );
   return (
-    <Panel
-      id="activity"
-      title={t("overview.activity")}
-      action={
-        <Segmented
-          label={t("overview.activity")}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: t("kb.all") },
-            { value: "mine", label: t("overview.activity.mine") },
-            { value: "ai", label: t("overview.activity.ai") },
-          ]}
-        />
-      }
-    >
+    <Panel id="activity" title={t("overview.activity")} icon={<G.history size={16} aria-hidden />} action={isPhone ? undefined : filterSwitch}>
+      {isPhone && <div className="border-b px-3.5 py-2">{filterSwitch}</div>}
       {items.length === 0 ? (
         <div className="px-4">
           <EmptyState>{t("overview.noActivity")}</EmptyState>

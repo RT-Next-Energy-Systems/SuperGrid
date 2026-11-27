@@ -7,6 +7,7 @@ export const r6Messages = {
   "overview.scope.team": "團隊",
   "overview.allDepartments": "全部部門",
   "overview.sections": "顯示區塊",
+  "overview.sectionsHint": "自訂在總覽顯示的區塊",
   "overview.section.notices": "公告",
   "overview.section.actions": "待我處理",
   "overview.section.tasks": "任務",
@@ -15,6 +16,15 @@ export const r6Messages = {
   "overview.section.agenda": "今日日程",
   "overview.section.upcoming": "即將到期",
   "overview.section.activity": "近期活動",
+  "overview.hub.tabs": "總覽分區",
+  "overview.hub.work": "工作",
+  "overview.hub.schedule": "日程",
+  "overview.hub.activity": "動態",
+  "overview.scope.reset": "回到我的",
+  "overview.today": "今天",
+  "overview.milestone": "里程碑",
+  "overview.moreItems": "其餘 {count} 項",
+  "overview.team.workloadSummary": "進行中 {inProgress}・7 天完成 {done}",
 
   // 統計卡（團隊視角）
   "overview.stat.teamOpen": "未完成",

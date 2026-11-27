@@ -22,37 +22,43 @@ const CI_TONE = { success: "ok", failure: "danger", running: "progress" } as con
 
 function ProjectRow({ p, today, pinned, onTogglePin }: { p: ProjectSummary; today: string; pinned: boolean; onTogglePin: () => void }) {
   const pr = progressOf(p);
+  const pct = pr.total === 0 ? 0 : Math.round((pr.done / pr.total) * 100);
   const late = p.dueDate !== null && p.dueDate < today && p.status !== "done";
   const parts = (["general", "circuit", "code"] as const).filter((k) => p.progress[k]);
   return (
-    <li className="flex border-b border-border last:border-b-0">
+    <li className="flex items-start border-b border-border last:border-b-0">
       <button
         type="button"
         onClick={onTogglePin}
         aria-pressed={pinned}
         aria-label={pinned ? t("overview.unpin", { name: p.name }) : t("overview.pin", { name: p.name })}
-        className="flex min-h-12 w-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex min-h-12 w-11 shrink-0 items-center justify-center pt-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {pinned ? <G.favorite size={16} aria-hidden className="fill-current text-warn" /> : <G.favorite size={16} aria-hidden />}
       </button>
-      <Link href={`/projects/${p.id}`} className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5 pr-4 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        <span className="flex min-w-0 items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
+      <Link href={`/projects/${p.id}`} className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-1 py-2.5 pr-4 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span>
           <span className="shrink-0">{p.latestUpdate ? <HealthDot health={p.latestUpdate.health} /> : <StatusDot tone={PROJECT_STATUS_TONE[p.status]}>{t(`project.status.${p.status}`)}</StatusDot>}</span>
-          <span className={`hidden min-w-12 shrink-0 text-right text-xs tabular-nums @lg:block ${late ? "text-danger" : "text-muted-foreground"}`}>{p.dueDate ? formatDate(p.dueDate) : ""}</span>
           {p.owner && (
             <span className="hidden shrink-0 @2xl:block" title={p.owner.name}>
               <Avatar name={p.owner.name} src={p.owner.avatarUrl} />
             </span>
           )}
         </span>
-        <span className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate">
-            {p.latestUpdate ? `${p.latestUpdate.summary}（${formatRelative(p.latestUpdate.createdAt)}）` : p.nextMilestone ? t("overview.nextMilestone", { title: p.nextMilestone.title, date: formatDate(p.nextMilestone.dueDate) }) : t("overview.noUpdate")}
+        <span className="truncate text-xs text-muted-foreground">
+          {p.latestUpdate ? `${p.latestUpdate.summary}（${formatRelative(p.latestUpdate.createdAt)}）` : p.nextMilestone ? t("overview.nextMilestone", { title: p.nextMilestone.title, date: formatDate(p.nextMilestone.dueDate) }) : t("overview.noUpdate")}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <span aria-hidden className="h-1.5 w-14 overflow-hidden rounded-full bg-border">
+              <span className={`block h-full rounded-full ${late ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
+            </span>
+            <span className="hidden @lg:inline">{parts.map((k) => `${t(`tab.${k}`)} ${p.progress[k]!.done}/${p.progress[k]!.total}`).join("・")}</span>
+            <span className="@lg:hidden">{pr.done}/{pr.total}</span>
           </span>
-          <span className="hidden shrink-0 tabular-nums @lg:inline">{parts.map((k) => `${t(`tab.${k}`)} ${p.progress[k]!.done}/${p.progress[k]!.total}`).join("　")}</span>
-          <span className="shrink-0 tabular-nums @lg:hidden">{pr.done}/{pr.total}</span>
-          {p.overdueCount > 0 && <span className="shrink-0 text-danger tabular-nums">{t("overview.projectOverdue", { n: p.overdueCount })}</span>}
+          {p.dueDate && <span className={`tabular-nums ${late ? "font-medium text-danger" : ""}`}>{formatDate(p.dueDate)}</span>}
+          {p.overdueCount > 0 && <span className="rounded-sm bg-danger-soft px-1.5 py-0.5 text-2xs font-medium text-danger tabular-nums">{t("overview.projectOverdue", { n: p.overdueCount })}</span>}
           {p.ciStatus && <StatusDot tone={CI_TONE[p.ciStatus]}>{t(CI_LABEL[p.ciStatus])}</StatusDot>}
         </span>
       </Link>
@@ -85,7 +91,7 @@ export function ProjectsCard({ projects, today, reload }: { projects: ProjectSum
   }
 
   return (
-    <Panel id="projects" title={t("overview.myProjects")} count={active.length} action={<ViewAll href="/projects" />}>
+    <Panel id="projects" title={t("overview.myProjects")} icon={<G.project size={16} aria-hidden />} count={active.length} action={<ViewAll href="/projects" />}>
       {sorted.length === 0 ? (
         <div className="px-4">
           <EmptyState>{t("overview.noProjects")}</EmptyState>

@@ -407,10 +407,19 @@ describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15�
     expect(read("pages/calendar/CalendarPage.tsx")).not.toContain("--bottom-nav-h");
   });
 
-  it("M15：平板橫式（isTabletLandscape）啟用日曆、元件庫與專案知識庫雙欄並排", () => {
-    for (const f of ["pages/calendar/CalendarPage.tsx", "pages/project/ComponentLibrary.tsx", "pages/project/ProjectKb.tsx"]) {
+  it("M15：平板橫式（isTabletLandscape）啟用總覽、日曆、元件庫與專案知識庫雙欄並排", () => {
+    for (const f of ["pages/OverviewPage.tsx", "pages/calendar/CalendarPage.tsx", "pages/project/ComponentLibrary.tsx", "pages/project/ProjectKb.tsx"]) {
       expect(read(f), f).toContain("isTabletLandscape");
     }
+  });
+
+  it("總覽三模式架構：手機與平板依裝置採焦點分區、任務次要篩選收進浮層、優先提示支援收折", () => {
+    const ov = read("pages/OverviewPage.tsx");
+    expect(ov).toContain("useDevice()");
+    expect(ov).toContain("isPhone");
+    expect(ov).toContain("isTabletLandscape");
+    expect(read("pages/overview/Tasks.tsx")).toContain("<Popover");
+    expect(read("pages/overview/Top.tsx")).toContain("<Reveal");
   });
 
   it("M16：專案列表頂列篩選在新增按鈕之前，不以 order-last 在手機與桌面顛倒順序", () => {
