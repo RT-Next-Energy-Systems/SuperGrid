@@ -9,7 +9,7 @@ import { Avatar } from "../../components/app/Avatar";
 import { ScrollStrip } from "../../components/app/ScrollStrip";
 import { providerGlyph } from "../../components/app/glyphs";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { button, input, textarea } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { SettingRow, Switch } from "../../components/app/Switch";
 import { Drawer, ErrorText, Field, SectionCard } from "../../components/app/ui";
 import { G } from "../../components/app/glyphs";

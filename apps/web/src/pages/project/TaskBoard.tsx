@@ -3,13 +3,13 @@
 import { type ReactNode, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
-import { Select } from "../../components/app/Select";
 import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { PickerMenu, type PickerOption } from "../../components/app/PickerMenu";
 import { EmptyState } from "../../components/app/StateView";
 import { t } from "../../i18n";
 import { DueBadge } from "../OverviewPage";
+import { RepoSelect } from "./RepoSelect";
 import type { Repo, WorkItem } from "./types";
 
 export type BoardGroup = "status" | "priority";
@@ -89,14 +89,7 @@ function ColumnAdd({ label, native, repos, onAdd }: { label: string; native: boo
         className="h-9 w-full rounded-md border bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       />
       {!native && repos.length > 1 && (
-        <Select aria-label={t("task.repo")} value={repoId} onChange={(e) => setRepoId(e.target.value)} size="sm">
-          <option value="">{t("task.repo")}</option>
-          {repos.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.displayName}
-            </option>
-          ))}
-        </Select>
+        <RepoSelect repos={repos} value={repoId} onChange={setRepoId} />
       )}
       <div className="flex items-center gap-2">
         <button type="submit" disabled={busy || !title.trim() || (!native && !repoId)} className={button.sm.primary}>

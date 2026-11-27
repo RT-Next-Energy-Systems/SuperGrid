@@ -2,13 +2,11 @@
 // 頂部列：左側可點擊的麵包屑（部門或專案／父頁面／目前頁面），右側是最後編輯、最愛、版本紀錄、「⋯」選單。
 // 標題區：大圖示、無邊框大標題；空白頁可一鍵轉成資料庫（七種檢視）或按 / 插入區塊。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G, viewGlyph } from "../../components/app/glyphs";
 import { PageBar } from "../../components/app/PageBar";
 import { MoveToPopover, type PageNode, PageIcon, usePageActions } from "../../components/app/PageTree";
 import { MenuItem, MenuSeparator, Popover } from "../../components/app/Popover";
-import { button } from "../../components/app/styles";
 import { Drawer, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { useDevice } from "../../lib/device";
@@ -19,7 +17,6 @@ import { navigate } from "../../lib/router";
 import { onTreeChanged } from "../../lib/tree-events";
 import { useApi } from "../../lib/use-api";
 import type { Editor } from "@tiptap/core";
-import { copyText } from "../../lib/clipboard";
 import { type EditorPresence, KbEditor } from "./Editor";
 import { CoverBanner, CoverPicker } from "./Cover";
 import { PageAccessPanel } from "./PageAccessPanel";

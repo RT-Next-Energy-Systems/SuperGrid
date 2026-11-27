@@ -48,6 +48,19 @@ function nextDay(date: string) {
   return d.toISOString().slice(0, 10);
 }
 
+/** 有 id 就更新，原事件被手動刪除（404／410）或沒有 id 時建立；回傳 Google 事件 id。 */
+async function putOrCreate(client: GoogleCalendarClient, calendarId: string, eventId: string | null, body: object) {
+  const cal = encodeURIComponent(calendarId);
+  if (eventId) {
+    const res = await client.request<{ id: string }>("PUT", `/calendars/${cal}/events/${encodeURIComponent(eventId)}`, body);
+    if (res.status < 300 && res.data) return res.data.id;
+    if (res.status !== 404 && res.status !== 410) throw new Error(`Update event failed (${res.status})`);
+  }
+  const res = await client.request<{ id: string }>("POST", `/calendars/${cal}/events`, body);
+  if (res.status >= 300 || !res.data) throw new Error(`Create event failed (${res.status})`);
+  return res.data.id;
+}
+
 /** 建立或更新全天事件；回傳 Google 事件 id。原事件被手動刪除時重新建立。 */
 export async function upsertAllDayEvent(client: GoogleCalendarClient, calendarId: string, eventId: string | null, event: AllDayEvent) {
   const body = {
@@ -58,15 +71,7 @@ export async function upsertAllDayEvent(client: GoogleCalendarClient, calendarId
     extendedProperties: { private: { supergrid: event.key } },
     transparency: "transparent",
   };
-  const cal = encodeURIComponent(calendarId);
-  if (eventId) {
-    const res = await client.request<{ id: string }>("PUT", `/calendars/${cal}/events/${encodeURIComponent(eventId)}`, body);
-    if (res.status < 300 && res.data) return res.data.id;
-    if (res.status !== 404 && res.status !== 410) throw new Error(`Update event failed (${res.status})`);
-  }
-  const res = await client.request<{ id: string }>("POST", `/calendars/${cal}/events`, body);
-  if (res.status >= 300 || !res.data) throw new Error(`Create event failed (${res.status})`);
-  return res.data.id;
+  return putOrCreate(client, calendarId, eventId, body);
 }
 
 export async function deleteEvent(client: GoogleCalendarClient, calendarId: string, eventId: string) {
@@ -96,15 +101,7 @@ export async function upsertEvent(client: GoogleCalendarClient, calendarId: stri
     end: event.allDay ? { date: nextDay(event.end) } : { dateTime: event.end },
     extendedProperties: { private: { supergrid: event.key } },
   };
-  const cal = encodeURIComponent(calendarId);
-  if (eventId) {
-    const res = await client.request<{ id: string }>("PUT", `/calendars/${cal}/events/${encodeURIComponent(eventId)}`, body);
-    if (res.status < 300 && res.data) return res.data.id;
-    if (res.status !== 404 && res.status !== 410) throw new Error(`Update event failed (${res.status})`);
-  }
-  const res = await client.request<{ id: string }>("POST", `/calendars/${cal}/events`, body);
-  if (res.status >= 300 || !res.data) throw new Error(`Create event failed (${res.status})`);
-  return res.data.id;
+  return putOrCreate(client, calendarId, eventId, body);
 }
 
 export interface GoogleEventItem {

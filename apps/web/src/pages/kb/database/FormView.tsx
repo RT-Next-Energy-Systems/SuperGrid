@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import { Select } from "../../../components/app/Select";
-import { button, input, textarea } from "../../../components/app/styles";
+import { button } from "../../../components/app/styles";
 import { t } from "../../../i18n";
 import type { ViewProps } from "./common";
 import { useDb } from "./context";

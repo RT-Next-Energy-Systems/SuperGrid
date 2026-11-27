@@ -11,20 +11,21 @@ import { Select } from "../../components/app/Select";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { button, input } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
 import { PickerMenu } from "../../components/app/PickerMenu";
 import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
 import { MenuItem, Popover } from "../../components/app/Popover";
-import { errorMessage, t, tx } from "../../i18n";
+import { errorMessage, t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { showToast } from "../../lib/toast";
 import { navigate, useSearch } from "../../lib/router";
 import { useApi, useInterval } from "../../lib/use-api";
 import { DueBadge } from "../OverviewPage";
 import { optimisticPatch } from "./optimistic";
+import { RepoSelect } from "./RepoSelect";
 import type { ProjectDetail, Repo, WorkItem } from "./types";
 
 type ListTab = "general" | "circuit" | "code";
@@ -153,7 +154,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
 
   // 樂觀覆寫：改狀態、優先級時先在畫面上生效，伺服器回應並重新載入後清除；失敗就回滾（TSK-7）。
   const [optimistic, setOptimistic] = useState<Record<string, Partial<WorkItem>>>({});
-  const serverItems = list.status === "ready" ? list.data.items : [];
+  const serverItems = useMemo(() => (list.status === "ready" ? list.data.items : []), [list]);
   const items = useMemo(() => serverItems.map((i) => (optimistic[i.id] ? { ...i, ...optimistic[i.id] } : i)), [serverItems, optimistic]);
   const pg = usePage(items.length);
   const clearOptimistic = (id: string, mine?: Partial<WorkItem>) =>
@@ -263,14 +264,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
       />
       {!isNative && repos.length > 1 && (
-        <Select aria-label={t("task.repo")} value={quickRepo} onChange={(e) => setQuickRepo(e.target.value)} size="sm">
-          <option value="">{t("task.repo")}</option>
-          {repos.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.displayName}
-            </option>
-          ))}
-        </Select>
+        <RepoSelect repos={repos} value={quickRepo} onChange={setQuickRepo} />
       )}
       {quickTitle.trim() && (
         <button type="submit" disabled={quickBusy} className={button.sm.primary}>

@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/client.js";
@@ -8,6 +6,7 @@ import { attachments, kbPages, kbWorkItemLinks } from "../db/schema-kb.js";
 import { repos, workItems } from "../db/schema.js";
 import { viewablePageIds } from "../kb/task-links.js";
 import { parseBody, parseQuery, respond, uuidParam } from "../http.js";
+import { createAttachmentStore, isImageUpload } from "../storage.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 import {
   createInput,
@@ -20,11 +19,8 @@ import {
 } from "./service.js";
 
 // TSK-6：通用任務內文可貼圖，存本機磁碟（與知識庫圖片同一個目錄與儲存方式，ADR 0003）。
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
-
 export function workItemRoutes(db: Db, dataDir = "./data") {
-  const attachmentDir = resolve(dataDir, "attachments");
+  const store = createAttachmentStore(dataDir);
   const app = new Hono<ProjectEnv>();
   app.use("*", withProject(db));
 
@@ -34,13 +30,8 @@ export function workItemRoutes(db: Db, dataDir = "./data") {
     if (!ctx.editableTabs.has("general")) return c.json({ error: "tab_forbidden", tab: "general" }, 403);
     const form = await c.req.parseBody().catch(() => null);
     const file = form?.file;
-    if (!(file instanceof File) || !IMAGE_TYPES[file.type] || file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-      return c.json({ error: "invalid_input", field: "file" }, 400);
-    }
-    const id = randomUUID();
-    await mkdir(attachmentDir, { recursive: true });
-    const storagePath = join(attachmentDir, `${id}.${IMAGE_TYPES[file.type]}`);
-    await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
+    if (!isImageUpload(file)) return c.json({ error: "invalid_input", field: "file" }, 400);
+    const { id, storagePath } = await store.saveImage(file);
     await db.insert(attachments).values({ id, projectId: ctx.project.id, uploadedBy: c.get("user").id, storagePath, mimeType: file.type, sizeBytes: file.size });
     return c.json({ id, url: `/api/projects/${ctx.project.id}/work-items/attachments/${id}` }, 201);
   });

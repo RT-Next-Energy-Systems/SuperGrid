@@ -7,7 +7,7 @@ import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
 import { G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
-import { button, input } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { useDevice } from "../../lib/device";

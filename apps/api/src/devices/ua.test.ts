@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, parseUserAgent, readClientHints } from "./ua.js";
+import { clientIp } from "../http.js";
+import { parseUserAgent, readClientHints } from "./ua.js";
 
 describe("parseUserAgent", () => {
   it("Windows Chrome 是電腦", () => {

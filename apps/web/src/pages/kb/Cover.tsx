@@ -6,7 +6,7 @@ import { Popover } from "../../components/app/Popover";
 import { button } from "../../components/app/styles";
 import { ErrorText } from "../../components/app/ui";
 import { t } from "../../i18n";
-import { type ApiError, api } from "../../lib/api";
+import { type ApiError } from "../../lib/api";
 import { uploadImage } from "./images";
 
 export const COVER_GRADIENTS = ["sunset", "ocean", "forest", "lavender", "rose", "amber", "mint", "slate"] as const;

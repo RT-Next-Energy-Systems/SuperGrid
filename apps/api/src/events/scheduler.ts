@@ -3,13 +3,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { events, workItems } from "../db/schema.js";
+import { localDate } from "../dates.js";
 import { emit } from "./emit.js";
 
-/** 指定時區的今天（YYYY-MM-DD）。 */
-export function localDate(now: Date, timeZone: string, offsetDays = 0) {
-  const shifted = new Date(now.getTime() + offsetDays * 86_400_000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(shifted);
-}
 
 async function emitOnce(db: Db, type: "task.due_soon" | "task.overdue", dueDate: string) {
   const rows = await db

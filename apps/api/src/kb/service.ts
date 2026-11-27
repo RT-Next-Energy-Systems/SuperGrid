@@ -142,11 +142,16 @@ export async function isTeamSpaceId(db: Db, spaceId: string) {
   return s?.kind === "team";
 }
 
+/** 能不能在這一頁底下放子頁面（新增或移入）：單頁權限要能編輯父頁（KB-44：看不到或唯讀的頁面底下不能加東西）。 */
+export async function canAddChildUnder(db: Db, actor: KbActor, parentId: string) {
+  return (await pageRulesFor(db, actor, [parentId])).get(parentId)?.edit === true;
+}
+
 export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null; kind?: "page" }) {
   if (space.kind === "team" && !input.parentId) return null;
   if (input.parentId) {
     const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "department"]), isNull(kbPages.deletedAt)));
-    if (!parent) return null;
+    if (!parent || !(await canAddChildUnder(db, actor, parent.id))) return null;
   }
   const [{ next }] = (await db
     .select({ next: sql<number>`coalesce(max(${kbPages.position}), -1) + 1` })

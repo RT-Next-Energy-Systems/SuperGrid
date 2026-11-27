@@ -325,10 +325,13 @@ function addDays(d: string, n: number): string {
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
 }
-function addMonths(d: string, n: number): string {
+/** 加減月份；目標月份沒有那一天時取該月最後一天（3/31 往前一個月是 2/28，不是 3/3）。 */
+export function addMonths(d: string, n: number): string {
   const t = new Date(`${d}T00:00:00Z`);
-  t.setUTCMonth(t.getUTCMonth() + n);
-  return t.toISOString().slice(0, 10);
+  const target = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + n, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(t.getUTCDate(), lastDay));
+  return target.toISOString().slice(0, 10);
 }
 
 /** 相對日期的錨點與範圍，一律以 today（使用者時區）為基準。 */

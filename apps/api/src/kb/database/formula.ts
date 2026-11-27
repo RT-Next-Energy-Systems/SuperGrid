@@ -289,18 +289,34 @@ const UNIT_MS: Record<string, number> = {
   weeks: 7 * 86_400_000,
 };
 
-function addToDate(d: Date, amount: number, unit: string): Date {
+/** 加減月份；目標月份沒有那一天時取該月最後一天（1/31 加一個月是 2/28，不是 3/3）。 */
+function addMonthsClamped(d: Date, months: number): Date {
   const out = new Date(d.getTime());
-  if (unit === "months") out.setUTCMonth(out.getUTCMonth() + amount);
-  else if (unit === "years") out.setUTCFullYear(out.getUTCFullYear() + amount);
-  else if (unit in UNIT_MS) out.setTime(out.getTime() + amount * UNIT_MS[unit]!);
-  else throw new FormulaError(`未知的單位 ${unit}`);
+  out.setUTCDate(1);
+  out.setUTCMonth(out.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(out.getUTCFullYear(), out.getUTCMonth() + 1, 0)).getUTCDate();
+  out.setUTCDate(Math.min(d.getUTCDate(), lastDay));
   return out;
 }
 
+function addToDate(d: Date, amount: number, unit: string): Date {
+  if (unit === "months") return addMonthsClamped(d, Math.trunc(amount));
+  if (unit === "years") return addMonthsClamped(d, Math.trunc(amount) * 12);
+  if (unit in UNIT_MS) return new Date(d.getTime() + amount * UNIT_MS[unit]!);
+  throw new FormulaError(`未知的單位 ${unit}`);
+}
+
+/** a 與 b 之間「完整經過」的月數（與 days 一樣往零截斷：1/31 到 2/1 是 0 個月）。 */
+function monthsBetween(a: Date, b: Date): number {
+  const months = (a.getUTCFullYear() - b.getUTCFullYear()) * 12 + (a.getUTCMonth() - b.getUTCMonth());
+  if (months > 0 && addMonthsClamped(b, months) > a) return months - 1;
+  if (months < 0 && addMonthsClamped(b, months) < a) return months + 1;
+  return months;
+}
+
 function dateDiff(a: Date, b: Date, unit: string): number {
-  if (unit === "months") return (a.getUTCFullYear() - b.getUTCFullYear()) * 12 + (a.getUTCMonth() - b.getUTCMonth());
-  if (unit === "years") return a.getUTCFullYear() - b.getUTCFullYear();
+  if (unit === "months") return monthsBetween(a, b);
+  if (unit === "years") return Math.trunc(monthsBetween(a, b) / 12);
   if (unit in UNIT_MS) return Math.trunc((a.getTime() - b.getTime()) / UNIT_MS[unit]!);
   throw new FormulaError(`未知的單位 ${unit}`);
 }

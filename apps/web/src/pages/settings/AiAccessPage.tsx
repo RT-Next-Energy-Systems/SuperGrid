@@ -9,7 +9,7 @@ import { G } from "../../components/app/glyphs";
 import { MenuItem, Popover } from "../../components/app/Popover";
 import { Reveal } from "../../components/app/Reveal";
 import { EmptyState } from "../../components/app/StateView";
-import { button, input } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { Badge, ErrorText, Field, Link, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";

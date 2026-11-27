@@ -18,16 +18,12 @@ import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { formatRelative } from "../../lib/format";
 import { useApi, useInterval } from "../../lib/use-api";
+import { collabUrl } from "../../lib/collab";
 
 /** 單頁最多的同步區塊副本數（每個副本多一條房間連線，ADR 0033）。 */
 export const MAX_SYNCED_PER_PAGE = 10;
 
 type Meta = { status: "missing" } | { status: "forbidden" } | { status: "source_deleted" } | { status: "ok"; sourcePageId: string; sourceTitle: string; canEdit: boolean };
-
-function collabUrl() {
-  const { protocol, host } = window.location;
-  return `${protocol === "https:" ? "wss" : "ws"}://${host}/collab`;
-}
 
 function SyncedEditor({ syncId, canEdit }: { syncId: string; canEdit: boolean }) {
   const doc = useMemo(() => new Y.Doc(), [syncId]);

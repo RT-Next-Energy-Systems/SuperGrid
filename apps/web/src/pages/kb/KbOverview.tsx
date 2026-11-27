@@ -12,7 +12,7 @@ import { AddMenu, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbDa
 import { hrefForSpace, teamHref } from "../../components/app/PageSidebar";
 import { G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
-import { button, input } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { navigate } from "../../lib/router";

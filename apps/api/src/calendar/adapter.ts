@@ -1,6 +1,7 @@
 // Google Calendar adapter（CAL-2 至 CAL-4，ADR 0022）。單向推送到「本人」的 Google 日曆（個人日曆）。
 // 每次投遞都依資料庫目前的狀態重新計算應有的事件（冪等），不依賴事件內容的先後順序。
 // 任務推送給負責人；專案開始與截止推送給專案負責人。負責人被移除時，該人的事件在下一次同步被刪除。
+import { localDate } from "../dates.js";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { calendarSync, calendarTargets } from "../db/schema-integrations.js";
@@ -130,10 +131,12 @@ async function desiredEvent(ctx: AdapterContext, subjectType: SubjectType, subje
     const [row] = await ctx.db.select().from(calendarEvents).where(eq(calendarEvents.id, subjectId));
     if (!row || row.deletedAt) return null;
     const day = (d: Date) => d.toISOString().slice(0, 10);
+    // 全天事件存成 UTC 00:00，直接取日期；有時間的事件依組織時區換算，台灣清晨的事件才不會連到前一天。
+    const shownDate = row.allDay ? day(row.startAt) : localDate(row.startAt, ctx.config.APP_TIMEZONE);
     return {
       summary: row.title,
       description: `${row.description ? `${row.description}
-` : ""}${appUrl}/calendar?date=${day(row.startAt)}&event=${row.id}`,
+` : ""}${appUrl}/calendar?date=${shownDate}&event=${row.id}`,
       date: day(row.startAt),
       timed: { start: row.allDay ? day(row.startAt) : row.startAt.toISOString(), end: row.allDay ? day(row.endAt) : row.endAt.toISOString(), allDay: row.allDay, location: row.location },
     };

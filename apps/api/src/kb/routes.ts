@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
 import { eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -15,6 +13,7 @@ import { linkInfo } from "./import.js";
 import { PAGE_OVERRIDE_PERMISSION, canOverride } from "./page-access.js";
 import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
+import { createAttachmentStore, isFileUpload, isImageUpload } from "../storage.js";
 import { loadProjectContext } from "../projects/access.js";
 import { DEPARTMENT_PERMISSION, registerDepartmentRoutes } from "./departments.js";
 import * as Y from "yjs";
@@ -24,6 +23,7 @@ import { docToJson, docToMarkdown, mentionedPageIds } from "./doc-json.js";
 const MAX_TEXT_CHARS = 100_000;
 import {
   attachmentWithAccess,
+  canAddChildUnder,
   backlinks,
   createPage,
   deletePage,
@@ -44,9 +44,6 @@ import {
   versionSnapshot,
 } from "./service.js";
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
-
 const createPageInput = z.object({ title: z.string().trim().max(200).default(""), parentId: z.uuid().nullable().default(null), kind: z.enum(["page"]).default("page"), templateId: z.uuid().optional() });
 /** 封面（KB-46）：內建漸層（名稱只允許小寫英數與連字號）或本頁上傳的圖片附件。 */
 export const COVER_PATTERN = /^(gradient:[a-z0-9-]{1,30}|attachment:[0-9a-f-]{36})$/;
@@ -66,13 +63,12 @@ const updatePageInput = z
 /** 書籤抓取的頻率限制：每位使用者每分鐘 20 次（避免被拿來掃描）；結果快取 10 分鐘。 */
 const BOOKMARK_PER_MINUTE = 20;
 const BOOKMARK_CACHE_MS = 10 * 60_000;
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", options: { embedHosts?: readonly string[]; bookmark?: BookmarkDeps } = {}) {
   const app = new Hono<AuthEnv>();
   registerDepartmentRoutes(app, db);
   const actor = (c: { get: (k: "user" | "access") => any }) => ({ id: c.get("user").id as string, access: c.get("access") });
-  const attachmentDir = resolve(dataDir, "attachments");
+  const store = createAttachmentStore(dataDir);
 
   app.get("/kb/spaces", async (c) => c.json({ spaces: await listSpaces(db, actor(c)) }));
 
@@ -270,6 +266,8 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
       const [file] = await db.select({ id: attachments.id }).from(attachments).where(and(eq(attachments.id, input.cover.slice("attachment:".length)), eq(attachments.pageId, p.page.id)));
       if (!file) return c.json({ error: "invalid_input", field: "cover" }, 400);
     }
+    // 移到別的父頁面底下：要能編輯新的父頁面（與新增子頁面同一條規則）。
+    if (input.parentId && input.parentId !== p.page.parentId && !(await canAddChildUnder(db, actor(c), input.parentId))) return c.json({ error: "invalid_input", field: "parentId" }, 400);
     if (!(await updatePage(db, p.page, input))) return c.json({ error: "invalid_input", field: "parentId" }, 400);
     return c.json({ ok: true });
   });
@@ -381,18 +379,9 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
     const form = await c.req.parseBody().catch(() => null);
     const file = form?.file;
     const thumb = form?.thumbnail;
-    if (!(file instanceof File) || !IMAGE_TYPES[file.type] || file.size > MAX_UPLOAD_BYTES) {
-      return c.json({ error: "invalid_input", field: "file" }, 400);
-    }
-    const id = randomUUID();
-    await mkdir(attachmentDir, { recursive: true });
-    const storagePath = join(attachmentDir, `${id}.${IMAGE_TYPES[file.type]}`);
-    await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
-    let thumbnailPath: string | null = null;
-    if (thumb instanceof File && IMAGE_TYPES[thumb.type] && thumb.size <= MAX_UPLOAD_BYTES) {
-      thumbnailPath = join(attachmentDir, `${id}.thumb.${IMAGE_TYPES[thumb.type]}`);
-      await writeFile(thumbnailPath, Buffer.from(await thumb.arrayBuffer()));
-    }
+    if (!isImageUpload(file)) return c.json({ error: "invalid_input", field: "file" }, 400);
+    const { id, storagePath } = await store.saveImage(file);
+    const thumbnailPath = isImageUpload(thumb) ? await store.saveThumbnail(id, thumb) : null;
     const width = Number(form?.width) || null;
     const height = Number(form?.height) || null;
     await db.insert(attachments).values({
@@ -416,17 +405,10 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
     if (!p.access.canEdit) return editDenied(c, p);
     const form = await c.req.parseBody().catch(() => null);
     const file = form?.file;
-    if (!(file instanceof File) || file.size === 0 || file.size > MAX_FILE_BYTES) return c.json({ error: "invalid_input", field: "file" }, 400);
-    const id = randomUUID();
-    const ext = (file.name.split(".").pop() ?? "").toLowerCase();
-    const safeExt = /^[a-z0-9]{1,8}$/.test(ext) ? ext : "bin";
-    const name = file.name.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 255) || "file";
-    await mkdir(attachmentDir, { recursive: true });
-    const storagePath = join(attachmentDir, `${id}.${safeExt}`);
-    await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
-    const mime = file.type && file.type.length <= 100 ? file.type : "application/octet-stream";
-    await db.insert(attachments).values({ id, pageId: p.page.id, uploadedBy: c.get("user").id, storagePath, mimeType: mime, sizeBytes: file.size, fileName: name });
-    return c.json({ id, url: `/api/kb/attachments/${id}`, name, size: file.size, mime }, 201);
+    if (!isFileUpload(file)) return c.json({ error: "invalid_input", field: "file" }, 400);
+    const saved = await store.saveFile(file);
+    await db.insert(attachments).values({ ...saved, pageId: p.page.id, uploadedBy: c.get("user").id });
+    return c.json({ id: saved.id, url: `/api/kb/attachments/${saved.id}`, name: saved.fileName, size: saved.sizeBytes, mime: saved.mimeType }, 201);
   });
 
   app.get("/kb/attachments/:id", async (c) => {

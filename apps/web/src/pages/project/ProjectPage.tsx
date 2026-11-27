@@ -2,7 +2,7 @@
 import { G } from "../../components/app/glyphs";
 import { lazy, Suspense } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
-import { Badge, Link, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
+import { Badge, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { formatFullDate } from "../../lib/format";

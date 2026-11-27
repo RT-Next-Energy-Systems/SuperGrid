@@ -91,17 +91,3 @@ export function parseUserAgent(userAgent: string | null | undefined, hints: Clie
   const model = hints?.model && hints.model.length > 0 ? hints.model : null;
   return { type, os, browser, name: `${model ?? os} · ${browser}` };
 }
-
-/** 客戶端 IP：Cloudflare Tunnel 的 CF-Connecting-IP、反向代理的 X-Forwarded-For 第一個位址、最後才用連線位址。 */
-export function clientIp(headers: Headers, remote?: string | null): string | null {
-  const cf = headers.get("cf-connecting-ip")?.trim();
-  if (cf) return cf;
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwarded) return forwarded;
-  const real = headers.get("x-real-ip")?.trim();
-  if (real) return real;
-  const ip = remote?.trim();
-  if (!ip) return null;
-  // IPv4-mapped IPv6（::ffff:172.18.0.1）還原成 IPv4。
-  return ip.startsWith("::ffff:") ? ip.slice(7) : ip;
-}

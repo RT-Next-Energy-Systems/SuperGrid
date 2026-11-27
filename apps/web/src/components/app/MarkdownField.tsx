@@ -8,7 +8,6 @@ import { showToast } from "../../lib/toast";
 import { MenuItem, Popover } from "./Popover";
 import { Segmented } from "./Segmented";
 import { EmptyState } from "./StateView";
-import { textarea } from "./styles";
 
 export interface MentionMember {
   id: string;

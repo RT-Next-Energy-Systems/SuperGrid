@@ -207,10 +207,11 @@ export function formatDate(iso: string, withTime?: boolean): string {
   const hasTime = iso.length > 10;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const date = hasTime || iso.length === 10 ? iso.slice(0, 10) : iso;
-  if (!hasTime || withTime === false) return date.replace(/-/g, "/");
+  // 純日期沒有時區，直接用字串；有時間的值換成本地時間，隱藏時間時日期也取本地的（不取 ISO 字串的 UTC 日期）。
+  if (!hasTime) return iso.replace(/-/g, "/");
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const date = `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+  return withTime === false ? date : `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function formatDateValue(v: DateValue): string {

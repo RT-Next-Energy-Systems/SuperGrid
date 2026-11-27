@@ -1,7 +1,7 @@
 // KiCanvas 預覽與 ERC／DRC 報告（CKT-1、CKT-2、CKT-4、ADR 0006）。KiCad 檔案由後端向 GitHub 取得並快取，瀏覽器不直連 GitHub。
 // KiCanvas 沒有 npm 套件；script 位址可用 VITE_KICANVAS_SRC 改為自行託管的檔案。
 import { G } from "../../components/app/glyphs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ExpandPanel } from "../../components/app/ExpandPanel";
 import { ErrorText, Skeleton } from "../../components/app/ui";
@@ -76,6 +76,8 @@ export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", contr
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
+  // 內容一變就重新載入（只比長度會漏掉同長度的修改，例如改一個數值）。
+  const filesKey = useMemo(() => files.map((f) => `${f.name}:${contentHash(f.content)}`).join("|"), [files]);
   useEffect(() => {
     let cancelled = false;
     loadKicanvas()
@@ -99,7 +101,7 @@ export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", contr
     return () => {
       cancelled = true;
     };
-  }, [files.map((f) => `${f.name}:${f.content.length}`).join("|"), controls]);
+  }, [filesKey, controls]);
 
   if (failed) return <ErrorText error={{ error: "network" }} />;
   // 展開、收合只換容器的 class，host 元素不變，KiCanvas 不會重新載入檔案。
@@ -233,4 +235,11 @@ export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { p
       )}
     </div>
   );
+}
+
+/** 32 位元 FNV-1a：只用來判斷內容有沒有變，不是安全用途。 */
+function contentHash(text: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
 }

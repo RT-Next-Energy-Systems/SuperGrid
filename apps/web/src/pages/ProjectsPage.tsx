@@ -9,7 +9,7 @@ import { Avatar } from "../components/app/Avatar";
 import { PageBar, PageTitle } from "../components/app/PageBar";
 import { PageBarFilters } from "../components/app/PageBarFilters";
 import { Segmented } from "../components/app/Segmented";
-import { button, input, textarea } from "../components/app/styles";
+import { button } from "../components/app/styles";
 import { Badge, Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, StatusDot } from "../components/app/ui";
 import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";

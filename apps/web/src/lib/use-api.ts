@@ -12,8 +12,9 @@ export function useApi<T>(path: string | null) {
   const seq = useRef(0);
 
   const reload = useCallback(async () => {
-    if (!path) return;
+    // 先推進序號再檢查 path：path 變成 null 時，還沒回來的舊請求也要作廢，不能晚到後蓋掉狀態。
     const id = ++seq.current;
+    if (!path) return;
     const res = await api<T>("GET", path);
     if (id !== seq.current) return;
     setState(res.ok ? { status: "ready", data: res.data } : { status: "error", error: res.error, httpStatus: res.status });

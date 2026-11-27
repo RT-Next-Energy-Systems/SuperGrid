@@ -29,7 +29,7 @@
 | 專案與任務（PRJ、TSK） | `projects`、`work-items` | `/projects`、`/projects/:id/:tab` |
 | GitHub、樹狀圖、KiCad（GIT、COD、CKT） | `github`、`git` | 專案的電路、程式分頁 |
 | 知識庫（KB） | `kb`（協作在 `/collab`） | `/kb`、專案的知識庫分頁；編輯器無工具列（ADR 0030）：`pages/kb/BubbleToolbar.tsx`（選字浮動工具列）、`BlockHandle.tsx`（區塊把手）、`OutlineRail.tsx`（右側目錄軌）、`blocks.tsx`（標註、程式碼區塊、快速鍵） |
-| 知識庫的資料庫（KB-14 至 KB-34，ADR 0015 提議中） | `kb/database`（公式、查詢、服務、routes） | `pages/kb/database`（表格、看板、清單、圖庫、日曆、時間軸、表單、屬性與篩選選單、列預覽、嵌入頁面的檢視），側邊欄的頁面樹在 `components/app/PageSidebar.tsx`，「/」指令在 `pages/kb/SlashCommand.tsx` |
+| 知識庫的資料庫（KB-14 至 KB-34，ADR 0015 提議中） | `kb/database`（公式、查詢、routes；服務拆成 `core`／`properties`／`rows`／`views`／`read`，由 `service.ts` 統一匯出） | `pages/kb/database`（表格、看板、清單、圖庫、日曆、時間軸、表單、屬性與篩選選單、列預覽、嵌入頁面的檢視），側邊欄的頁面樹在 `components/app/PageSidebar.tsx`，「/」指令在 `pages/kb/SlashCommand.tsx` |
 | 通知、個人日曆（NTF、CAL，ADR 0022） | `events`、`notifications`、`calendar`、`integrations`；`worker.ts` | `/settings/integrations`（外部整合：通知整合、GitHub App）、`/settings/account`（Google 日曆）、專案設定 |
 | 部門（SYS-3，ADR 0022） | `kb/departments.ts` | `/settings/departments`；知識庫與任務的相關部門讀同一份 |
 | 登入裝置（AUTH-8） | `devices`（只列在線裝置、同一裝置只留最新一列，ADR 0027 補充） | `/settings/account` 的「登入的裝置」 |
@@ -46,6 +46,8 @@
 介面已依 ADR 0014 遷移到 Circle 風格（docs/design.md v0.3）：token 在 `apps/web/src/index.css`，外框在 `components/app/Shell.tsx`，列表列的快速選單與快速新增在 `pages/project/WorkItems.tsx`。
 
 結構：npm workspaces，`apps/api`（Hono、Drizzle ORM）與 `apps/web`（Vite、React、Tailwind CSS）。需要 Node.js 24 以上。
+
+API 的跨模組共用：`http.ts`（輸入驗證、錯誤回應、`clientIp`）、`storage.ts`（上傳檔案存磁碟與檢查，知識庫、資料庫檔案欄、任務貼圖共用）、`dates.ts`（依 `APP_TIMEZONE` 算日期）。新程式碼先找這幾個檔，不要在各模組重寫。
 
 | 用途 | 指令（在專案根目錄執行） |
 |---|---|

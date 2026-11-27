@@ -8,6 +8,7 @@ import { cors } from "hono/cors";
 import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
+import { clientIp } from "../http.js";
 import { visibleProjectIds } from "../overview/routes.js";
 import {
   canonicalResource,
@@ -85,10 +86,6 @@ async function formParams(c: Context): Promise<Record<string, string | undefined
 
 const NO_STORE = { "cache-control": "no-store", pragma: "no-cache" };
 
-function clientIp(c: Context) {
-  return c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-}
-
 export function oauthPublicRoutes(db: Db, urls: OauthUrls) {
   const app = new Hono();
   // 動態註冊沒有驗證，限量避免灌爆資料表：每個 IP 每小時 20 次。
@@ -108,7 +105,7 @@ export function oauthPublicRoutes(db: Db, urls: OauthUrls) {
   });
 
   app.post("/oauth/register", async (c) => {
-    if (registerLimit.take(clientIp(c)) !== null) return c.json({ error: "rate_limited" }, 429);
+    if (registerLimit.take(clientIp(c.req.raw.headers) ?? "unknown") !== null) return c.json({ error: "rate_limited" }, 429);
     const out = await registerClient(db, await c.req.json().catch(() => null));
     return "error" in out ? c.json(out, 400, NO_STORE) : c.json(out, 201, NO_STORE);
   });

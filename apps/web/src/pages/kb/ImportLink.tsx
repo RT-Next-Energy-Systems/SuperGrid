@@ -7,7 +7,7 @@ import { EmptyState } from "../../components/app/StateView";
 import { Segmented } from "../../components/app/Segmented";
 import { Select } from "../../components/app/Select";
 import { PageIcon, type PageNode, type TreeSpace } from "../../components/app/PageTree";
-import { button, input } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { G } from "../../components/app/glyphs";
 import { Drawer, ErrorText, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";

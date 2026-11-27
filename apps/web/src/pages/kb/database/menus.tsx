@@ -6,7 +6,6 @@ import { G } from "../../../components/app/glyphs";
 import { Select } from "../../../components/app/Select";
 import { useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
-import { input } from "../../../components/app/styles";
 import { Switch } from "../../../components/app/Switch";
 import { t } from "../../../i18n";
 import { OptionTag } from "./cells";

@@ -101,6 +101,15 @@ describe("invitations (AUTH-7)", () => {
     expect(grantable).not.toContain("部長");
     expect((await call(boss, "POST", "/invitations", { roleId: dirRole })).status).toBe(403);
     expect((await call(boss, "POST", "/invitations", { roleId: memberRole })).status).toBe(201);
+
+    // 管理員建立的「部長」連結：部長看得到但不能複製、撤銷或刪除（否則可以複製給自己的帳號用）。
+    const high = (await call(admin, "POST", "/invitations", { roleId: dirRole })).json.id as string;
+    const listed = (await call(boss, "GET", "/invitations")).json.invitations as { id: string; manageable: boolean }[];
+    expect(listed.find((i) => i.id === high)?.manageable).toBe(false);
+    expect((await call(boss, "GET", `/invitations/${high}/link`)).status).toBe(404);
+    expect((await call(boss, "POST", `/invitations/${high}/revoke`)).status).toBe(404);
+    expect((await call(boss, "DELETE", `/invitations/${high}`)).status).toBe(404);
+    expect((await call(admin, "GET", `/invitations/${high}/link`)).status).toBe(200);
   });
 
   it("deletes a link", async () => {

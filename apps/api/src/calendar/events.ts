@@ -200,7 +200,8 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
     const projectIds = q.projectId ? scope.ids.filter((id) => id === q.projectId) : scope.ids;
     const items: FeedItem[] = [];
 
-    // SuperGrid 事件：與區間重疊（start <= to 且 end >= from）。
+    // SuperGrid 事件：與區間重疊（start <= to 且 end >= from）。全天事件存成 UTC 00:00，而區間是使用者本地時間，
+    // 在 UTC 負時區時區間第一天的全天事件會落在 from 之前：查詢前後各放寬一天，實際落在哪一天由前端依日期判斷。
     const scopes = (["personal", "team", "project"] as const).filter((s) => wanted.has(s) || wanted.has("task"));
     if (scopes.length) {
       const visibility = or(
@@ -213,7 +214,7 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
             .select({ e: calendarEvents, ownerName: users.name })
             .from(calendarEvents)
             .innerJoin(users, eq(users.id, calendarEvents.ownerId))
-            .where(and(isNull(calendarEvents.deletedAt), lte(calendarEvents.startAt, to), gte(calendarEvents.endAt, from), visibility, q.projectId ? eq(calendarEvents.projectId, q.projectId) : undefined))
+            .where(and(isNull(calendarEvents.deletedAt), lte(calendarEvents.startAt, new Date(to.getTime() + DAY)), gte(calendarEvents.endAt, new Date(from.getTime() - DAY)), visibility, q.projectId ? eq(calendarEvents.projectId, q.projectId) : undefined))
             .orderBy(asc(calendarEvents.startAt))
             .limit(1000)
         : [];

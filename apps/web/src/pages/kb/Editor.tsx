@@ -33,6 +33,7 @@ import { Bookmark, Embed, FileBlock } from "./media";
 import { MAX_SYNCED_PER_PAGE, SyncedBlock, SyncedPicker, createSyncedBlock } from "./syncedBlock";
 import { TaskChip, TaskPicker } from "./taskChip";
 import { PageMention } from "./PageMention";
+import { collabUrl } from "../../lib/collab";
 
 const COLORS = ["var(--lane-2)", "var(--lane-3)", "var(--lane-4)", "var(--lane-5)", "var(--lane-6)"];
 
@@ -40,11 +41,6 @@ function colorFor(id: string) {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return COLORS[h % COLORS.length]!;
-}
-
-function collabUrl() {
-  const { protocol, host } = window.location;
-  return `${protocol === "https:" ? "wss" : "ws"}://${host}/collab`;
 }
 
 type Status = "connecting" | "connected" | "disconnected";

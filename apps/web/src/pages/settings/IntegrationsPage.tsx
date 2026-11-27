@@ -6,7 +6,7 @@ import { Forbidden } from "../../components/app/StateView";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G, providerGlyph } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
-import { button, input, textarea } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";

@@ -6,7 +6,7 @@ import { G } from "../../../components/app/glyphs";
 import { Select } from "../../../components/app/Select";
 import { useEffect, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
-import { button, input, textarea } from "../../../components/app/styles";
+import { button } from "../../../components/app/styles";
 import { t } from "../../../i18n";
 import { type ApiError, api } from "../../../lib/api";
 import { useApi } from "../../../lib/use-api";

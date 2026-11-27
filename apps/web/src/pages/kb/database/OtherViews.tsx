@@ -5,7 +5,6 @@ import { G } from "../../../components/app/glyphs";
 import { Select } from "../../../components/app/Select";
 import { useMemo, useState } from "react";
 import { Popover, MenuItem } from "../../../components/app/Popover";
-import { input } from "../../../components/app/styles";
 import { t } from "../../../i18n";
 import { CellView } from "./cells";
 import { AddRowButton, RowCard, RowMenuButton, type ViewProps } from "./common";

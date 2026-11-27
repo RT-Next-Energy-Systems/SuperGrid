@@ -6,7 +6,7 @@ import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { kbFavorites, kbPages, kbSpaces } from "../db/schema-kb.js";
 import { parseBody, uuidParam } from "../http.js";
-import { viewableIds } from "./page-access.js";
+import { pageRulesFor, viewableIds } from "./page-access.js";
 import { isTeamSpaceId, type KbActor, pageWithAccess, spaceAccess } from "./service.js";
 
 type PageRow = typeof kbPages.$inferSelect;
@@ -192,7 +192,10 @@ export function kbTreeRoutes(db: Db) {
     if (!row) return { res: notFound(c) };
     const access = await spaceAccess(db, row.space, actor(c));
     if (!access.canView) return { res: notFound(c) };
-    if (!access.canEdit) return { res: forbidden(c) };
+    // 單頁權限（KB-44）在垃圾桶裡照樣有效：看不到的頁面不能還原或永久刪除，只能看的不能動（與垃圾桶清單的過濾一致）。
+    const rule = (await pageRulesFor(db, actor(c), [row.page.id])).get(row.page.id);
+    if (!rule?.view) return { res: notFound(c) };
+    if (!access.canEdit || !rule.edit) return { res: forbidden(c) };
     return { row };
   }
 

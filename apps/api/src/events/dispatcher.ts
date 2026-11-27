@@ -13,7 +13,7 @@ export type EventRow = typeof events.$inferSelect;
 export interface AdapterContext {
   db: Db;
   cipher: Cipher;
-  config: Pick<Config, "BETTER_AUTH_URL">;
+  config: Pick<Config, "BETTER_AUTH_URL" | "APP_TIMEZONE">;
   fetch: typeof fetch;
   now: () => Date;
 }

@@ -1,14 +1,13 @@
 // 資料庫 API（KB-14、ADR 0015）。權限：看得到空間即可讀；可編輯空間才可寫（KB-5）。
-import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AuthEnv } from "../../auth/middleware.js";
 import type { Db } from "../../db/client.js";
 import { attachments, kbSpaces } from "../../db/schema-kb.js";
 import { eq } from "drizzle-orm";
+import { localDate } from "../../dates.js";
 import { parseBody, respond, uuidParam } from "../../http.js";
+import { createAttachmentStore, isFileUpload } from "../../storage.js";
 import { pageWithAccess, spaceAccess } from "../service.js";
 import type { FilterNode } from "./query.js";
 import {
@@ -98,10 +97,8 @@ const viewConfig = z.object({
 const rowInput = z.object({ title: z.string().max(500).optional(), cells: z.record(z.string(), z.unknown()).optional(), icon: z.string().max(16).nullable().optional() });
 const ids = z.array(z.uuid()).min(1).max(500);
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
 export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
-  const attachmentDir = resolve(dataDir, "attachments");
+  const store = createAttachmentStore(dataDir);
   const app = new Hono<AuthEnv>();
   const actor = (c: { get: (k: "user" | "access") => any }) => ({ id: c.get("user").id as string, access: c.get("access") });
   const notFound = (c: any) => c.json({ error: "not_found" }, 404);
@@ -365,21 +362,12 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     const form = await c.req.parseBody().catch(() => null);
     const file = form?.file;
     const propertyId = typeof form?.propertyId === "string" ? form.propertyId : "";
-    if (!(file instanceof File) || file.size === 0 || file.size > MAX_FILE_BYTES || !uuidParam.safeParse(propertyId).success) {
-      return c.json({ error: "invalid_input", field: "file" }, 400);
-    }
+    if (!isFileUpload(file) || !uuidParam.safeParse(propertyId).success) return c.json({ error: "invalid_input", field: "file" }, 400);
     const props = await loadProps(db, found.page.id);
     if (!props.some((p) => p.id === propertyId && p.type === "files")) return c.json({ error: "invalid_input", field: "propertyId" }, 400);
-    const id = randomUUID();
-    const ext = (file.name.split(".").pop() ?? "").toLowerCase();
-    const safeExt = /^[a-z0-9]{1,8}$/.test(ext) ? ext : "bin";
-    const name = file.name.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 255) || "file";
-    await mkdir(attachmentDir, { recursive: true });
-    const storagePath = join(attachmentDir, `${id}.${safeExt}`);
-    await writeFile(storagePath, Buffer.from(await file.arrayBuffer()));
-    const mime = file.type && file.type.length <= 100 ? file.type : "application/octet-stream";
-    await db.insert(attachments).values({ id, pageId: row.row.id, uploadedBy: c.get("user").id, storagePath, mimeType: mime, sizeBytes: file.size, fileName: name });
-    const result = await addFileToRow(db, actor(c), found.page, row.row, propertyId, { id, name, size: file.size, mime });
+    const saved = await store.saveFile(file);
+    await db.insert(attachments).values({ ...saved, pageId: row.row.id, uploadedBy: c.get("user").id });
+    const result = await addFileToRow(db, actor(c), found.page, row.row, propertyId, { id: saved.id, name: saved.fileName, size: saved.sizeBytes, mime: saved.mimeType });
     return respond(c, result, 201);
   });
 
@@ -390,7 +378,7 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     const row = await loadRow(c, found);
     const pid = uuidParam.safeParse(c.req.param("propertyId"));
     if (!row || !pid.success) return notFound(c);
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const today = localDate(new Date(), timezone);
     return respond(c, await runButton(db, actor(c), found.page, row.row, pid.data, today));
   });
 

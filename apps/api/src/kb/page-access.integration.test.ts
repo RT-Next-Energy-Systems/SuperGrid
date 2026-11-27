@@ -127,6 +127,21 @@ describe("single-page permissions (KB-44)", () => {
     expect((await setMode(admin, dept, "private")).status).toBe(400);
   });
 
+  it("does not let others add or move pages under a private or read-only page", async () => {
+    const secret = await mk(ann, "私人父頁");
+    const readOnly = await mk(ann, "唯讀父頁");
+    const mine = await mk(bob, "Bob 的頁");
+    await setMode(ann, secret, "private");
+    await setMode(ann, readOnly, "read");
+    for (const parent of [secret, readOnly]) {
+      expect((await call(bob, "POST", `/kb/spaces/${spaceId}/pages`, { title: "子頁", parentId: parent })).status).toBe(400);
+      expect((await call(bob, "PATCH", `/kb/pages/${mine}`, { parentId: parent })).status).toBe(400);
+    }
+    // 建立者與管理員照常可以。
+    expect((await call(ann, "POST", `/kb/spaces/${spaceId}/pages`, { title: "子頁", parentId: readOnly })).status).toBe(201);
+    expect((await call(admin, "PATCH", `/kb/pages/${mine}`, { parentId: secret })).status).toBe(200);
+  });
+
   it("removes restricted pages from favorites and the trash list of people who cannot see them", async () => {
     const page = await mk(ann, "私人最愛");
     await call(bob, "POST", `/kb/pages/${page}/favorite`);
@@ -136,6 +151,15 @@ describe("single-page permissions (KB-44)", () => {
     await call(ann, "DELETE", `/kb/pages/${page}`);
     expect((await call(bob, "GET", `/kb/spaces/${spaceId}/trash`)).json.pages).toEqual([]);
     expect((await call(ann, "GET", `/kb/spaces/${spaceId}/trash`)).json.pages).toHaveLength(1);
+    // 不在清單上也不能憑 id 還原或永久刪除；只能看的頁面也不能動。
+    expect((await call(bob, "POST", `/kb/pages/${page}/restore`)).status).toBe(404);
+    expect((await call(bob, "DELETE", `/kb/pages/${page}/permanent`)).status).toBe(404);
+    const readOnly = await mk(ann, "唯讀垃圾");
+    await setMode(ann, readOnly, "read");
+    await call(ann, "DELETE", `/kb/pages/${readOnly}`);
+    expect((await call(bob, "POST", `/kb/pages/${readOnly}/restore`)).status).toBe(403);
+    expect((await call(bob, "DELETE", `/kb/pages/${readOnly}/permanent`)).status).toBe(403);
+    expect((await call(ann, "POST", `/kb/pages/${page}/restore`)).status).toBe(200);
   });
 
   it("never widens the space permission: project pages stay hidden from non-members even with a grant", async () => {

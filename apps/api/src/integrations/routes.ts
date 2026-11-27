@@ -69,25 +69,22 @@ export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }
     });
   });
 
+  /** 通知整合一個連線只有一個頻道：連線與頻道在同一筆交易建立。 */
+  async function createChannelConnection(provider: (typeof integrationConnections.$inferInsert)["provider"], name: string, credentialsEncrypted: Buffer, connectedBy: string) {
+    return db.transaction(async (tx) => {
+      const [conn] = await tx.insert(integrationConnections).values({ provider, name, credentialsEncrypted, connectedBy }).returning({ id: integrationConnections.id });
+      await tx.insert(notificationChannels).values({ connectionId: conn!.id, externalId: conn!.id, name });
+      return conn!.id;
+    });
+  }
+
   // NTF-3：Discord、Slack 以 incoming webhook 連線（一個連線一個頻道）。
   app.post("/integrations/webhooks", manage, async (c) => {
     const input = await parseBody(c, webhookInput);
     if (!input) return c.json({ error: "invalid_input", field: "name" }, 400);
     if (!validWebhookUrl(input.provider, input.webhookUrl)) return c.json({ error: "invalid_input", field: "webhookUrl" }, 400);
     if (!cipher) return c.json({ error: "github_unavailable" }, 503);
-    const id = await db.transaction(async (tx) => {
-      const [conn] = await tx
-        .insert(integrationConnections)
-        .values({
-          provider: input.provider,
-          name: input.name,
-          credentialsEncrypted: cipher.encrypt({ webhookUrl: input.webhookUrl }),
-          connectedBy: c.get("user").id,
-        })
-        .returning({ id: integrationConnections.id });
-      await tx.insert(notificationChannels).values({ connectionId: conn!.id, externalId: conn!.id, name: input.name });
-      return conn!.id;
-    });
+    const id = await createChannelConnection(input.provider, input.name, cipher.encrypt({ webhookUrl: input.webhookUrl }), c.get("user").id);
     return c.json({ id }, 201);
   });
 
@@ -101,14 +98,7 @@ export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }
     const creds: ZulipCredentials = { siteUrl, botEmail: input.botEmail, apiKey: input.apiKey, stream: input.stream, topic: input.topic };
     const check = await verifyZulip(fetchFn, creds);
     if (!check.ok) return c.json({ error: "invalid_input", field: check.field }, 400);
-    const id = await db.transaction(async (tx) => {
-      const [conn] = await tx
-        .insert(integrationConnections)
-        .values({ provider: "zulip", name: input.name, credentialsEncrypted: cipher.encrypt(creds), connectedBy: c.get("user").id })
-        .returning({ id: integrationConnections.id });
-      await tx.insert(notificationChannels).values({ connectionId: conn!.id, externalId: conn!.id, name: input.name });
-      return conn!.id;
-    });
+    const id = await createChannelConnection("zulip", input.name, cipher.encrypt(creds), c.get("user").id);
     return c.json({ id }, 201);
   });
 

@@ -5,7 +5,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
-import { kbPages, kbSpaces, kbWorkItemLinks } from "../db/schema-kb.js";
+import { kbPages, kbSpaces } from "../db/schema-kb.js";
 import { repos, workItems } from "../db/schema.js";
 import { uuidParam } from "../http.js";
 import { visibleProjectIds } from "../overview/routes.js";
@@ -28,7 +28,6 @@ export async function viewablePageIds(db: Db, actor: KbActor, pageIds: string[])
 
 export function kbTaskLinkRoutes(db: Db) {
   const app = new Hono<AuthEnv>();
-  const actor = (c: { get: (k: "user" | "access") => any }): KbActor => ({ id: c.get("user").id as string, access: c.get("access") });
 
   app.get("/kb/work-items/resolve", async (c) => {
     const ids = (c.req.query("ids") ?? "").split(",").filter((id) => uuidParam.safeParse(id).success).slice(0, 100);

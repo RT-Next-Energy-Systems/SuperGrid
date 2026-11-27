@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { events, type GroupKind, projectGroupMembers, projectGroups, projectMembers, projects, repos, users, workItems } from "../db/schema.js";
-import { localDate } from "../events/scheduler.js";
+import { localDate } from "../dates.js";
 import { evaluateProjectAccess } from "../projects/access.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 import { myOpenWorkItems, upcomingWorkItems } from "../work-items/service.js";

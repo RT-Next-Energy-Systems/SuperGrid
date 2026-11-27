@@ -11,7 +11,8 @@ import type { Db } from "../db/client.js";
 import { sessions, userDevices } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { describeLocation, parseGeo, readGeo } from "./geo.js";
-import { clientIp, parseHints, parseUserAgent, readClientHints } from "./ua.js";
+import { clientIp } from "../http.js";
+import { parseHints, parseUserAgent, readClientHints } from "./ua.js";
 
 const TOUCH_INTERVAL_MS = 60_000;
 const lastTouched = new Map<string, number>();

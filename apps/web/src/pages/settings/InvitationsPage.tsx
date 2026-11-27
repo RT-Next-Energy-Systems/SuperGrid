@@ -6,7 +6,7 @@ import { copyText } from "../../lib/clipboard";
 import { Pager, usePage } from "../../components/app/Pager";
 import { Select } from "../../components/app/Select";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { button, input } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -20,6 +20,8 @@ interface Invitation {
   id: string;
   label: string;
   role: { id: string; name: string } | null;
+  /** 角色權重高於自己時只能看，不能複製、撤銷或刪除。 */
+  manageable: boolean;
   status: Status;
   uses: number;
   maxUses: number | null;
@@ -132,12 +134,12 @@ export function InvitationsPage({ me }: { me: Me }) {
                       <span className="text-xs tabular-nums text-muted-foreground">{i.maxUses === null ? i.uses : `${i.uses}/${i.maxUses}`}</span>
                       {i.expiresAt && <span className="text-xs text-muted-foreground">{formatDate(i.expiresAt)}</span>}
                       <span className="flex-1" />
-                      {i.status === "active" && (
+                      {i.status === "active" && i.manageable && (
                         <button type="button" className={button.sm.ghost} onClick={() => void copy(i.id)}>
                           {copied === i.id ? t("invite.copied") : t("invite.copy")}
                         </button>
                       )}
-                      {i.status === "active" && (
+                      {i.status === "active" && i.manageable && (
                         <button
                           type="button"
                           className={button.sm.ghost}
@@ -149,9 +151,11 @@ export function InvitationsPage({ me }: { me: Me }) {
                           {t("invite.revoke")}
                         </button>
                       )}
-                      <button type="button" className={button.sm.danger} onClick={() => setRemoving(i)}>
-                        {t("invite.delete")}
-                      </button>
+                      {i.manageable && (
+                        <button type="button" className={button.sm.danger} onClick={() => setRemoving(i)}>
+                          {t("invite.delete")}
+                        </button>
+                      )}
                     </div>
                     {i.joined.length > 0 && <p className="text-xs text-muted-foreground">{i.joined.map((j) => j.name).join("、")}</p>}
                   </li>

@@ -5,7 +5,7 @@ import { Select } from "../../../components/app/Select";
 import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
-import { button, input } from "../../../components/app/styles";
+import { button } from "../../../components/app/styles";
 import { useDevice } from "../../../lib/device";
 import { Pager, PAGE_SIZE, usePage } from "../../../components/app/Pager";
 import { Drawer, ErrorText, LoadError, Skeleton } from "../../../components/app/ui";

@@ -1,7 +1,7 @@
 // KB-14：公式、計算型屬性、篩選與排序（純函式，不需要資料庫）。
 import { describe, expect, it } from "vitest";
 import { checkExpression, evaluate, FormulaError, parse, run, toResult } from "./formula.js";
-import { Computer, type DbData, type FilterNode, compareRows, matchFilter, type RowData } from "./query.js";
+import { addMonths, Computer, type DbData, type FilterNode, compareRows, matchFilter, resolveDateFilter, type RowData } from "./query.js";
 import { normalizeCell, type PropertyDef } from "./types.js";
 
 const NOW = new Date("2026-11-13T04:00:00Z");
@@ -34,6 +34,16 @@ describe("formula", () => {
     expect(val('dateBetween(prop("d"), today(), "days")', { d: new Date("2026-11-20T00:00:00Z") })).toEqual({ type: "number", value: 7 });
     expect(val('formatDate(dateAdd(today(), 1, "days"), "YYYY/MM/DD")')).toEqual({ type: "string", value: "2026/11/14" });
     expect(val("year(now())")).toEqual({ type: "number", value: 2026 });
+  });
+
+  it("clamps month math and counts complete months", () => {
+    const d = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    expect(val('formatDate(dateAdd(prop("d"), 1, "months"), "YYYY-MM-DD")', { d: d("2026-01-31") })).toEqual({ type: "string", value: "2026-02-28" });
+    expect(val('formatDate(dateSubtract(prop("d"), 1, "years"), "YYYY-MM-DD")', { d: d("2028-02-29") })).toEqual({ type: "string", value: "2027-02-28" });
+    expect(val('dateBetween(prop("a"), prop("b"), "months")', { a: d("2026-02-01"), b: d("2026-01-31") })).toEqual({ type: "number", value: 0 });
+    expect(val('dateBetween(prop("a"), prop("b"), "months")', { a: d("2026-03-15"), b: d("2026-01-15") })).toEqual({ type: "number", value: 2 });
+    expect(val('dateBetween(prop("a"), prop("b"), "months")', { a: d("2026-01-15"), b: d("2026-03-16") })).toEqual({ type: "number", value: -2 });
+    expect(val('dateBetween(prop("a"), prop("b"), "years")', { a: d("2027-01-14"), b: d("2026-01-15") })).toEqual({ type: "number", value: 0 });
   });
 
   it("works on lists", () => {
@@ -253,5 +263,20 @@ describe("formula parse cache", () => {
     const b = run(`sort([3, 1, 2])`, ctx());
     expect(b).toEqual(a);
     expect(a.value).not.toBe(b.value);
+  });
+});
+
+describe("relative date filters", () => {
+  it("clamps month arithmetic to the end of the target month", () => {
+    expect(addMonths("2026-03-31", -1)).toBe("2026-02-28");
+    expect(addMonths("2028-02-29", -12)).toBe("2027-02-28");
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2026-12-15", 1)).toBe("2027-01-15");
+  });
+  it("resolves past and next month ranges from today", () => {
+    expect(resolveDateFilter({ mode: "range", preset: "pastMonth" }, "2026-03-31").range).toEqual(["2026-02-28", "2026-03-31"]);
+    expect(resolveDateFilter({ mode: "range", preset: "thisMonth" }, "2026-02-10").range).toEqual(["2026-02-01", "2026-02-28"]);
+    expect(resolveDateFilter({ mode: "range", preset: "nextMonth" }, "2026-01-31").range).toEqual(["2026-02-01", "2026-02-28"]);
+    expect(resolveDateFilter({ mode: "relative", preset: "oneMonthAgo" }, "2026-05-31").exact).toBe("2026-04-30");
   });
 });

@@ -8,7 +8,7 @@ import { Avatar } from "../../components/app/Avatar";
 import { PAGE_SIZE, Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { button, errorText, input } from "../../components/app/styles";
+import { button, errorText } from "../../components/app/styles";
 import { StatusDot } from "../../components/app/ui";
 import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";

@@ -7,7 +7,7 @@ import { EmptyState, Forbidden } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
-import { button, input } from "../../components/app/styles";
+import { button } from "../../components/app/styles";
 import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";

@@ -39,14 +39,22 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
   const manage = requirePermission("system.invitations.manage");
   const linkOf = (token: string) => `${config?.BETTER_AUTH_URL ?? ""}/invite/${token}`;
 
+  /** 只能經手自己也能授予的角色的連結：否則權重低的管理者可以複製高權重角色的連結給自己用（ADR 0011）。 */
+  async function manageableInvitation(id: string, level: number) {
+    const [row] = await db.select({ invitation: invitations, roleLevel: roles.level }).from(invitations).leftJoin(roles, eq(roles.id, invitations.roleId)).where(eq(invitations.id, id));
+    if (!row) return null;
+    return row.roleLevel === null || canManageLevel(level, row.roleLevel) ? row.invitation : null;
+  }
+
   async function grantableRoles(level: number) {
     const all = await db.select({ id: roles.id, name: roles.name, level: roles.level }).from(roles).orderBy(desc(roles.level), asc(roles.name));
     return all.filter((r) => canManageLevel(level, r.level));
   }
 
   app.get("/invitations", manage, async (c) => {
+    const level = c.get("access").level;
     const rows = await db
-      .select({ invitation: invitations, role: { id: roles.id, name: roles.name }, createdByName: users.name })
+      .select({ invitation: invitations, role: { id: roles.id, name: roles.name, level: roles.level }, createdByName: users.name })
       .from(invitations)
       .leftJoin(roles, eq(roles.id, invitations.roleId))
       .leftJoin(users, eq(users.id, invitations.createdBy))
@@ -64,7 +72,9 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
       invitations: rows.map(({ invitation: i, role, createdByName }) => ({
         id: i.id,
         label: i.label,
-        role,
+        role: role ? { id: role.id, name: role.name } : null,
+        // 角色權重高於自己的連結只列出，不能複製、撤銷或刪除。
+        manageable: !role || canManageLevel(level, role.level),
         status: invitationStatus(i),
         uses: i.uses,
         maxUses: i.maxUses,
@@ -73,7 +83,7 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
         createdBy: createdByName,
         joined: joined.filter((j) => j.invitationId === i.id).slice(0, 20).map((j) => ({ name: j.name, at: j.usedAt })),
       })),
-      grantableRoles: await grantableRoles(c.get("access").level),
+      grantableRoles: await grantableRoles(level),
     });
   });
 
@@ -106,21 +116,21 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
   app.get("/invitations/:id/link", manage, async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success || !cipher) return c.json({ error: "not_found" }, 404);
-    const [row] = await db.select().from(invitations).where(eq(invitations.id, id.data));
+    const row = await manageableInvitation(id.data, c.get("access").level);
     if (!row) return c.json({ error: "not_found" }, 404);
     return c.json({ link: linkOf(cipher.decrypt<{ token: string }>(row.tokenEncrypted).token) });
   });
 
   app.post("/invitations/:id/revoke", manage, async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
-    if (!id.success) return c.json({ error: "not_found" }, 404);
+    if (!id.success || !(await manageableInvitation(id.data, c.get("access").level))) return c.json({ error: "not_found" }, 404);
     const res = await db.update(invitations).set({ revokedAt: new Date() }).where(and(eq(invitations.id, id.data), sql`${invitations.revokedAt} is null`)).returning({ id: invitations.id });
     return res.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
   app.delete("/invitations/:id", manage, async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
-    if (!id.success) return c.json({ error: "not_found" }, 404);
+    if (!id.success || !(await manageableInvitation(id.data, c.get("access").level))) return c.json({ error: "not_found" }, 404);
     await db.delete(invitations).where(eq(invitations.id, id.data));
     return c.json({ ok: true });
   });
