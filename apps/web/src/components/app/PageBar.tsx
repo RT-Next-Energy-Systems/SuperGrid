@@ -44,7 +44,7 @@ export function PageBar({
     <div
       ref={ref}
       data-pagebar
-      className={`z-10 print:hidden -mx-4 flex min-h-11 items-center gap-x-3 gap-y-1 bg-container px-4 py-1.5 ${secondary || wrap ? "flex-wrap" : "max-md:flex-nowrap md:flex-wrap"} ${
+      className={`z-[15] print:hidden -mx-4 flex min-h-11 items-center gap-x-3 gap-y-1 bg-container px-4 py-1.5 ${secondary || wrap ? "flex-wrap" : "max-md:flex-nowrap md:flex-wrap"} ${
         secondary ? (frozen ? "sticky top-[var(--pagebar-h,44px)]" : "relative md:sticky md:top-[var(--pagebar-h,44px)]") : "sticky top-0"
       } ${bare ? "" : "border-b border-border"} ${className}`}
     >

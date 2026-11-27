@@ -123,6 +123,23 @@ describe("放不下的列改橫向捲動（design.md 6.1、mobile-tablet.md 第 
   });
 });
 
+describe("捲動時黏頂列蓋住內容（design.md 6.1 疊層順序）", () => {
+  it("黏頂列在內容（≤ z-10）之上、平板側邊欄遮罩（z-20）之下", () => {
+    expect(read("components/app/PageBar.tsx")).toMatch(/className=\{`z-\[15\] /);
+    expect(read("pages/project/SettingsTab.tsx")).toMatch(/sticky top-\[var\(--pagebar-h,44px\)\] z-\[15\]/);
+  });
+
+  it("頁面內容不用高於 z-10 的疊層，除非是 fixed 浮層、浮動選單，或包在 isolate 的容器裡", () => {
+    // 原本黏頂列 z-10 與內容同層，捲動時 KiCad 預覽的「全螢幕」按鈕（absolute z-10）畫在專案頂列上。
+    // 例外：BubbleToolbar 是跟著選取文字的浮動工具列與其下拉，本來就要浮在頂列之上。
+    const bad = offenders(
+      (t, f) => f.startsWith("pages/") && !/\bisolate\b/.test(t) && classStrings(t).some((c) => /\bz-(20|30|40|50|\[(1[1-9]|[2-9]\d)\])\b/.test(c) && !/\bfixed\b/.test(c)),
+      ["pages/kb/BubbleToolbar.tsx"],
+    );
+    expect(bad, "這些頁面的元件捲到頂列下方時會蓋住頂列").toEqual([]);
+  });
+});
+
 describe("用 useDevice 判斷裝置（mobile-tablet.md）", () => {
   it("只有 lib/device.ts 監聽 pointer／寬度的 media query；其他地方用 useDevice() 或 Tailwind 的 pointer-coarse:", () => {
     const bad = offenders((t) => /matchMedia\(\s*["'`]\((pointer|any-pointer|hover|min-width|max-width)/.test(t), ["lib/device.ts"]);
