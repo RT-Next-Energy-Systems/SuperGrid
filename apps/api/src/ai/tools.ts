@@ -2,7 +2,7 @@
 // 每個工具宣告級別（AI-4）：L1 讀、L2 可復原的寫（附復原步驟）、L3 需人工核准（必須提供 preview）。
 // 工具只透過 ctx.call 呼叫既有的 route，權限檢查與介面完全相同；不直接寫資料表。
 import { z } from "zod";
-import { NATIVE_STATUSES, PRIORITIES } from "../db/schema.js";
+import { NATIVE_STATUSES, PRIORITIES, WORK_ITEM_STATUSES } from "../db/schema.js";
 import { DB_TOOLS } from "./tools-db.js";
 import { ENG_TOOLS } from "./tools-eng.js";
 import { EXTRA_TOOLS } from "./tools-extra.js";
@@ -47,7 +47,7 @@ const fields = z
   .object({
     title: z.string().trim().min(1).max(256),
     body: z.string().max(65536),
-    status: z.enum(["todo", "in_progress", "done", "open", "closed"]),
+    status: z.enum(WORK_ITEM_STATUSES),
     priority: z.enum(PRIORITIES).nullable(),
     dueDate: z.iso.date().nullable(),
     assigneeIds: z.array(uuid).max(20),

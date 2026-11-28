@@ -1,59 +1,223 @@
-// 手機底部面板頂端的「把手」（docs/mobile-tablet.md 第 5 節、ADR 0047）：
+// 手機與平板底部面板頂端的「把手」與整張面板下拉關閉手勢（docs/display-modes.md M13、ADR 0047）：
 // 對齊 Apple HIG（可調整的面板要有 grabber、支援向下滑關閉）與 NN/g（不能只靠手勢，要有看得見、可點的關閉方式）。
-// - 手指按著把手往下拖，面板跟著手指走（沒有補間，docs/motion.md 3.4「拖曳」）；放開時拖過 80px 或夠快就關閉，否則彈回原位。
+// - 在面板內任意位置（處於捲動頂端時）或把手上往下拖，面板 1:1 跟著手指走（沒有補間，docs/motion.md 3.4「拖曳」）；
+//   放開時拖過 80px 或夠快就關閉，否則彈回原位；向上滑仍維持內容正常捲動。
 // - 點一下把手也會關閉（鍵盤與螢幕閱讀器用 Esc 或這顆按鈕）。
-// - 外觀 36×4px，點擊區用 .hit-ext 補到 44px（component-sizing.md）。
-import { useRef } from "react";
+// - 把手外觀 36×4px，點擊區用 .hit-ext 補到 44px（component-sizing.md）。
+import { useEffect, useRef } from "react";
 import { t } from "../../i18n";
 
-const DISMISS_DISTANCE = 80;
-const DISMISS_VELOCITY = 0.5; // px/ms
-const MOVE_SLOP = 4;
+export const SHEET_DISMISS_DISTANCE = 80;
+export const SHEET_DISMISS_VELOCITY = 0.5; // px/ms
+const MOVE_SLOP = 6;
+
+/** 判斷這次拖曳結束是否達到下拉關閉門檻（距離 > 80px 或向下速度 > 0.5 px/ms）。 */
+export function shouldDismissSheet(dy: number, velocity: number): boolean {
+  return dy > SHEET_DISMISS_DISTANCE || velocity > SHEET_DISMISS_VELOCITY;
+}
+
+/** 判斷手勢位移後是否應接手為「面板下拉收合」：必須向下為主，且來自把手或捲動容器已在頂端。 */
+export function shouldCaptureSheetPull(dx: number, dy: number, fromGrabber: boolean, hasScrolled: boolean): boolean {
+  return dy > 0 && dy > Math.abs(dx) && (fromGrabber || !hasScrolled);
+}
+
+/** 檢查從觸發元素到面板根容器之間，是否有尚未捲回頂端的可捲動區塊。 */
+export function hasScrolledAncestor(target: EventTarget | null, root: HTMLElement): boolean {
+  let el = target instanceof HTMLElement ? target : null;
+  while (el) {
+    if (el.scrollHeight > el.clientHeight && el.scrollTop > 0) return true;
+    if (el === root) break;
+    el = el.parentElement;
+  }
+  return false;
+}
+
+function isInteractiveInput(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+}
+
+/**
+ * 掛在底部面板（SheetContent side="bottom"）上的下拉關閉手勢：
+ * - 觸控走非被動（passive: false）的 touchmove，決定下拉關閉時才 preventDefault 接手，往上滑完全交給瀏覽器原生捲動。
+ * - 滑鼠／觸控筆走 pointer 事件，方便平板外接滑鼠與桌面模擬模式操作。
+ * - 一旦進入拖曳，capture 階段攔截放開後的合成 click，避免在按鈕或連結上下拉時誤觸跳轉。
+ */
+export function useSheetSwipe(onDismiss: () => void) {
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+  const suppressClick = useRef(false);
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => cleanupRef.current?.(), []);
+
+  function armClickSuppression() {
+    suppressClick.current = true;
+    setTimeout(() => {
+      suppressClick.current = false;
+    }, 80);
+  }
+
+  function finish(sheet: HTMLElement, dy: number, velocity: number) {
+    if (shouldDismissSheet(dy, velocity)) {
+      dismissRef.current();
+    } else {
+      sheet.style.transform = "";
+    }
+  }
+
+  return {
+    onTouchStart(e: React.TouchEvent<HTMLElement>) {
+      if (e.touches.length !== 1 || isInteractiveInput(e.target)) return;
+      const sheet = e.currentTarget;
+      const fromGrabber = e.target instanceof HTMLElement && Boolean(e.target.closest("[data-sheet-grabber]"));
+      if (!fromGrabber && hasScrolledAncestor(e.target, sheet)) return;
+
+      cleanupRef.current?.();
+      const first = e.touches[0]!;
+      const x0 = first.clientX;
+      const y0 = first.clientY;
+      let lastY = y0;
+      let lastT = e.timeStamp;
+      let v = 0;
+      let decided = false;
+      let dragging = false;
+
+      const stop = () => {
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onEnd);
+        window.removeEventListener("touchcancel", onCancel);
+        cleanupRef.current = null;
+      };
+
+      const onMove = (ev: TouchEvent) => {
+        if (ev.touches.length !== 1) {
+          if (dragging) sheet.style.transform = "";
+          stop();
+          return;
+        }
+        const touch = ev.touches[0]!;
+        const dx = touch.clientX - x0;
+        const dy = touch.clientY - y0;
+        if (!decided) {
+          if (Math.abs(dx) <= MOVE_SLOP && Math.abs(dy) <= MOVE_SLOP) return;
+          decided = true;
+          if (shouldCaptureSheetPull(dx, dy, fromGrabber, hasScrolledAncestor(ev.target, sheet))) {
+            dragging = true;
+          } else {
+            stop();
+            return;
+          }
+        }
+        if (ev.cancelable) ev.preventDefault();
+        const dt = ev.timeStamp - lastT;
+        if (dt > 0) v = (touch.clientY - lastY) / dt;
+        lastY = touch.clientY;
+        lastT = ev.timeStamp;
+        const offset = Math.max(0, dy);
+        sheet.style.transform = offset > 0 ? `translateY(${offset}px)` : "";
+      };
+
+      const onEnd = (ev: TouchEvent) => {
+        stop();
+        if (!dragging) return;
+        armClickSuppression();
+        const endY = ev.changedTouches[0]?.clientY ?? lastY;
+        finish(sheet, Math.max(0, endY - y0), v);
+      };
+
+      const onCancel = () => {
+        stop();
+        if (dragging) sheet.style.transform = "";
+      };
+
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onEnd);
+      window.addEventListener("touchcancel", onCancel);
+      cleanupRef.current = stop;
+    },
+
+    onPointerDown(e: React.PointerEvent<HTMLElement>) {
+      if (e.pointerType === "touch" || e.button !== 0 || isInteractiveInput(e.target)) return;
+      const sheet = e.currentTarget;
+      const fromGrabber = e.target instanceof HTMLElement && Boolean(e.target.closest("[data-sheet-grabber]"));
+      if (!fromGrabber && hasScrolledAncestor(e.target, sheet)) return;
+
+      cleanupRef.current?.();
+      const id = e.pointerId;
+      const x0 = e.clientX;
+      const y0 = e.clientY;
+      let lastY = y0;
+      let lastT = e.timeStamp;
+      let v = 0;
+      let decided = false;
+      let dragging = false;
+
+      const stop = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        cleanupRef.current = null;
+      };
+
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
+        const dx = ev.clientX - x0;
+        const dy = ev.clientY - y0;
+        if (!decided) {
+          if (Math.abs(dx) <= MOVE_SLOP && Math.abs(dy) <= MOVE_SLOP) return;
+          decided = true;
+          if (shouldCaptureSheetPull(dx, dy, fromGrabber, hasScrolledAncestor(ev.target, sheet))) {
+            dragging = true;
+          } else {
+            stop();
+            return;
+          }
+        }
+        const dt = ev.timeStamp - lastT;
+        if (dt > 0) v = (ev.clientY - lastY) / dt;
+        lastY = ev.clientY;
+        lastT = ev.timeStamp;
+        const offset = Math.max(0, dy);
+        sheet.style.transform = offset > 0 ? `translateY(${offset}px)` : "";
+      };
+
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
+        stop();
+        if (!dragging) return;
+        armClickSuppression();
+        finish(sheet, Math.max(0, ev.clientY - y0), v);
+      };
+
+      const onCancel = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return;
+        stop();
+        if (dragging) sheet.style.transform = "";
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+      cleanupRef.current = stop;
+    },
+
+    onClickCapture(e: React.MouseEvent<HTMLElement>) {
+      if (suppressClick.current) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+  };
+}
 
 export function SheetGrabber({ onDismiss }: { onDismiss: () => void }) {
-  const drag = useRef<{ y0: number; id: number; el: HTMLElement | null; moved: boolean; lastY: number; lastT: number; v: number } | null>(null);
-  const suppressClick = useRef(false);
-
   return (
     <button
       type="button"
+      data-sheet-grabber
       aria-label={t("task.close")}
       className="hit-ext mx-auto flex h-5 w-full touch-none items-center justify-center"
-      onPointerDown={(e) => {
-        const el = e.currentTarget.closest<HTMLElement>('[data-slot="sheet-content"]');
-        drag.current = { y0: e.clientY, id: e.pointerId, el, moved: false, lastY: e.clientY, lastT: e.timeStamp, v: 0 };
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        const d = drag.current;
-        if (!d || d.id !== e.pointerId) return;
-        const dy = Math.max(0, e.clientY - d.y0);
-        if (dy > MOVE_SLOP) d.moved = true;
-        const dt = e.timeStamp - d.lastT;
-        if (dt > 0) d.v = (e.clientY - d.lastY) / dt;
-        d.lastY = e.clientY;
-        d.lastT = e.timeStamp;
-        if (d.moved && d.el) d.el.style.transform = `translateY(${dy}px)`;
-      }}
-      onPointerUp={(e) => {
-        const d = drag.current;
-        drag.current = null;
-        if (!d || d.id !== e.pointerId) return;
-        if (!d.moved) return; // 沒有拖動：交給 onClick
-        suppressClick.current = true;
-        setTimeout(() => (suppressClick.current = false), 0);
-        const dy = Math.max(0, e.clientY - d.y0);
-        if (dy > DISMISS_DISTANCE || d.v > DISMISS_VELOCITY) onDismiss();
-        else if (d.el) d.el.style.transform = "";
-      }}
-      onPointerCancel={() => {
-        const d = drag.current;
-        drag.current = null;
-        if (d?.el) d.el.style.transform = "";
-      }}
-      onClick={() => {
-        if (!suppressClick.current) onDismiss();
-      }}
+      onClick={onDismiss}
     >
       <span aria-hidden className="h-1 w-9 rounded-full bg-border" />
     </button>

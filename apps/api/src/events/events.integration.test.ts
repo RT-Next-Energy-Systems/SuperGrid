@@ -401,12 +401,36 @@ describe("GitHub (TSK-3, GIT, COD, CKT-4)", () => {
     expect(row!.githubIssueNumber).toBe(42);
   });
 
-  it("sends GitHub-owned edits to GitHub", async () => {
-    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "code", title: "Bug" });
+  it("sends GitHub-owned edits to GitHub and preserves in_review while open on GitHub (#12, #13)", async () => {
+    const created = await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "code", title: "Bug", status: "in_review" });
     await dispatchAll();
+    let [row] = await db.select().from(workItems).where(eq(workItems.id, created.json.id));
+    expect(row!.status).toBe("in_review");
+
+    // GitHub 編輯標題的 webhook（state 仍為 open）不會把 in_review 洗回 open
+    await webhook("issues", {
+      action: "edited",
+      repository,
+      issue: { number: 42, title: "Bug v2", body: "", state: "open", assignees: [], labels: [], updated_at: "2026-11-12T03:30:00Z", closed_at: null },
+    });
+    [row] = await db.select().from(workItems).where(eq(workItems.id, created.json.id));
+    expect(row).toMatchObject({ title: "Bug v2", status: "in_review", isCompleted: false });
+
+    // 從 in_review 關閉會送出 state: closed 到 GitHub
+    calls = [];
     await call(admin, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { status: "closed" });
     await dispatchAll();
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ state: "closed" });
+    [row] = await db.select().from(workItems).where(eq(workItems.id, created.json.id));
+    expect(row).toMatchObject({ status: "closed", isCompleted: true });
+
+    // 從 closed 改為 in_review 會在 GitHub 重新開啟（state: open）並保留 SuperGrid 的 in_review
+    calls = [];
+    await call(admin, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { status: "in_review" });
+    await dispatchAll();
+    expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ state: "open" });
+    [row] = await db.select().from(workItems).where(eq(workItems.id, created.json.id));
+    expect(row).toMatchObject({ status: "in_review", isCompleted: false });
   });
 
   it("verifies webhook signatures and ignores duplicate deliveries", async () => {

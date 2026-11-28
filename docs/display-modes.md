@@ -72,7 +72,7 @@ SuperGrid 在**電腦（Desktop）、平板（Tablet 直式／橫式）、手機
 
 ### 3.2 手機與平板浮動膠囊與工具箱
 - **目的地數量**：手機 5 格（總覽、專案、知識庫、工具箱、我）；平板 7 格（加日曆、收件匣），永遠顯示、不隱藏、不停用（HIG）。
-- **工具箱（`Toolbox.tsx`）**：列出所有頁面（含已在膠囊上的、搜尋、最近專案、有權限的設定頁），每格 ≥ 64px 高，欄數由 `--toolbox-cols` 控制（手機 4、寬手機 5、平板直式 6、平板橫式 7）。
+- **工具箱（`Toolbox.tsx`）**：列出所有頁面（含已在膠囊上的、搜尋、最近專案、有權限的設定頁），每格固定 72px 高（`h-18`，≥ 64px 高）、圖示固定 22px（`size-5.5 shrink-0`），欄數由 `--toolbox-cols` 控制（手機 4、寬手機 5、平板直式 6、平板橫式 7）；在捲動頂端處於面板任意位置下拉皆可收合關閉（`useSheetSwipe`）。
 - **橫向滑動手勢（`lib/bar-swipe.ts`）**：拖曳時版面固定在真實目前頁，藥丸 1:1 跟手縮成一格寬，放開才切換並用 180ms 滑定位；僅為捷徑，每格仍是可點連結／按鈕（`draggable={false}`）。
 - **位置變數（`index.css`）**：`--bottom-nav-inset`、`--bottom-nav-gap-x`、`--bottom-nav-max-w`、`--toolbox-cols`、`--toolbox-max-w`。平板橫式切換一律掛 `html[data-device="tablet"][data-tablet-layout="landscape"]`（與 JS 單一真相同步）。
 - **底部空間規則（避免雙重留白）**：`Shell` 的 `#main` 位於底部膠囊導覽**上方**（flex 縱向排布），因此 `#main` 內部的一般內容**不要**再墊 `var(--bottom-nav-h)`；只有 `fixed bottom-*` 的浮動元素（`Toaster`、資料庫批次浮動列）才要墊 `var(--bottom-nav-h)`（M6）。同樣地，`touchNav` 模式由底部膠囊自行處理 `env(safe-area-inset-bottom)`，`Shell` 外框不再重複加 `pb-[env(safe-area-inset-bottom)]`。
@@ -147,7 +147,7 @@ M1–M14 承襲原 [mobile-tablet.md](mobile-tablet.md) 第 8 節並擴充 M15�
 | **M10** | 列表尾端空白欄位在手機隱藏（`empty:hidden sm:empty:block`） | `WorkItems.tsx` |
 | **M11** | 標準控制項尺寸走 `component-sizing.md` token，不用 `!h-8` 或 `pointer-coarse:h-12` 覆寫 | `.ctl`、`.hit-ext`、`.seg` |
 | **M12** | 頁面頂列在手機與平板不換行，篩選收進 `PageBarFilters`（`wrap` 僅限有獨立分頁列的頂列） | `PageBar.tsx`、`PageBarFilters.tsx` |
-| **M13** | 手機底部面板具 `SheetGrabber`（可拖可點）、左右底部安全區；膠囊目前項圖示加粗、48px 高 | `Popover.tsx`、`ConfirmDialog.tsx`、`Shell.tsx`、`Toolbox.tsx` |
+| **M13** | 手機與工具箱底部面板具 `SheetGrabber`（可點）與 `useSheetSwipe`（面板頂端處於任意位置下拉皆可關閉）、左右底部安全區；膠囊目前項圖示加粗、48px 高 | `Popover.tsx`、`ConfirmDialog.tsx`、`Shell.tsx`、`Toolbox.tsx`、`SheetGrabber.tsx` |
 | **M14** | 不該捲動的裁切容器用 `overflow: clip`；`Reveal` 欄寬固定 `minmax(0, 1fr)` | `Shell.tsx`、`index.css` |
 | **M15** | 平板橫式（`isTabletLandscape`）啟用 List-Detail／Supporting Pane 雙欄（日曆右側當日清單、KiCad 元件庫左右並排、專案知識庫常駐樹），不把 1024–1366px 寬平板當成放大的手機 | `CalendarPage.tsx`、`ComponentLibrary.tsx`、`ProjectKb.tsx` |
 | **M16** | `PageBar` 內篩選與 Primary 按鈕順序三模式一致（`PageBarFilters` 在前、Primary 在最右），不以 `order-last` 顛倒手機與桌面順序 | `OverviewPage.tsx`、`ProjectsPage.tsx`、`CalendarPage.tsx` |

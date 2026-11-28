@@ -311,6 +311,8 @@ export const externalArtifacts = pgTable("external_artifacts", {
 export const PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 export const NATIVE_STATUSES = ["todo", "in_progress", "done"] as const;
+export const GITHUB_STATUSES = ["open", "in_review", "closed"] as const;
+export const WORK_ITEM_STATUSES = [...NATIVE_STATUSES, ...GITHUB_STATUSES] as const;
 
 export const workItems = pgTable(
   "work_items",
@@ -324,7 +326,7 @@ export const workItems = pgTable(
     githubIssueNumber: integer("github_issue_number"),
     title: text("title").notNull(),
     body: text("body").notNull().default(""),
-    status: text("status", { enum: ["todo", "in_progress", "done", "open", "closed"] }).notNull(),
+    status: text("status", { enum: WORK_ITEM_STATUSES }).notNull(),
     isCompleted: boolean("is_completed").notNull().default(false),
     priority: text("priority", { enum: PRIORITIES }),
     dueDate: date("due_date"),
@@ -345,7 +347,7 @@ export const workItems = pgTable(
     ),
     check(
       "work_items_status",
-      sql`(${t.source} = 'native' and ${t.status} in ('todo','in_progress','done')) or (${t.source} = 'github' and ${t.status} in ('open','closed'))`,
+      sql`(${t.source} = 'native' and ${t.status} in ('todo','in_progress','done')) or (${t.source} = 'github' and ${t.status} in ('open','in_review','closed'))`,
     ),
     check("work_items_priority", sql`${t.priority} is null or ${t.priority} in ('low','medium','high','urgent')`),
   ],

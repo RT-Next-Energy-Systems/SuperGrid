@@ -119,6 +119,7 @@ function Risk({ team, today, onChanged, onOpen }: { team: TeamData; today: strin
             { key: "todo", label: t("task.status.todo") },
             { key: "open", label: t("task.status.open") },
             { key: "in_progress", label: t("task.status.in_progress") },
+            { key: "in_review", label: t("task.status.in_review") },
           ]}
         />
         <Distribution

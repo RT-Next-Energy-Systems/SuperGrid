@@ -57,6 +57,6 @@ metadata:
 
 - **團隊空間的頁面必須放在部門頁底下**（`parentId` 填部門頁 id，用 `list_kb_pages` 找 `kind: "department"`）；專案空間可以放最上層。專案的知識庫空間要有人在介面打開過才會出現在 `list_kb_spaces`。
 - `create_task` 只建在一般任務（general）；GitHub Issue 類的任務可以改，修改會排入 GitHub 回寫（`queuedToGitHub`）。
-- 狀態：一般任務 `todo`、`in_progress`、`done`；GitHub Issue `open`、`closed`。優先度：`low`、`medium`、`high`、`urgent`。日期用 `YYYY-MM-DD`。
+- 狀態：一般任務 `todo`、`in_progress`、`done`；GitHub Issue `open`、`in_review`（審查中）、`closed`。優先度：`low`、`medium`、`high`、`urgent`。日期用 `YYYY-MM-DD`。
 - 給使用者的連結：任務 `https://supergrid.rtnexen.com/projects/<projectId>?tab=<tab>&item=<taskId>`；頁面 `https://supergrid.rtnexen.com/kb/<pageId>`。
 - 工具出錯、或看不到 SuperGrid 工具時，改用 `/supergrid:setup` 排查。

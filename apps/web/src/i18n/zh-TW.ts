@@ -202,6 +202,7 @@ export const zhTW = {
   "task.status.in_progress": "進行中",
   "task.status.done": "完成",
   "task.status.open": "開啟",
+  "task.status.in_review": "審查中",
   "task.status.closed": "關閉",
   "task.priority.none": "無",
   "task.priority.low": "低",

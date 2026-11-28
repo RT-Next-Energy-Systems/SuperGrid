@@ -24,6 +24,14 @@ export function StatusIcon({ status, className = "" }: { status: Status; classNa
       </svg>
     );
   }
+  if (status === "in_review") {
+    return (
+      <svg {...common} className={`text-warn ${className}`}>
+        <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M8 4a4 4 0 1 1 -4 4h4z" fill="currentColor" />
+      </svg>
+    );
+  }
   // todo、open
   return (
     <svg {...common} className={`${status === "open" ? "text-ok" : "text-muted-foreground"} ${className}`}>

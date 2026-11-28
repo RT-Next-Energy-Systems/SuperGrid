@@ -340,7 +340,7 @@ describe("裁切容器不可被捲動（mobile-tablet.md M14）", () => {
 });
 
 describe("手機與平板的底部分頁列與工具箱（display-modes.md 第 3 節、ADR 0048）", () => {
-  it("平板與手機用同一套膠囊導覽；搜尋格換成工具箱，工具箱列出所有頁面", () => {
+  it("平板與手機用同一套膠囊導覽；搜尋格換成工具箱，工具箱列出所有頁面，且方格／圖示尺寸統一、支援整張面板下拉收合", () => {
     const shell = read("components/app/Shell.tsx");
     expect(shell).toContain("const touchNav = isPhone || (isTablet && !spanned)");
     expect(shell).toMatch(/key: "toolbox"/);
@@ -349,6 +349,10 @@ describe("手機與平板的底部分頁列與工具箱（display-modes.md 第 3
     for (const href of ['"/inbox"', '"/"', '"/projects"', '"/kb"', '"/calendar"']) expect(box).toContain(`href: ${href}`);
     expect(box).toContain("useSettingsGroups");
     expect(box).toContain("<SheetGrabber");
+    expect(box).toContain("useSheetSwipe");
+    expect(box).toContain("size-5.5 shrink-0");
+    expect(box).toContain("flex h-18 w-full flex-col");
+    expect(read("components/app/Popover.tsx")).toContain("useSheetSwipe");
   });
 });
 

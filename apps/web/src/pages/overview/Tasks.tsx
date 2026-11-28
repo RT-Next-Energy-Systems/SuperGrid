@@ -65,6 +65,7 @@ export function MyTasksCard({
       if (filter === "all") return true;
       if (filter === "today") return i.dueDate === today;
       if (filter === "overdue") return Boolean(i.dueDate && i.dueDate < today);
+      if (filter === "in_progress") return i.status === "in_progress" || i.status === "in_review";
       return filter === "todo" ? isTodo(i) : i.status === filter;
     });
   const pg = usePage(shown.length, 20, "taskPage");

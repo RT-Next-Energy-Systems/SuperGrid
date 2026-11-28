@@ -200,6 +200,7 @@ describe("work items (TSK)", () => {
   it("rejects GitHub statuses on native tasks", async () => {
     const { json } = await call(circuitMember, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "x" });
     expect((await call(circuitMember, "PATCH", `/projects/${projectId}/work-items/${json.id}`, { status: "closed" })).status).toBe(400);
+    expect((await call(circuitMember, "PATCH", `/projects/${projectId}/work-items/${json.id}`, { status: "in_review" })).status).toBe(400);
   });
 
   it("requires choosing a repo when the category has several (TSK-3)", async () => {
@@ -209,19 +210,41 @@ describe("work items (TSK)", () => {
     expect(res.json).toEqual({ error: "invalid_input", field: "repoId" });
   });
 
-  it("queues GitHub-owned fields and stores due date and priority locally (TSK-4, ADR 0002)", async () => {
+  it("applies edits locally right away while queueing GitHub-owned fields and supporting in_review (TSK-4, ADR 0002, #12, #13)", async () => {
     await call(director, "POST", `/projects/${projectId}/repos`, { category: "code", owner: "acme", name: "fw" });
-    const created = await call(codeMember, "POST", `/projects/${projectId}/work-items`, { tab: "code", title: "bug" });
+    const created = await call(codeMember, "POST", `/projects/${projectId}/work-items`, { tab: "code", title: "bug", status: "in_review" });
+    expect(created.status).toBe(201);
+    const [initial] = await db.select().from(workItems).where(eq(workItems.id, created.json.id));
+    expect(initial).toMatchObject({ title: "bug", status: "in_review", isCompleted: false, source: "github" });
+
     const res = await call(codeMember, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, {
       title: "bug!",
       dueDate: "2026-11-30",
       priority: "urgent",
+      assigneeIds: [codeMember],
+      labels: [{ name: "urgent-fix" }],
     });
-    expect(res).toEqual({ status: 202, json: { queued: ["title"] } });
-    const [row] = await db.select().from(workItems).where(eq(workItems.id, created.json.id));
-    expect(row).toMatchObject({ title: "bug", dueDate: "2026-11-30", priority: "urgent", source: "github" });
+    expect(res).toEqual({ status: 202, json: { queued: ["title", "assignees", "labels"] } });
+    const list = await call(codeMember, "GET", `/projects/${projectId}/work-items?tab=code`);
+    expect(list.json.items[0]).toMatchObject({
+      id: created.json.id,
+      title: "bug!",
+      status: "in_review",
+      dueDate: "2026-11-30",
+      priority: "urgent",
+      labels: [{ name: "urgent-fix", color: null }],
+    });
+    expect(list.json.items[0].assignees.map((a: any) => a.userId)).toEqual([codeMember]);
     const updated = await db.select().from(events).where(eq(events.type, "work_item.updated"));
-    expect(updated.at(-1)?.payload).toMatchObject({ github: { title: "bug!" } });
+    expect(updated.at(-1)?.payload).toMatchObject({ github: { title: "bug!", assigneeIds: [codeMember], labels: ["urgent-fix"] } });
+
+    // open ↔ in_review 只在 SuperGrid 切換，不需排入 GitHub 佇列；切到 closed 才排入 GitHub 佇列。
+    const backToOpen = await call(codeMember, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { status: "open" });
+    expect(backToOpen).toEqual({ status: 200, json: { queued: [] } });
+    const toReview = await call(codeMember, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { status: "in_review" });
+    expect(toReview).toEqual({ status: 200, json: { queued: [] } });
+    const toClosed = await call(codeMember, "PATCH", `/projects/${projectId}/work-items/${created.json.id}`, { status: "closed" });
+    expect(toClosed).toEqual({ status: 202, json: { queued: ["status"] } });
   });
 
   it("only assigns project members and records task.assigned", async () => {

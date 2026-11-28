@@ -10,7 +10,7 @@ import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { navigate } from "../../lib/router";
 
-type Resolved = { id: string; status: "missing" } | { id: string; status: "forbidden" } | { id: string; status: "ok"; title: string; state: "todo" | "in_progress" | "done" | "open" | "closed"; isCompleted: boolean; projectId: string; tab: string };
+type Resolved = { id: string; status: "missing" } | { id: string; status: "forbidden" } | { id: string; status: "ok"; title: string; state: "todo" | "in_progress" | "done" | "open" | "in_review" | "closed"; isCompleted: boolean; projectId: string; tab: string };
 
 // 同一頁的所有晶片共用一個 20 秒輪詢，合併成一個請求（API 一次最多 100 個 id）；新掛上的晶片在同一個 microtask 內合併後立即查詢。
 type Listener = (task: Resolved) => void;

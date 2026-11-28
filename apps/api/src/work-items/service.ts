@@ -6,12 +6,14 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import {
+  GITHUB_STATUSES,
   NATIVE_STATUSES,
   PRIORITIES,
   projectMembers,
   repos,
   type Tab,
   users,
+  WORK_ITEM_STATUSES,
   workItemAssignees,
   workItemLabels,
   workItems,
@@ -48,7 +50,7 @@ export const createInput = z.object({
   repoId: z.uuid().optional(),
   title: z.string().trim().min(1).max(256),
   body: z.string().max(65536).default(""),
-  status: z.enum(NATIVE_STATUSES).default("todo"),
+  status: z.enum(WORK_ITEM_STATUSES).optional(),
   priority: z.enum(PRIORITIES).nullable().default(null),
   dueDate: isoDate.nullable().default(null),
   assigneeIds: z.array(z.uuid()).max(20).default([]),
@@ -59,7 +61,7 @@ export const updateInput = z
   .object({
     title: z.string().trim().min(1).max(256),
     body: z.string().max(65536),
-    status: z.enum(["todo", "in_progress", "done", "open", "closed"]),
+    status: z.enum(WORK_ITEM_STATUSES),
     priority: z.enum(PRIORITIES).nullable(),
     dueDate: isoDate.nullable(),
     assigneeIds: z.array(z.uuid()).max(20),
@@ -209,9 +211,12 @@ export async function createWorkItem(
     repoId = repo.id;
   }
 
+  const isNative = repoId === null;
+  const status = input.status ?? (isNative ? "todo" : "open");
+  const allowedStatuses = isNative ? NATIVE_STATUSES : GITHUB_STATUSES;
+  if (!(allowedStatuses as readonly string[]).includes(status)) return fail("invalid_input", { field: "status" });
+
   const id = await db.transaction(async (tx) => {
-    const isNative = repoId === null;
-    const status = isNative ? input.status : "open";
     const [row] = await tx
       .insert(workItems)
       .values({
@@ -281,29 +286,39 @@ export async function updateWorkItem(
   const isNative = item.source === "native";
 
   if (input.status !== undefined) {
-    const allowed = isNative ? NATIVE_STATUSES : (["open", "closed"] as const);
+    const allowed = isNative ? NATIVE_STATUSES : GITHUB_STATUSES;
     if (!(allowed as readonly string[]).includes(input.status)) return fail("invalid_input", { field: "status" });
   }
   if (input.assigneeIds && !(await validAssignees(db, ctx.project.id, input.assigneeIds))) return fail("not_member");
 
+  const ghState = (s: string) => (s === "closed" ? "closed" : "open");
   const queued: string[] = [];
   await db.transaction(async (tx) => {
     const local: Partial<typeof workItems.$inferInsert> = {};
     if (input.priority !== undefined) local.priority = input.priority;
     if (input.dueDate !== undefined) local.dueDate = input.dueDate;
 
+    // 先寫入本機資料庫（與建立 Issue 一致，讓介面可立即關閉並顯示新狀態），GitHub 擁有的欄位同時排入背景佇列回寫。
     const remote: Record<string, unknown> = {};
     for (const key of ["title", "body", "status"] as const) {
       if (input[key] === undefined || input[key] === item[key]) continue;
-      if (isNative) Object.assign(local, { [key]: input[key] });
-      else {
-        remote[key] = input[key];
-        queued.push(key);
+      Object.assign(local, { [key]: input[key] });
+      if (!isNative) {
+        if (key === "status") {
+          // in_review 與 open 在 GitHub 端同為 open；只有跨過 open↔closed 時才需呼叫 GitHub API。
+          if (ghState(input.status!) !== ghState(item.status)) {
+            remote.status = ghState(input.status!);
+            queued.push("status");
+          }
+        } else {
+          remote[key] = input[key];
+          queued.push(key);
+        }
       }
     }
-    if (isNative && local.status !== undefined) {
+    if (local.status !== undefined) {
       local.isCompleted = isCompletedStatus(local.status);
-      local.closedAt = local.isCompleted ? new Date() : null;
+      local.closedAt = local.isCompleted ? (item.closedAt ?? new Date()) : null;
     }
     if (Object.keys(local).length > 0) await tx.update(workItems).set(local).where(eq(workItems.id, itemId));
 
@@ -318,25 +333,29 @@ export async function updateWorkItem(
       const currentIds = new Set(current.map((c) => c.userId).filter(Boolean));
       const wanted = [...new Set(input.assigneeIds)];
       const added = wanted.filter((id) => !currentIds.has(id));
-      if (isNative) {
-        await tx.delete(workItemAssignees).where(and(eq(workItemAssignees.workItemId, itemId), sql`${workItemAssignees.userId} is not null`));
-        if (wanted.length > 0) await tx.insert(workItemAssignees).values(wanted.map((userId) => ({ workItemId: itemId, userId })));
-        for (const userId of added) events.push({ ...base, type: "task.assigned", payload: { userId, title: input.title ?? item.title } });
-      } else {
+      await tx
+        .delete(workItemAssignees)
+        .where(isNative ? and(eq(workItemAssignees.workItemId, itemId), sql`${workItemAssignees.userId} is not null`) : eq(workItemAssignees.workItemId, itemId));
+      if (wanted.length > 0) await tx.insert(workItemAssignees).values(wanted.map((userId) => ({ workItemId: itemId, userId })));
+      for (const userId of added) events.push({ ...base, type: "task.assigned", payload: { userId, title: input.title ?? item.title } });
+      if (!isNative) {
         remote.assigneeIds = wanted;
         queued.push("assignees");
       }
     }
 
     if (input.labels) {
-      if (isNative) {
-        await tx.delete(workItemLabels).where(eq(workItemLabels.workItemId, itemId));
-        const labels = dedupeLabels(input.labels);
-        if (labels.length > 0) {
-          await tx.insert(workItemLabels).values(labels.map((l) => ({ workItemId: itemId, name: l.name, color: l.color ?? null })));
-        }
-      } else {
-        remote.labels = input.labels.map((l) => l.name);
+      const currentLabels = isNative ? [] : await tx.select().from(workItemLabels).where(eq(workItemLabels.workItemId, itemId));
+      const colorByName = new Map(currentLabels.map((l) => [l.name, l.color]));
+      await tx.delete(workItemLabels).where(eq(workItemLabels.workItemId, itemId));
+      const labels = dedupeLabels(input.labels);
+      if (labels.length > 0) {
+        await tx
+          .insert(workItemLabels)
+          .values(labels.map((l) => ({ workItemId: itemId, name: l.name, color: l.color ?? colorByName.get(l.name) ?? null })));
+      }
+      if (!isNative) {
+        remote.labels = labels.map((l) => l.name);
         queued.push("labels");
       }
     }
@@ -346,7 +365,7 @@ export async function updateWorkItem(
         events.push({ ...base, type: "member.mentioned", payload: { userId, title: input.title ?? item.title } });
       }
     }
-    if (isNative && input.status !== undefined && input.status !== item.status) {
+    if (input.status !== undefined && input.status !== item.status) {
       events.push({ ...base, type: "task.status_changed", payload: { from: item.status, to: input.status, title: input.title ?? item.title } });
     }
     events.push({

@@ -1,0 +1,2 @@
+ALTER TABLE "work_items" DROP CONSTRAINT "work_items_status";--> statement-breakpoint
+ALTER TABLE "work_items" ADD CONSTRAINT "work_items_status" CHECK (("work_items"."source" = 'native' and "work_items"."status" in ('todo','in_progress','done')) or ("work_items"."source" = 'github' and "work_items"."status" in ('open','in_review','closed')));

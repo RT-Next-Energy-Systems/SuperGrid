@@ -25,7 +25,7 @@ export function boardColumns(native: boolean, group: BoardGroup): Column[] {
   if (group === "priority") {
     return (["urgent", "high", "medium", "low", null] as const).map((p) => ({ key: p ?? "none", label: t(`task.priority.${p ?? "none"}`), icon: <PriorityIcon priority={p} /> }));
   }
-  return (native ? (["todo", "in_progress", "done"] as const) : (["open", "closed"] as const)).map((s) => ({ key: s, label: t(`task.status.${s}`), icon: <StatusIcon status={s} /> }));
+  return (native ? (["todo", "in_progress", "done"] as const) : (["open", "in_review", "closed"] as const)).map((s) => ({ key: s, label: t(`task.status.${s}`), icon: <StatusIcon status={s} /> }));
 }
 
 /** 卡片目前所在欄的鍵。 */

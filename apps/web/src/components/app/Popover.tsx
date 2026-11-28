@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useDevice } from "../../lib/device";
 import { titlebarHeight } from "../../lib/pwa";
 import { keyboardInset, onVisibleAreaChange } from "../../lib/viewport";
-import { SheetGrabber } from "./SheetGrabber";
+import { SheetGrabber, useSheetSwipe } from "./SheetGrabber";
 
 export function Popover({
   anchor,
@@ -33,6 +33,7 @@ export function Popover({
   onOpenAutoFocus?: (e: Event) => void;
 }) {
   const { isPhone } = useDevice();
+  const sheetSwipe = useSheetSwipe(onClose);
   const [inset, setInset] = useState(0);
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export function Popover({
           }}
           style={{ bottom: inset }}
           data-popover
+          {...sheetSwipe}
           className="max-h-[min(70dvh,calc(100dvh-var(--titlebar-h)-env(safe-area-inset-top)-16px))] gap-0 overflow-y-auto rounded-t-xl border-x-0 border-b-0 bg-popover pt-1 pr-[max(8px,env(safe-area-inset-right))] pb-[max(8px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))] text-sm text-popover-foreground"
         >
           <SheetTitle className="sr-only">{label ?? ""}</SheetTitle>

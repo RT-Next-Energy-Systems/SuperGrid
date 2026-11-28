@@ -84,7 +84,7 @@ export function QuickTaskDrawer({ open, projects, onClose, onCreated }: { open: 
         onDirtyChange={setDirty}
         onDone={async () => {
           close();
-          await onCreated();
+          void onCreated();
         }}
       />
     </Drawer>

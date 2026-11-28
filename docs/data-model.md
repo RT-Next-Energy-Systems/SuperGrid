@@ -240,7 +240,7 @@ AUTH-5 的「專案成員」。不屬於任何分組的人（例如行政）也�
 | `github_issue_number` | integer，可空 | GitHub | |
 | `title` | text | 依 `source` | |
 | `body` | text | 依 `source` | |
-| `status` | text | 依 `source` | `native`：`todo`、`in_progress`、`done`；`github`：`open`、`closed` |
+| `status` | text | 依 `source` | `native`：`todo`、`in_progress`、`done`；`github`：`open`、`in_review`（審查中，存在 SuperGrid，GitHub 端維持 open）、`closed` |
 | `is_completed` | boolean | 衍生 | `done` 或 `closed` 時為真，用於 PRJ-6 |
 | `priority` | text，可空 | SuperGrid | 值：`low`（低）、`medium`（中）、`high`（高）、`urgent`（緊急） |
 | `due_date` | date，可空 | SuperGrid | |

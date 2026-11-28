@@ -234,7 +234,7 @@ export async function teamBlock(db: Db, ids: string[], projectExtraMap: Map<stri
       .select({
         userId: workItemAssignees.userId,
         open: sql<number>`count(*) filter (where not ${workItems.isCompleted})::int`,
-        inProgress: sql<number>`count(*) filter (where ${workItems.status} = 'in_progress')::int`,
+        inProgress: sql<number>`count(*) filter (where ${workItems.status} in ('in_progress', 'in_review'))::int`,
         overdue: sql<number>`count(*) filter (where not ${workItems.isCompleted} and ${workItems.dueDate} < ${today}::date)::int`,
         completed7: sql<number>`count(*) filter (where ${workItems.isCompleted} and ${closedAt} >= ${since7})::int`,
       })
@@ -271,7 +271,7 @@ export async function teamBlock(db: Db, ids: string[], projectExtraMap: Map<stri
     db
       .select()
       .from(workItems)
-      .where(and(inScope, eq(workItems.status, "in_progress"), sql`${workItems.updatedAt} < ${staleBefore}`))
+      .where(and(inScope, inArray(workItems.status, ["in_progress", "in_review"]), sql`${workItems.updatedAt} < ${staleBefore}`))
       .orderBy(asc(workItems.updatedAt))
       .limit(10),
     db

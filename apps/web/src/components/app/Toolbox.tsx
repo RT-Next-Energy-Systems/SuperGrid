@@ -9,7 +9,7 @@ import type { Me } from "../../lib/auth-client";
 import { useDevice } from "../../lib/device";
 import { useSettingsGroups } from "../../pages/settings/SettingsNav";
 import { G } from "./glyphs";
-import { SheetGrabber } from "./SheetGrabber";
+import { SheetGrabber, useSheetSwipe } from "./SheetGrabber";
 import { Link } from "./ui";
 
 type Icon = ComponentType<{ size?: number; "aria-hidden"?: boolean; className?: string }>;
@@ -25,11 +25,22 @@ const SETTINGS_ICON: Record<string, Icon> = {
 };
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
-// 每格是 ≥ 64px 高的大按鈕（點擊區遠大於 44px，M2）；目前所在的那一格用全站唯一的選取色（design.md 3.3）。
+// 每格固定 72px 高（h-18，≥ 64px 高且遠大於 44px 點擊區，M2）：避免 <button> 受未分層觸控 min-height 影響而與 <a> 不同高，
+// 也避免單行與雙行標籤造成方格高低不一；圖示固定 size-5.5（22×22px）不縮放，文字固定雙行槽位讓同列圖示水平對齊。
 const tile = (active: boolean) =>
-  `relative flex min-h-16 w-full flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-center text-xs leading-tight transition-colors duration-120 ease-out ${focus} ${
+  `relative flex h-18 w-full flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-xs leading-4 transition-colors duration-120 ease-out ${focus} ${
     active ? "on-selected border-transparent bg-selected font-medium text-selected-foreground" : "border-border bg-card text-foreground active:bg-accent"
   }`;
+
+const tileIconCls = "size-5.5 shrink-0";
+
+function TileLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex h-8 w-full items-center justify-center">
+      <span className="line-clamp-2 break-all">{children}</span>
+    </span>
+  );
+}
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -52,6 +63,7 @@ export interface ToolboxProps {
 
 export function Toolbox({ me, path, open, onClose, onSearch, unread, projects }: ToolboxProps) {
   const { isTablet } = useDevice();
+  const sheetSwipe = useSheetSwipe(onClose);
   const settings = useSettingsGroups(me).filter((g) => g.items.length > 0);
   const is = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
   const main: { href: string; label: string; icon: Icon; badge?: number }[] = [
@@ -64,9 +76,9 @@ export function Toolbox({ me, path, open, onClose, onSearch, unread, projects }:
   const linkTile = (href: string, label: string, Icon: Icon, badge?: number) => (
     <li key={href}>
       {/* 換頁後由 Shell 依 path 關閉；這裡也立刻關，避免同一頁再點一次時面板留著。 */}
-      <Link href={href} aria-current={is(href) ? "page" : undefined} className={tile(is(href))} onClick={onClose}>
-        <Icon size={22} aria-hidden />
-        <span className="line-clamp-2 break-all">{label}</span>
+      <Link href={href} draggable={false} aria-current={is(href) ? "page" : undefined} className={tile(is(href))} onClick={onClose}>
+        <Icon size={22} aria-hidden className={tileIconCls} />
+        <TileLabel>{label}</TileLabel>
         {badge ? (
           <span className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground tabular-nums">
             {badge > 99 ? "99+" : badge}
@@ -84,6 +96,7 @@ export function Toolbox({ me, path, open, onClose, onSearch, unread, projects }:
         showCloseButton={false}
         aria-describedby={undefined}
         data-toolbox
+        {...sheetSwipe}
         className={`mx-auto max-h-[min(80dvh,calc(100dvh-var(--titlebar-h)-env(safe-area-inset-top)-16px))] gap-0 overflow-y-auto overscroll-contain rounded-t-xl border-x-0 border-b-0 bg-popover pt-1 pr-[max(12px,env(safe-area-inset-right))] pb-[max(12px,env(safe-area-inset-bottom))] pl-[max(12px,env(safe-area-inset-left))] text-popover-foreground ${
           isTablet ? "max-w-(--toolbox-max-w) sm:rounded-xl sm:border-x" : ""
         }`}
@@ -102,8 +115,8 @@ export function Toolbox({ me, path, open, onClose, onSearch, unread, projects }:
                   onSearch();
                 }}
               >
-                <G.search size={22} aria-hidden />
-                <span>{t("nav.search")}</span>
+                <G.search size={22} aria-hidden className={tileIconCls} />
+                <TileLabel>{t("nav.search")}</TileLabel>
               </button>
             </li>
           </Group>

@@ -256,12 +256,15 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     const labelRows = await db.execute<{ name: string }>(sql`select name from work_item_labels where work_item_id = ${itemId}`);
     // ADR 0002：GitHub 上的作者是 App，內文註記實際建立者。
     const footer = `\n\n---\n由 ${row.creator ?? "SuperGrid 成員"} 在 SuperGrid 建立`;
-    const issue = await gh().request<GhIssue>(inst, "POST", `/repos/${row.repo.owner}/${row.repo.name}/issues`, {
+    let issue = await gh().request<GhIssue>(inst, "POST", `/repos/${row.repo.owner}/${row.repo.name}/issues`, {
       title: row.item.title,
       body: `${row.item.body}${footer}`,
       assignees,
       labels: labelRows.rows.map((l) => l.name),
     });
+    if (row.item.status === "closed") {
+      issue = await gh().request<GhIssue>(inst, "PATCH", `/repos/${row.repo.owner}/${row.repo.name}/issues/${issue.number}`, { state: "closed" });
+    }
     await upsertIssue(db, row.repo, issue, itemId);
   }
 

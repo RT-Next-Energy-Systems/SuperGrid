@@ -86,7 +86,7 @@ export interface WorkItem {
   pending: boolean;
   title: string;
   body: string;
-  status: "todo" | "in_progress" | "done" | "open" | "closed";
+  status: "todo" | "in_progress" | "done" | "open" | "in_review" | "closed";
   isCompleted: boolean;
   priority: "low" | "medium" | "high" | "urgent" | null;
   dueDate: string | null;

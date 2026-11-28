@@ -227,4 +227,9 @@ describe("deeper AI integration (KB DB, Engineering, Prompts, Resources)", () =>
     expect(kbTemplates).toContain("supergrid://kb/pages/{pageId}");
     expect(kbTemplates).toContain("supergrid://kb/databases/{databaseId}");
   });
+
+  it("accepts in_review on update_task for GitHub issues (#12)", () => {
+    const updateTask = TOOLS.get("update_task")!;
+    expect(updateTask.input.safeParse({ projectId: P1, taskId: PAGE, fields: { status: "in_review" } }).success).toBe(true);
+  });
 });

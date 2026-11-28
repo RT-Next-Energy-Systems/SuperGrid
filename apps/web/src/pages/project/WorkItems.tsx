@@ -224,8 +224,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     setQuickBusy(false);
     if (!res.ok) return setActionError(res.error);
     setQuickTitle("");
-    await reload();
-    await reloadSync();
+    void Promise.all([reload(), reloadSync()]);
   }
 
   /** 看板欄底新增：依欄位帶入狀態或優先級；失敗時提示並丟出錯誤，讓輸入框保留文字。 */
@@ -233,7 +232,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     const extra: Record<string, unknown> = {};
     if (group === "priority") {
       if (groupKey !== "none") extra.priority = groupKey;
-    } else if (isNative) {
+    } else {
       extra.status = groupKey;
     }
     const res = await api("POST", `/projects/${project.id}/work-items`, { title, tab, ...extra, ...(isNative ? {} : { repoId: repoId ?? quickRepo }) });
@@ -241,7 +240,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
       showToast({ tone: "error", message: errorMessage(res.error) });
       throw new Error(res.error.error);
     }
-    await Promise.all([reload(), reloadSync()]);
+    void Promise.all([reload(), reloadSync()]);
   }
 
   const newLabel = isNative ? t("task.new") : t("task.newIssue");
@@ -277,7 +276,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     </form>
   ) : null;
 
-  const statusOptions = (isNative ? (["todo", "in_progress", "done"] as const) : (["open", "closed"] as const)).map((s) => ({
+  const statusOptions = (isNative ? (["todo", "in_progress", "done"] as const) : (["open", "in_review", "closed"] as const)).map((s) => ({
     value: s as WorkItem["status"],
     label: t(`task.status.${s}`),
     icon: <StatusIcon status={s} />,
@@ -455,12 +454,11 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           initialTitle={quickTitle}
           initialRepoId={quickRepo}
           onDirtyChange={setDirty}
-          onDone={async () => {
+          onDone={() => {
             setDirty(false);
             setCreating(false);
             setQuickTitle("");
-            await reload();
-            await reloadSync();
+            void Promise.all([reload(), reloadSync()]);
           }}
         />
       </Drawer>
@@ -470,8 +468,8 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         repos={repos}
         item={open ?? null}
         onClose={() => setOpen(null)}
-        onChanged={async () => {
-          await Promise.all([reload(), reloadSync()]);
+        onChanged={() => {
+          void Promise.all([reload(), reloadSync()]);
         }}
       />
     </section>
@@ -524,9 +522,12 @@ export function WorkItemDrawer({
           item={item}
           editable={editable}
           onDirtyChange={setDirty}
-          onDone={async (shouldClose) => {
-            if (shouldClose) close();
-            await onChanged();
+          onDone={(queued) => {
+            close();
+            void Promise.resolve(onChanged());
+            if (queued) {
+              setTimeout(() => void Promise.resolve(onChanged()), 4000);
+            }
           }}
         />
       )}
@@ -554,10 +555,10 @@ export function WorkItemForm({
   initialTitle?: string;
   initialRepoId?: string;
   onDirtyChange?: (dirty: boolean) => void;
-  onDone: (close: boolean) => Promise<void>;
+  onDone: (queued?: boolean) => Promise<void> | void;
 }) {
   const isNative = tab === "general";
-  const statuses = isNative ? (["todo", "in_progress", "done"] as const) : (["open", "closed"] as const);
+  const statuses = isNative ? (["todo", "in_progress", "done"] as const) : (["open", "in_review", "closed"] as const);
   const [title, setTitle] = useState(item?.title ?? initialTitle ?? "");
   const [body, setBody] = useState(item?.body ?? "");
   const [status, setStatus] = useState<string>(item?.status ?? statuses[0]);
@@ -568,11 +569,9 @@ export function WorkItemForm({
   const [depts, setDepts] = useState<string[]>(item?.labels.map((l) => l.name) ?? []);
   const [repoId, setRepoId] = useState(item?.repo?.id ?? (initialRepoId || (repos.length === 1 ? repos[0]!.id : "")));
   const [error, setError] = useState<ApiError | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  useEffect(() => setNotice(null), [title, body, status]);
   const dirty = item
     ? title !== item.title ||
       body !== item.body ||
@@ -597,15 +596,14 @@ export function WorkItemForm({
     const payload: Record<string, unknown> = {
       title,
       body,
+      status,
       priority: priority || null,
       dueDate: dueDate || null,
       assigneeIds: assignees,
       labels: labelList,
     };
-    if (isNative || item) payload.status = status;
-    let res;
     if (item) {
-      // 只送出有變更的欄位；GitHub 的欄位會排入佇列。
+      // 只送出有變更的欄位；本機資料庫立即生效、畫面立即關閉，GitHub 的欄位排入佇列於背景完成同步。
       const changes: Record<string, unknown> = {};
       if (title !== item.title) changes.title = title;
       if (body !== item.body) changes.body = body;
@@ -615,15 +613,21 @@ export function WorkItemForm({
       const before = item.assignees.map((a) => a.userId).filter(Boolean).sort().join();
       if ([...assignees].sort().join() !== before) changes.assigneeIds = assignees;
       if ([...labelList.map((l) => l.name)].sort().join() !== item.labels.map((l) => l.name).sort().join()) changes.labels = labelList;
-      res = await api<{ queued: string[] }>("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
-    } else {
-      res = await api("POST", `/projects/${project.id}/work-items`, { ...payload, tab, ...(repoId ? { repoId } : {}) });
+      if (Object.keys(changes).length === 0) {
+        setSaving(false);
+        await onDone(false);
+        return;
+      }
+      const res = await api<{ queued: string[] }>("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
+      setSaving(false);
+      if (!res.ok) return setError(res.error);
+      await onDone(Boolean(res.data.queued?.length));
+      return;
     }
+    const res = await api("POST", `/projects/${project.id}/work-items`, { ...payload, tab, ...(repoId ? { repoId } : {}) });
     setSaving(false);
     if (!res.ok) return setError(res.error);
-    const queued = item && (res.data as { queued?: string[] }).queued?.length;
-    if (queued) setNotice(t("task.queued"));
-    await onDone(!queued);
+    await onDone(!isNative);
   }
 
   const memberIds = new Set(project.members.map((m) => m.id));
@@ -684,17 +688,15 @@ export function WorkItemForm({
         />
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {(isNative || item) && (
-          <Field label={t("task.status")} htmlFor="wi-status">
-            <Select id="wi-status" value={status} onChange={(e) => setStatus(e.target.value)} disabled={disabled}>
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {t(`task.status.${s}`)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
+        <Field label={t("task.status")} htmlFor="wi-status">
+          <Select id="wi-status" value={status} onChange={(e) => setStatus(e.target.value)} disabled={disabled}>
+            {statuses.map((s) => (
+              <option key={s} value={s}>
+                {t(`task.status.${s}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label={t("task.priority")} htmlFor="wi-priority">
           <Select id="wi-priority" value={priority} onChange={(e) => setPriority(e.target.value)} disabled={disabled}>
             <option value="">{t("task.priority.none")}</option>
@@ -742,7 +744,6 @@ export function WorkItemForm({
         </Field>
       )}
       <ErrorText error={error} />
-      {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       {editable && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
@@ -770,7 +771,7 @@ export function WorkItemForm({
           setConfirmDelete(false);
           const res = await api("DELETE", `/projects/${project.id}/work-items/${item!.id}`);
           if (!res.ok) return setError(res.error);
-          await onDone(true);
+          await onDone(false);
         }}
       />
     </form>

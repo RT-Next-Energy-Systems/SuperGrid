@@ -76,15 +76,6 @@ async function usersByLogin(db: Db, logins: string[]) {
 export async function upsertIssue(db: Db, repo: RepoRow, issue: GhIssue, pendingItemId?: string) {
   if (issue.pull_request) return null;
   const updatedAt = new Date(issue.updated_at);
-  const status = issue.state === "closed" ? "closed" : "open";
-  const fields = {
-    title: issue.title,
-    body: issue.body ?? "",
-    status: status as "open" | "closed",
-    isCompleted: status === "closed",
-    closedAt: issue.closed_at ? new Date(issue.closed_at) : null,
-    githubUpdatedAt: updatedAt,
-  };
 
   return db.transaction(async (tx) => {
     let [existing] = await tx
@@ -95,6 +86,17 @@ export async function upsertIssue(db: Db, repo: RepoRow, issue: GhIssue, pending
       [existing] = await tx.select().from(workItems).where(eq(workItems.id, pendingItemId));
     }
     if (existing?.githubUpdatedAt && existing.githubUpdatedAt > updatedAt) return existing.id;
+
+    // ADR 0002：GitHub 原生只有 open／closed；「審查中」（in_review）存在 SuperGrid，GitHub 端仍為 open 時保留，關閉時同步為 closed。
+    const status = issue.state === "closed" ? "closed" : existing?.status === "in_review" ? "in_review" : "open";
+    const fields = {
+      title: issue.title,
+      body: issue.body ?? "",
+      status: status as "open" | "in_review" | "closed",
+      isCompleted: status === "closed",
+      closedAt: issue.closed_at ? new Date(issue.closed_at) : null,
+      githubUpdatedAt: updatedAt,
+    };
 
     let itemId: string;
     let previousStatus: string | null = null;

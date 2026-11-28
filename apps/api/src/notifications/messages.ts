@@ -20,7 +20,7 @@ const strings: Record<string, (p: { actor: string; subject: string; title: strin
   "pr.review_requested": ({ subject, title, extra }) => `${extra} 要求 ${subject} 審查「${title}」`,
 };
 
-const STATUS_LABEL: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成", open: "開啟", closed: "關閉" };
+const STATUS_LABEL: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成", open: "開啟", in_review: "審查中", closed: "關閉" };
 
 export async function buildMessage(db: Db, event: EventRow, appUrl: string): Promise<Message | null> {
   const render = strings[event.type];

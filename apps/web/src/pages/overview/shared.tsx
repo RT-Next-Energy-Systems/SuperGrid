@@ -176,7 +176,7 @@ export function HealthDot({ health }: { health: Health }) {
 }
 
 const NATIVE_STATUSES = ["todo", "in_progress", "done"] as const;
-const GITHUB_STATUSES = ["open", "closed"] as const;
+const GITHUB_STATUSES = ["open", "in_review", "closed"] as const;
 const PRIORITIES = [null, "low", "medium", "high", "urgent"] as const;
 
 /**
