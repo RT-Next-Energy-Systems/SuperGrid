@@ -56,6 +56,23 @@ describe.each([["淺色", light], ["深色", dark]] as const)("對比度（%s）
   });
 });
 
+describe("深色模式邊框線清晰度", () => {
+  it("深色模式的 --border 與 --sidebar-border 對各底色有足夠區分（不與 --muted 同色）", () => {
+    const checks: [string, string, number][] = [
+      ["border", "background", 2.0],
+      ["border", "container", 1.9],
+      ["border", "card", 2.0],
+      ["border", "sidebar", 1.8],
+      ["border", "muted", 1.5],
+      ["sidebar-border", "sidebar", 1.8],
+    ];
+    const bad = checks
+      .map(([f, b, min]) => [f, b, min, ratio(dark, f, b)] as const)
+      .filter(([, , min, r]) => r < min);
+    expect(bad.map(([f, b, min, r]) => `${f} / ${b} = ${r.toFixed(2)} (< ${min})`)).toEqual([]);
+  });
+});
+
 // 「目前所在」只用 --selected（docs/design.md 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
 describe("選取色（design.md 3.3）", () => {
   const files = ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx", "components/app/Segmented.tsx"];

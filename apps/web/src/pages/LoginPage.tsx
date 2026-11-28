@@ -47,7 +47,7 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
               await signInWithGoogle(safeNext(new URLSearchParams(window.location.search).get("next")));
               setPending(false);
             }}
-            className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border bg-background px-4 text-sm font-medium shadow-xs dark:border-foreground/25 dark:bg-foreground/5 dark:hover:bg-foreground/10 transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+            className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border bg-background px-4 text-sm font-medium shadow-xs dark:bg-foreground/5 dark:hover:bg-foreground/10 transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
           >
             <GoogleMark />
             {t("login.signInWithGoogle")}
