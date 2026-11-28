@@ -1,6 +1,6 @@
 # SuperGrid 外部系統整合 API 規範（External API v1）
 
-> 本文件定義 SuperGrid 與外部自架系統（如自製電子元件工程與庫存平台）之間的標準通訊協定、認證授權、版本演進與升級規則。
+> 本文件定義 SuperGrid 與外部自架系統（如 KiVo 電子元件工程與庫存平台）之間的標準通訊協定、認證授權、版本演進與升級規則。
 > 架構決策見 [ADR 0051](../adr/0051-external-integration-api.md)。
 
 ---
@@ -10,7 +10,7 @@
 1. **嚴格系統邊界**：外部系統只能透過 `/api/ext/v1/*` REST API 與 Outbound Webhook 和 SuperGrid 互通；禁止直接連線 SuperGrid PostgreSQL、禁止使用瀏覽器 session cookie、禁止共用程式碼或透過 MCP 繞過服務邊界。
 2. **資料主權**：
    - **SuperGrid 為主系統**：使用者、角色權限、專案、專案成員、專案可見性、repo、KiCad 元件庫檔案預覽、任務、知識庫、通知與日曆。
-   - **外部元件平台為主系統**：元件主檔（IPN／MPN）、參數規格、庫存／儲位／批號、BOM、供應商報價與採購單。
+   - **KiVo（外部元件平台）為主系統**：元件主檔（IPN／MPN）、參數規格、庫存／儲位／批號、BOM、供應商報價與採購單。
 3. **契約先行與可演進性**：所有端點有明確版本路徑、能力協商機制、事件版本號與向後相容守則。
 
 ---
@@ -124,8 +124,8 @@
   "serverTime": "2026-11-28T12:45:00.000Z",
   "client": {
     "id": "uuid",
-    "name": "Component Platform",
-    "slug": "component-platform",
+    "name": "KiVo",
+    "slug": "kivo",
     "kind": "component_platform",
     "scopes": ["projects:read", "users:read", "work_items:write", "events:write"],
     "projectIds": null
@@ -171,7 +171,7 @@
   "priority": "high",
   "dueDate": "2026-12-05",
   "externalRef": {
-    "system": "component-platform",
+    "system": "kivo",
     "type": "part",
     "id": "PART-00142"
   }
@@ -180,7 +180,7 @@
 回傳 `201 Created`：`{ id, projectId, title, status, priority, tab, createdAt }`。
 
 ### 6.7 接收外部標準事件：`POST /api/ext/v1/events`（需 `events:write`）
-標準事件信封（與 `component-platform-claude-code-prompt-v0.2.md` 第 6.3 節相容）：
+標準事件信封（與 KiVo 事件格式 / `component-platform-claude-code-prompt-v0.2.md` 第 6.3 節相容）：
 ```json
 {
   "event_id": "evt_01J...",
@@ -189,7 +189,7 @@
   "aggregate_id": "bom-rev-12",
   "version": 1,
   "occurred_at": "2026-11-28T12:40:00Z",
-  "source_system": "component-platform",
+  "source_system": "kivo",
   "idempotency_key": "bom-shortage-rev12-20261128",
   "payload": {
     "project_id": "supergrid-project-uuid",
