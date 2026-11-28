@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@carbon/icons-react": "^11.92.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource/anton": "^5.3.0",
@@ -41,7 +42,6 @@
     "date-fns": "^4.1.0",
     "katex": "^0.19.1",
     "lowlight": "^3.3.0",
-    "lucide-react": "^1.72.0",
     "mermaid": "^12.3.0",
     "occt-import-js": "^0.0.23",
     "radix-ui": "^1.8.1",

@@ -259,9 +259,9 @@
   }
 }
 
-/* 圖示：同一套（lucide）、同一個線寬（design.md 第 7 節）。 */
-.lucide {
-  stroke-width: 1.5;
+/* 圖示：同一套（Carbon，實心路徑，不使用線寬；design.md 第 7 節）。 */
+svg.cds--icon {
+  flex-shrink: 0;
 }
 
 /* 安裝成 PWA 後（iOS／iPadOS 的 black-translucent 狀態列）內容會畫到時間、電量底下：
