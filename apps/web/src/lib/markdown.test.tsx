@@ -52,4 +52,12 @@ describe("markdown preview (TSK-5)", () => {
     expect(out).toContain('rel="noreferrer noopener"');
     expect(out).toContain('target="_blank"');
   });
+
+  it("handles fenced code info strings with special chars and indented headings without hanging", () => {
+    const out = html('```c#\nint x = 1;\n```\n\n```ts title="foo.ts"\nconst y = 2;\n```\n\n  # Indented Heading');
+    expect(out).toContain("int x = 1;");
+    expect(out).toContain("const y = 2;");
+    expect(out).toContain("<h1");
+    expect(out).toContain("Indented Heading");
+  });
 });

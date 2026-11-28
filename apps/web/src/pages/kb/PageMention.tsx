@@ -32,6 +32,7 @@ function resolvePage(id: string): Promise<Resolved> {
         timer = null;
         const res = await api<{ pages: ({ id: string } & Resolved)[] }>("GET", `/kb/resolve?ids=${batch.map((b) => b.id).join(",")}`);
         for (const item of batch) {
+          if (!res.ok) cache.delete(item.id);
           const found = res.ok ? res.data.pages.find((p) => p.id === item.id) : undefined;
           item.resolve(found ?? { status: "missing" });
         }
@@ -137,12 +138,13 @@ function suggestionRenderer() {
     },
     onUpdate(p: SuggestionProps<SearchResult>) {
       props = p;
-      active = Math.min(active, Math.max(p.items.length - 1, 0));
+      active = Math.max(0, Math.min(active, Math.max(p.items.length - 1, 0)));
       draw();
     },
     onKeyDown({ event }: SuggestionKeyDownProps) {
       if (!props) return false;
       if (event.key === "ArrowDown") {
+        if (props.items.length === 0) return false;
         active = Math.min(active + 1, props.items.length - 1);
         draw();
         return true;

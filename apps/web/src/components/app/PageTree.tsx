@@ -271,10 +271,10 @@ export function GroupRow({
 }
 
 function Rows({
-  space, tree, parentId, depth, selectedId, open, toggle, favIds, hrefFor, onChanged, drag, setDrag, drop, setDrop, menuFor, renaming, setRenaming, createChild, roomy,
+  space, tree, parentId, depth, selectedId, open, toggle, expand, favIds, hrefFor, onChanged, drag, setDrag, drop, setDrop, menuFor, renaming, setRenaming, createChild, roomy,
 }: {
   space: TreeSpace; tree: SpaceTreeData; parentId: string | null; depth: number; selectedId: string | null;
-  open: Set<string>; toggle: (id: string) => void; favIds: Set<string>; hrefFor: (id: string) => string; onChanged: () => void;
+  open: Set<string>; toggle: (id: string) => void; expand: (id: string | null) => void; favIds: Set<string>; hrefFor: (id: string) => string; onChanged: () => void;
   drag: string | null; setDrag: (id: string | null) => void;
   drop: { id: string; pos: DropPos } | null; setDrop: (d: { id: string; pos: DropPos } | null) => void;
   menuFor: (page: PageNode, el: HTMLElement) => void;
@@ -304,11 +304,7 @@ function Rows({
     }
     const res = await api("POST", `/kb/pages/${drag}/move`, body);
     if (!res.ok) return void showToast({ message: t("side.moveFailed"), tone: "error" });
-    if (pos === "inside") {
-      const o = readSet("sg:tree-open");
-      o.add(target.id);
-      writeSet("sg:tree-open", o);
-    }
+    if (pos === "inside") expand(target.id);
     onChanged();
     notifyTreeChanged();
   }
@@ -414,7 +410,7 @@ function Rows({
             </div>
             {canExpand && (
               <Reveal open={expanded}>
-                <Rows space={space} tree={tree} parentId={p.id} depth={depth + 1} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} hrefFor={hrefFor} onChanged={onChanged}
+                <Rows space={space} tree={tree} parentId={p.id} depth={depth + 1} selectedId={selectedId} open={open} toggle={toggle} expand={expand} favIds={favIds} hrefFor={hrefFor} onChanged={onChanged}
                   drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={menuFor} renaming={renaming} setRenaming={setRenaming} createChild={createChild} roomy={roomy} />
               </Reveal>
             )}
@@ -505,7 +501,7 @@ export function PageTree({
   const menuPage = menu?.page;
   return (
     <>
-      <Rows space={space} tree={tree} parentId={null} depth={0} selectedId={selectedId} open={open} toggle={toggle} favIds={favIds} hrefFor={hrefFor} onChanged={reload}
+      <Rows space={space} tree={tree} parentId={null} depth={0} selectedId={selectedId} open={open} toggle={toggle} expand={expand} favIds={favIds} hrefFor={hrefFor} onChanged={reload}
         drag={drag} setDrag={setDrag} drop={drop} setDrop={setDrop} menuFor={(page, el) => setMenu({ page, el })} renaming={renaming} setRenaming={setRenaming}
         createChild={(parentId, el) => setAddMenu({ parentId, el })} roomy={roomy} />
       {addMenu && <AddMenu anchor={addMenu.el} spaceId={space.id} spaceKind={space.kind} parentId={addMenu.parentId} hrefFor={hrefFor} onClose={() => setAddMenu(null)} onCreated={expand} />}

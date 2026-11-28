@@ -184,11 +184,14 @@ export async function updatePage(db: Db, page: PageRow, input: { title?: string;
   if (input.parentId !== undefined && input.parentId !== null) {
     if (input.parentId === page.id) return false;
     let cursor: string | null = input.parentId;
+    const seen = new Set<string>();
     while (cursor) {
+      if (seen.has(cursor) || seen.size >= 10_000) return false;
+      seen.add(cursor);
       const [p]: { id: string; parentId: string | null; spaceId: string; kind: string }[] = await db
         .select({ id: kbPages.id, parentId: kbPages.parentId, spaceId: kbPages.spaceId, kind: kbPages.kind })
         .from(kbPages)
-        .where(eq(kbPages.id, cursor));
+        .where(and(eq(kbPages.id, cursor), isNull(kbPages.deletedAt)));
       if (!p || p.spaceId !== page.spaceId || !["page", "department"].includes(p.kind)) return false;
       if (p.id === page.id) return false;
       cursor = p.parentId;
@@ -214,7 +217,7 @@ export async function deletePage(db: Db, pageId: string) {
       union all
       select p.id from kb_pages p join tree t on p.parent_id = t.id
     )
-    update kb_pages set deleted_at = now() where id in (select id from tree)
+    update kb_pages set deleted_at = now() where id in (select id from tree) and deleted_at is null
   `);
 }
 
@@ -361,7 +364,10 @@ export async function storeDocument(db: Db, pageId: string, doc: Y.Doc, actorId:
         })),
       );
     }
-    await tx.update(kbPages).set({ ydoc: state, textContent: text.slice(0, 500_000) }).where(eq(kbPages.id, pageId));
+    await tx
+      .update(kbPages)
+      .set({ ydoc: state, textContent: text.slice(0, 500_000), ...(actorId ? { lastEditedBy: actorId } : {}), updatedAt: new Date() })
+      .where(eq(kbPages.id, pageId));
     // 反向連結以協作狀態重建（data-model 第 5 節）。
     await tx.delete(kbPageLinks).where(eq(kbPageLinks.sourcePageId, pageId));
     const valid = links.length

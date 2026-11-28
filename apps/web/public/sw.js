@@ -32,11 +32,30 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req, { cache: "no-cache" })
         .then((res) => {
-          const copy = res.clone();
-          void caches.open(SHELL).then((c) => c.put("/", copy));
+          const ct = res.headers.get("content-type") ?? "";
+          if (res.ok && res.type === "basic" && !res.redirected && ct.includes("text/html")) {
+            const copy = res.clone();
+            event.waitUntil(caches.open(SHELL).then((c) => c.put("/", copy)));
+          }
           return res;
         })
         .catch(() => caches.match("/").then((r) => r ?? Response.error())),
+    );
+    return;
+  }
+
+  // 預先快取的外殼檔案（manifest 與圖示）：網路優先，失敗退回快取。
+  if (url.pathname === "/manifest.webmanifest" || url.pathname.startsWith("/icons/")) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === "basic") {
+            const copy = res.clone();
+            event.waitUntil(caches.open(SHELL).then((c) => c.put(req, copy)));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r ?? Response.error())),
     );
     return;
   }
@@ -48,9 +67,9 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ??
           fetch(req).then((res) => {
-            if (res.ok) {
+            if (res.ok && res.type === "basic") {
               const copy = res.clone();
-              void caches.open(ASSETS).then((c) => c.put(req, copy));
+              event.waitUntil(caches.open(ASSETS).then((c) => c.put(req, copy)));
             }
             return res;
           }),

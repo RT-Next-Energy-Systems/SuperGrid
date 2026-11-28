@@ -415,7 +415,7 @@ export function PageView({
       <div ref={setContentEl} className={`mx-auto flex w-full ${p.fullWidth ? "max-w-none" : "max-w-doc"} flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
         {p.cover && p.kind === "page" && (
           <div className="-mt-8">
-            <CoverBanner cover={p.cover} canEdit={p.canEdit} onChange={(cover) => patchAppearance({ cover })} />
+            <CoverBanner pageId={p.id} cover={p.cover} canEdit={p.canEdit} onChange={(cover) => patchAppearance({ cover })} />
           </div>
         )}
         <div className="group/title flex flex-col gap-1">
@@ -430,7 +430,7 @@ export function PageView({
               {t("kb.cover.add")}
             </button>
           )}
-          {coverOpen && coverAnchor && <CoverPicker pageId={p.id} anchor={coverAnchor} current={p.cover} onClose={() => setCoverOpen(false)} onPick={(cover) => patchAppearance({ cover })} />}
+          {coverOpen && (coverAnchor ?? menuEl) && <CoverPicker pageId={p.id} anchor={coverAnchor ?? menuEl} current={p.cover} onClose={() => setCoverOpen(false)} onPick={(cover) => patchAppearance({ cover })} />}
           <EmojiPicker
             large
             icon={p.icon}

@@ -10,7 +10,7 @@ import { type BookmarkDeps, type BookmarkInfo, fetchBookmark, parseBookmarkUrl }
 import { embedHosts } from "./embed.js";
 import { applyTemplate } from "./templates.js";
 import { linkInfo } from "./import.js";
-import { PAGE_OVERRIDE_PERMISSION, canOverride } from "./page-access.js";
+import { PAGE_OVERRIDE_PERMISSION, canOverride, viewableIds } from "./page-access.js";
 import { systemSettings, users } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { createAttachmentStore, isFileUpload, isImageUpload } from "../storage.js";
@@ -34,6 +34,7 @@ import {
   listVersions,
   loadDocumentState,
   maxEditors,
+  pageAccessOnly,
   pageMetaWithAccess,
   pageWithAccess,
   resolvePages,
@@ -216,14 +217,20 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
   app.get("/kb/pages/:pageId/text", async (c) => {
     const p = await page(c);
     if (!p) return c.json({ error: "not_found" }, 404);
-    // Markdown 保留標題、清單、勾選、表格、程式碼等結構（AI 的 read_kb_page）；雙向同步的連結頁讀來源頁的內容（KB-54）。
-    const state = p.page.linkMode === "sync" && p.page.linkSourceId ? await loadDocumentState(db, p.page.linkSourceId) : p.page.ydoc;
+    // Markdown 保留標題、清單、勾選、表格、程式碼等結構（AI 的 read_kb_page）；雙向同步的連結頁讀來源頁的內容（KB-54），需確認來源頁也可讀。
+    let state: Buffer | null = p.page.ydoc;
+    if (p.page.linkMode === "sync" && p.page.linkSourceId) {
+      const src = await pageAccessOnly(db, p.page.linkSourceId, actor(c));
+      state = src?.access.canView ? await loadDocumentState(db, p.page.linkSourceId) : null;
+    }
     let markdown = "";
     if (state) {
       const doc = new Y.Doc();
       Y.applyUpdate(doc, new Uint8Array(state));
       const ids = [...mentionedPageIds(docToJson(doc))];
-      const titles = ids.length ? await db.select({ id: kbPages.id, title: kbPages.title }).from(kbPages).where(inArray(kbPages.id, ids)) : [];
+      const visible = ids.length ? await viewableIds(db, actor(c), ids) : new Set<string>();
+      const visibleList = [...visible];
+      const titles = visibleList.length ? await db.select({ id: kbPages.id, title: kbPages.title }).from(kbPages).where(inArray(kbPages.id, visibleList)) : [];
       markdown = docToMarkdown(doc, new Map(titles.map((t) => [t.id, t.title])));
       doc.destroy();
     }
@@ -248,7 +255,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
     const input = await parseBody(c, z.object({ markdown: z.string().min(1).max(200_000) }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
     if (!kb) return c.json({ error: "github_unavailable" }, 503);
-    const blocks = parseMarkdown(input.markdown).blocks;
+    const blocks = parseMarkdown(input.markdown, "", { extractTitle: false }).blocks;
     if (blocks.length === 0) return c.json({ error: "invalid_input", field: "markdown" }, 400);
     const versionId = await kb.append(p.page.id, Y.encodeStateAsUpdate(blocksToYDoc(blocks)), c.get("user").id);
     return c.json({ ok: true, versionId, blocks: blocks.length });

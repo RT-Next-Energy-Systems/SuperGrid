@@ -51,7 +51,9 @@ export function kbTemplateRoutes(db: Db, kb?: KbService) {
     const id = uuidParam.safeParse(c.req.param("pageId"));
     const p = id.success ? await pageWithAccess(db, id.data, actor(c)) : null;
     if (!p?.access.canView) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEditUnlocked) return c.json({ error: "tab_forbidden", tab: "kb" }, 403);
     if (p.page.kind !== "page") return c.json({ error: "invalid_input", field: "kind" }, 400);
+    if (p.page.linkMode === "sync") return c.json({ error: "invalid_input", field: "linkMode" }, 400);
     // 有單頁限制的頁面不能存成範本：範本對整個空間可見。
     if (p.access.governedBy) return c.json({ error: "invalid_input", field: "restricted" }, 400);
     const input = await parseBody(c, z.object({ name: z.string().trim().min(1).max(100), scope: z.enum(["space", "all"]).default("space") }));

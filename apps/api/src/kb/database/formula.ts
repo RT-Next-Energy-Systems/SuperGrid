@@ -31,8 +31,19 @@ function tokenize(src: string): Token[] {
     if (/\s/.test(ch)) {
       i++;
     } else if (/[0-9]/.test(ch) || (ch === "." && /[0-9]/.test(src[i + 1] ?? ""))) {
-      let j = i + 1;
-      while (j < src.length && /[0-9.]/.test(src[j]!)) j++;
+      let j = i;
+      let hasDot = false;
+      while (j < src.length) {
+        const c = src[j]!;
+        if (/[0-9]/.test(c)) {
+          j++;
+        } else if (c === "." && !hasDot && /[0-9]/.test(src[j + 1] ?? "")) {
+          hasDot = true;
+          j++;
+        } else {
+          break;
+        }
+      }
       out.push({ t: "num", v: src.slice(i, j) });
       i = j;
     } else if (ch === '"' || ch === "'") {
@@ -338,6 +349,53 @@ type Fn = (args: FormulaValue[], ctx: FormulaContext) => FormulaValue;
 const num1 = (f: (n: number) => number): Fn => (a) => f(toNumber(a[0] ?? null));
 const flat = (args: FormulaValue[]): FormulaValue[] => args.flatMap((a) => (Array.isArray(a) ? flat(a) : [a]));
 
+/** 檢查正規表示式是否有明顯的災難性回溯風險（巢狀量詞、反向參照等），避免單執行緒事件迴圈被 ReDoS 卡死。 */
+function isUnsafeRegex(pattern: string): boolean {
+  if (/\\[1-9]/.test(pattern)) return true;
+  const stack: Array<{ hasQuantifier: boolean; hasAlternation: boolean }> = [];
+  let inClass = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!;
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
+    if (inClass) {
+      if (ch === "]") inClass = false;
+      continue;
+    }
+    if (ch === "[") {
+      inClass = true;
+      continue;
+    }
+    if (ch === "(") {
+      stack.push({ hasQuantifier: false, hasAlternation: false });
+      continue;
+    }
+    if (ch === "|") {
+      const top = stack[stack.length - 1];
+      if (top) top.hasAlternation = true;
+      continue;
+    }
+    if (ch === ")") {
+      const popped = stack.pop();
+      const next = pattern[i + 1];
+      const quantified = next === "+" || next === "*" || next === "{";
+      if (popped && quantified && (popped.hasQuantifier || popped.hasAlternation)) return true;
+      if (popped) {
+        const parent = stack[stack.length - 1];
+        if (parent && (popped.hasQuantifier || quantified)) parent.hasQuantifier = true;
+      }
+      continue;
+    }
+    if (ch === "+" || ch === "*" || ch === "{") {
+      const top = stack[stack.length - 1];
+      if (top) top.hasQuantifier = true;
+    }
+  }
+  return false;
+}
+
 const FUNCTIONS: Record<string, Fn> = {
   empty: (a) => isEmpty(a[0] ?? null),
   length: (a) => {
@@ -361,8 +419,9 @@ const FUNCTIONS: Record<string, Fn> = {
   test: (a) => {
     const pattern = toText(a[1] ?? null);
     if (pattern.length > 200) throw new FormulaError("正規表示式太長");
+    if (isUnsafeRegex(pattern)) throw new FormulaError("不安全的正規表示式");
     try {
-      return new RegExp(pattern).test(toText(a[0] ?? null));
+      return new RegExp(pattern).test(toText(a[0] ?? null).slice(0, 10_000));
     } catch {
       throw new FormulaError("無效的正規表示式");
     }
@@ -522,7 +581,7 @@ export function evaluate(node: Node, ctx: FormulaContext, depth = 0, scope: Scop
       if (node.name === "and") return node.args.every((a) => truthy(ev(a)));
       if (node.name === "or") return node.args.some((a) => truthy(ev(a)));
       if (node.name === "not") return !truthy(node.args[0] ? ev(node.args[0]) : null);
-      const fn = FUNCTIONS[node.name];
+      const fn = Object.hasOwn(FUNCTIONS, node.name) ? FUNCTIONS[node.name] : undefined;
       if (!fn || LAZY.has(node.name)) throw new FormulaError(`未知的函式 ${node.name}`);
       return fn(node.args.map(ev), ctx);
     }

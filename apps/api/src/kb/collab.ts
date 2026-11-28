@@ -64,8 +64,8 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
   const versionTimers = new Map<string, NodeJS.Timeout>();
   const lastEditor = new Map<string, string>();
 
-  function scheduleVersion(pageId: string, doc: Y.Doc) {
-    // KB-10：停止編輯 10 分鐘後建立一個版本。
+  function scheduleVersion(pageId: string) {
+    // KB-10：停止編輯 10 分鐘後建立一個版本。不把 Y.Doc 捕獲在計時器裡，避免卸載後仍釘在記憶體（ADR 0003）。
     clearTimeout(versionTimers.get(pageId));
     versionTimers.set(
       pageId,
@@ -73,7 +73,22 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
         versionTimers.delete(pageId);
         const editor = lastEditor.get(pageId) ?? null;
         lastEditor.delete(pageId);
-        createVersion(db, pageId, doc, editor).catch((err) => console.error("[collab] version failed", err));
+        void (async () => {
+          const loaded = hocuspocus.documents.get(PREFIX + pageId);
+          if (loaded) {
+            await createVersion(db, pageId, loaded, editor);
+            return;
+          }
+          const state = await loadDocumentState(db, pageId);
+          if (!state) return;
+          const temp = new Y.Doc();
+          try {
+            Y.applyUpdate(temp, new Uint8Array(state));
+            await createVersion(db, pageId, temp, editor);
+          } finally {
+            temp.destroy();
+          }
+        })().catch((err) => console.error("[collab] version failed", err));
       }, VERSION_IDLE_MS),
     );
   }
@@ -130,7 +145,7 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
       const pageId = pageIdOf(data.documentName);
       if (!pageId) return;
       if (data.context?.userId) lastEditor.set(pageId, data.context.userId);
-      scheduleVersion(pageId, data.document);
+      scheduleVersion(pageId);
     },
 
     async onStoreDocument(data) {

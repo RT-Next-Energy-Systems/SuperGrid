@@ -360,8 +360,10 @@ export async function updateWorkItem(
       }
     }
 
-    if (input.body !== undefined && input.body !== item.body) {
-      for (const userId of await newlyMentioned(tx, item.body, input.body, [actor.id])) {
+    if ((input.title !== undefined && input.title !== item.title) || (input.body !== undefined && input.body !== item.body)) {
+      const beforeText = `${item.title}\n${item.body}`;
+      const afterText = `${input.title ?? item.title}\n${input.body ?? item.body}`;
+      for (const userId of await newlyMentioned(tx, beforeText, afterText, [actor.id])) {
         events.push({ ...base, type: "member.mentioned", payload: { userId, title: input.title ?? item.title } });
       }
     }

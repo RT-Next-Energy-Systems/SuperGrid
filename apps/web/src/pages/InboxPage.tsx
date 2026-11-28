@@ -61,7 +61,7 @@ function TaskTargetPreview({ projectId, tab, itemId }: { projectId: string; tab:
   const item = listState.status === "ready" ? listState.data.items.find((i) => i.id === itemId) : undefined;
   const project = projState.status === "ready" ? projState.data : undefined;
   const editable = project ? project.access.editableTabs.includes(tab as "general" | "circuit" | "code") : false;
-  const isNative = tab === "general";
+  const isNative = item ? item.source === "native" : tab === "general";
 
   const statusOptions = (isNative ? (["todo", "in_progress", "done"] as const) : (["open", "in_review", "closed"] as const)).map((s) => ({
     value: s as WorkItem["status"],

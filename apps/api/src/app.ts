@@ -155,7 +155,8 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", kbImportRoutes(db, deps.kb, github));
   protectedRoutes.route("/", databaseRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei", config?.DATA_DIR));
 
-  // 未定義的 route 也要先通過登入檢查，避免洩漏 route 是否存在。
+  // 未定義的 route 也要先通過登入檢查，避免洩漏 route 是否存在，並避免落入前端 SPA fallback。
+  protectedRoutes.all("*", (c) => c.json({ error: "not_found" }, 404));
   app.route("/", protectedRoutes);
 
   return app;

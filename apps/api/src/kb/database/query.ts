@@ -172,7 +172,9 @@ export class Computer {
     } catch (e) {
       return { type: "error", value: e instanceof FormulaError ? e.message : "無法計算" };
     }
-    return rollupResult(fn, items, targetProp, this.env, (id) => idx.get(id)?.title ?? "");
+    const secondHop = targetProp.type === "relation" ? this.env.loadDb(String(targetProp.config.targetDatabaseId ?? "")) : null;
+    const titleIdx = secondHop ? this.rowsById(secondHop) : idx;
+    return rollupResult(fn, items, targetProp, this.env, (id) => titleIdx.get(id)?.title ?? "");
   }
 
   /** 前端看到的儲存格：計算型屬性維持結構化值。 */
@@ -190,7 +192,10 @@ function flatten(items: unknown[]): unknown[] {
 }
 
 function unwrap(v: unknown): unknown {
-  if (v && typeof v === "object" && !Array.isArray(v) && "type" in v && "value" in v) return (v as FormulaResult).value;
+  if (v && typeof v === "object" && !Array.isArray(v) && "type" in v && "value" in v) {
+    const r = v as FormulaResult;
+    return r.type === "error" || r.type === "empty" ? null : r.value;
+  }
   return v;
 }
 
@@ -203,7 +208,9 @@ function rollupResult(
 ): FormulaResult {
   const items = flatten(rawItems.map(unwrap));
   const filled = items.filter((v) => !isEmptyValue(v));
-  const nums = filled.map((v) => (typeof v === "number" ? v : Number(v))).filter((n) => Number.isFinite(n));
+  const nums = filled
+    .map((v) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN))
+    .filter((n) => Number.isFinite(n));
   const total = rawItems.length;
   const num = (n: number | null): FormulaResult => (n === null || !Number.isFinite(n) ? { type: "empty", value: null } : { type: "number", value: n });
   const dateKey = (v: unknown) => (v && typeof v === "object" && "start" in v ? String((v as { start: string }).start) : typeof v === "string" ? v : null);
@@ -428,6 +435,7 @@ function matchCondition(prop: PropertyDef, cell: Cell, cond: FilterCondition, en
   }
   if (kind === "number") {
     if (empty) return op === "neq";
+    if (arg === null || arg === undefined || arg === "") return false;
     const n = Number(v);
     const m = Number(arg);
     if (Number.isNaN(m)) return false;
@@ -449,7 +457,7 @@ function matchCondition(prop: PropertyDef, cell: Cell, cond: FilterCondition, en
     }
   }
   if (kind === "date") {
-    if (empty) return false;
+    if (empty) return op === "neq";
     const d = day(String(v));
     const target = resolveDateFilter(arg, env.today);
     if (op === "isWithin" || (target.range && op === "eq")) {
@@ -461,7 +469,7 @@ function matchCondition(prop: PropertyDef, cell: Cell, cond: FilterCondition, en
       case "eq":
         return d === ref;
       case "neq":
-        return d !== ref;
+        return target.range ? d < target.range[0] || d > target.range[1] : d !== ref;
       case "before":
       case "lt":
         return d < (target.range ? target.range[0] : ref);

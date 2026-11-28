@@ -16,7 +16,9 @@ IMAGE=${SUPERGRID_IMAGE:-$(envval SUPERGRID_IMAGE)}
 IMAGE=${IMAGE:-ghcr.io/rt-next-energy-systems/supergrid:stable}
 WEBHOOK=${NOTIFY_WEBHOOK_URL:-$(envval NOTIFY_WEBHOOK_URL)}
 # 更新狀態給伺服器狀態頁讀（api 唯讀掛載 status 目錄）；目錄不存在就略過。
-STATUS_FILE=${UPDATE_STATUS_FILE:-$(envval DATA_ROOT)/status/update.json}
+DATA_ROOT_VAL=$(envval DATA_ROOT)
+DATA_ROOT_VAL=${DATA_ROOT_VAL:-/mnt/ssd/supergrid}
+STATUS_FILE=${UPDATE_STATUS_FILE:-$DATA_ROOT_VAL/status/update.json}
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
 notify() {
@@ -53,6 +55,16 @@ image_id() { docker image inspect "$1" --format '{{.Id}}' 2>/dev/null || true; }
 running_id() { docker inspect -f '{{.Image}}' "$(${COMPOSE[@]} ps -q api 2>/dev/null)" 2>/dev/null || true; }
 
 OLD_ID=$(running_id)
+if [ -z "$OLD_ID" ]; then
+  ANY_ID=$("${COMPOSE[@]}" ps -aq api 2>/dev/null || true)
+  if [ -n "$ANY_ID" ]; then
+    STATE_STATUS=$(docker inspect -f '{{.State.Status}}' "$ANY_ID" 2>/dev/null || true)
+    if [ "$STATE_STATUS" = exited ] || [ "$STATE_STATUS" = created ] || [ "$STATE_STATUS" = paused ]; then
+      echo "$(date '+%F %T') api 目前為停止狀態（$STATE_STATUS），略過自動更新"
+      exit 0
+    fi
+  fi
+fi
 PULL_OUT=$(mktemp)
 trap 'rm -f "$PULL_OUT"' EXIT
 if ! SUPERGRID_IMAGE="$IMAGE" "${COMPOSE[@]}" pull api >"$PULL_OUT" 2>&1; then
@@ -130,8 +142,9 @@ log "新版本沒有通過健康檢查，換回舊版本"
 SUPERGRID_IMAGE=supergrid-rollback:prev "${COMPOSE[@]}" up -d api worker >>"$LOG" 2>&1 || true
 if wait_healthy; then
   notify "更新失敗，已換回舊版本，在有新的版本之前不會再試這個映像。新版本的資料庫遷移可能已套用；若舊版本行為異常，請用更新前的備份還原（docs/operations/backup.md）"
+  write_status failed "新版本不健康，已換回舊版"
 else
   notify "更新失敗，換回舊版本後仍不健康，需要人工處理（docker compose logs api）"
+  write_status failed "新版本不健康，換回舊版後仍不健康"
 fi
-write_status failed "新版本不健康，已換回舊版"
 exit 1

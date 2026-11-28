@@ -12,7 +12,8 @@ import { roles, userRoles, users } from "../db/schema.js";
 import { invitationUses, invitations } from "../db/schema-invitations.js";
 import { parseBody, uuidParam } from "../http.js";
 import { loadAccess } from "../permissions/access.js";
-import { canManageLevel } from "../permissions/rules.js";
+import { type Access, canManageLevel } from "../permissions/rules.js";
+import { missingPermissionsForRoles } from "../permissions/service.js";
 
 const createInput = z.object({
   label: z.string().trim().max(100).default(""),
@@ -39,22 +40,38 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
   const manage = requirePermission("system.invitations.manage");
   const linkOf = (token: string) => `${config?.BETTER_AUTH_URL ?? ""}/invite/${token}`;
 
-  /** 只能經手自己也能授予的角色的連結：否則權重低的管理者可以複製高權重角色的連結給自己用（ADR 0011）。 */
-  async function manageableInvitation(id: string, level: number) {
-    const [row] = await db.select({ invitation: invitations, roleLevel: roles.level }).from(invitations).leftJoin(roles, eq(roles.id, invitations.roleId)).where(eq(invitations.id, id));
-    if (!row) return null;
-    return row.roleLevel === null || canManageLevel(level, row.roleLevel) ? row.invitation : null;
+  async function canGrantRole(dbConn: Db, actorId: string, access: Access, role: { id: string; level: number; systemKey: string | null }) {
+    if (!canManageLevel(access.level, role.level)) return false;
+    const missing = await missingPermissionsForRoles(dbConn, { id: actorId, access }, [role]);
+    return missing.length === 0;
   }
 
-  async function grantableRoles(level: number) {
-    const all = await db.select({ id: roles.id, name: roles.name, level: roles.level }).from(roles).orderBy(desc(roles.level), asc(roles.name));
-    return all.filter((r) => canManageLevel(level, r.level));
+  /** 只能經手自己也能授予的角色的連結：否則權重低的管理者可以複製高權重角色的連結給自己用（ADR 0011）。 */
+  async function manageableInvitation(id: string, actorId: string, access: Access) {
+    const [row] = await db
+      .select({ invitation: invitations, role: { id: roles.id, level: roles.level, systemKey: roles.systemKey } })
+      .from(invitations)
+      .leftJoin(roles, eq(roles.id, invitations.roleId))
+      .where(eq(invitations.id, id));
+    if (!row) return null;
+    if (!row.role) return row.invitation;
+    return (await canGrantRole(db, actorId, access, row.role)) ? row.invitation : null;
+  }
+
+  async function grantableRoles(actorId: string, access: Access) {
+    const all = await db.select({ id: roles.id, name: roles.name, level: roles.level, systemKey: roles.systemKey }).from(roles).orderBy(desc(roles.level), asc(roles.name));
+    const out: Array<{ id: string; name: string; level: number }> = [];
+    for (const r of all) {
+      if (await canGrantRole(db, actorId, access, r)) out.push({ id: r.id, name: r.name, level: r.level });
+    }
+    return out;
   }
 
   app.get("/invitations", manage, async (c) => {
-    const level = c.get("access").level;
+    const actorId = c.get("user").id;
+    const access = c.get("access");
     const rows = await db
-      .select({ invitation: invitations, role: { id: roles.id, name: roles.name, level: roles.level }, createdByName: users.name })
+      .select({ invitation: invitations, role: { id: roles.id, name: roles.name, level: roles.level, systemKey: roles.systemKey }, createdByName: users.name })
       .from(invitations)
       .leftJoin(roles, eq(roles.id, invitations.roleId))
       .leftJoin(users, eq(users.id, invitations.createdBy))
@@ -68,13 +85,15 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
           .where(inArray(invitationUses.invitationId, ids))
           .orderBy(desc(invitationUses.usedAt))
       : [];
+    const grantable = await grantableRoles(actorId, access);
+    const grantableIds = new Set(grantable.map((r) => r.id));
     return c.json({
       invitations: rows.map(({ invitation: i, role, createdByName }) => ({
         id: i.id,
         label: i.label,
         role: role ? { id: role.id, name: role.name } : null,
-        // 角色權重高於自己的連結只列出，不能複製、撤銷或刪除。
-        manageable: !role || canManageLevel(level, role.level),
+        // 角色權重高於自己或含未持有權限的連結只列出，不能複製、撤銷或刪除。
+        manageable: !role || grantableIds.has(role.id),
         status: invitationStatus(i),
         uses: i.uses,
         maxUses: i.maxUses,
@@ -83,7 +102,7 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
         createdBy: createdByName,
         joined: joined.filter((j) => j.invitationId === i.id).slice(0, 20).map((j) => ({ name: j.name, at: j.usedAt })),
       })),
-      grantableRoles: await grantableRoles(level),
+      grantableRoles: grantable,
     });
   });
 
@@ -94,8 +113,10 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
     if (input.roleId) {
       const [role] = await db.select().from(roles).where(eq(roles.id, input.roleId));
       if (!role) return c.json({ error: "not_found" }, 404);
-      // 只能邀請到權重比自己低的角色（與指派角色同一條規則，ADR 0011）。
+      // 只能邀請到權重比自己低且未超出自己持有權限的角色（與指派角色同一條規則，ADR 0011）。
       if (!canManageLevel(c.get("access").level, role.level)) return c.json({ error: "level_too_low" }, 403);
+      const missing = await missingPermissionsForRoles(db, { id: c.get("user").id, access: c.get("access") }, [role]);
+      if (missing.length > 0) return c.json({ error: "permission_not_held", keys: missing }, 403);
     }
     const token = randomBytes(32).toString("base64url");
     const [row] = await db
@@ -116,21 +137,21 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
   app.get("/invitations/:id/link", manage, async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success || !cipher) return c.json({ error: "not_found" }, 404);
-    const row = await manageableInvitation(id.data, c.get("access").level);
+    const row = await manageableInvitation(id.data, c.get("user").id, c.get("access"));
     if (!row) return c.json({ error: "not_found" }, 404);
     return c.json({ link: linkOf(cipher.decrypt<{ token: string }>(row.tokenEncrypted).token) });
   });
 
   app.post("/invitations/:id/revoke", manage, async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
-    if (!id.success || !(await manageableInvitation(id.data, c.get("access").level))) return c.json({ error: "not_found" }, 404);
+    if (!id.success || !(await manageableInvitation(id.data, c.get("user").id, c.get("access")))) return c.json({ error: "not_found" }, 404);
     const res = await db.update(invitations).set({ revokedAt: new Date() }).where(and(eq(invitations.id, id.data), sql`${invitations.revokedAt} is null`)).returning({ id: invitations.id });
     return res.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
   app.delete("/invitations/:id", manage, async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
-    if (!id.success || !(await manageableInvitation(id.data, c.get("access").level))) return c.json({ error: "not_found" }, 404);
+    if (!id.success || !(await manageableInvitation(id.data, c.get("user").id, c.get("access")))) return c.json({ error: "not_found" }, 404);
     await db.delete(invitations).where(eq(invitations.id, id.data));
     return c.json({ ok: true });
   });
@@ -139,7 +160,7 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
 
   async function byToken(token: string) {
     const [row] = await db
-      .select({ invitation: invitations, role: { id: roles.id, name: roles.name, level: roles.level }, inviter: { id: users.id, name: users.name, isActive: users.isActive } })
+      .select({ invitation: invitations, role: { id: roles.id, name: roles.name, level: roles.level, systemKey: roles.systemKey }, inviter: { id: users.id, name: users.name, isActive: users.isActive } })
       .from(invitations)
       .leftJoin(roles, eq(roles.id, invitations.roleId))
       .leftJoin(users, eq(users.id, invitations.createdBy))
@@ -164,15 +185,17 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
     const result = await db.transaction(async (tx) => {
       // 鎖住這筆邀請，避免同時加入時超過次數上限。
       const [locked] = await tx.select().from(invitations).where(eq(invitations.id, row.invitation.id)).for("update");
+      if (!locked) return "revoked" as const;
       const [already] = await tx.select().from(invitationUses).where(and(eq(invitationUses.invitationId, row.invitation.id), eq(invitationUses.userId, userId)));
       if (already) return "joined" as const;
-      const status = invitationStatus(locked!);
+      const status = invitationStatus(locked);
       if (status !== "active") return status;
       // 建立者必須仍啟用，而且仍然有權限授予這個角色（建立後可能被降級或停用）。
       if (row.role) {
         if (!row.inviter?.isActive) return "invalid" as const;
-        const creator = await loadAccess(tx as unknown as Db, row.inviter.id);
-        if (!creator.permissions.has("system.invitations.manage") || !canManageLevel(creator.level, row.role.level)) return "invalid" as const;
+        const tdb = tx as unknown as Db;
+        const creator = await loadAccess(tdb, row.inviter.id);
+        if (!creator.permissions.has("system.invitations.manage") || !(await canGrantRole(tdb, row.inviter.id, creator, row.role))) return "invalid" as const;
         await tx.insert(userRoles).values({ userId, roleId: row.role.id }).onConflictDoNothing();
       }
       await tx.insert(invitationUses).values({ invitationId: row.invitation.id, userId });

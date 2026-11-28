@@ -143,7 +143,7 @@ export function renderMarkdown(src: string): ReactNode[] {
       i++;
       continue;
     }
-    const fence = /^\s*(`{3,}|~{3,})\s*([\w+-]*)\s*$/.exec(line);
+    const fence = /^\s*(`{3,}|~{3,})/.exec(line);
     if (fence) {
       const body: string[] = [];
       const ch = fence[1]![0]!;
@@ -158,7 +158,7 @@ export function renderMarkdown(src: string): ReactNode[] {
       );
       continue;
     }
-    const h = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    const h = /^\s*(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
     if (h) {
       const level = h[1]!.length;
       const cls = ["text-xl font-semibold", "text-lg font-semibold", "text-base font-semibold", "text-sm font-semibold", "text-sm font-medium", "text-sm font-medium text-muted-foreground"][level - 1]!;
@@ -193,7 +193,9 @@ export function renderMarkdown(src: string): ReactNode[] {
       continue;
     }
     const para: string[] = [];
-    while (i < lines.length && lines[i]!.trim() !== "" && !/^\s*(#{1,6}\s|>|`{3}|~{3})/.test(lines[i]!) && !LIST_LINE.test(lines[i]!) && !HR.test(lines[i]!)) para.push(lines[i++]!);
+    do {
+      para.push(lines[i++]!);
+    } while (i < lines.length && lines[i]!.trim() !== "" && !/^\s*(#{1,6}\s|>|`{3}|~{3})/.test(lines[i]!) && !LIST_LINE.test(lines[i]!) && !HR.test(lines[i]!));
     out.push(
       <p key={key} className="my-1 break-words">
         {para.map((l, j) => (

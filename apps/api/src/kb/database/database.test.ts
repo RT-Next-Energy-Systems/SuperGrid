@@ -264,6 +264,12 @@ describe("formula parse cache", () => {
     expect(b).toEqual(a);
     expect(a.value).not.toBe(b.value);
   });
+  it("blocks ReDoS regex patterns, Object.prototype lookup, and handles number method chaining", () => {
+    expect(run(`test("aaaaaaaaaaaaaaaaaaaaaaaaaaaaX", "(a+)+$")`, ctx()).type).toBe("error");
+    expect(run(`toString()`, ctx()).type).toBe("error");
+    expect(run(`constructor()`, ctx()).type).toBe("error");
+    expect(run(`123.4.round()`, ctx())).toEqual({ type: "number", value: 123 });
+  });
 });
 
 describe("relative date filters", () => {

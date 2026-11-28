@@ -1,8 +1,8 @@
 // 依時間產生的事件：任務即將到期（前 1 天）、任務逾期（NTF-4）。
 // 每個工作項每個到期日只產生一次；可重複執行。
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { events, workItems } from "../db/schema.js";
+import { events, projects, workItems } from "../db/schema.js";
 import { localDate } from "../dates.js";
 import { emit } from "./emit.js";
 
@@ -11,8 +11,10 @@ async function emitOnce(db: Db, type: "task.due_soon" | "task.overdue", dueDate:
   const rows = await db
     .select({ id: workItems.id, projectId: workItems.projectId, title: workItems.title })
     .from(workItems)
+    .innerJoin(projects, eq(projects.id, workItems.projectId))
     .where(
       and(
+        isNull(projects.archivedAt),
         eq(workItems.dueDate, dueDate),
         eq(workItems.isCompleted, false),
         sql`not exists (

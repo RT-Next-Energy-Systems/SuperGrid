@@ -153,26 +153,39 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
 function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved: () => Promise<void> }) {
   const { state } = useApi<{ users: Member[] }>("/users");
   const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("");
   const memberIds = new Set(project.members.map((m) => m.id));
   const users = state.status === "ready" ? state.data.users : [];
   const groupOf = (kind: GroupKind) => new Set(project.groups.find((g) => g.kind === kind)?.memberIds ?? []);
 
   async function toggleMember(userId: string, on: boolean) {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     const next = on ? [...memberIds, userId] : [...memberIds].filter((id) => id !== userId);
     const res = await api("PUT", `/projects/${project.id}/members`, { userIds: next });
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      setBusy(false);
+      return setError(res.error);
+    }
     await onSaved();
+    setBusy(false);
   }
 
   async function toggleGroup(kind: GroupKind, userId: string, on: boolean) {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     const current = groupOf(kind);
     const next = on ? [...current, userId] : [...current].filter((id) => id !== userId);
     const res = await api("PUT", `/projects/${project.id}/groups/${kind}`, { userIds: next });
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      setBusy(false);
+      return setError(res.error);
+    }
     await onSaved();
+    setBusy(false);
   }
 
   const shown = users.filter((u) => !filter || `${u.name} ${u.email}`.toLowerCase().includes(filter.toLowerCase()));
@@ -205,7 +218,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
                       <Checkbox
                         className="size-4"
                         checked={isMember}
-                        disabled={!canEdit || isOwner}
+                        disabled={!canEdit || isOwner || busy}
                         onCheckedChange={(checked) => void toggleMember(u.id, (checked === true))}
                       />
                       <Avatar name={u.name} src={u.avatarUrl} />
@@ -220,7 +233,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
                           aria-label={`${u.name} ${t(`group.${g}`)}`}
                           className="size-4"
                           checked={groupOf(g).has(u.id)}
-                          disabled={!canEdit || !isMember}
+                          disabled={!canEdit || !isMember || busy}
                           onCheckedChange={(checked) => void toggleGroup(g, u.id, (checked === true))}
                         />
                       </label>
@@ -321,6 +334,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
   const channels = useApi<{ channels: { id: string; name: string; provider: string; status: string }[]; events: string[] }>("/notification-channels");
   const rules = useApi<{ rules: { eventType: string; channelId: string }[] }>(`/projects/${project.id}/notification-rules`);
   const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
 
   if (channels.state.status !== "ready" || rules.state.status !== "ready") return null;
   const { channels: list, events } = channels.state.data;
@@ -328,11 +342,17 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
   const has = (e: string, c: string) => current.some((r) => r.eventType === e && r.channelId === c);
 
   async function toggle(eventType: string, channelId: string, on: boolean) {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     const next = on ? [...current, { eventType, channelId }] : current.filter((r) => !(r.eventType === eventType && r.channelId === channelId));
     const res = await api("PUT", `/projects/${project.id}/notification-rules`, { rules: next });
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      setBusy(false);
+      return setError(res.error);
+    }
     await rules.reload();
+    setBusy(false);
   }
 
   return (
@@ -368,6 +388,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
                           aria-label={`${tx(`event.${e}`, e)} → ${c.name}`}
                           className="size-4"
                           checked={has(e, c.id)}
+                          disabled={busy}
                           onCheckedChange={(checked) => void toggle(e, c.id, (checked === true))}
                         />
                       </label>

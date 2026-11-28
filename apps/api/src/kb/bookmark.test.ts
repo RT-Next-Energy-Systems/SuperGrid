@@ -150,6 +150,19 @@ describe("defaultRequest enforces the address check at connect time", () => {
     expect(hits).toBe(0);
   });
 
+  it("blocks IP literal URLs directly without relying on DNS lookup", async () => {
+    const { result, hits } = await withServer(async (port) =>
+      defaultRequest(new URL(`http://127.0.0.1:${port}/`), { lookup: publicLookup, timeoutMs: 800, maxBytes: 1024 }).then(
+        () => "connected",
+        () => "refused",
+      ),
+    );
+    expect(result).toBe("refused");
+    expect(hits).toBe(0);
+    await expect(defaultRequest(new URL("http://169.254.169.254/latest/meta-data/"), { lookup: publicLookup, timeoutMs: 800, maxBytes: 1024 })).rejects.toThrow(/blocked/i);
+    await expect(defaultRequest(new URL("http://[::1]:80/"), { lookup: publicLookup, timeoutMs: 800, maxBytes: 1024 })).rejects.toThrow(/blocked/i);
+  });
+
   it("stops reading at the size limit", async () => {
     // 以假連線層確認：fetchBookmark 把上限傳給連線層，連線層回來的內容再大也只解析 <head>。
     let seen = 0;

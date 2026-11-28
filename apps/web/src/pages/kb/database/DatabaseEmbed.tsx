@@ -20,7 +20,7 @@ function Embed({ node, updateAttributes, deleteNode, editor, extension }: ReactN
     <NodeViewWrapper className="my-3 rounded-lg border bg-card p-3" contentEditable={false} data-database-view="">
       {databaseId ? (
         <Suspense fallback={<Skeleton rows={3} height="h-8" />}>
-          <DatabaseView embedded databaseId={databaseId} initialViewId={node.attrs.viewId as string | null} onViewChange={(viewId) => updateAttributes({ viewId })} me={user} hrefFor={(id) => `/kb/${id}`} />
+          <DatabaseView embedded databaseId={databaseId} initialViewId={node.attrs.viewId as string | null} onViewChange={(viewId) => { if (editor.isEditable) updateAttributes({ viewId }); }} me={user} hrefFor={(id) => `/kb/${id}`} />
         </Suspense>
       ) : null}
       {editor.isEditable && (

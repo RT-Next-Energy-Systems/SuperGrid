@@ -27,7 +27,7 @@ export async function fetchMe(): Promise<MeResult> {
 
 /** 只接受站內路徑，避免登入後被導向其他網站。 */
 export function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/";
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") && !value.startsWith("/login") ? value : "/";
 }
 
 /** 日曆事件權限（敏感範圍）；後端 calendar/google.ts 的 CALENDAR_SCOPE 同一個值。 */

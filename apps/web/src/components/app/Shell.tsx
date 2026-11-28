@@ -144,17 +144,17 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   // 底部膠囊的目的地（mobile-tablet.md 第 3 節）：手機 5 格（總覽、專案、知識庫、工具箱、我）；
   // 平板多放日曆與收件匣（寬度夠，HIG 建議常用目的地直接可點）。工具箱收齊所有頁面，不論是否已在這一列出現。
   const navItems: { key: string; href: string | null; label: string; icon: typeof G.overview | null; real: boolean; badge?: number }[] = [
-    { key: "home", href: "/", label: t("nav.home"), icon: G.overview, real: path === "/" },
-    { key: "projects", href: "/projects", label: t("nav.projects"), icon: G.project, real: path.startsWith("/projects") },
-    { key: "kb", href: "/kb", label: t("nav.kb"), icon: G.kb, real: path.startsWith("/kb") },
+    { key: "home", href: "/", label: t("nav.home"), icon: G.overview, real: !toolboxOpen && path === "/" },
+    { key: "projects", href: "/projects", label: t("nav.projects"), icon: G.project, real: !toolboxOpen && path.startsWith("/projects") },
+    { key: "kb", href: "/kb", label: t("nav.kb"), icon: G.kb, real: !toolboxOpen && path.startsWith("/kb") },
     ...(tabletNav
       ? [
-          { key: "calendar", href: "/calendar", label: t("nav.calendar"), icon: G.calendarPage, real: calendarActive },
-          { key: "inbox", href: "/inbox", label: t("nav.inbox"), icon: G.inbox, real: inboxActive, badge: unread },
+          { key: "calendar", href: "/calendar", label: t("nav.calendar"), icon: G.calendarPage, real: !toolboxOpen && calendarActive },
+          { key: "inbox", href: "/inbox", label: t("nav.inbox"), icon: G.inbox, real: !toolboxOpen && inboxActive, badge: unread },
         ]
       : []),
     { key: "toolbox", href: null, label: t("nav.toolbox"), icon: G.toolbox, real: toolboxOpen },
-    { key: "me", href: "/settings/account", label: t("nav.me"), icon: null, real: settingsActive },
+    { key: "me", href: "/settings/account", label: t("nav.me"), icon: null, real: !toolboxOpen && settingsActive },
   ];
   // 底部膠囊：目前項目的底色藥丸滑到新項目（切換條指示器，docs/motion.md 3.4：180ms、不回彈）。
   const navTab = navItems.find((n) => n.real)?.key ?? "";

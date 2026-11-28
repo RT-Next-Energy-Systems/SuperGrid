@@ -18,7 +18,7 @@ export function coverStyle(cover: string | null): { className: string; style?: R
   return null;
 }
 
-export function CoverBanner({ cover, canEdit, onChange }: { cover: string; canEdit: boolean; onChange: (cover: string | null) => Promise<ApiError | null> }) {
+export function CoverBanner({ pageId, cover, canEdit, onChange }: { pageId: string; cover: string; canEdit: boolean; onChange: (cover: string | null) => Promise<ApiError | null> }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const look = coverStyle(cover);
@@ -36,7 +36,7 @@ export function CoverBanner({ cover, canEdit, onChange }: { cover: string; canEd
           </button>
         </div>
       )}
-      {open && <CoverPicker pageId={undefined} anchor={anchor} current={cover} onClose={() => setOpen(false)} onPick={onChange} />}
+      {open && <CoverPicker pageId={pageId} anchor={anchor} current={cover} onClose={() => setOpen(false)} onPick={onChange} />}
     </div>
   );
 }

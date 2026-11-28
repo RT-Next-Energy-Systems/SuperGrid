@@ -2,6 +2,7 @@
 // - wellKnownRoutes：掛在站台根目錄（/.well-known/...），不在 /api 底下。
 // - oauthPublicRoutes：token、動態註冊、撤銷（客戶端直接呼叫，不需要登入）。
 // - oauthSessionRoutes：同意頁（/oauth/authorize，前端頁面）呼叫的 API，需要成員登入。
+import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -105,7 +106,13 @@ export function oauthPublicRoutes(db: Db, urls: OauthUrls) {
   });
 
   app.post("/oauth/register", async (c) => {
-    if (registerLimit.take(clientIp(c.req.raw.headers) ?? "unknown") !== null) return c.json({ error: "rate_limited" }, 429);
+    let remote: string | undefined;
+    try {
+      remote = getConnInfo(c).remote.address;
+    } catch {
+      // 測試環境無 Node socket。
+    }
+    if (registerLimit.take(clientIp(c.req.raw.headers, remote) ?? "unknown") !== null) return c.json({ error: "rate_limited" }, 429);
     const out = await registerClient(db, await c.req.json().catch(() => null));
     return "error" in out ? c.json(out, 400, NO_STORE) : c.json(out, 201, NO_STORE);
   });

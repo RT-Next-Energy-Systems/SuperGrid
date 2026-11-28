@@ -11,8 +11,16 @@ export function readGeo(headers: Headers): Geo | null {
   const raw = headers.get("cf-ipcountry")?.trim().toUpperCase() ?? "";
   // XX = 未知、T1 = Tor。
   const country = /^[A-Z]{2}$/.test(raw) && raw !== "XX" && raw !== "T1" ? raw : null;
-  const city = headers.get("cf-ipcity")?.trim() || null;
-  return country || city ? { country, city: city ? decodeURIComponent(city) : null } : null;
+  const rawCity = headers.get("cf-ipcity")?.trim() || null;
+  let city: string | null = rawCity;
+  if (rawCity) {
+    try {
+      city = decodeURIComponent(rawCity);
+    } catch {
+      city = rawCity;
+    }
+  }
+  return country || city ? { country, city } : null;
 }
 
 export function parseGeo(json: string | null): Geo | null {

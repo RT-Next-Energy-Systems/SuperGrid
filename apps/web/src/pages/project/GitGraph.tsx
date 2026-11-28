@@ -92,15 +92,19 @@ export function GitGraph({
   const [scrollTop, setScrollTop] = useState(0);
   const [active, setActive] = useState(0);
   const loading = useRef(false);
+  const seq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
 
   const load = useCallback(
     async (offset: number) => {
-      if (loading.current) return;
+      if (offset > 0 && loading.current) return;
+      const reqId = ++seq.current;
       loading.current = true;
+      if (offset === 0) setError(null);
       const q = new URLSearchParams({ offset: String(offset), limit: String(BATCH) });
       if (branch) q.set("branch", branch);
       const res = await api<GraphPage>("GET", `/projects/${projectId}/repos/${repoId}/graph?${q}`);
+      if (reqId !== seq.current) return;
       loading.current = false;
       if (!res.ok) return setError(res.error);
       const { rows: page, ...rest } = res.data;

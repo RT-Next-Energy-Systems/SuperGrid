@@ -31,6 +31,7 @@ import {
   COMPUTED,
   type DbMeta,
   type FilterGroup,
+  OPS_BY_KIND,
   type QueryResult,
   type Row,
   type SortSpec,
@@ -38,6 +39,7 @@ import {
   type ViewConfig,
   type ViewType,
   VIEW_TYPES,
+  opKind,
   parseCsv,
   titleProp,
   toCsv,
@@ -82,7 +84,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   const anchors = useRef<Record<string, HTMLElement | null>>({});
   const setAnchor = (name: string) => (el: HTMLElement | null) => { anchors.current[name] = el; };
   const seq = useRef(0);
-  const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const persistTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const fileInput = useRef<HTMLInputElement>(null);
 
   const meta = metaState.state.status === "ready" ? metaState.state.data : null;
@@ -163,13 +165,18 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     if (!canEdit) { setDraft((d) => ({ ...d, ...patch })); return; }
     metaState.setState({ status: "ready", data: { ...meta, views: meta.views.map((v) => (v.id === view.id ? { ...v, config: next } : v)) } });
     setDraft({});
-    // 畫面立即更新；寫入伺服器合併成最後一次，避免連續輸入時請求亂序。
-    if (persistTimer.current) clearTimeout(persistTimer.current);
+    // 畫面立即更新；寫入伺服器依檢視各自合併成最後一次，避免切檢視時取消前一個檢視的儲存。
     const viewIdNow = view.id;
-    persistTimer.current = setTimeout(async () => {
-      const res = await api("PATCH", `/kb/databases/${databaseId}/views/${viewIdNow}`, { config: next });
-      if (!res.ok) { report(res.error); void metaState.reload(); }
-    }, 300);
+    const prevTimer = persistTimers.current.get(viewIdNow);
+    if (prevTimer) clearTimeout(prevTimer);
+    persistTimers.current.set(
+      viewIdNow,
+      setTimeout(async () => {
+        persistTimers.current.delete(viewIdNow);
+        const res = await api("PATCH", `/kb/databases/${databaseId}/views/${viewIdNow}`, { config: next });
+        if (!res.ok) { report(res.error); void metaState.reload(); }
+      }, 300),
+    );
   }, [view, meta, draft, canEdit, databaseId, metaState, report]);
 
   // ----- 列的操作 -----
@@ -366,8 +373,15 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   };
 
   const filterByProperty = (id: string) => {
+    const prop = props.find((x) => x.id === id);
+    if (!prop) return;
+    const kind = opKind(prop.type, prop);
+    const ops = OPS_BY_KIND[kind];
+    if (!ops || ops.length === 0) return;
+    const op = ops[0]!;
+    const value = kind === "checkbox" ? true : kind === "date" ? { mode: "relative", preset: "today" } : kind === "number" ? undefined : "";
     const group = config.filter ?? EMPTY_FILTER;
-    void updateConfig({ filter: { ...group, children: [...group.children, { propertyId: id, op: "contains", value: "" }] } });
+    void updateConfig({ filter: { ...group, children: [...group.children, { propertyId: id, op, value }] } });
     setPanel("filter");
   };
 

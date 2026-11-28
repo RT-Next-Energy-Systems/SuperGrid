@@ -61,7 +61,10 @@ function loadKicanvas() {
       s.type = "module";
       s.src = KICANVAS_SRC;
       s.onload = () => resolve();
-      s.onerror = () => reject(new Error("KiCanvas failed to load"));
+      s.onerror = () => {
+        scriptPromise = null;
+        reject(new Error("KiCanvas failed to load"));
+      };
       document.head.appendChild(s);
     });
   }
@@ -80,6 +83,7 @@ export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", contr
   const filesKey = useMemo(() => files.map((f) => `${f.name}:${contentHash(f.content)}`).join("|"), [files]);
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     loadKicanvas()
       .then(() => {
         if (cancelled || !host.current) return;
@@ -182,13 +186,18 @@ export function KicadPreview({ projectId, repoId, sha, toolbarSlot = null }: { p
   const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setData(null);
     setError(null);
     const q = sha ? `?sha=${sha}` : "";
     void api<{ sha: string; sources: Source[]; truncated: boolean; reports: Report[] }>("GET", `/projects/${projectId}/repos/${repoId}/kicad${q}`).then((res) => {
+      if (cancelled) return;
       if (!res.ok) return setError(res.error);
       setData(res.data);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [projectId, repoId, sha]);
 
   const hasSchematic = data?.sources.some((s) => s.type === "schematic");

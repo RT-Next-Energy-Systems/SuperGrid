@@ -17,7 +17,7 @@ echo "[backup] archiving attachments"
 # KiCad 快取可由 GitHub 重建，不備份。
 tar -czf "$DIR/files-$STAMP.tar.gz" -C /data --exclude=./kicad .
 
-sha256sum "$DIR/db-$STAMP.dump" "$DIR/files-$STAMP.tar.gz" > "$DIR/SHA256SUMS-$STAMP"
+(cd "$DIR" && sha256sum "db-$STAMP.dump" "files-$STAMP.tar.gz" > "SHA256SUMS-$STAMP")
 
 echo "[backup] removing local backups older than $KEEP_DAYS days"
 find "$DIR" -type f -mtime +"$KEEP_DAYS" -delete

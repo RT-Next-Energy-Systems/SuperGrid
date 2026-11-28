@@ -72,8 +72,19 @@ function draftOf(i: FeedItem): Draft {
 
 /** 草稿 → API 的時間：全天用當天 00:00Z（伺服器以日期字串比較）；有時間的用本地時間轉 ISO。 */
 function toBody(d: Draft) {
-  const start = d.allDay ? `${d.startDate}T00:00:00.000Z` : parseISO(`${d.startDate}T${d.startTime}`).toISOString();
-  const end = d.allDay ? `${d.endDate}T00:00:00.000Z` : parseISO(`${d.endDate}T${d.endTime}`).toISOString();
+  let start: string;
+  let end: string;
+  if (d.allDay) {
+    if (!d.startDate || !d.endDate) return null;
+    start = `${d.startDate}T00:00:00.000Z`;
+    end = `${d.endDate}T00:00:00.000Z`;
+  } else {
+    const s = parseISO(`${d.startDate}T${d.startTime}`);
+    const e = parseISO(`${d.endDate}T${d.endTime}`);
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
+    start = s.toISOString();
+    end = e.toISOString();
+  }
   return {
     scope: d.scope,
     title: d.title,
@@ -130,7 +141,7 @@ export function EventDrawer({
   async function save() {
     if (!draft) return;
     const body = toBody(draft);
-    if (new Date(body.end) < new Date(body.start)) return setRangeError(true);
+    if (!body || new Date(body.end) < new Date(body.start)) return setRangeError(true);
     setRangeError(false);
     setBusy(true);
     setError(null);
@@ -142,9 +153,11 @@ export function EventDrawer({
   }
 
   async function remove() {
-    if (!item?.eventId) return;
+    if (!item?.eventId || busy) return;
     const id = item.eventId;
+    setBusy(true);
     const res = await api("DELETE", `/calendar/events/${id}`);
+    setBusy(false);
     if (!res.ok) return setError(res.error);
     onClose();
     onSaved();
@@ -295,7 +308,7 @@ export function EventDrawer({
           {state?.mode === "new" ? t("cal.event.create") : t("cal.event.save")}
         </button>
         {item?.eventId && (
-          <button type="button" className={`${button.danger} w-full sm:ml-auto sm:w-auto`} onClick={() => void remove()}>
+          <button type="button" className={`${button.danger} w-full sm:ml-auto sm:w-auto`} disabled={busy} onClick={() => void remove()}>
             <G.remove size={16} aria-hidden />
             {t("cal.event.delete")}
           </button>

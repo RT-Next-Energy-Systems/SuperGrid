@@ -18,6 +18,10 @@ describe("readGeo", () => {
   it("returns null without Cloudflare headers", () => {
     expect(readGeo(h({}))).toBeNull();
   });
+  it("tolerates malformed percent-encoding in CF-IPCity without throwing", () => {
+    const h = new Headers({ "cf-ipcountry": "TW", "cf-ipcity": "%ZZ%E0%A4%A" });
+    expect(readGeo(h)).toEqual({ country: "TW", city: "%ZZ%E0%A4%A" });
+  });
 });
 
 describe("describeLocation", () => {

@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { kbDbProperties, kbDbViews, kbPages, kbSpaces } from "../../db/schema-kb.js";
 import { fail, ok, type Result } from "../../http.js";
-import { type KbActor, pageWithAccess } from "../service.js";
+import { canAddChildUnder, type KbActor, pageWithAccess } from "../service.js";
 import { type RowData } from "./query.js";
 import { type PropertyDef, type PropertyType } from "./types.js";
 
@@ -85,7 +85,7 @@ export async function createDatabase(
       .select()
       .from(kbPages)
       .where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "department"]), isNull(kbPages.deletedAt)));
-    if (!parent) return fail("invalid_input", { field: "parentId" });
+    if (!parent || !(await canAddChildUnder(db, actor, parent.id))) return fail("invalid_input", { field: "parentId" });
   }
   const [{ next }] = (await db
     .select({ next: sql<number>`coalesce(max(${kbPages.position}), -1) + 1` })
@@ -115,6 +115,7 @@ const VIEW_NAMES: Record<string, string> = { table: "表格", board: "看板", l
  */
 export async function convertPageToDatabase(db: Db, page: typeof kbPages.$inferSelect, type: string): Promise<Result<{ id: string }>> {
   if (page.kind !== "page" || !VIEW_NAMES[type]) return fail("invalid_input", { field: "kind" });
+  if (page.linkMode === "sync") return fail("invalid_input", { field: "linkMode" });
   if (page.textContent.trim() !== "") return fail("invalid_input", { field: "content" });
   const [child] = await db.select({ id: kbPages.id }).from(kbPages).where(and(eq(kbPages.parentId, page.id), isNull(kbPages.deletedAt))).limit(1);
   if (child) return fail("invalid_input", { field: "children" });

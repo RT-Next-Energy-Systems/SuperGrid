@@ -154,7 +154,7 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }:
                           {repo.files.map((f) => (
                             <li key={f.path}>
                               <label className="flex h-10 cursor-pointer items-center gap-2 px-3 text-sm hover:bg-accent">
-                                <Checkbox className="size-4" checked={picked[repo.id]?.has(f.path) ?? false} onChange={() => togglePath(repo.id, f.path)} disabled={!picked[repo.id]?.has(f.path) && (picked[repo.id]?.size ?? 0) >= MAX_FILES} />
+                                <Checkbox className="size-4" checked={picked[repo.id]?.has(f.path) ?? false} onCheckedChange={() => togglePath(repo.id, f.path)} disabled={!picked[repo.id]?.has(f.path) && (picked[repo.id]?.size ?? 0) >= MAX_FILES} />
                                 <span className="min-w-0 flex-1 truncate font-mono text-xs">{f.path}</span>
                               </label>
                             </li>

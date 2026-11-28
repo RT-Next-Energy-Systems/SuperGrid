@@ -16,13 +16,13 @@ export interface ExportOptions {
   /** 頁面連結的網址。 */
   pageHref?: (pageId: string) => string;
   /** 文字的 fallback，例如資料庫嵌入的說明。 */
-  labels?: { database: string; toc: string; page: string; task: string };
+  labels?: { database: string; toc: string; page: string; task: string; syncedBlock?: string };
 }
 
 const defaults: Required<ExportOptions> = {
   pageTitle: () => undefined,
   pageHref: (id) => `/kb/${id}`,
-  labels: { database: "資料庫檢視", toc: "目錄", page: "頁面", task: "任務" },
+  labels: { database: "資料庫檢視", toc: "目錄", page: "頁面", task: "任務", syncedBlock: "同步區塊" },
 };
 
 function escapeText(text: string) {
@@ -164,7 +164,7 @@ function block(node: PMNode, o: Required<ExportOptions>, depth = 0): string {
       return url ? `<${url}>` : "";
     }
     case "syncedBlock":
-      return `> ${o.labels.database}`;
+      return `> ${o.labels.syncedBlock ?? "同步區塊"}`;
     case "databaseView":
       return `> ${o.labels.database}`;
     case "projectTasksView":

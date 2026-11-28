@@ -52,7 +52,7 @@ export async function fanOut(ctx: AdapterContext, adapters: Adapter[], batch = 1
       for (const adapter of adapters) {
         let targets: string[] = [];
         try {
-          targets = await adapter.targets({ ...ctx, db: tx as unknown as Db }, event);
+          targets = await tx.transaction((sub) => adapter.targets({ ...ctx, db: sub as unknown as Db }, event));
         } catch (err) {
           console.error(`[dispatcher] ${adapter.name}.targets failed for event ${event.id}`, err);
         }

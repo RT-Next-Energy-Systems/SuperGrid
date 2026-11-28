@@ -127,6 +127,8 @@ export function TimelineView(p: ViewProps) {
     });
   }
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +139,7 @@ export function TimelineView(p: ViewProps) {
             </button>
           ))}
         </span>
-        <button type="button" className="ctl h-8 rounded-md border px-3 text-sm hover:bg-accent" onClick={(e) => { const box = e.currentTarget.closest("[data-timeline]")?.querySelector<HTMLElement>("[data-scroll]"); box?.scrollTo({ left: (today - origin) * ppd - 120, behavior: "smooth" }); }}>
+        <button type="button" className="ctl h-8 rounded-md border px-3 text-sm hover:bg-accent" onClick={() => scrollRef.current?.scrollTo({ left: (today - origin) * ppd - 120, behavior: "smooth" })}>
           {t("db.calendar.today")}
         </button>
         <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">{dateProp.name}</span>
@@ -151,7 +153,7 @@ export function TimelineView(p: ViewProps) {
             </button>
           ))}
         </div>
-        <div data-scroll className="relative min-w-0 flex-1 overflow-x-auto" tabIndex={0} aria-label={t("db.view.timeline")}>
+        <div ref={scrollRef} data-scroll className="relative min-w-0 flex-1 overflow-x-auto" tabIndex={0} aria-label={t("db.view.timeline")}>
           <div style={{ width }} className="relative">
             <div className="relative h-9 border-b border-border text-xs text-muted-foreground">
               {ticks.map((tick) => (
@@ -182,6 +184,7 @@ export function TimelineView(p: ViewProps) {
                     onPointerDown={(e) => begin(e, item.row.id, "move")}
                     onPointerMove={move}
                     onPointerUp={end}
+                    onClick={() => { if (!editable) openRow(item.row.id); }}
                     onKeyDown={(e) => { if (e.key === "Enter") openRow(item.row.id); }}
                     style={{ left: g.left, width: Math.max(g.width, 8) }}
                     className={`absolute top-1.5 z-[2] flex h-6 items-center rounded-md bg-primary px-2 text-xs text-primary-foreground shadow-xs ${editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${drag?.id === item.row.id ? "opacity-80" : ""} focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}

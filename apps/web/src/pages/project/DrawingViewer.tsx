@@ -89,11 +89,18 @@ export function DrawingViewer({ src, alt, download, dark = false, className = "h
     const next = { x: e.clientX, y: e.clientY };
     pointers.current.set(e.pointerId, next);
     if (pointers.current.size === 2 && pinch.current) {
+      if (pinch.current.dist <= 0) return;
       const [a, b] = [...pointers.current.values()];
       const rect = box.current!.getBoundingClientRect();
       const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
       const target = Math.min(Math.max((pinch.current.scale * dist) / pinch.current.dist, MIN), MAX);
-      zoomAt(target / view.scale, (a!.x + b!.x) / 2 - rect.left, (a!.y + b!.y) / 2 - rect.top);
+      const cx = (a!.x + b!.x) / 2 - rect.left;
+      const cy = (a!.y + b!.y) / 2 - rect.top;
+      setView((v) => {
+        if (v.scale <= 0) return v;
+        const k = target / v.scale;
+        return { scale: target, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k };
+      });
       return;
     }
     if (pointers.current.size === 1) setView((v) => ({ ...v, x: v.x + next.x - prev.x, y: v.y + next.y - prev.y }));

@@ -210,7 +210,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <PageBarFilters label={t("repo.switch")}>
           {repos.length > 1 && (
-            <Select aria-label={t("repo.switch")} size="sm" value={repo.id} onChange={(e) => setParam("repo", e.target.value)}>
+            <Select aria-label={t("repo.switch")} size="sm" value={repo.id} onChange={(e) => { setSha(null); setParam("repo", e.target.value); }}>
               {repos.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.displayName}

@@ -116,6 +116,11 @@ export async function createRow(
   }
   const norm = await normalizeInput(db, props, source);
   if (!norm.ok) return norm;
+  const sub = subItemsOf(database);
+  if (sub) {
+    const subErr = await validateSubItems(db, database.id, sub, null, norm.value.cells);
+    if (subErr) return fail("invalid_input", { field: subErr });
+  }
   const cells = { ...norm.value.cells };
   for (const p of props) if (p.type === "status" && cells[p.id] === undefined) cells[p.id] = options(p).find((o) => o.group === "todo")?.id ?? options(p)[0]?.id;
   const id = await db.transaction(async (tx) => {
@@ -155,11 +160,9 @@ export async function updateRow(
   const norm = await normalizeInput(db, props, input, row.id);
   if (!norm.ok) return norm;
   const sub = subItemsOf(database);
-  if (sub && sub.parentPropertyId in norm.value.cells) {
-    const parents = norm.value.cells[sub.parentPropertyId];
-    if (Array.isArray(parents) && (parents.length > 1 || !(await parentAllowed(db, database.id, sub.parentPropertyId, row.id, String(parents[0]))))) {
-      return fail("invalid_input", { field: sub.parentPropertyId });
-    }
+  if (sub) {
+    const subErr = await validateSubItems(db, database.id, sub, row.id, norm.value.cells);
+    if (subErr) return fail("invalid_input", { field: subErr });
   }
   const removedFiles: string[] = [];
   for (const p of props.filter((x) => x.type === "files" && x.id in norm.value.cells)) {
@@ -190,16 +193,20 @@ async function removeAttachments(db: Db, ids: string[]) {
   }
 }
 
-/** 上傳完成後，把檔案加進這一列的「檔案」屬性。 */
+/** 上傳完成後，把檔案加進這一列的「檔案」屬性（鎖住該列避免併發上傳互相覆蓋）。 */
 export async function addFileToRow(db: Db, actor: KbActor, database: PageRow, row: PageRow, propertyId: string, file: FileRef): Promise<Result<FileRef[]>> {
   const props = await loadProps(db, database.id);
   const prop = props.find((p) => p.id === propertyId && p.type === "files");
   if (!prop) return fail("invalid_input", { field: "propertyId" });
-  const current = (row.cells[prop.id] as FileRef[] | undefined) ?? [];
-  if (current.length >= 50) return fail("invalid_input", { field: "limit" });
-  const next = [...current, file];
-  await db.update(kbPages).set({ cells: sql`cells || ${JSON.stringify({ [prop.id]: next })}::jsonb`, lastEditedBy: actor.id, updatedAt: new Date() }).where(eq(kbPages.id, row.id));
-  return ok(next);
+  return db.transaction(async (tx) => {
+    const [fresh] = await tx.select({ cells: kbPages.cells }).from(kbPages).where(eq(kbPages.id, row.id)).for("update");
+    if (!fresh) return fail("not_found");
+    const current = (fresh.cells[prop.id] as FileRef[] | undefined) ?? [];
+    if (current.length >= 50) return fail("invalid_input", { field: "limit" });
+    const next = [...current, file];
+    await tx.update(kbPages).set({ cells: sql`cells || ${JSON.stringify({ [prop.id]: next })}::jsonb`, lastEditedBy: actor.id, updatedAt: new Date() }).where(eq(kbPages.id, row.id));
+    return ok(next);
+  });
 }
 
 /** 按鈕屬性：依設定一次改這一列的多個屬性（日期可設為「今天」）。 */
@@ -229,15 +236,49 @@ export function subItemsOf(database: PageRow): SubItems | null {
   return v?.parentPropertyId && v.childPropertyId ? v : null;
 }
 
-/** 設定父項目後不能形成循環（自己、或自己的後代）。 */
-async function parentAllowed(db: Db, databaseId: string, parentPropId: string, rowId: string, parentId: string) {
-  if (parentId === rowId) return false;
+/** 檢查子項目約束：每列最多一個父項目、不得形成循環、子項目不能指向已有其他父項目的列或自己的祖先。 */
+async function validateSubItems(db: Db, databaseId: string, sub: SubItems, rowId: string | null, cells: Record<string, unknown>): Promise<string | null> {
+  const hasParent = sub.parentPropertyId in cells;
+  const hasChild = sub.childPropertyId in cells;
+  if (!hasParent && !hasChild) return null;
   const rows = await loadRows(db, databaseId);
-  const parentOf = new Map(rows.map((r) => [r.id, ((r.cells[parentPropId] as string[] | undefined) ?? [])[0] ?? null]));
-  for (let cursor: string | null = parentId, n = 0; cursor && n < 10_000; cursor = parentOf.get(cursor) ?? null, n++) {
-    if (cursor === rowId) return false;
+  const parentOf = new Map(rows.map((r) => [r.id, ((r.cells[sub.parentPropertyId] as string[] | undefined) ?? [])[0] ?? null]));
+  if (hasParent) {
+    const parents = cells[sub.parentPropertyId];
+    if (Array.isArray(parents)) {
+      if (parents.length > 1) return sub.parentPropertyId;
+      if (parents.length === 1 && rowId) {
+        const parentId = String(parents[0]);
+        if (parentId === rowId) return sub.parentPropertyId;
+        for (let cursor: string | null = parentId, n = 0; cursor && n < 10_000; cursor = parentOf.get(cursor) ?? null, n++) {
+          if (cursor === rowId) return sub.parentPropertyId;
+        }
+      }
+    }
   }
-  return true;
+  if (hasChild) {
+    const children = cells[sub.childPropertyId];
+    if (Array.isArray(children)) {
+      // 計算目前 rowId 的所有祖先，避免把祖先設為子項目形成循環。
+      const ancestors = new Set<string>();
+      if (rowId) {
+        ancestors.add(rowId);
+        const startParent = hasParent && Array.isArray(cells[sub.parentPropertyId])
+          ? ((cells[sub.parentPropertyId] as string[])[0] ?? null)
+          : (parentOf.get(rowId) ?? null);
+        for (let cursor: string | null = startParent, n = 0; cursor && n < 10_000; cursor = parentOf.get(cursor) ?? null, n++) {
+          ancestors.add(cursor);
+        }
+      }
+      for (const c of children) {
+        const childId = String(c);
+        if (ancestors.has(childId)) return sub.childPropertyId;
+        const existingParent = parentOf.get(childId);
+        if (existingParent && existingParent !== rowId) return sub.childPropertyId;
+      }
+    }
+  }
+  return null;
 }
 
 /** 啟用子項目：建立「父項目」與「子項目」兩個互為反向的自我關聯屬性。 */
@@ -304,7 +345,7 @@ export async function restoreRows(db: Db, database: PageRow, ids: string[]) {
 export async function duplicateRow(db: Db, actor: KbActor, database: PageRow, row: PageRow): Promise<Result<{ id: string }>> {
   const props = await loadProps(db, database.id);
   const cells: Record<string, unknown> = {};
-  for (const p of props) if (!COMPUTED_TYPES.has(p.type) && p.type !== "title" && row.cells[p.id] !== undefined) cells[p.id] = row.cells[p.id];
+  for (const p of props) if (!COMPUTED_TYPES.has(p.type) && p.type !== "title" && p.type !== "files" && row.cells[p.id] !== undefined) cells[p.id] = row.cells[p.id];
   const created = await createRow(db, actor, database, { title: row.title ? `${row.title} (複本)` : "", cells });
   if (created.ok && row.ydoc) await db.update(kbPages).set({ ydoc: row.ydoc, textContent: row.textContent }).where(eq(kbPages.id, created.value.id));
   // 複本緊接在原列後面。

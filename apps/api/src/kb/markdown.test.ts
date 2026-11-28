@@ -85,6 +85,15 @@ describe("parseInline", () => {
     const [n] = parseInline("**[a](https://b.test)**");
     expect(n!.marks).toEqual([{ type: "bold" }, { type: "link", attrs: { href: "https://b.test" } }]);
   });
+
+  it("拒絕含控制字元的危險協定，且大量強調不會堆疊溢位", () => {
+    const [bad] = parseInline("[click](java\tscript:alert(1))");
+    expect(bad!.marks).toBeUndefined();
+    const many = Array.from({ length: 4000 }, () => "**a**").join(" ");
+    expect(parseInline(many).length).toBeGreaterThan(4000);
+    const kept = parseMarkdown("# Keep Me\n\nBody", "", { extractTitle: false });
+    expect(kept.blocks[0]?.type).toBe("heading");
+  });
 });
 
 describe("blocksToYDoc", () => {

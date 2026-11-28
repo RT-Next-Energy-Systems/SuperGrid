@@ -259,7 +259,8 @@ export async function importTable(db: Db, actor: KbActor, database: PageRow, tab
     const have = new Set(options(prop).map((o) => o.name.toLowerCase()));
     const added: SelectOption[] = [];
     for (const row of body) {
-      for (const n of (row[col] ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+      const values = prop.type === "multi_select" ? (row[col] ?? "").split(",").map((s) => s.trim()).filter(Boolean) : [(row[col] ?? "").trim()].filter(Boolean);
+      for (const n of values) {
         if (!have.has(n.toLowerCase())) {
           have.add(n.toLowerCase());
           added.push({ id: randomUUID(), name: n, color: OPTION_COLORS[(added.length % (OPTION_COLORS.length - 1)) + 1]! });
@@ -307,9 +308,17 @@ function csvValue(prop: PropertyDef, raw: string): unknown {
       return ids.length ? ids : undefined;
     }
     case "date": {
+      const toIso = (s: string | undefined) => {
+        if (!s) return null;
+        const norm = s.replace(/\//g, "-");
+        if (/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(norm) && !Number.isNaN(Date.parse(norm))) return norm;
+        return null;
+      };
       const m = raw.match(/^(\S+?)(?:\s*(?:→|~|to)\s*(\S+))?$/);
-      const start = m?.[1];
-      return start && !Number.isNaN(Date.parse(start)) ? (m?.[2] && !Number.isNaN(Date.parse(m[2])) ? { start, end: m[2] } : { start }) : undefined;
+      const start = toIso(m?.[1]);
+      if (!start) return undefined;
+      const end = toIso(m?.[2]);
+      return end ? { start, end } : { start };
     }
     case "text":
     case "url":

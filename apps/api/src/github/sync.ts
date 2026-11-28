@@ -85,7 +85,13 @@ export async function upsertIssue(db: Db, repo: RepoRow, issue: GhIssue, pending
     if (!existing && pendingItemId) {
       [existing] = await tx.select().from(workItems).where(eq(workItems.id, pendingItemId));
     }
-    if (existing?.githubUpdatedAt && existing.githubUpdatedAt > updatedAt) return existing.id;
+    if (
+      existing?.githubUpdatedAt &&
+      (existing.githubUpdatedAt > updatedAt ||
+        (existing.githubUpdatedAt.getTime() === updatedAt.getTime() && existing.githubIssueNumber !== null))
+    ) {
+      return existing.id;
+    }
 
     // ADR 0002：GitHub 原生只有 open／closed；「審查中」（in_review）存在 SuperGrid，GitHub 端仍為 open 時保留，關閉時同步為 closed。
     const status = issue.state === "closed" ? "closed" : existing?.status === "in_review" ? "in_review" : "open";

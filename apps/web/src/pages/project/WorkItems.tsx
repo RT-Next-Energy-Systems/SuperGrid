@@ -166,7 +166,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   useEffect(() => {
     setSelectedIds(new Set());
     setActiveId(null);
-  }, [tab, view]);
+  }, [tab, view, state, mine, repoFilter, deptFilter, priorityFilter, sortBy]);
   const isNative = tab === "general";
   // Issue 一定要屬於某個 repo；沒有連結 repo 時無法快速新增。
   const canQuickAdd = editable && (isNative || repos.length > 0) && (view === "board" || state !== "completed");
@@ -1024,7 +1024,7 @@ export function WorkItemForm({
   });
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const patchField = useCallback(async (changes: Record<string, unknown>) => {
+  const patchField = useCallback(async (changes: Record<string, unknown>, synced?: Partial<{ title: string; body: string; labels: string }>) => {
     if (!item || !editable || Object.keys(changes).length === 0) return;
     setAutoSaveState("saving");
     setError(null);
@@ -1034,30 +1034,53 @@ export function WorkItemForm({
       setError(res.error);
       return;
     }
+    if (synced?.title !== undefined) savedRef.current.title = synced.title;
+    if (synced?.body !== undefined) savedRef.current.body = synced.body;
+    if (synced?.labels !== undefined) savedRef.current.labels = synced.labels;
     setAutoSaveState("saved");
     onAutoSaved?.();
   }, [item, editable, project.id, onAutoSaved]);
 
-  // 文字欄位（標題、內文、標籤）輸入停頓 600ms 自動儲存，避免按 Esc 或直接關抽屜時遺失。
+  const pendingFlushRef = useRef<(() => void) | null>(null);
+
+  // 文字欄位（標題、內文、標籤）輸入停頓 600ms 自動儲存，並在卸載（例如按 Esc 關閉）時立即送出待存變更。
   useEffect(() => {
     if (!item || !editable) return;
     const changes: Record<string, unknown> = {};
-    if (title.trim() && title !== savedRef.current.title) changes.title = title;
-    if (body !== savedRef.current.body) changes.body = body;
+    const synced: Partial<{ title: string; body: string; labels: string }> = {};
+    if (title.trim() && title !== savedRef.current.title) {
+      changes.title = title;
+      synced.title = title;
+    }
+    if (body !== savedRef.current.body) {
+      changes.body = body;
+      synced.body = body;
+    }
     if (!isNative && labels !== savedRef.current.labels) {
       changes.labels = labels.split(/[,，]/).map((s) => s.trim()).filter(Boolean).map((name) => ({ name }));
+      synced.labels = labels;
     }
-    if (Object.keys(changes).length === 0) return;
-    debounceRef.current = setTimeout(() => {
-      if (changes.title !== undefined) savedRef.current.title = title;
-      if (changes.body !== undefined) savedRef.current.body = body;
-      if (changes.labels !== undefined) savedRef.current.labels = labels;
-      void patchField(changes);
-    }, 600);
+    if (Object.keys(changes).length === 0) {
+      pendingFlushRef.current = null;
+      return;
+    }
+    const flush = () => {
+      pendingFlushRef.current = null;
+      void patchField(changes, synced);
+    };
+    pendingFlushRef.current = flush;
+    debounceRef.current = setTimeout(flush, 600);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [item, editable, isNative, title, body, labels, patchField]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      pendingFlushRef.current?.();
+    };
+  }, []);
 
   async function save() {
     setSaving(true);
@@ -1139,8 +1162,9 @@ export function WorkItemForm({
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => {
             if (item && title.trim() && title !== savedRef.current.title) {
-              savedRef.current.title = title;
-              void patchField({ title });
+              if (debounceRef.current) clearTimeout(debounceRef.current);
+              pendingFlushRef.current = null;
+              void patchField({ title }, { title });
             }
           }}
           required
@@ -1152,8 +1176,9 @@ export function WorkItemForm({
         <div
           onBlur={() => {
             if (item && body !== savedRef.current.body) {
-              savedRef.current.body = body;
-              void patchField({ body });
+              if (debounceRef.current) clearTimeout(debounceRef.current);
+              pendingFlushRef.current = null;
+              void patchField({ body }, { body });
             }
           }}
         >
@@ -1266,13 +1291,14 @@ export function WorkItemForm({
             onChange={(e) => setLabels(e.target.value)}
             onBlur={() => {
               if (item && labels !== savedRef.current.labels) {
-                savedRef.current.labels = labels;
+                if (debounceRef.current) clearTimeout(debounceRef.current);
+                pendingFlushRef.current = null;
                 const labelList = labels
                   .split(/[,，]/)
                   .map((s) => s.trim())
                   .filter(Boolean)
                   .map((name) => ({ name }));
-                void patchField({ labels: labelList });
+                void patchField({ labels: labelList }, { labels });
               }
             }}
             disabled={disabled}

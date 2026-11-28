@@ -368,6 +368,10 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     const saved = await store.saveFile(file);
     await db.insert(attachments).values({ ...saved, pageId: row.row.id, uploadedBy: c.get("user").id });
     const result = await addFileToRow(db, actor(c), found.page, row.row, propertyId, { id: saved.id, name: saved.fileName, size: saved.sizeBytes, mime: saved.mimeType });
+    if (!result.ok) {
+      await db.delete(attachments).where(eq(attachments.id, saved.id)).catch(() => {});
+      await import("node:fs/promises").then(({ rm }) => rm(saved.storagePath, { force: true })).catch(() => {});
+    }
     return respond(c, result, 201);
   });
 

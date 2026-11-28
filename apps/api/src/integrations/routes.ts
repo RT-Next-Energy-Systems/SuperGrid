@@ -103,7 +103,9 @@ export function integrationRoutes({ db, config, cipher, fetch: fetchFn = fetch }
   });
 
   app.post("/integrations/:id/test", manage, async (c) => {
-    const [conn] = await db.select().from(integrationConnections).where(eq(integrationConnections.id, c.req.param("id")));
+    const id = z.uuid().safeParse(c.req.param("id"));
+    if (!id.success) return c.json({ error: "not_found" }, 404);
+    const [conn] = await db.select().from(integrationConnections).where(eq(integrationConnections.id, id.data));
     if (!conn || conn.provider === "google" || !cipher) return c.json({ error: "not_found" }, 404);
     const testMessage = { title: "SuperGrid", text: "連線測試：通知可以送到這個頻道。", url: config?.BETTER_AUTH_URL ?? "" };
     const res =

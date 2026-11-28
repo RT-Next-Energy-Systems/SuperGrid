@@ -519,6 +519,13 @@ export async function updateRepo(
   const set: Partial<typeof repos.$inferInsert> = {};
   if (input.displayName !== undefined) set.displayName = input.displayName || null;
   if (input.sortOrder !== undefined) set.sortOrder = input.sortOrder;
+  if (Object.keys(set).length === 0) {
+    const [existing] = await db
+      .select({ id: repos.id })
+      .from(repos)
+      .where(and(eq(repos.id, repoId), eq(repos.projectId, ctx.project.id)));
+    return existing ? ok(null) : fail("not_found");
+  }
   const updated = await db
     .update(repos)
     .set(set)

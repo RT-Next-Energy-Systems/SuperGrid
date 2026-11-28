@@ -237,10 +237,10 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
       }
     }
 
-    // 任務的到期日（全天）。
+    // 任務的到期日（全天）。直接取客戶端 ISO 帶時區字串的本地日期，避免正負時區偏移導致差一天。
     if (wanted.has("task") && projectIds.length) {
-      const fromDate = from.toISOString().slice(0, 10);
-      const toDate = to.toISOString().slice(0, 10);
+      const fromDate = q.from.slice(0, 10);
+      const toDate = q.to.slice(0, 10);
       const base = and(inArray(workItems.projectId, projectIds), isNotNull(workItems.dueDate), gte(workItems.dueDate, fromDate), lte(workItems.dueDate, toDate));
       const rows =
         q.tasks === "all"
@@ -279,8 +279,8 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
 
     // 專案的開始與截止日（全天）。
     if (wanted.has("project") && projectIds.length) {
-      const fromDate = from.toISOString().slice(0, 10);
-      const toDate = to.toISOString().slice(0, 10);
+      const fromDate = q.from.slice(0, 10);
+      const toDate = q.to.slice(0, 10);
       const rows = await db
         .select({ id: projects.id, name: projects.name, startDate: projects.startDate, dueDate: projects.dueDate })
         .from(projects)
@@ -328,7 +328,7 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
           for (const g of found) {
             const allDay = Boolean(g.start?.date);
             const start = allDay ? dayStart(g.start!.date!) : (g.start?.dateTime ?? "");
-            const end = allDay ? dayStart(lastDay(g.end?.date ?? g.start!.date!)) : (g.end?.dateTime ?? start);
+            const end = allDay ? dayStart(g.end?.date ? lastDay(g.end.date) : g.start!.date!) : (g.end?.dateTime ?? start);
             if (!start) continue;
             items.push({
               key: `google:${g.id}`,
@@ -433,10 +433,14 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
     if (!canEdit(found.row, user.id, access, found.manageable)) return c.json({ error: "forbidden" }, 403);
     const input = await parseBody(c, patchInput);
     if (!input || Object.keys(input).length === 0) return c.json({ error: "invalid_input" }, 400);
+    const nextScope = input.scope ?? found.row.scope;
+    const nextWorkItemId = input.workItemId !== undefined ? input.workItemId : found.row.workItemId;
+    const rawProjectId = input.projectId !== undefined ? input.projectId : found.row.projectId;
+    let nextProjectId = nextScope === "project" ? rawProjectId : nextWorkItemId ? rawProjectId : null;
     const next = {
-      scope: input.scope ?? found.row.scope,
-      projectId: input.projectId !== undefined ? input.projectId : found.row.projectId,
-      workItemId: input.workItemId !== undefined ? input.workItemId : found.row.workItemId,
+      scope: nextScope,
+      projectId: nextProjectId,
+      workItemId: nextWorkItemId,
       departmentId: input.departmentId !== undefined ? input.departmentId : found.row.departmentId,
       start: input.start ? new Date(input.start) : found.row.startAt,
       end: input.end ? new Date(input.end) : found.row.endAt,
@@ -447,6 +451,10 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
     if (next.end < next.start) return c.json({ error: "invalid_input", field: "end" }, 400);
     const bad = await validateLinks(next, user.id, access);
     if (bad) return c.json({ error: "invalid_input", field: bad }, 400);
+    if (next.workItemId && !nextProjectId) {
+      const [item] = await db.select({ projectId: workItems.projectId }).from(workItems).where(eq(workItems.id, next.workItemId));
+      nextProjectId = item?.projectId ?? null;
+    }
     const [row] = await db
       .update(calendarEvents)
       .set({
@@ -457,7 +465,7 @@ export function calendarEventRoutes(db: Db, deps: CalendarDeps) {
         startAt: next.start,
         endAt: next.end,
         allDay: input.allDay,
-        projectId: next.scope === "personal" && !next.workItemId ? null : next.projectId,
+        projectId: nextProjectId,
         departmentId: next.scope === "team" ? next.departmentId : null,
         workItemId: next.workItemId,
         // 推到 Google 的是建立者本人的日曆：只有建立者能開關。

@@ -103,7 +103,7 @@ function Form({ department, departments, onClose, onSaved }: { department: Depar
 /** KB-3：單頁同時編輯上限（原本放在外部整合底部，與部門同屬知識庫管理）。 */
 function KbSettings() {
   const kb = useApi<{ maxEditors: number }>("/kb/settings");
-  const [maxEditors, setMaxEditors] = useState("");
+  const [maxEditors, setMaxEditors] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   return (
     <SectionCard title={t("integrations.kb")}>
@@ -111,16 +111,17 @@ function KbSettings() {
         className="flex items-end gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (maxEditors === null || maxEditors.trim() === "") return;
           const res = await api("PUT", "/kb/settings", { maxEditors: Number(maxEditors) });
           if (!res.ok) return setError(res.error);
           await kb.reload();
-          setMaxEditors("");
+          setMaxEditors(null);
         }}
       >
         <Field label={t("integrations.maxEditors")} htmlFor="kb-max">
-          <Input id="kb-max" type="number" min={1} max={100} className={`w-28 tabular-nums`} value={maxEditors || (kb.state.status === "ready" ? String(kb.state.data.maxEditors) : "")} onChange={(e) => setMaxEditors(e.target.value)} />
+          <Input id="kb-max" type="number" min={1} max={100} className={`w-28 tabular-nums`} value={maxEditors ?? (kb.state.status === "ready" ? String(kb.state.data.maxEditors) : "")} onChange={(e) => setMaxEditors(e.target.value)} />
         </Field>
-        {maxEditors && (
+        {maxEditors !== null && maxEditors.trim() !== "" && (
           <button type="submit" className={button.secondary}>
             {t("task.save")}
           </button>

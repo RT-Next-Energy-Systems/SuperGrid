@@ -33,6 +33,7 @@ function SyncedEditor({ syncId, canEdit }: { syncId: string; canEdit: boolean })
     setProvider(p);
     return () => {
       p.destroy();
+      doc.destroy();
       setProvider(null);
     };
   }, [syncId, doc]);

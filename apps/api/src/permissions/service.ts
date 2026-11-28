@@ -1,5 +1,5 @@
 // 角色與成員角色的管理操作（AUTH-2、AUTH-6）。授權規則集中在這裡，route 只做輸入驗證與回應。
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { rolePermissions, roles, userRoles, users } from "../db/schema.js";
@@ -111,25 +111,25 @@ export async function updateRole(
   roleId: string,
   input: UpdateRoleInput,
 ): Promise<Result<null>> {
-  const [role] = await db.select().from(roles).where(eq(roles.id, roleId));
-  if (!role) return fail({ error: "not_found" });
-  if (!canManageLevel(actor.access.level, role.level)) return fail(levelFailure);
-  // 管理員系統角色只能改名：權重固定 100、永遠擁有全部權限。
-  if (role.systemKey === "admin" && (input.level !== undefined || input.permissions !== undefined)) {
-    return fail({ error: "system_role" });
-  }
-  if (input.level !== undefined && !canManageLevel(actor.access.level, input.level)) return fail(levelFailure);
-
-  let before = new Map<string, Effect>();
-  if (input.permissions) {
-    const current = await db.select().from(rolePermissions).where(eq(rolePermissions.roleId, roleId));
-    before = new Map(current.map((p) => [p.permissionKey, p.effect]));
-    const forbidden = forbiddenPermissionChanges(actor.access, before, toMap(input.permissions));
-    if (forbidden.length > 0) return fail({ error: "permission_not_held", keys: forbidden });
-  }
-
   try {
-    await db.transaction(async (tx) => {
+    return await db.transaction(async (tx) => {
+      const [role] = await tx.select().from(roles).where(eq(roles.id, roleId)).for("update");
+      if (!role) return fail({ error: "not_found" });
+      if (!canManageLevel(actor.access.level, role.level)) return fail(levelFailure);
+      // 管理員系統角色只能改名：權重固定 100、永遠擁有全部權限。
+      if (role.systemKey === "admin" && (input.level !== undefined || input.permissions !== undefined)) {
+        return fail({ error: "system_role" });
+      }
+      if (input.level !== undefined && !canManageLevel(actor.access.level, input.level)) return fail(levelFailure);
+
+      let before = new Map<string, Effect>();
+      if (input.permissions) {
+        const current = await tx.select().from(rolePermissions).where(eq(rolePermissions.roleId, roleId));
+        before = new Map(current.map((p) => [p.permissionKey, p.effect]));
+        const forbidden = forbiddenPermissionChanges(actor.access, before, toMap(input.permissions));
+        if (forbidden.length > 0) return fail({ error: "permission_not_held", keys: forbidden });
+      }
+
       if (input.name !== undefined || input.level !== undefined) {
         await tx
           .update(roles)
@@ -146,8 +146,8 @@ export async function updateRole(
         ];
         if (rows.length > 0) await tx.insert(rolePermissions).values(rows);
       }
+      return ok(null);
     });
-    return ok(null);
   } catch (err) {
     if (isUniqueViolation(err)) return fail({ error: "name_taken" });
     throw err;
@@ -202,34 +202,72 @@ async function isAdmin(db: Db, userId: string) {
   return Boolean(row);
 }
 
+/** 檢查操作者是否持有要指派角色所包含的全部 allow 權限（且非管理員不能授予 admin 系統角色）。 */
+export async function missingPermissionsForRoles(
+  db: Db,
+  actor: Actor,
+  roleList: Array<{ id: string; systemKey: string | null }>,
+): Promise<PermissionKey[]> {
+  if (roleList.length === 0) return [];
+  const missing = new Set<PermissionKey>();
+  if (roleList.some((r) => r.systemKey === "admin")) {
+    if (!(await isAdmin(db, actor.id))) {
+      for (const k of PERMISSION_KEYS) {
+        if (!actor.access.permissions.has(k)) missing.add(k);
+      }
+      // 即使剛好持有全部權限鍵，非系統 admin 仍不能授予 admin 角色。
+      if (missing.size === 0) missing.add("system.roles.manage");
+    }
+  }
+  const perms = await db
+    .select({ permissionKey: rolePermissions.permissionKey })
+    .from(rolePermissions)
+    .where(and(inArray(rolePermissions.roleId, roleList.map((r) => r.id)), eq(rolePermissions.effect, "allow")));
+  for (const p of perms) {
+    const key = p.permissionKey as PermissionKey;
+    if (PERMISSION_KEYS.includes(key) && !actor.access.permissions.has(key)) missing.add(key);
+  }
+  return [...missing];
+}
+
+// 交易層級的顧問鎖：避免兩位管理員同時停用或移除彼此的 admin 角色而留下 0 位管理員。
+const ADMIN_COUNT_LOCK_KEY = 739182;
+
 export async function setMemberRoles(
   db: Db,
   actor: Actor,
   userId: string,
   roleIds: string[],
 ): Promise<Result<null>> {
-  const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId));
-  if (!target) return fail({ error: "not_found" });
-  const targetAccess = await loadAccess(db, userId);
-  if (!canManageLevel(actor.access.level, targetAccess.level)) return fail(levelFailure);
+  return db.transaction(async (tx) => {
+    const tdb = tx as unknown as Db;
+    await tx.execute(sql`select pg_advisory_xact_lock(${ADMIN_COUNT_LOCK_KEY})`);
+    const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId));
+    if (!target) return fail({ error: "not_found" });
+    const targetAccess = await loadAccess(tdb, userId);
+    if (!canManageLevel(actor.access.level, targetAccess.level)) return fail(levelFailure);
 
-  const wanted = [...new Set(roleIds)];
-  const wantedRoles = wanted.length > 0 ? await db.select().from(roles).where(inArray(roles.id, wanted)) : [];
-  if (wantedRoles.length !== wanted.length) return fail({ error: "not_found" });
+    const wanted = [...new Set(roleIds)];
+    const wantedRoles = wanted.length > 0 ? await tx.select().from(roles).where(inArray(roles.id, wanted)) : [];
+    if (wantedRoles.length !== wanted.length) return fail({ error: "not_found" });
 
-  const current = new Set(targetAccess.roleIds ?? []);
-  const changedIds = [...wanted.filter((id) => !current.has(id)), ...[...current].filter((id) => !wanted.includes(id))];
-  const changedRoles = changedIds.length > 0 ? await db.select().from(roles).where(inArray(roles.id, changedIds)) : [];
-  if (changedRoles.some((r) => !canManageLevel(actor.access.level, r.level))) return fail(levelFailure);
+    const current = new Set(targetAccess.roleIds ?? []);
+    const addedIds = wanted.filter((id) => !current.has(id));
+    const changedIds = [...addedIds, ...[...current].filter((id) => !wanted.includes(id))];
+    const changedRoles = changedIds.length > 0 ? await tx.select().from(roles).where(inArray(roles.id, changedIds)) : [];
+    if (changedRoles.some((r) => !canManageLevel(actor.access.level, r.level))) return fail(levelFailure);
 
-  const removesAdmin = changedRoles.some((r) => r.systemKey === "admin" && current.has(r.id));
-  if (removesAdmin && (await countActiveAdmins(db, userId)) === 0) return fail({ error: "last_admin" });
+    const addedRoles = changedRoles.filter((r) => addedIds.includes(r.id));
+    const missing = await missingPermissionsForRoles(tdb, actor, addedRoles);
+    if (missing.length > 0) return fail({ error: "permission_not_held", keys: missing });
 
-  await db.transaction(async (tx) => {
+    const removesAdmin = changedRoles.some((r) => r.systemKey === "admin" && current.has(r.id));
+    if (removesAdmin && (await countActiveAdmins(tdb, userId)) === 0) return fail({ error: "last_admin" });
+
     await tx.delete(userRoles).where(eq(userRoles.userId, userId));
     if (wanted.length > 0) await tx.insert(userRoles).values(wanted.map((roleId) => ({ userId, roleId })));
+    return ok(null);
   });
-  return ok(null);
 }
 
 export async function setMemberActive(
@@ -239,14 +277,18 @@ export async function setMemberActive(
   isActive: boolean,
 ): Promise<Result<null>> {
   if (userId === actor.id) return fail({ error: "self" });
-  const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId));
-  if (!target) return fail({ error: "not_found" });
-  if (!canManageLevel(actor.access.level, (await loadAccess(db, userId)).level)) return fail(levelFailure);
-  if (!isActive && (await isAdmin(db, userId)) && (await countActiveAdmins(db, userId)) === 0) {
-    return fail({ error: "last_admin" });
-  }
-  await db.update(users).set({ isActive }).where(eq(users.id, userId));
-  return ok(null);
+  return db.transaction(async (tx) => {
+    const tdb = tx as unknown as Db;
+    await tx.execute(sql`select pg_advisory_xact_lock(${ADMIN_COUNT_LOCK_KEY})`);
+    const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId));
+    if (!target) return fail({ error: "not_found" });
+    if (!canManageLevel(actor.access.level, (await loadAccess(tdb, userId)).level)) return fail(levelFailure);
+    if (!isActive && (await isAdmin(tdb, userId)) && (await countActiveAdmins(tdb, userId)) === 0) {
+      return fail({ error: "last_admin" });
+    }
+    await tx.update(users).set({ isActive }).where(eq(users.id, userId));
+    return ok(null);
+  });
 }
 
 function toMap(permissions: Partial<Record<PermissionKey, Effect>>) {

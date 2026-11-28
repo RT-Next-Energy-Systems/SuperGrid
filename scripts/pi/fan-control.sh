@@ -92,7 +92,9 @@ trap 'restore_auto; exit 0' TERM INT
 
 mkdir -p "$(dirname "$OUT")"
 applied=unknown
+prev_mode=auto
 level=0
+in_safety=false
 while true; do
   fan=$(find_by_name "$SYS/class/hwmon/hwmon*" name pwmfan)
   zone=$(find_by_name "$SYS/class/thermal/thermal_zone*" type cpu-thermal)
@@ -121,15 +123,30 @@ while true; do
     raw=$(cat "$zone/temp" 2>/dev/null)
     if [[ $raw =~ ^[0-9]+$ ]]; then
       temp_c=$((raw / 1000))
-      if ((temp_c >= SAFE_C)) && [[ $mode != auto ]]; then
+      if [[ $mode == auto ]]; then
+        in_safety=false
+      elif ((temp_c >= SAFE_C)) || { [[ $in_safety == true ]] && ((temp_c > SAFE_C - HYST)); }; then
+        in_safety=true
         mode=auto
         safety=true
+      else
+        in_safety=false
       fi
-    elif [[ $mode != auto && $mode != manual ]]; then
-      mode=auto # 曲線需要溫度；讀不到就回退自動
+    else
+      in_safety=false
+      if [[ $mode != auto && $mode != manual ]]; then
+        mode=auto # 曲線需要溫度；讀不到就回退自動
+      fi
     fi
-  elif [[ $mode != auto && $mode != manual ]]; then
-    mode=auto
+  else
+    in_safety=false
+    if [[ $mode != auto && $mode != manual ]]; then
+      mode=auto
+    fi
+  fi
+  if [[ $mode != "$prev_mode" ]]; then
+    level=0
+    prev_mode=$mode
   fi
   if [[ $safety == true ]]; then
     pct=100 # 達 SAFE_C：全速（核心的 step_wise 在 70°C 還沒到最高檔）；降到門檻以下再交還自動

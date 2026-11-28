@@ -436,7 +436,7 @@ function FormSettings({ props, cfg, onChange }: { props: Property[]; cfg: ViewCo
       <ul className="flex max-h-56 flex-col overflow-y-auto">
         {eligible.map((p) => (
           <li key={p.id} className="flex h-8 items-center gap-2 text-sm">
-            <label className="flex min-w-0 flex-1 items-center gap-2"><Checkbox className="size-4" checked={chosen.has(p.id)} onChange={() => toggle(p.id)} /><span className="truncate">{p.name}</span></label>
+            <label className="flex min-w-0 flex-1 items-center gap-2"><Checkbox className="size-4" checked={chosen.has(p.id)} onCheckedChange={() => toggle(p.id)} /><span className="truncate">{p.name}</span></label>
             {chosen.has(p.id) && (
               <label className="flex items-center gap-1 text-xs text-muted-foreground"><Checkbox className="size-4" checked={required.has(p.id)} onCheckedChange={(checked) => onChange({ formRequired: (checked === true) ? [...required, p.id] : [...required].filter((x) => x !== p.id) })} />{t("db.form.requiredField")}</label>
             )}

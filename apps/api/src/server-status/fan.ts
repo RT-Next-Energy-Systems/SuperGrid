@@ -1,6 +1,7 @@
 // 風扇（SYS-5、ADR 0023）：api 容器沒有寫 /sys 的權限，所以
 // - 讀：直接讀主機的 /sys（容器看得到 hwmon），轉速是即時的；
 // - 寫：把想要的狀態寫進控制檔，由主機上以 root 執行的 scripts/pi/fan-control.sh 套用，並回報套用結果。
+import { randomUUID } from "node:crypto";
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -208,7 +209,7 @@ export function createFanService(opts: FanOptions) {
     }
     const { points: _points, ...rest } = req as FanRequest & { points?: unknown };
     const body = JSON.stringify({ ...rest, ...(custom ? { custom } : {}), updatedAt: Math.floor(now().getTime() / 1000) });
-    const tmp = `${opts.controlFile}.tmp`;
+    const tmp = `${opts.controlFile}.${randomUUID()}.tmp`;
     await writeFile(tmp, body, { mode: 0o644 });
     await rename(tmp, opts.controlFile);
   }

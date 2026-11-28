@@ -21,7 +21,8 @@ const SAFE_HREF = /^(https?:\/\/|mailto:|\/|#|\.{1,2}\/)/i;
 
 function safeHref(href: string) {
   const h = href.trim().replace(/^<|>$/g, "");
-  return SAFE_HREF.test(h) || !/^[a-z][a-z0-9+.-]*:/i.test(h) ? h : null;
+  const normalized = h.replace(/[\u0000-\u001f\s]+/g, "");
+  return SAFE_HREF.test(normalized) || !/^[a-z][a-z0-9+.-]*:/i.test(normalized) ? h : null;
 }
 
 function text(t: string, marks: Mark[]): PMNode {
@@ -115,6 +116,7 @@ export function parseInline(src: string, marks: Mark[] = []): PMNode[] {
       }
     }
     // 強調：** __ ~~ 與單一的 * _（底線需在字邊界，避免 snake_case 被吃掉）。
+    let matchedEmphasis = false;
     for (const [token, mark] of [["**", "bold"], ["__", "bold"], ["~~", "strike"]] as const) {
       if (src.startsWith(token, i) && !/\s/.test(src[i + token.length] ?? " ")) {
         const end = indexOfToken(src, token, i + token.length);
@@ -123,12 +125,12 @@ export function parseInline(src: string, marks: Mark[] = []): PMNode[] {
           flush();
           out.push(...parseInline(src.slice(i + token.length, end), [...marks, { type: mark }]));
           i = end + token.length;
-          buf += "";
-          // 已處理，跳到外層迴圈的下一輪。
-          return finish(out, buf, marks, src.slice(i));
+          matchedEmphasis = true;
+          break;
         }
       }
     }
+    if (matchedEmphasis) continue;
     if ((ch === "*" || ch === "_") && !/\s/.test(src[i + 1] ?? " ") && src[i + 1] !== ch) {
       if (!(ch === "_" && /\w/.test(src[i - 1] ?? " "))) {
         let end = -1;
@@ -146,7 +148,7 @@ export function parseInline(src: string, marks: Mark[] = []): PMNode[] {
           flush();
           out.push(...parseInline(src.slice(i + 1, end), [...marks, { type: "italic" }]));
           i = end + 1;
-          return finish(out, buf, marks, src.slice(i));
+          continue;
         }
       }
     }
@@ -424,16 +426,19 @@ function stripFrontMatter(src: string): { body: string; title: string | null } {
   return { body: src.slice(m[0].length), title: title || null };
 }
 
-/** 解析一份 Markdown。標題：front matter 的 title → 第一個 H1（並從內文移除）→ 檔名。 */
-export function parseMarkdown(src: string, fallbackTitle = ""): ParsedMarkdown {
+/** 解析一份 Markdown。標題：front matter 的 title → 第一個 H1（並從內文移除，除非 extractTitle=false）→ 檔名。 */
+export function parseMarkdown(src: string, fallbackTitle = "", options: { extractTitle?: boolean } = {}): ParsedMarkdown {
+  const { extractTitle = true } = options;
   const { body, title: fmTitle } = stripFrontMatter(src);
   const blocks = parseBlocks(body.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n"));
   let title = fmTitle ?? "";
-  const h1 = blocks[0];
-  if (h1?.type === "heading" && h1.attrs?.level === 1) {
-    const plain = (h1.content ?? []).map((n) => n.text ?? "").join("");
-    if (!title) title = plain;
-    if (plain === title) blocks.shift();
+  if (extractTitle) {
+    const h1 = blocks[0];
+    if (h1?.type === "heading" && h1.attrs?.level === 1) {
+      const plain = (h1.content ?? []).map((n) => n.text ?? "").join("");
+      if (!title) title = plain;
+      if (plain === title) blocks.shift();
+    }
   }
   return { title: (title || fallbackTitle).trim().slice(0, 200), blocks };
 }

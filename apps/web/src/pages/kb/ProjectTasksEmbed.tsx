@@ -97,6 +97,7 @@ function EmbeddedProjectTasks({
     }
     void reload().then(() => {
       setOptimistic((prev) => {
+        if (prev[item.id] !== minePatch) return prev;
         const { [item.id]: _drop, ...rest } = prev;
         return rest;
       });

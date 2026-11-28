@@ -57,6 +57,10 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
   const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
   const [readOnlyReason, setReadOnlyReason] = useState<string | null>(canEdit ? null : "no_permission");
+  useEffect(() => {
+    setReadOnlyReason((prev) => (canEdit ? (prev === "no_permission" ? null : prev) : (prev ?? "no_permission")));
+  }, [canEdit]);
+  const liveEditorRef = useRef<Editor | null>(null);
   const [uploadError, setUploadError] = useState(false);
   const [synced, setSynced] = useState(false);
   const [online, setOnline] = useState<{ name: string; color: string }[]>([]);
@@ -138,6 +142,7 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
       p.awareness?.off("change", updateOnline);
       p.destroy();
       void local.destroy();
+      doc.destroy();
       setProvider(null);
       setSynced(false);
     };
@@ -211,6 +216,8 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
     [provider, pageId],
   );
 
+  liveEditorRef.current = editor;
+
   useEffect(() => {
     editor?.setEditable(editable);
   }, [editor, editable]);
@@ -233,20 +240,21 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
 
   /** 插入同步區塊：id 為 null 時在這一頁建立新的（這一頁是來源頁）；一頁最多 10 個副本（ADR 0033）。 */
   async function insertSynced(existingId: string | null) {
-    if (!editor) return;
+    const ed = liveEditorRef.current;
+    if (!ed) return;
     let count = 0;
-    editor.state.doc.descendants((n) => void (n.type.name === "syncedBlock" && count++));
+    ed.state.doc.descendants((n) => void (n.type.name === "syncedBlock" && count++));
     if (count >= MAX_SYNCED_PER_PAGE) return showToast({ tone: "error", message: t("kb.synced.limit", { n: MAX_SYNCED_PER_PAGE }) });
     const id = existingId ?? (await createSyncedBlock(roomId));
     if (!id) return showToast({ tone: "error", message: t("kb.synced.createFailed") });
-    editor.chain().focus().insertContent({ type: "syncedBlock", attrs: { syncId: id } }).run();
+    liveEditorRef.current?.chain().focus().insertContent({ type: "syncedBlock", attrs: { syncId: id } }).run();
   }
 
   async function insertAttachment(file: File) {
     setUploadError(false);
     try {
       const up = await uploadFile(roomId, file);
-      editor?.chain().focus().insertContent({ type: "fileBlock", attrs: { id: up.id, name: up.name, size: up.size } }).run();
+      liveEditorRef.current?.chain().focus().insertContent({ type: "fileBlock", attrs: { id: up.id, name: up.name, size: up.size } }).run();
     } catch {
       setUploadError(true);
     }
@@ -256,7 +264,7 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
     setUploadError(false);
     try {
       const { url } = await uploadImage(roomId, file);
-      editor?.chain().focus().setImage({ src: url, alt: file.name }).run();
+      liveEditorRef.current?.chain().focus().setImage({ src: url, alt: file.name }).run();
     } catch {
       setUploadError(true);
     }

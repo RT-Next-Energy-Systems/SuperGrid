@@ -6,8 +6,8 @@ import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
 import { kbFavorites, kbPages, kbSpaces } from "../db/schema-kb.js";
 import { parseBody, uuidParam } from "../http.js";
-import { pageRulesFor, viewableIds } from "./page-access.js";
-import { isTeamSpaceId, type KbActor, pageWithAccess, spaceAccess } from "./service.js";
+import { pageRulesFor, spaceRules, viewableIds } from "./page-access.js";
+import { canAddChildUnder, isTeamSpaceId, type KbActor, pageWithAccess, spaceAccess } from "./service.js";
 
 type PageRow = typeof kbPages.$inferSelect;
 
@@ -59,6 +59,7 @@ export async function movePage(db: Db, page: PageRow, parentId: string | null, b
 /** 複製頁面與底下的一般子頁面（資料庫不複製）。複本放在原頁面後面。 */
 export async function duplicatePage(db: Db, actor: KbActor, page: PageRow): Promise<string | null> {
   if (page.kind !== "page") return null;
+  const rules = await spaceRules(db, actor, page.spaceId);
   const copyOne = async (source: PageRow, parentId: string | null, position: number, titleSuffix: boolean) => {
     const [row] = await db
       .insert(kbPages)
@@ -78,7 +79,11 @@ export async function duplicatePage(db: Db, actor: KbActor, page: PageRow): Prom
       .from(kbPages)
       .where(and(eq(kbPages.parentId, source.id), eq(kbPages.kind, "page"), isNull(kbPages.deletedAt)))
       .orderBy(asc(kbPages.position));
-    for (let i = 0; i < children.length; i++) await copyOne(children[i]!, row!.id, i, false);
+    let pos = 0;
+    for (const child of children) {
+      if (rules.get(child.id)?.view === false) continue;
+      await copyOne(child, row!.id, pos++, false);
+    }
     return row!.id;
   };
   const newId = await copyOne(page, page.parentId, page.position + 1, true);
@@ -119,6 +124,9 @@ export function kbTreeRoutes(db: Db) {
     if (p.page.kind === "department" && !c.get("access").permissions.has("kb.departments.manage")) return c.json({ error: "forbidden", permissions: ["kb.departments.manage"] }, 403);
     const input = await parseBody(c, z.object({ parentId: z.uuid().nullable(), beforeId: z.uuid().nullable().default(null) }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
+    if (input.parentId && input.parentId !== p.page.parentId && !(await canAddChildUnder(db, actor(c), input.parentId))) {
+      return c.json({ error: "invalid_input", field: "parentId" }, 400);
+    }
     return (await movePage(db, p.page, input.parentId, input.beforeId)) ? c.json({ ok: true }) : c.json({ error: "invalid_input", field: "parentId" }, 400);
   });
 

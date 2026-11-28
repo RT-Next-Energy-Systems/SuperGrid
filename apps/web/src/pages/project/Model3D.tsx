@@ -54,7 +54,15 @@ export default function Model3D({ url, ext, fill = false }: { url: string; ext: 
           group.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, metalness: 0.15, roughness: 0.55, side: THREE.DoubleSide })));
         }
       }
-      if (disposed) return;
+      if (disposed) {
+        group.traverse((obj) => {
+          const mesh = obj as { geometry?: { dispose?: () => void }; material?: { dispose?: () => void } | Array<{ dispose?: () => void }> };
+          mesh.geometry?.dispose?.();
+          if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m?.dispose?.());
+          else mesh.material?.dispose?.();
+        });
+        return;
+      }
 
       const scene = new THREE.Scene();
       scene.add(group);

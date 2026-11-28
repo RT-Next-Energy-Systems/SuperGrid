@@ -458,9 +458,10 @@ export function MiniCalendar({
   onSelectDay: (d: Date) => void;
 }) {
   const [cursor, setCursor] = useState(() => selected);
+  const selectedMs = selected.getTime();
   useEffect(() => {
-    setCursor(selected);
-  }, [selected]);
+    setCursor(new Date(selectedMs));
+  }, [selectedMs]);
 
   const cells = monthCells(cursor);
   return (

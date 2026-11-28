@@ -261,17 +261,17 @@ function RoleEditor({
               <span className="flex-1 text-sm">{permissionLabel(key)}</span>
               <Segmented
                 label={permissionLabel(key)}
-                value={(permissions[key] ?? "") as Effect | ""}
+                value={(permissions[key] ?? "none") as Effect | "none"}
                 onChange={(value) =>
                   setPermissions((prev) => {
                     const next = { ...prev };
-                    if (value) next[key] = value;
-                    else delete next[key];
+                    if (value === "none") delete next[key];
+                    else next[key] = value;
                     return next;
                   })
                 }
                 options={[
-                  { value: "", label: t("role.effect.none") },
+                  { value: "none", label: t("role.effect.none") },
                   { value: "allow", label: t("role.effect.allow") },
                   { value: "deny", label: t("role.effect.deny"), danger: true },
                 ]}
@@ -435,7 +435,17 @@ function MemberRow({
           </span>
         )}
         {manageable && canManageRoles && (
-          <button type="button" className={`${button.sm.ghost} shrink-0`} aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
+          <button
+            type="button"
+            className={`${button.sm.ghost} shrink-0`}
+            aria-expanded={editing}
+            onClick={() => {
+              setEditing((v) => {
+                if (!v) setSelected(member.roleIds);
+                return !v;
+              });
+            }}
+          >
             {t("member.editRoles")}
           </button>
         )}

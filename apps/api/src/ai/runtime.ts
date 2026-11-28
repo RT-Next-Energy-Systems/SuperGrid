@@ -176,18 +176,22 @@ export function createAiRuntime(db: Db, dispatch: Dispatch, options: { limiter?:
 
   /** 復原一筆 L2 操作（AI-6）：以成員本人身分依序執行復原步驟。 */
   async function undo(user: CurrentUser, actionId: number) {
+    // 先原子標記 undoneAt，避免併發重覆執行復原步驟；失敗時再清空。
     const [action] = await db
-      .select()
-      .from(aiActions)
-      .where(and(eq(aiActions.id, actionId), eq(aiActions.userId, user.id), isNull(aiActions.undoneAt), sql`${aiActions.undo} is not null`));
+      .update(aiActions)
+      .set({ undoneAt: new Date() })
+      .where(and(eq(aiActions.id, actionId), eq(aiActions.userId, user.id), isNull(aiActions.undoneAt), sql`${aiActions.undo} is not null`))
+      .returning();
     if (!action) return { ok: false as const, error: "not_found" };
     const principal: InternalPrincipal = { user };
     for (const step of action.undo as UndoStep[]) {
       const res = await internal(principal, step.method, step.path, step.body);
       // 已經不存在（例如任務已被刪除、頁面已不在垃圾桶）視為已復原。
-      if (res.status >= 400 && res.status !== 404) return { ok: false as const, error: (res.data as any)?.error ?? `http_${res.status}`, step };
+      if (res.status >= 400 && res.status !== 404) {
+        await db.update(aiActions).set({ undoneAt: null }).where(eq(aiActions.id, action.id));
+        return { ok: false as const, error: (res.data as any)?.error ?? `http_${res.status}`, step };
+      }
     }
-    await db.update(aiActions).set({ undoneAt: new Date() }).where(eq(aiActions.id, action.id));
     return { ok: true as const };
   }
 

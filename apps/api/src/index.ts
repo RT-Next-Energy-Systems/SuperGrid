@@ -76,11 +76,14 @@ server.on("upgrade", (request, socket, head) => {
   if (!collab.handleUpgrade(request, socket, head)) socket.destroy();
 });
 
+let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     stopServerStatus();
     await collab.close();
-    server.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     await pool.end();
     process.exit(0);
   });

@@ -85,9 +85,13 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
     } else if (JSON.stringify(value) !== JSON.stringify(row.cells[prop.id] ?? null)) await setCells(row.id, { [prop.id]: value });
   }
 
+  const resizeCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => { resizeCleanup.current?.(); }, []);
+
   function startResize(e: React.PointerEvent, c: Property) {
     e.preventDefault();
     e.stopPropagation();
+    resizeCleanup.current?.();
     const startX = e.clientX;
     const startW = widthOf(c);
     let last = startW;
@@ -95,14 +99,21 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
       last = Math.max(80, Math.min(800, startW + ev.clientX - startX));
       setWidths((w) => ({ ...w, [c.id]: last }));
     };
-    const up = () => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      resizeCleanup.current = null;
+    };
+    const up = () => {
+      cleanup();
       p.updateConfig({ widths: { ...(config.widths ?? {}), [c.id]: Math.round(last) } });
       setWidths((w) => { const { [c.id]: _x, ...rest } = w; return rest; });
     };
+    resizeCleanup.current = cleanup;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   }
 
   function dropColumn(target: Property) {

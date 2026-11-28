@@ -175,6 +175,18 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
 
   /** webhook 事件 → 快取（ADR 0002）。payload 已通過簽章驗證。 */
   async function handleWebhook(event: string, payload: Record<string, any>) {
+    if (event === "installation_repositories") {
+      const added: Array<{ id?: number; full_name?: string; name?: string; owner?: { login?: string } }> = payload.repositories_added ?? [];
+      for (const r of added) {
+        const [ownerFromFull, nameFromFull] = typeof r.full_name === "string" ? r.full_name.split("/") : [undefined, undefined];
+        const name = r.name ?? nameFromFull;
+        const owner = r.owner?.login ?? ownerFromFull;
+        if (typeof r.id !== "number" || !name || !owner) continue;
+        const bound = await repoByGithub({ id: r.id, name, owner: { login: owner } });
+        if (bound) await syncRepo(bound.id);
+      }
+      return;
+    }
     const repo = await repoByGithub(payload.repository);
     if (!repo) return;
     const inst: number | undefined = payload.installation?.id;
@@ -380,7 +392,8 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
       }
       const content = (await cachedFile(repo, inst, sha, file.path)).toString("utf8");
       bytes += content.length;
-      const type = file.path.endsWith(".kicad_sch") ? "schematic" : file.path.endsWith(".kicad_pcb") ? "board" : "project";
+      const lower = file.path.toLowerCase();
+      const type = lower.endsWith(".kicad_sch") ? "schematic" : lower.endsWith(".kicad_pcb") ? "board" : "project";
       sources.push({ type, name: file.path, content });
     }
     // CKT-4：同一個提交裡的 ERC／DRC 報告（.rpt）。每種取路徑最短（最靠近根目錄）的一份。

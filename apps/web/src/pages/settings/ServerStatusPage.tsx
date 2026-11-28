@@ -578,7 +578,7 @@ function InfoTab({ s }: { s: Status }) {
           <Stat label={t("server.model")} value={s.system.model ?? "—"} />
           <Stat label={t("server.os")} value={s.system.os ?? "—"} />
           <Stat label={t("server.uptime")} value={s.system.uptimeSeconds === null ? "—" : duration(s.system.uptimeSeconds)} />
-          <Stat label={t("server.cores", { count: s.cpu?.cores ?? 0 })} value={s.cpu ? t("server.cpu") : "—"} />
+          <Stat label={t("server.cpu")} value={s.cpu ? t("server.cores", { count: s.cpu.cores }) : "—"} />
         </div>
       </SectionCard>
       <BuildCard build={s.build} />

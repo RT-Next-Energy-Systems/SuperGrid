@@ -49,11 +49,11 @@ if [[ "$SRC" == /dev/mmcblk* ]]; then
   echo "如果一定要放 SD 卡：務必設定 .env 的 RCLONE_REMOTE，把備份傳到 Pi 以外；之後換 SSD 只要複製資料夾、改 DATA_ROOT。"
   ask "仍然使用 SD 卡？" || { echo "已取消。掛好 SSD 後用 DATA_ROOT=/mnt/ssd/supergrid bash scripts/pi/setup.sh 重新執行"; exit 1; }
 fi
-sudo mkdir -p "$DATA_ROOT"/{postgres,files,backups,control}
+sudo mkdir -p "$DATA_ROOT"/{postgres,files,backups,control,status}
 sudo chown -R 1000:1000 "$DATA_ROOT/files"   # 容器內的 node 使用者
 sudo chown "$ME" "$DATA_ROOT/backups"
 sudo chown 1000:1000 "$DATA_ROOT/control"   # 風扇控制檔：容器內的 node 使用者寫入
-mkdir -p "$DATA_ROOT/status" 2>/dev/null || { sudo mkdir -p "$DATA_ROOT/status" && sudo chown "$ME" "$DATA_ROOT/status"; }   # 伺服器狀態：pi-metrics.sh 寫入
+sudo chown "$ME" "$DATA_ROOT/status"        # 伺服器狀態：pi-metrics.sh 與 update.sh 寫入
 
 say "4. 部署資料夾：$DEPLOY"
 mkdir -p "$DEPLOY/scripts"

@@ -120,7 +120,13 @@ async function applyUpdates(ctx: ToolCtx, args: z.infer<typeof updateManyInput>)
   const undo: UndoStep[] = [];
   const results = [];
   for (const u of args.updates) {
-    const item = await findTask(ctx, args.projectId, u.taskId);
+    let item: any;
+    try {
+      item = await findTask(ctx, args.projectId, u.taskId);
+    } catch (err) {
+      results.push({ taskId: u.taskId, ok: false, error: err instanceof ToolError ? err.code : "not_found" });
+      continue;
+    }
     const res = await ctx.call("PATCH", `/projects/${args.projectId}/work-items/${u.taskId}`, u.fields);
     if (res.status >= 400) {
       results.push({ taskId: u.taskId, ok: false, error: res.data?.error ?? `http_${res.status}` });
@@ -157,7 +163,7 @@ export const TOOLS = defineTools([
       const { projects } = need(await ctx.call("GET", `/projects?archived=${args.archived}`));
       const list = (projects as any[])
         .filter((p) => inProject(ctx.scope, p.id))
-        .map((p) => ({ id: p.id, name: p.name, description: p.description ?? "", status: p.status ?? null, dueDate: p.dueDate ?? null }));
+        .map((p) => ({ id: p.id, name: p.name, kind: p.kind ?? null, description: p.description ?? "", status: p.status ?? null, dueDate: p.dueDate ?? null }));
       return { data: { projects: list }, summary: `列出 ${list.length} 個專案` };
     },
   },

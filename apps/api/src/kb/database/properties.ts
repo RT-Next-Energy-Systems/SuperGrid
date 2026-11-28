@@ -120,6 +120,10 @@ export async function createProperty(
   if (!name || name.length > 100 || !uniqueName(props, name)) return fail("name_taken", { field: "name" });
   const config = await validateConfig(db, actor, database.id, props, type, { ...defaultConfig(type), ...(input.config ?? {}) });
   if (!config.ok) return config;
+  if (type === "relation" && input.dual) {
+    const target = await databaseWithAccess(db, String(config.value.targetDatabaseId), actor);
+    if (!target?.access.canEdit) return fail("forbidden");
+  }
   const position = Math.max(...props.map((p) => p.position)) + 1;
   const created = await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
@@ -198,7 +202,13 @@ function convertCell(from: PropertyDef, to: PropertyType, value: unknown, toOpti
     case "phone":
       return textOf();
     case "number": {
-      const n = from.type === "number" ? Number(value) : Number(String(textOf() ?? "").replace(/[,\s]/g, ""));
+      if (from.type === "number") {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : null;
+      }
+      const cleaned = String(textOf() ?? "").replace(/[,\s]/g, "");
+      if (!cleaned) return null;
+      const n = Number(cleaned);
       return Number.isFinite(n) ? n : null;
     }
     case "checkbox":

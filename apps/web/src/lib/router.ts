@@ -51,7 +51,11 @@ export function match(pattern: string, path: string): Record<string, string> | n
         if (optional) continue;
         return null;
       }
-      params[name] = decodeURIComponent(value);
+      try {
+        params[name] = decodeURIComponent(value);
+      } catch {
+        return null;
+      }
     } else if (value !== part) return null;
   }
   return s.length <= p.length ? params : null;

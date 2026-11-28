@@ -1,6 +1,6 @@
 // AI 的操作紀錄（ADR 0041）：獨立頁面，一次載入一批、按「載入更多」往前翻，不會無限拉長設定頁。
 // 預設只看會改東西的操作；可切到含讀取。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
 import { EmptyState } from "../../components/app/StateView";
@@ -45,10 +45,13 @@ export function AiActivityPage({ me }: { me: Me }) {
     [scope],
   );
 
+  const seq = useRef(0);
   const load = useCallback(
     async (before?: number) => {
+      const id = ++seq.current;
       setLoading(true);
       const res = await api<{ actions: Action[] }>("GET", query(before));
+      if (id !== seq.current) return;
       setLoading(false);
       if (!res.ok) return setError(res.error);
       setError(null);

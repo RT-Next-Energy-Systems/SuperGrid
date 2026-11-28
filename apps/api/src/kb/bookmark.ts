@@ -154,6 +154,11 @@ export type RequestFn = (url: URL, options: { lookup: Lookup; timeoutMs: number;
 /** 預設的連線實作：用 node 的 http／https，把位址檢查掛在連線的 `lookup` 上（連線當下才解析與檢查）。 */
 export const defaultRequest: RequestFn = (url, { lookup, timeoutMs, maxBytes }) =>
   new Promise((resolve, reject) => {
+    // Node.js 對 IP 字面值（如 127.0.0.1、[169.254.169.254]、[::1]）不會呼叫 lookup，必須先檢查。
+    const bareHost = url.hostname.replace(/^\[|\]$/g, "");
+    if (isIP(bareHost) !== 0 && isBlockedAddress(bareHost)) {
+      return reject(Object.assign(new Error("blocked address"), { code: "EBLOCKED" }));
+    }
     const send = url.protocol === "https:" ? httpsRequest : httpRequest;
     const deadline = setTimeout(() => req.destroy(new Error("timeout")), timeoutMs);
     const req = send(

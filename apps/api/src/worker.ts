@@ -18,22 +18,37 @@ const github = createGitHubService(db, config);
 const adapters = createAdapters(config, github, authTokenProvider(createAuth(db, config), db));
 const ctx: AdapterContext = { db, cipher, config, fetch, now: () => new Date() };
 
-let stopping = false;
+const stopController = new AbortController();
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => {
+    if (stopController.signal.aborted) return resolve();
+    const timer = setTimeout(() => {
+      stopController.signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    stopController.signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 async function every(name: string, ms: number, task: () => Promise<unknown>) {
-  while (!stopping) {
+  while (!stopController.signal.aborted) {
     try {
       await task();
     } catch (err) {
       console.error(`[worker] ${name} failed`, err);
     }
-    await new Promise((r) => setTimeout(r, ms));
+    await wait(ms);
   }
 }
 
 async function dispatchLoop() {
   // 有工作就繼續處理，沒有才回到外層等待。
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 50 && !stopController.signal.aborted; i++) {
     const fanned = await fanOut(ctx, adapters);
     const delivered = await deliverDue(ctx, adapters);
     if (fanned === 0 && delivered === 0) return;
@@ -41,10 +56,8 @@ async function dispatchLoop() {
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, async () => {
-    stopping = true;
-    await pool.end();
-    process.exit(0);
+  process.on(signal, () => {
+    stopController.abort();
   });
 }
 
@@ -56,3 +69,4 @@ await Promise.all([
   every("purge", 6 * 60 * 60_000, () => purgeOldEvents(db, new Date())),
   every("calendar-purge", 24 * 60 * 60_000, () => purgeDeletedCalendarEvents(db, new Date())),
 ]);
+await pool.end();

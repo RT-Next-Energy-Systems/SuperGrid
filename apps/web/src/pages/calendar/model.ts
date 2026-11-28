@@ -188,15 +188,17 @@ export function layoutDay(dayItems: FeedItem[]): Map<string, { col: number; cols
   return out;
 }
 
-/** 時間軸上的位置（big-calendar 的 getEventBlockStyle）：以分鐘換算 top／height 的百分比。 */
+/** 時間軸上的位置（big-calendar 的 getEventBlockStyle）：以本地牆鐘分鐘換算 top／height 的百分比，避免 DST 轉換日偏移 ±1 小時。 */
 export function blockStyle(it: FeedItem, day: Date, col: number, cols: number) {
   const dayStart = startOfDay(day);
   const dayEnd = addDays(dayStart, 1);
   const s = itemStart(it) < dayStart ? dayStart : itemStart(it);
   const e = itemEnd(it) > dayEnd ? dayEnd : itemEnd(it);
-  const top = ((s.getTime() - dayStart.getTime()) / 86_400_000) * 100;
+  const startMin = s <= dayStart ? 0 : s.getHours() * 60 + s.getMinutes();
+  const endMin = e >= dayEnd ? 1440 : e.getHours() * 60 + e.getMinutes();
+  const top = (startMin / 1440) * 100;
   // 太短的事件至少顯示 20 分鐘高，標題才看得到。
-  const height = Math.max(((e.getTime() - s.getTime()) / 86_400_000) * 100, (20 / 1440) * 100);
+  const height = Math.max(((endMin - startMin) / 1440) * 100, (20 / 1440) * 100);
   const width = 100 / cols;
   return { top: `${top}%`, height: `${height}%`, left: `${col * width}%`, width: `${width}%` };
 }

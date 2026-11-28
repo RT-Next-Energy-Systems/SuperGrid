@@ -126,7 +126,9 @@ export function MarkdownField({
             onKeyUp={(e) => {
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") detect(e.currentTarget);
             }}
-            onBlur={() => setQuery(null)}
+            onBlur={(e) => {
+              if (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest?.("[data-popover]")) setQuery(null);
+            }}
             onKeyDown={(e) => {
               if (!query || matches.length === 0) return;
               if (e.key === "ArrowDown") {
@@ -162,7 +164,7 @@ export function MarkdownField({
           />
           {uploading && <p className="mt-1 text-xs text-muted-foreground">{t("md.uploading")}</p>}
           {query && matches.length > 0 && (
-            <Popover anchor={anchor} open onClose={() => setQuery(null)} width={240} label={t("md.mention")}>
+            <Popover anchor={anchor} open onClose={() => setQuery(null)} onOpenAutoFocus={(e) => e.preventDefault()} width={240} label={t("md.mention")}>
               {matches.map((m, i) => (
                 <MenuItem key={m.id} keepFocus active={i === active} onClick={() => pick(m)} trailing={<span className="font-mono text-xs text-muted-foreground">@{mentionHandle(m)}</span>}>
                   {m.name}
