@@ -31,6 +31,8 @@ export const calendarMessages = {
   "cal.allLayersOff": "所有分類都關閉了，打開至少一個分類才看得到事件。",
   "cal.done": "已完成",
   "cal.week": "第 {n} 週",
+  "cal.miniPrev": "上個月",
+  "cal.miniNext": "下個月",
   "cal.google.unlinked": "連結 Google 日曆後，這裡也會顯示你的 Google 行程。",
   "cal.google.link": "連結 Google 日曆",
   "cal.google.auth_error": "Google 日曆的授權已失效，請重新連結。",

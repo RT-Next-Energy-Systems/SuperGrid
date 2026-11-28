@@ -22,7 +22,7 @@ import { navigate, useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { type DrawerState, draftAt, EventDrawer } from "./EventDrawer";
 import { coversDay, type FeedItem, type GoogleStatus, LAYERS, type Layer, parseDay, rangeLabel, stepDate, type View, VIEWS, viewRange, ymd } from "./model";
-import { AgendaView, DayList, MonthView, TimeGrid, weekDays } from "./Views";
+import { AgendaView, DayList, MiniCalendar, MonthView, TimeGrid, weekDays } from "./Views";
 
 const VIEW_KEY = "sg:calendar-view";
 const HINT_KEY = "sg:calendar-google-hint";
@@ -150,8 +150,9 @@ export function CalendarPage({ me }: { me: Me }) {
   const layerCount = LAYERS.length - layers.size + (tasksAll ? 1 : 0);
   const days = useMemo(() => (view === "week" ? weekDays(date) : [startOfDay(date)]), [view, date]);
   const selectedDay = startOfDay(date);
-  const sidePanel = isTabletLandscape && view === "month";
-  const belowPanel = touch && view === "month" && !sidePanel;
+  const desktopRail = !touch;
+  const belowPanel = touch && view === "month" && !isTabletLandscape;
+  const sidePanel = view === "month" && (isTabletLandscape || !touch);
 
   // 電腦版快速鍵：T 今天、M/W/D/A 切檢視、C 新增、←/→ 上下段（輸入中或對話框開啟時不攔截）。
   useEffect(() => {
@@ -183,13 +184,13 @@ export function CalendarPage({ me }: { me: Me }) {
     }
     if (view === "month")
       return (
-        // 月格下方有當天清單時（手機、平板直式）：月格與清單一起捲動，清單永遠捲得到；平板橫式清單在右側常駐。
+        // 月格下方有當天清單時（手機、平板直式）：月格與清單一起捲動，清單永遠捲得到；平板橫式與電腦版清單在右側常駐。
         <div className={`flex min-h-0 flex-1 ${sidePanel ? "flex-row" : "flex-col"} ${belowPanel ? "overflow-y-auto overscroll-contain" : ""}`}>
-          <div className={`flex flex-col ${belowPanel ? "shrink-0" : "min-h-0 flex-1"} ${sidePanel ? "border-r border-border" : ""}`}>
-            <MonthView date={date} items={items} touch={touch} compact={isPhone} selected={touch ? selectedDay : null} onSelectDay={(d) => (touch ? setDate(d) : setParams({ view: "day", date: ymd(d) }))} onOpen={open} onCreate={createOnDay} />
+          <div className={`flex min-w-0 flex-col ${belowPanel ? "shrink-0" : "min-h-0 flex-1"} ${sidePanel ? "border-r border-border" : ""}`}>
+            <MonthView date={date} items={items} touch={touch} compact={isPhone} selected={touch || sidePanel ? selectedDay : null} onSelectDay={(d) => (touch || sidePanel ? setDate(d) : setParams({ view: "day", date: ymd(d) }))} onOpen={open} onCreate={createOnDay} />
           </div>
           {(sidePanel || belowPanel) && (
-            <div className={sidePanel ? "min-h-0 w-80 shrink-0 overflow-y-auto overscroll-contain" : "shrink-0 border-t border-border"}>
+            <div className={sidePanel ? "min-h-0 w-72 shrink-0 overflow-y-auto overscroll-contain lg:w-80" : "shrink-0 border-t border-border"}>
               <DayList day={selectedDay} items={items} onOpen={open} onCreate={createOnDay} />
             </div>
           )}
@@ -208,44 +209,52 @@ export function CalendarPage({ me }: { me: Me }) {
     );
   })();
 
+  const layerControls = (
+    <>
+      <fieldset className="flex flex-col gap-1">
+        <legend className="sr-only">{t("cal.layers")}</legend>
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {LAYERS.map((l) => (
+            <label key={l} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
+              <Checkbox checked={layers.has(l)} onCheckedChange={() => toggleLayer(l)} aria-label={t(`cal.layer.${l}`)} />
+              <span aria-hidden className={`cal-${l} size-2.5 rounded-full bg-(--cal-fg)`} />
+              {t(`cal.layer.${l}`)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {layers.has("task") && (
+        <Segmented
+          label={t("cal.tasks")}
+          value={tasksAll ? "all" : "mine"}
+          onChange={(v) => setParams({ tasks: v === "all" ? "all" : null })}
+          options={[
+            { value: "mine", label: t("cal.tasks.mine") },
+            { value: "all", label: t("cal.tasks.all") },
+          ]}
+        />
+      )}
+      {layers.has("google") && google === "unlinked" && (
+        <button type="button" className={`${button.sm.secondary} w-fit`} onClick={linkGoogle}>
+          <G.sync size={14} aria-hidden />
+          {t("cal.google.link")}
+        </button>
+      )}
+    </>
+  );
+
   return (
     <main className="flex h-full min-h-0 flex-col px-4">
       <PageBar>
         {/* 手機的日期導覽列放不下期間文字：改顯示在標題（底部分頁列與工具箱已表明這是日曆）。 */}
         <PageTitle>{isPhone ? <span aria-live="polite">{rangeLabel(view, date, true)}</span> : t("cal.title")}</PageTitle>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <PageBarFilters label={t("cal.layers")} activeCount={layerCount}>
-            <fieldset className="flex flex-col gap-1">
-              <legend className="sr-only">{t("cal.layers")}</legend>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {LAYERS.map((l) => (
-                  <label key={l} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
-                    <Checkbox checked={layers.has(l)} onCheckedChange={() => toggleLayer(l)} aria-label={t(`cal.layer.${l}`)} />
-                    <span aria-hidden className={`cal-${l} size-2.5 rounded-full bg-(--cal-fg)`} />
-                    {t(`cal.layer.${l}`)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {layers.has("task") && (
-              <Segmented
-                label={t("cal.tasks")}
-                value={tasksAll ? "all" : "mine"}
-                onChange={(v) => setParams({ tasks: v === "all" ? "all" : null })}
-                options={[
-                  { value: "mine", label: t("cal.tasks.mine") },
-                  { value: "all", label: t("cal.tasks.all") },
-                ]}
-              />
-            )}
-            {layers.has("google") && google === "unlinked" && (
-              <button type="button" className={`${button.sm.secondary} w-fit`} onClick={linkGoogle}>
-                <G.sync size={14} aria-hidden />
-                {t("cal.google.link")}
-              </button>
-            )}
-          </PageBarFilters>
-          <button type="button" aria-label={t("cal.new")} className={`${button.sm.primary} shrink-0`} onClick={() => createOnDay(touch ? selectedDay : startOfDay(new Date()))}>
+          <div className={desktopRail ? "lg:hidden" : undefined}>
+            <PageBarFilters label={t("cal.layers")} activeCount={layerCount}>
+              {layerControls}
+            </PageBarFilters>
+          </div>
+          <button type="button" aria-label={t("cal.new")} className={`${button.sm.primary} shrink-0`} onClick={() => createOnDay(touch || sidePanel ? selectedDay : startOfDay(new Date()))}>
             <G.add size={16} aria-hidden />
             <span className="phone-sr-only">{t("cal.new")}</span>
           </button>
@@ -296,8 +305,19 @@ export function CalendarPage({ me }: { me: Me }) {
           )}
         </div>
       )}
-      <div className="-mx-4 flex min-h-0 flex-1 flex-col touch-pan-y" {...swipeHandlers}>
-        {body}
+      <div className="-mx-4 flex min-h-0 flex-1 flex-row">
+        {desktopRail && (
+          <aside aria-label={t("cal.layers")} className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border p-3 lg:flex xl:w-64">
+            <MiniCalendar selected={selectedDay} items={items} onSelectDay={setDate} />
+            <div className="flex flex-col gap-3 border-t border-border pt-3">
+              <h3 className="text-xs font-medium text-muted-foreground">{t("cal.layers")}</h3>
+              {layerControls}
+            </div>
+          </aside>
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col touch-pan-y" {...swipeHandlers}>
+          {body}
+        </div>
       </div>
       <EventDrawer
         state={drawer}

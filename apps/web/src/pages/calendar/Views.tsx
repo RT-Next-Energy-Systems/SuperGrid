@@ -1,7 +1,7 @@
 // 日曆的四種檢視（CAL-5）：月、週、日、議程。版型參考 lramos33/big-calendar（MIT）的 month-view、week-and-day-view、agenda-view，
 // 依 SuperGrid 的裝置規範改寫（mobile-tablet.md）：觸控裝置的月格整格可點（選日期，不靠點小標籤），
 // 時間軸的空白處可點來新增；所有手勢都有按鈕可替代。
-import { addDays, format, isSameDay, isToday, startOfDay, startOfWeek } from "date-fns";
+import { addDays, addMonths, format, isSameDay, isToday, startOfDay, startOfWeek, subMonths } from "date-fns";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { G } from "../../components/app/glyphs";
 import { EmptyState } from "../../components/app/StateView";
@@ -167,14 +167,35 @@ export function MonthView({
                     )}
                   </>
                 );
-                const cellCls = `flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-border p-0.5 last:border-r-0 md:p-1 ${isSel ? "bg-accent/40" : inMonth ? "" : "bg-muted/30"} ${compact ? "min-h-12" : touch ? "min-h-20" : "min-h-24"}`;
+                const cellCls = `flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-border p-0.5 last:border-r-0 md:p-1 ${isSel ? "bg-accent/50 ring-1 ring-inset ring-primary/30" : inMonth ? "" : "bg-muted/30"} ${compact ? "min-h-12" : touch ? "min-h-20" : "min-h-24"}`;
                 return touch ? (
                   <button key={day.toISOString()} type="button" role="gridcell" aria-selected={isSel} aria-label={label} className={`${cellCls} text-left ${focus} active:bg-accent`} onClick={() => onSelectDay(day)}>
                     {body}
                   </button>
                 ) : (
-                  // 電腦：點空白處新增這一天的事件；點標籤開啟事件；點日期數字看這一天。
-                  <div key={day.toISOString()} role="gridcell" aria-selected={isSel} aria-label={label} className={`${cellCls} cursor-default hover:bg-accent/30`} onClick={() => onCreate(day)}>
+                  // 電腦：單擊選取日期（右側清單同步顯示當天行程），雙擊空白處或點右上角 + 新增事件，點標籤開啟事件。
+                  <div
+                    key={day.toISOString()}
+                    role="gridcell"
+                    aria-selected={isSel}
+                    aria-label={label}
+                    className={`${cellCls} relative cursor-pointer transition-colors hover:bg-accent/30`}
+                    onClick={() => onSelectDay(day)}
+                    onDoubleClick={() => onCreate(day)}
+                  >
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={`${format(day, "M 月 d 日")} ${t("cal.new")}`}
+                      title={t("cal.new")}
+                      className="absolute top-1 right-1 inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCreate(day);
+                      }}
+                    >
+                      <G.add size={12} aria-hidden />
+                    </button>
                     {body}
                   </div>
                 );
@@ -422,6 +443,89 @@ export function DayList({ day, items, onOpen, onCreate }: { day: Date; items: Fe
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** 桌面左側欄的迷你月曆：快速跳轉日期與月份，並以圓點標示有行程的日子。 */
+export function MiniCalendar({
+  selected,
+  items,
+  onSelectDay,
+}: {
+  selected: Date;
+  items: FeedItem[];
+  onSelectDay: (d: Date) => void;
+}) {
+  const [cursor, setCursor] = useState(() => selected);
+  useEffect(() => {
+    setCursor(selected);
+  }, [selected]);
+
+  const cells = monthCells(cursor);
+  return (
+    <section className="flex flex-col gap-1.5" aria-label={format(cursor, "yyyy-MM")}>
+      <div className="flex items-center justify-between gap-1 px-0.5">
+        <span className="text-xs font-semibold tabular-nums">{format(cursor, "yyyy 年 M 月")}</span>
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            className={`inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground ${focus}`}
+            aria-label={t("cal.miniPrev")}
+            onClick={() => setCursor((c) => subMonths(c, 1))}
+          >
+            <G.chevronLeft size={14} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={`inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground ${focus}`}
+            aria-label={t("cal.miniNext")}
+            onClick={() => setCursor((c) => addMonths(c, 1))}
+          >
+            <G.chevronRight size={14} aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 text-center text-2xs text-muted-foreground">
+        {WEEKDAY_HEADERS.map((w) => (
+          <span key={w} className="py-0.5">
+            {w}
+          </span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-y-0.5">
+        {cells.map(({ date: d, current }) => {
+          const isSel = isSameDay(d, selected);
+          const today = isToday(d);
+          const hasItem = items.some((i) => coversDay(i, d));
+          return (
+            <button
+              key={d.toISOString()}
+              type="button"
+              onClick={() => onSelectDay(d)}
+              aria-label={format(d, "yyyy-MM-dd")}
+              aria-pressed={isSel}
+              className={`relative mx-auto inline-flex size-7 flex-col items-center justify-center rounded-full text-xs tabular-nums transition-colors ${focus} ${
+                isSel
+                  ? "on-selected bg-selected font-semibold text-selected-foreground"
+                  : today
+                    ? "bg-accent font-semibold text-primary"
+                    : current
+                      ? "text-foreground hover:bg-accent"
+                      : "text-muted-foreground/60 hover:bg-accent"
+              }`}
+            >
+              <span>{d.getDate()}</span>
+              {hasItem && (
+                <span
+                  aria-hidden
+                  className={`absolute bottom-0.5 size-1 rounded-full ${isSel ? "bg-selected-foreground" : "bg-primary"}`}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }
