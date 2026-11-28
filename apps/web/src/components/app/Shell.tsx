@@ -287,12 +287,12 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             </Reveal>
           )}
           <PageSidebar rail={rail} onRepeat={() => setCollapsed((c) => !c)} />
-        </nav>
-        <div className={`flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border py-2 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
           <Link href="/calendar" aria-current={calendarActive ? "page" : undefined} title={rail ? t("nav.calendar") : undefined} onClick={again(calendarActive)} className={item(calendarActive)}>
             <G.calendarPage size={16} aria-hidden className="shrink-0" />
             {label(t("nav.calendar"))}
           </Link>
+        </nav>
+        <div className={`flex shrink-0 flex-col gap-0.5 border-t border-sidebar-border py-2 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -336,7 +336,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     // 外框與欄位用 overflow-clip 而不是 overflow-hidden：hidden 仍可被程式捲動（scrollIntoView、手機鍵盤彈出時聚焦輸入框），
     // 整個外框（含底部分頁列）會被往上推、底下露出空白，看起來像元件被蓋住；clip 不能被捲動（mobile-tablet.md M14）。
     <div
-      style={{ height: "var(--app-height, 100%)" }}
+      style={{ height: "var(--app-height, 100dvh)" }}
       className={`fixed inset-x-0 top-0 flex flex-col overflow-clip print:!static print:!block print:!h-auto print:!overflow-visible print:!p-0 bg-background pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-foreground ${touchNav ? "" : "pb-[env(safe-area-inset-bottom)]"}`}
     >
       <a

@@ -14,8 +14,8 @@ import { useApi, useInterval } from "../../lib/use-api";
 
 type Curve = { celsius: number; percent: number }[];
 type CurveName = "eco" | "standard" | "performance";
-type Mode = "auto" | "manual" | "custom" | CurveName;
-type Request = { mode: "auto" } | { mode: "manual"; percent: number } | { mode: CurveName } | { mode: "custom"; points: Curve };
+type Mode = "manual" | "custom" | CurveName;
+type Request = { mode: "manual"; percent: number } | { mode: CurveName } | { mode: "custom"; points: Curve };
 
 interface FanInfo {
   supported: boolean;
@@ -40,7 +40,7 @@ interface FanInfo {
 const REFRESH_MS = 2000;
 const SEND_DELAY_MS = 400;
 const CAPACITY = 60;
-const MODES: Mode[] = ["auto", "eco", "standard", "performance", "custom", "manual"];
+const MODES: Mode[] = ["eco", "standard", "performance", "custom", "manual"];
 
 /** 曲線圖：X 為溫度，Y 為 PWM%；階梯線，目前溫度畫一條直線。 */
 function CurveGraph({ curve, tempC, safety }: { curve: Curve; tempC: number | null; safety: number }) {
@@ -177,11 +177,11 @@ export function FanControl() {
   if (state.status !== "ready") return null;
   const f = state.data;
   if (!f.supported) return <p className="text-sm text-muted-foreground">{t("server.fan.unsupported")}</p>;
-  const requested: Mode = f.requested?.mode ?? "auto";
+  const requested: Mode = f.requested?.mode && MODES.includes(f.requested.mode) ? f.requested.mode : "standard";
   const shown = draft ?? (f.requested?.mode === "manual" ? f.requested.percent : (f.percent ?? 0));
   const enabled = Boolean(f.canControl && f.controllable);
-  // 舊腳本只認得自動與手動；其他模式停用並說明怎麼更新，不要讓人按了沒反應。
-  const modeEnabled = (m: Mode) => enabled && (!f.scriptOutdated || m === "auto" || m === "manual");
+  // 舊腳本只認得手動；其他模式停用並說明怎麼更新，不要讓人按了沒反應。
+  const modeEnabled = (m: Mode) => enabled && (!f.scriptOutdated || m === "manual");
   const safetyC = f.safetyCelsius ?? 70;
   const curve = requested === "eco" || requested === "standard" || requested === "performance" ? f.curves?.[requested] : undefined;
 
@@ -215,7 +215,7 @@ export function FanControl() {
 
       {f.canControl && (
         <>
-          <div role="radiogroup" aria-label={t("server.fan.mode")} className="grid grid-cols-2 gap-2 @md:grid-cols-6">
+          <div role="radiogroup" aria-label={t("server.fan.mode")} className="grid grid-cols-2 gap-2 @md:grid-cols-5">
             {MODES.map((m) => (
               <button
                 key={m}

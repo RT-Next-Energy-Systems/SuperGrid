@@ -62,8 +62,8 @@ export function validCustomCurve(points: unknown): points is { celsius: number; 
   return true;
 }
 
-export type FanRequest = { mode: "auto" } | { mode: "manual"; percent: number } | { mode: FanCurveName } | { mode: "custom"; points: { celsius: number; percent: number }[] };
-export type FanMode = "auto" | "manual" | "custom" | FanCurveName;
+export type FanRequest = { mode: "manual"; percent: number } | { mode: FanCurveName } | { mode: "custom"; points: { celsius: number; percent: number }[] };
+export type FanMode = "manual" | "custom" | FanCurveName;
 const isCurve = (m: unknown): m is FanCurveName => FAN_CURVE_NAMES.includes(m as FanCurveName);
 
 export interface FanState {
@@ -140,7 +140,7 @@ export function createFanService(opts: FanOptions) {
     const rpm = fan ? num(await readText(join(fan, "fan1_input"))) : null;
     const pwm = fan ? num(await readText(join(fan, "pwm1"))) : null;
 
-    let requested: FanRequest = { mode: "auto" };
+    let requested: FanRequest = { mode: "standard" };
     let customCurve: { celsius: number; percent: number }[] | null = null;
     if (opts.controlFile) {
       try {
@@ -150,12 +150,12 @@ export function createFanService(opts: FanOptions) {
         else if (isCurve(c?.mode)) requested = { mode: c.mode };
         else if (c?.mode === "manual" && typeof c.percent === "number") requested = { mode: "manual", percent: Math.min(100, Math.max(0, Math.round(c.percent))) };
       } catch {
-        // 控制檔壞掉就當作自動。
+        // 控制檔壞掉就當作標準。
       }
     }
 
     let running = false;
-    let mode: FanMode = "auto";
+    let mode: FanMode = "standard";
     let safety = false;
     let tempC: number | null = null;
     let scriptVersion: number | null = null;
@@ -165,7 +165,7 @@ export function createFanService(opts: FanOptions) {
         if (s && typeof s.updatedAt === "number" && now().getTime() / 1000 - s.updatedAt <= STATUS_STALE_S) {
           running = true;
           scriptVersion = Number.isInteger(s.version) ? (s.version as number) : null;
-          mode = s.mode === "manual" ? "manual" : s.mode === "custom" ? "custom" : isCurve(s.mode) ? s.mode : "auto";
+          mode = s.mode === "manual" ? "manual" : s.mode === "custom" ? "custom" : isCurve(s.mode) ? s.mode : "standard";
           safety = s.safety === true;
           tempC = typeof s.tempC === "number" ? s.tempC : null;
         }

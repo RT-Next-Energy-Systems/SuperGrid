@@ -4,6 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../components/app/glyphs";
 import { type BoardGroup, boardColumns, columnOf, TaskBoard } from "./TaskBoard";
 import { TaskPages } from "./TaskPages";
+import { type TemplateDraft, TemplateManagerDrawer, type WorkItemTemplate } from "./WorkItemTemplates";
 import { MarkdownField } from "../../components/app/MarkdownField";
 import { shrinkImage } from "../kb/images";
 import { EmptyState } from "../../components/app/StateView";
@@ -1013,6 +1014,11 @@ export function WorkItemForm({
   const [saving, setSaving] = useState(false);
   const [autoSaveState, setAutoSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [manageTemplates, setManageTemplates] = useState(false);
+  const [templateDraft, setTemplateDraft] = useState<TemplateDraft | null>(null);
+  const templatesApi = useApi<{ templates: WorkItemTemplate[] }>(`/projects/${project.id}/work-items/templates`);
+  const templates = templatesApi.state.status === "ready" ? templatesApi.state.data.templates : [];
 
   const dirty = !item && Boolean(title || body);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
@@ -1102,8 +1108,13 @@ export function WorkItemForm({
       labels: labelList,
     };
     if (item) {
-      await patchField(payload);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      pendingFlushRef.current = null;
+      const res = await api<{ queued: string[] }>("PATCH", `/projects/${project.id}/work-items/${item.id}`, payload);
       setSaving(false);
+      if (!res.ok) return setError(res.error);
+      savedRef.current = { title, body, labels };
+      await onDone(res.data.queued.length > 0);
       return;
     }
     const res = await api("POST", `/projects/${project.id}/work-items`, { ...payload, tab, ...(repoId ? { repoId } : {}) });
@@ -1129,6 +1140,7 @@ export function WorkItemForm({
   }
 
   return (
+    <>
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
@@ -1152,6 +1164,46 @@ export function WorkItemForm({
               </option>
             ))}
           </Select>
+        </Field>
+      )}
+      {!item && editable && (
+        <Field label={t("task.template")} htmlFor="wi-template">
+          <div className="flex items-center gap-2">
+            <Select
+              id="wi-template"
+              className="flex-1"
+              value={selectedTemplateId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setSelectedTemplateId(id);
+                const tpl = templates.find((x) => x.id === id);
+                if (!tpl) return;
+                if (tpl.title) setTitle(tpl.title);
+                setBody(tpl.body);
+                setPriority(tpl.priority ?? "");
+                const names = tpl.labels.map((l) => l.name);
+                if (isNative) setDepts(names);
+                else setLabels(names.join(", "));
+              }}
+            >
+              <option value="">{t("task.template.none")}</option>
+              {templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </option>
+              ))}
+            </Select>
+            <button
+              type="button"
+              className={button.sm.secondary}
+              onClick={() => {
+                setTemplateDraft(null);
+                setManageTemplates(true);
+              }}
+            >
+              {t("task.template.manage")}
+            </button>
+          </div>
         </Field>
       )}
       {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
@@ -1308,11 +1360,24 @@ export function WorkItemForm({
       <ErrorText error={error} />
       {editable && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          {!item && (
-            <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
-              {t("task.create")}
-            </button>
-          )}
+          <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
+            {item ? t("task.save") : t("task.create")}
+          </button>
+          <button
+            type="button"
+            className={`${button.secondary} w-full sm:w-auto`}
+            onClick={() => {
+              setTemplateDraft({
+                title,
+                body,
+                priority,
+                labels: isNative ? depts.join(", ") : labels,
+              });
+              setManageTemplates(true);
+            }}
+          >
+            {t("task.template.saveAs")}
+          </button>
           {item && autoSaveState !== "idle" && (
             <span className="text-xs text-muted-foreground" aria-live="polite">
               {autoSaveState === "saving" ? t("task.autoSaving") : t("task.autoSaved")}
@@ -1344,5 +1409,17 @@ export function WorkItemForm({
         }}
       />
     </form>
+    <TemplateManagerDrawer
+      open={manageTemplates}
+      onClose={() => {
+        setManageTemplates(false);
+        setTemplateDraft(null);
+      }}
+      project={project}
+      templates={templates}
+      initialDraft={templateDraft}
+      onChanged={templatesApi.reload}
+    />
+    </>
   );
 }

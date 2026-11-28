@@ -26,7 +26,7 @@ async function rig(opts: { fan?: boolean; running?: boolean; rpm?: string; pwm?:
   const controlFile = join(dir, "fan.json");
   const statusFile = join(dir, "status.json");
   const nowMs = Date.parse("2026-11-15T00:00:00Z");
-  if (opts.running !== false) await writeFile(statusFile, JSON.stringify({ ...(opts.version === null ? {} : { version: opts.version ?? FAN_SCRIPT_VERSION }), updatedAt: nowMs / 1000 - 2, mode: "auto", safety: false }));
+  if (opts.running !== false) await writeFile(statusFile, JSON.stringify({ ...(opts.version === null ? {} : { version: opts.version ?? FAN_SCRIPT_VERSION }), updatedAt: nowMs / 1000 - 2, mode: "standard", safety: false }));
   const fan = createFanService({ sysRoot: join(dir, "sys"), controlFile, statusFile, now: () => new Date(nowMs) });
   return { fan, controlFile, dir };
 }
@@ -35,7 +35,7 @@ describe("createFanService", () => {
   it("reads live rpm and pwm percent from hwmon", async () => {
     const { fan } = await rig({ rpm: "4231", pwm: "255" });
     const s = await fan.state();
-    expect(s).toMatchObject({ supported: true, rpm: 4231, percent: 100, controllable: true, mode: "auto" });
+    expect(s).toMatchObject({ supported: true, rpm: 4231, percent: 100, controllable: true, mode: "standard" });
   });
 
   it("is unsupported without a pwmfan device", async () => {
@@ -53,8 +53,8 @@ describe("createFanService", () => {
     await fan.request({ mode: "manual", percent: 40 });
     expect(JSON.parse(await readFile(controlFile, "utf8"))).toMatchObject({ mode: "manual", percent: 40 });
     expect((await fan.state()).requested).toEqual({ mode: "manual", percent: 40 });
-    await fan.request({ mode: "auto" });
-    expect((await fan.state()).requested).toEqual({ mode: "auto" });
+    await fan.request({ mode: "standard" });
+    expect((await fan.state()).requested).toEqual({ mode: "standard" });
   });
 
   it("flags an old host script (no or older version) so the UI can say why curves do nothing", async () => {
@@ -118,10 +118,10 @@ describe("createFanService", () => {
     await expect(readFile(controlFile, "utf8")).rejects.toThrow();
   });
 
-  it("treats a broken control file as auto", async () => {
+  it("treats a broken control file as standard", async () => {
     const { fan, controlFile } = await rig();
     await writeFile(controlFile, "not json");
-    expect((await fan.state()).requested).toEqual({ mode: "auto" });
+    expect((await fan.state()).requested).toEqual({ mode: "standard" });
   });
 });
 
@@ -167,7 +167,7 @@ describe("fan routes (SYS-5)", () => {
     expect(JSON.parse(await readFile(controlFile, "utf8"))).toMatchObject({ mode: "eco" });
   });
 
-  it.each([{ mode: "manual", percent: 101 }, { mode: "manual", percent: -1 }, { mode: "manual", percent: 5.5 }, { mode: "manual" }, { mode: "turbo" }, { mode: "manual", percent: "50" }])("rejects invalid input %j", async (body) => {
+  it.each([{ mode: "auto" }, { mode: "manual", percent: 101 }, { mode: "manual", percent: -1 }, { mode: "manual", percent: 5.5 }, { mode: "manual" }, { mode: "turbo" }, { mode: "manual", percent: "50" }])("rejects invalid input %j", async (body) => {
     const { app, controlFile } = await appWith(["system.server.fan"]);
     const res = await put(app, body);
     expect(res.status).toBe(400);
@@ -188,7 +188,7 @@ describe("fan routes (SYS-5)", () => {
     expect(JSON.parse(await readFile(controlFile, "utf8")).custom).toEqual(points);
   });
 
-  it("with an old host script, refuses curve and custom modes (409) but still allows auto and manual", async () => {
+  it("with an old host script, refuses curve and custom modes (409) but still allows manual", async () => {
     const { app, controlFile } = await appWith(["system.server.view", "system.server.fan"], { version: null });
     const points = [{ celsius: 45, percent: 20 }, { celsius: 55, percent: 40 }, { celsius: 62, percent: 70 }, { celsius: 66, percent: 95 }];
     for (const body of [{ mode: "performance" }, { mode: "custom", points }]) {
@@ -198,7 +198,6 @@ describe("fan routes (SYS-5)", () => {
     }
     await expect(readFile(controlFile, "utf8")).rejects.toThrow();
     expect((await put(app, { mode: "manual", percent: 40 })).status).toBe(200);
-    expect((await put(app, { mode: "auto" })).status).toBe(200);
   });
 
   it("returns 503 when the host service is not running", async () => {

@@ -35,11 +35,7 @@ const tile = (active: boolean) =>
 const tileIconCls = "size-5.5 shrink-0";
 
 function TileLabel({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex h-8 w-full items-center justify-center">
-      <span className="line-clamp-2 break-all">{children}</span>
-    </span>
-  );
+  return <span className="line-clamp-2 max-h-8 w-full break-all">{children}</span>;
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {

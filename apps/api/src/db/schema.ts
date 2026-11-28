@@ -383,6 +383,27 @@ export const workItemLabels = pgTable(
   (t) => [primaryKey({ columns: [t.workItemId, t.name] })],
 );
 
+export const workItemTemplates = pgTable(
+  "work_item_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    title: text("title").notNull().default(""),
+    body: text("body").notNull().default(""),
+    priority: text("priority", { enum: PRIORITIES }),
+    labels: jsonb("labels").$type<{ name: string; color?: string | null }[]>().notNull().default([]),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    index("work_item_templates_project_idx").on(t.projectId),
+    check("work_item_templates_priority", sql`${t.priority} is null or ${t.priority} in ('low','medium','high','urgent')`),
+  ],
+);
+
 // ---------- 事件（ADR 0004、ADR 0013） ----------
 
 export const events = pgTable(

@@ -9,7 +9,6 @@ import { MemoryCooldownError, type MemoryService } from "./memory.js";
 import type { ServerStatusService } from "./service.js";
 
 const fanInput = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("auto") }),
   z.object({ mode: z.literal("manual"), percent: z.number().int().min(0).max(100) }),
   z.object({ mode: z.enum(FAN_CURVE_NAMES) }),
   z.object({ mode: z.literal("custom"), points: z.array(z.object({ celsius: z.number().int(), percent: z.number().int() })).refine(validCustomCurve) }),
@@ -35,8 +34,8 @@ export function serverStatusRoutes(service: ServerStatusService, fan?: FanServic
     if (!fan) return c.json({ error: "fan_unavailable" }, 503);
     const before = await fan.state();
     if (!before.supported || !before.controllable) return c.json({ error: "fan_unavailable" }, 503);
-    // 舊腳本只認得自動與手動，其他模式會被它當自動：不寫入，免得介面顯示已選擇、風扇卻沒變。
-    if (before.scriptOutdated && input.mode !== "auto" && input.mode !== "manual") return c.json({ error: "fan_script_outdated" }, 409);
+    // 舊腳本只認得手動，其他模式會被它當自動：不寫入，免得介面顯示已選擇、風扇卻沒變。
+    if (before.scriptOutdated && input.mode !== "manual") return c.json({ error: "fan_script_outdated" }, 409);
     try {
       await fan.request(input);
     } catch (err) {

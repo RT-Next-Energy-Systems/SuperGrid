@@ -91,7 +91,7 @@
   /* 手機底部浮動導覽列的位置：全由裝置的安全區推算，不寫死（mobile-tablet.md）。
      bottom：有 Home 指示條的機型（iPhone）抬高「安全區 − 8px」，沒有的機型（Android 手勢列、env() 為 0）留 8px。
      x：左右外距；橫放與寬螢幕（摺疊展開、平板直放）會縮小成置中的膠囊（見檔尾的 @media）。 */
-  --bottom-nav-inset: max(8px, calc(env(safe-area-inset-bottom) - 8px));
+  --bottom-nav-inset: max(8px, env(safe-area-inset-bottom));
   --bottom-nav-gap-x: 12px;
   --bottom-nav-max-w: 100%;
 
@@ -852,7 +852,7 @@ html[data-wco="on"] {
    寬螢幕（摺疊展開、大尺寸手機）：膠囊限寬並置中，不拉成一整條。 */
 @media (orientation: landscape) and (max-height: 500px) {
   :root {
-    --bottom-nav-inset: max(4px, calc(env(safe-area-inset-bottom) - 8px));
+    --bottom-nav-inset: max(4px, env(safe-area-inset-bottom));
     --bottom-nav-gap-x: 24px;
     --bottom-nav-max-w: 28rem;
   }
