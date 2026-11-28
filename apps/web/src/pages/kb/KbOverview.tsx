@@ -13,7 +13,7 @@ import { hrefForSpace, teamHref } from "../../components/app/PageSidebar";
 import { G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
 import { button } from "../../components/app/styles";
-import { Skeleton } from "../../components/app/ui";
+import { Link, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { navigate } from "../../lib/router";
 import { formatRelative } from "../../lib/format";
@@ -69,7 +69,11 @@ export function KbOverview() {
   return (
     <div className="flex flex-col gap-3">
       <PageBar>
-        <PageTitle>{t("nav.kb")}</PageTitle>
+        <PageTitle>
+          <Link href="/kb" className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {t("nav.kb")}
+          </Link>
+        </PageTitle>
         <div className="relative min-w-0 flex-1 basis-24 sm:max-w-xs">
           <G.search size={16} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("kb.searchPages")} aria-label={t("kb.searchPages")} className="h-8 pl-8" />
@@ -146,7 +150,7 @@ export function KbOverview() {
                     const open = !closed.has(s.id);
                     return (
                       <div key={s.id} className="flex flex-col">
-                        <GroupRow label={s.name ?? ""} glyph="project" size="roomy" open={open} onToggle={() => toggle(s.id)} onAdd={tree.canEdit ? (el) => setAddMenu({ space: s, el }) : undefined} />
+                        <GroupRow label={s.name ?? ""} glyph="project" href={s.projectId ? `/projects/${s.projectId}?tab=kb` : undefined} size="roomy" open={open} onToggle={() => toggle(s.id)} onAdd={tree.canEdit ? (el) => setAddMenu({ space: s, el }) : undefined} />
                         {open && (
                           <div className="ml-3 border-l border-border pl-1">
                             {tree.pages.length === 0 ? (

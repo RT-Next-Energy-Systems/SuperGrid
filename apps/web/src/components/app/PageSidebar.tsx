@@ -173,7 +173,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
                 const closed = closedSpaces.has(s.id);
                 return (
                   <div key={s.id} className="flex flex-col">
-                    <GroupRow label={s.name ?? ""} glyph="project" open={!closed} onToggle={() => toggleSpace(s.id)} onAdd={tree.canEdit ? (el) => setAddMenu({ space: s, el }) : undefined} />
+                    <GroupRow label={s.name ?? ""} glyph="project" href={s.projectId ? `/projects/${s.projectId}?tab=kb` : undefined} open={!closed} onToggle={() => toggleSpace(s.id)} onAdd={tree.canEdit ? (el) => setAddMenu({ space: s, el }) : undefined} />
                     <Reveal open={!closed}>
                       <div className="ml-2">
                         <PageTree space={s} tree={tree} selectedId={s.projectId === projectKbOpen ? projectPage : null} hrefFor={hrefForSpace(s)} favIds={favIds} reload={reload} />

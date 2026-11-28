@@ -12,6 +12,7 @@ import { notifyTreeChanged, onTreeChanged } from "../../lib/tree-events";
 import { G } from "./glyphs";
 import { MenuItem, MenuSeparator, Popover } from "./Popover";
 import { ExpandChevron, Reveal } from "./Reveal";
+import { Link } from "./ui";
 import { ImportDrawer, LinkDrawer } from "../../pages/kb/ImportLink";
 
 export interface TreeSpace {
@@ -234,6 +235,7 @@ type DropPos = "before" | "after" | "inside";
 export function GroupRow({
   label,
   glyph,
+  href,
   open,
   onToggle,
   onAdd,
@@ -243,6 +245,7 @@ export function GroupRow({
 }: {
   label: string;
   glyph: "project" | "department" | "kb";
+  href?: string;
   open: boolean;
   onToggle: () => void;
   onAdd?: (anchor: HTMLElement) => void;
@@ -251,15 +254,34 @@ export function GroupRow({
   size?: "compact" | "roomy";
 }) {
   const Icon = G[glyph];
+  const rowH = size === "roomy" ? "h-9" : "h-7";
   return (
-    <div className={`group flex items-center rounded-md hover:bg-sidebar-accent ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-11`}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className={`flex min-w-0 flex-1 items-center gap-1 px-1 text-left text-sm ${size === "roomy" ? "h-9" : "h-7"} pointer-coarse:h-11 ${focusRing} rounded-md`}>
-        <span className="inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-          <ExpandChevron open={open} size={14} />
-        </span>
-        <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
-        <span className="truncate">{label}</span>
-      </button>
+    <div className={`group flex items-center rounded-md hover:bg-sidebar-accent ${rowH} pointer-coarse:h-11`}>
+      {href ? (
+        <>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-label={open ? t("nav.collapse") : t("nav.expand")}
+            className={`hit-ext ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent ${focusRing}`}
+          >
+            <ExpandChevron open={open} size={14} />
+          </button>
+          <Link href={href} className={`flex min-w-0 flex-1 items-center gap-1 px-1 text-left text-sm ${rowH} pointer-coarse:h-11 ${focusRing} rounded-md`}>
+            <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
+            <span className="truncate">{label}</span>
+          </Link>
+        </>
+      ) : (
+        <button type="button" onClick={onToggle} aria-expanded={open} className={`flex min-w-0 flex-1 items-center gap-1 px-1 text-left text-sm ${rowH} pointer-coarse:h-11 ${focusRing} rounded-md`}>
+          <span className="inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+            <ExpandChevron open={open} size={14} />
+          </span>
+          <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
+          <span className="truncate">{label}</span>
+        </button>
+      )}
       {children}
       {onAdd && (
         <button type="button" aria-label={addLabel ?? t("kb.newPage")} title={addLabel ?? t("kb.newPage")} aria-haspopup="menu" onClick={(e) => onAdd(e.currentTarget)} className={`${iconBtn} mr-1 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100`}>

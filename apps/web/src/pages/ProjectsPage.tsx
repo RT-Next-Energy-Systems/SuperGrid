@@ -203,7 +203,11 @@ export function ProjectsPage({ me }: { me: Me }) {
   return (
     <main className="@container mx-auto flex w-full max-w-page flex-col gap-4 px-4 pb-6">
       <PageBar>
-        <PageTitle>{t("project.list")}</PageTitle>
+        <PageTitle>
+          <Link href="/projects" className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {t("project.list")}
+          </Link>
+        </PageTitle>
         <PageBarFilters activeCount={(status ? 1 : 0) + (group ? 1 : 0) + (archived ? 1 : 0)}>
         <Select aria-label={t("project.status")} size="sm" value={status} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">{t("project.filter.allStatuses")}</option>

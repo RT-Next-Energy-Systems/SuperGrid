@@ -13,7 +13,7 @@ import { PageBarFilters } from "../../components/app/PageBarFilters";
 import { Segmented } from "../../components/app/Segmented";
 import { EmptyState } from "../../components/app/StateView";
 import { button } from "../../components/app/styles";
-import { LoadError, Skeleton } from "../../components/app/ui";
+import { Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import { type Me, linkGoogleCalendar } from "../../lib/auth-client";
@@ -247,7 +247,15 @@ export function CalendarPage({ me }: { me: Me }) {
     <main className="flex h-full min-h-0 flex-col px-4">
       <PageBar>
         {/* 手機的日期導覽列放不下期間文字：改顯示在標題（底部分頁列與工具箱已表明這是日曆）。 */}
-        <PageTitle>{isPhone ? <span aria-live="polite">{rangeLabel(view, date, true)}</span> : t("cal.title")}</PageTitle>
+        <PageTitle>
+          {isPhone ? (
+            <span aria-live="polite">{rangeLabel(view, date, true)}</span>
+          ) : (
+            <Link href="/calendar" className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              {t("cal.title")}
+            </Link>
+          )}
+        </PageTitle>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <div className={desktopRail ? "lg:hidden" : undefined}>
             <PageBarFilters label={t("cal.layers")} activeCount={layerCount}>

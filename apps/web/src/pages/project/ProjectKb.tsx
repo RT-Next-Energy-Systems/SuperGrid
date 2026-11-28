@@ -37,7 +37,7 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
 
   const treeNode = (
     <>
-      <GroupRow label={project.name} glyph="project" open={open} onToggle={() => setOpen((v) => !v)} onAdd={tree.canEdit ? (el) => setAddEl(el) : undefined} />
+      <GroupRow label={project.name} glyph="project" href={`/projects/${project.id}?tab=kb`} open={open} onToggle={() => setOpen((v) => !v)} onAdd={tree.canEdit ? (el) => setAddEl(el) : undefined} />
       <Reveal open={open}>{tree.pages.length === 0 ? <EmptyState compact>{t("side.empty")}</EmptyState> : <PageTree space={space} tree={tree} selectedId={pageId} hrefFor={hrefFor} favIds={favIds} reload={reload} />}</Reveal>
       {addEl && <AddMenu anchor={addEl} spaceId={spaceId} spaceKind="project" parentId={null} hrefFor={hrefFor} onClose={() => setAddEl(null)} />}
     </>

@@ -193,7 +193,15 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
         {(!titlebar || inDrawer) && (
           <div className={`flex h-12 shrink-0 items-center gap-2 ${rail ? "justify-center px-2" : "px-3"}`}>
-            {!rail && <span className="flex-1 font-brand text-xl uppercase italic tracking-brand">{t("app.name")}</span>}
+            {!rail && (
+              <Link
+                href="/"
+                onClick={() => inDrawer && setDrawerOpen(false)}
+                className={`flex-1 rounded-md font-brand text-xl uppercase italic tracking-brand hover:opacity-80 ${focus}`}
+              >
+                {t("app.name")}
+              </Link>
+            )}
             {!rail && !inDrawer && canPin && pinButton}
             {inDrawer ? (
               <button
@@ -351,7 +359,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             paddingRight: "calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))",
           }}
         >
-          <span className="font-brand text-lg uppercase italic tracking-brand">{t("app.name")}</span>
+          <Link href="/" className={`wco-nodrag rounded-md font-brand text-lg uppercase italic tracking-brand hover:opacity-80 ${focus}`}>
+            {t("app.name")}
+          </Link>
           {!docked && !touchNav && (
             <button
               type="button"
@@ -407,7 +417,11 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 <G.menu size={18} aria-hidden />
               </button>
               {/* 桌面 PWA 的標題列已經有品牌字，精簡列不重複；品牌固定緊接選單鈕，未讀收件匣靠最右（display-modes.md D4）。 */}
-              {!titlebar && <span className="font-brand text-base uppercase italic tracking-brand">{t("app.name")}</span>}
+              {!titlebar && (
+                <Link href="/" className={`hit-ext inline-flex items-center rounded-md px-1 font-brand text-base uppercase italic tracking-brand hover:opacity-80 ${focus}`}>
+                  {t("app.name")}
+                </Link>
+              )}
               {unread > 0 && !tabletNav && (
                 <Link href="/inbox" aria-label={t("inbox.unreadCount", { n: unread })} className={`${iconButton} relative ml-auto inline-flex`}>
                   <G.inbox size={18} aria-hidden />

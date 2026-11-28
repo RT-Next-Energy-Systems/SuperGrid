@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { type NavGroup, SideNav } from "../../components/app/SideNav";
 import { Tabs } from "../../components/app/Tabs";
+import { Link } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { usePath } from "../../lib/router";
@@ -63,7 +64,11 @@ function SettingsBar({ me }: { me: Me }) {
   const items = useSettingsGroups(me).flatMap((g) => g.items.map((i) => ({ value: i.href, label: i.label, href: i.href, group: g.label })));
   return (
     <PageBar wrap>
-      <PageTitle>{t("nav.settings")}</PageTitle>
+      <PageTitle>
+        <Link href="/settings/account" className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          {t("nav.settings")}
+        </Link>
+      </PageTitle>
       <Tabs label={t("nav.settings")} value={items.find((i) => isCurrent(i.href, path))?.href} className="basis-full md:hidden" items={items} />
     </PageBar>
   );

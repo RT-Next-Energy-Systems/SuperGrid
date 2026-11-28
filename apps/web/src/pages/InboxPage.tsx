@@ -10,7 +10,7 @@ import { PickerMenu } from "../components/app/PickerMenu";
 import { Segmented } from "../components/app/Segmented";
 import { EmptyState } from "../components/app/StateView";
 import { button } from "../components/app/styles";
-import { Badge, Drawer, LoadError, Skeleton } from "../components/app/ui";
+import { Badge, Drawer, Link, LoadError, Skeleton } from "../components/app/ui";
 import { errorMessage, t, tx } from "../i18n";
 import { api } from "../lib/api";
 import { useMinWidth } from "../lib/device";
@@ -312,7 +312,11 @@ export function InboxPage() {
   return (
     <main className="mx-auto flex w-full max-w-page flex-col gap-3 px-4 pb-6">
       <PageBar>
-        <PageTitle>{t("inbox.title")}</PageTitle>
+        <PageTitle>
+          <Link href="/inbox" className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {t("inbox.title")}
+          </Link>
+        </PageTitle>
         <Segmented
           label={t("inbox.filter")}
           value={filter}

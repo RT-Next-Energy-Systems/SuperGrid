@@ -100,7 +100,11 @@ export function OverviewPage({ me }: { me: Me }) {
   return (
     <main className="@container mx-auto flex w-full max-w-page flex-col gap-3.5 px-4 pb-6 @2xl:gap-4">
       <PageBar>
-        <PageTitle>{t("overview.title")}</PageTitle>
+        <PageTitle>
+          <Link href="/" className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {t("overview.title")}
+          </Link>
+        </PageTitle>
         <PageBarFilters activeCount={activeFilters}>
           <Segmented
             label={t("overview.scope")}

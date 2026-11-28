@@ -3,7 +3,7 @@ import { G } from "../../components/app/glyphs";
 import { lazy, Suspense, useState } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { button } from "../../components/app/styles";
-import { Badge, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
+import { Badge, Link, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { formatFullDate } from "../../lib/format";
@@ -71,7 +71,11 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
       <PageBar wrap>
         {/* 手機與平板：名稱、狀態、標章留在同一列不換行（名稱過長就截斷），近況按鈕在手機靠右對齊，分頁自成一列（display-modes.md M12）。 */}
         <div className="flex min-w-0 max-w-full items-center gap-x-3 max-md:w-full max-md:flex-nowrap">
-          <PageTitle>{project.name}</PageTitle>
+          <PageTitle>
+            <Link href={`/projects/${project.id}`} className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              {project.name}
+            </Link>
+          </PageTitle>
           {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="shrink-0 text-muted-foreground" />}
           <span className="shrink-0"><StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot></span>
           {project.archivedAt && <span className="shrink-0"><Badge tone="warn">{t("project.archived")}</Badge></span>}

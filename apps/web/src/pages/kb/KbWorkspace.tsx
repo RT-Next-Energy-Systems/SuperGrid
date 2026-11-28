@@ -113,6 +113,7 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   }, [page.parentId, pages]);
   const items: { key: string; label: string; href: string | null; icon: React.ReactNode }[] = [];
   if (space?.kind === "project") items.push({ key: "space", label: space.label, href: space.rootHref, icon: <G.project size={14} aria-hidden /> });
+  else if (space?.kind === "team") items.push({ key: "space", label: space.label, href: space.rootHref, icon: <G.kb size={14} aria-hidden /> });
   for (const c of crumbs) items.push({ key: c.id, label: c.title || t("kb.untitled"), href: hrefFor(c.id), icon: <PageIcon page={c} /> });
   items.push({ key: page.id, label: page.title || t("kb.untitled"), href: null, icon: <PageIcon page={page} /> });
   // 手機（display-modes.md 第 7 節）：顯示目前頁面，有上層時附一鍵回上層箭頭；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
