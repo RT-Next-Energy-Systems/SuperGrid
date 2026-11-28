@@ -151,11 +151,12 @@ const col = (history: Sample[], pick: (s: Sample) => number | null) => history.m
 const windowNote = () => t("server.chart.window", { count: HISTORY, seconds: REFRESH_MS / 1000 });
 
 function Chart({ history, label, series, format, max, min }: { history: Sample[]; label: string; series: { label: string; pick: (s: Sample) => number | null; color: string; area?: boolean }[]; format: (v: number) => string; max?: number; min?: number }) {
+  const { isPhone } = useDevice();
   const data: ChartSeries[] = series.map((s) => ({ label: s.label, values: col(history, s.pick), color: s.color, area: s.area }));
   return (
     <div className="flex flex-col gap-1">
       <LineChart label={label} series={data} capacity={HISTORY} format={format} max={max} min={min} />
-      <p className="pl-14 text-2xs text-muted-foreground">{windowNote()}</p>
+      {!isPhone && <p className="pl-14 text-2xs text-muted-foreground">{windowNote()}</p>}
     </div>
   );
 }

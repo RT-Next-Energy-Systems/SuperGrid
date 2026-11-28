@@ -5,7 +5,7 @@
 // - 電腦：月格的標籤可直接點開，點空白處新增；週、日的時間軸點空白處新增。
 // - 觸控裝置在內容區左右滑動切換上一段／下一段（只是捷徑，頂列有按鈕；避開螢幕左右邊緣的系統手勢）。
 import { Checkbox } from "@/components/ui/checkbox";
-import { addDays, isSameDay, startOfDay } from "date-fns";
+import { isSameDay, startOfDay } from "date-fns";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { G } from "../../components/app/glyphs";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
@@ -21,7 +21,7 @@ import { useDevice } from "../../lib/device";
 import { navigate, useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { type DrawerState, draftAt, EventDrawer } from "./EventDrawer";
-import { type FeedItem, type GoogleStatus, LAYERS, type Layer, parseDay, rangeLabel, stepDate, type View, VIEWS, viewRange, ymd } from "./model";
+import { coversDay, type FeedItem, type GoogleStatus, LAYERS, type Layer, parseDay, rangeLabel, stepDate, type View, VIEWS, viewRange, ymd } from "./model";
 import { AgendaView, DayList, MonthView, TimeGrid, weekDays } from "./Views";
 
 const VIEW_KEY = "sg:calendar-view";
@@ -153,6 +153,28 @@ export function CalendarPage({ me }: { me: Me }) {
   const sidePanel = isTabletLandscape && view === "month";
   const belowPanel = touch && view === "month" && !sidePanel;
 
+  // 電腦版快速鍵：T 今天、M/W/D/A 切檢視、C 新增、←/→ 上下段（輸入中或對話框開啟時不攔截）。
+  useEffect(() => {
+    if (touch) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if (k === "t") setDate(startOfDay(new Date()));
+      else if (k === "m") setView("month");
+      else if (k === "w") setView("week");
+      else if (k === "d") setView("day");
+      else if (k === "a") setView("agenda");
+      else if (k === "c") createOnDay(startOfDay(new Date()));
+      else if (e.key === "ArrowLeft") setDate(stepDate(view, date, -1));
+      else if (e.key === "ArrowRight") setDate(stepDate(view, date, 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const body = (() => {
     if (layers.size === 0) return <div className="p-4"><EmptyState>{t("cal.allLayersOff")}</EmptyState></div>;
     if (!data) {
@@ -174,7 +196,16 @@ export function CalendarPage({ me }: { me: Me }) {
         </div>
       );
     if (view === "agenda") return <AgendaView from={from} to={to} items={items} onOpen={open} />;
-    return <TimeGrid days={days} items={items.filter((i) => days.some((d) => startOfDay(new Date(i.start)) <= addDays(d, 1)))} onOpen={open} onCreateAt={(at) => create(at, false)} />;
+    return (
+      <TimeGrid
+        days={days}
+        items={items.filter((i) => days.some((d) => coversDay(i, d)))}
+        onOpen={open}
+        onCreateAt={(at) => create(at, false)}
+        onCreateAllDay={(d) => create(d, true)}
+        onSelectDay={(d) => setParams({ view: "day", date: ymd(d) })}
+      />
+    );
   })();
 
   return (

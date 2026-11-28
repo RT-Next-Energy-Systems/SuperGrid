@@ -325,7 +325,7 @@ export function PageView({
           >
             <G.favorite size={16} strokeWidth={1.5} aria-hidden className={p.favorite ? "fill-current" : ""} />
           </button>
-          {p.kind !== "database" && p.kind !== "row" && (
+          {device !== "phone" && p.kind !== "database" && p.kind !== "row" && (
             <button type="button" className={iconBtn} aria-label={t("kb.versions")} title={t("kb.versions")} onClick={() => setVersionsOpen(true)}>
               <G.history size={16} strokeWidth={1.5} aria-hidden />
             </button>
@@ -354,6 +354,16 @@ export function PageView({
           {p.canManageAccess && (p.kind === "page" || p.kind === "database") && (
             <MenuItem icon={<G.person size={16} />} onClick={() => (setMenuOpen(false), setAccessOpen(true))}>
               {t("kb.access.menu")}
+            </MenuItem>
+          )}
+          {device === "phone" && p.kind !== "database" && p.kind !== "row" && (
+            <MenuItem icon={<G.history size={16} />} onClick={() => (setMenuOpen(false), setVersionsOpen(true))}>
+              {t("kb.versions")}
+            </MenuItem>
+          )}
+          {device === "phone" && !p.cover && p.canEdit && p.kind === "page" && (
+            <MenuItem icon={<G.image size={16} />} onClick={() => (setMenuOpen(false), setCoverOpen(true))}>
+              {t("kb.cover.add")}
             </MenuItem>
           )}
           {p.kind === "page" && (
@@ -409,7 +419,7 @@ export function PageView({
           </div>
         )}
         <div className="group/title flex flex-col gap-1">
-          {!p.cover && p.canEdit && p.kind === "page" && (
+          {device !== "phone" && !p.cover && p.canEdit && p.kind === "page" && (
             <button
               ref={setCoverAnchor}
               type="button"

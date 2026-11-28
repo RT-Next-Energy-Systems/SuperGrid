@@ -3,6 +3,7 @@
 // 時間軸的空白處可點來新增；所有手勢都有按鈕可替代。
 import { addDays, format, isSameDay, isToday, startOfDay, startOfWeek } from "date-fns";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { G } from "../../components/app/glyphs";
 import { EmptyState } from "../../components/app/StateView";
 import { button } from "../../components/app/styles";
 import { t } from "../../i18n";
@@ -25,11 +26,14 @@ import {
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
-/** 一個事件的標籤（月格與全天列）：分類顏色、已完成刪除線。 */
+/** 一個事件的標籤（月格與全天列）：分類顏色、任務圖示、已完成刪除線。 */
 function Chip({ item, onOpen, showTitle = true, interactive }: { item: FeedItem; onOpen: (i: FeedItem) => void; showTitle?: boolean; interactive: boolean }) {
   const cls = `cal-${item.layer} inline-flex h-5 w-full min-w-0 items-center justify-start gap-1 rounded-sm bg-(--cal-bg) px-1.5 text-xs whitespace-nowrap text-(--cal-fg) ${item.done ? "line-through opacity-70" : ""}`;
   const text = (
     <>
+      {showTitle && item.layer === "task" && (
+        item.done ? <G.ok size={12} aria-hidden className="shrink-0" /> : <G.idle size={12} aria-hidden className="shrink-0" />
+      )}
       {!item.allDay && showTitle && <span className="shrink-0 tabular-nums opacity-80">{timeLabel(itemStart(item))}</span>}
       <span className="truncate">{showTitle ? item.title : " "}</span>
     </>
@@ -99,18 +103,42 @@ export function MonthView({
                 const shown = dayItems.filter((i) => (slots.get(i.key) ?? 0) < rows);
                 const hidden = dayItems.length - shown.length;
                 const isSel = selected !== null && isSameDay(day, selected);
+                const today = isToday(day);
                 const label = `${format(day, "M 月 d 日")}（${weekdayShort(day)}）${dayItems.length ? `，${dayItems.length} 項` : ""}`;
+                const numCls = `mx-auto inline-flex size-7 items-center justify-center rounded-full text-xs tabular-nums md:mx-0 ${
+                  isSel
+                    ? "on-selected bg-selected font-semibold text-selected-foreground"
+                    : today
+                      ? touch
+                        ? "bg-accent font-semibold text-primary ring-1 ring-inset ring-primary"
+                        : "bg-primary font-medium text-primary-foreground"
+                      : inMonth
+                        ? "text-foreground"
+                        : "text-muted-foreground"
+                }`;
+                const dayNumber = touch ? (
+                  <span className={numCls}>{day.getDate()}</span>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`${format(day, "M 月 d 日")} ${t("cal.view.day")}`}
+                    className={`${numCls} ${focus} ${!today && !isSel ? "hover:bg-accent" : ""}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectDay(day);
+                    }}
+                  >
+                    {day.getDate()}
+                  </button>
+                );
                 const body = (
                   <>
-                    <span
-                      className={`mx-auto inline-flex size-7 items-center justify-center rounded-full text-xs tabular-nums md:mx-0 ${
-                        isToday(day) ? "bg-primary font-medium text-primary-foreground" : isSel ? "on-selected bg-selected text-selected-foreground" : inMonth ? "text-foreground" : "text-muted-foreground"
-                      }`}
-                    >
-                      {day.getDate()}
-                    </span>
+                    {dayNumber}
                     {compact ? (
-                      <span className="flex min-h-1.5 justify-center gap-0.5">{dayItems.slice(0, 3).map(dot)}</span>
+                      <span className="flex min-h-1.5 items-center justify-center gap-0.5">
+                        {dayItems.slice(0, 3).map(dot)}
+                        {dayItems.length > 3 && <span aria-hidden className="text-2xs leading-none text-muted-foreground">+</span>}
+                      </span>
                     ) : (
                       <span className="flex min-w-0 flex-col gap-0.5">
                         {Array.from({ length: Math.min(rows, Math.max(0, ...shown.map((i) => (slots.get(i.key) ?? 0) + 1))) }, (_, r) => {
@@ -139,7 +167,7 @@ export function MonthView({
                     )}
                   </>
                 );
-                const cellCls = `flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-border p-0.5 last:border-r-0 md:p-1 ${inMonth ? "" : "bg-muted/30"} ${compact ? "min-h-12" : touch ? "min-h-20" : "min-h-24"}`;
+                const cellCls = `flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-border p-0.5 last:border-r-0 md:p-1 ${isSel ? "bg-accent/40" : inMonth ? "" : "bg-muted/30"} ${compact ? "min-h-12" : touch ? "min-h-20" : "min-h-24"}`;
                 return touch ? (
                   <button key={day.toISOString()} type="button" role="gridcell" aria-selected={isSel} aria-label={label} className={`${cellCls} text-left ${focus} active:bg-accent`} onClick={() => onSelectDay(day)}>
                     {body}
@@ -162,7 +190,21 @@ export function MonthView({
 const HOUR_PX = 48;
 
 /** 週與日的時間軸（big-calendar 的 week-and-day-view）：上方全天列，下方 24 小時可捲動，現在時間畫一條線。 */
-export function TimeGrid({ days, items, onOpen, onCreateAt }: { days: Date[]; items: FeedItem[]; onOpen: (i: FeedItem) => void; onCreateAt: (d: Date) => void }) {
+export function TimeGrid({
+  days,
+  items,
+  onOpen,
+  onCreateAt,
+  onCreateAllDay,
+  onSelectDay,
+}: {
+  days: Date[];
+  items: FeedItem[];
+  onOpen: (i: FeedItem) => void;
+  onCreateAt: (d: Date) => void;
+  onCreateAllDay?: (d: Date) => void;
+  onSelectDay?: (d: Date) => void;
+}) {
   const scroller = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -187,18 +229,36 @@ export function TimeGrid({ days, items, onOpen, onCreateAt }: { days: Date[]; it
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid border-b border-border" style={{ gridTemplateColumns: cols }}>
         <div />
-        {days.map((d) => (
-          <div key={d.toISOString()} className="flex flex-col items-center gap-0.5 py-1.5 text-xs text-muted-foreground">
-            <span>{weekdayShort(d)}</span>
-            <span className={`inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums ${isToday(d) ? "bg-primary font-medium text-primary-foreground" : "text-foreground"}`}>{d.getDate()}</span>
-          </div>
-        ))}
+        {days.map((d) => {
+          const numCls = `inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums ${isToday(d) ? "bg-primary font-medium text-primary-foreground" : "text-foreground"}`;
+          return (
+            <div key={d.toISOString()} className="flex flex-col items-center gap-0.5 py-1.5 text-xs text-muted-foreground">
+              <span>{weekdayShort(d)}</span>
+              {days.length > 1 && onSelectDay ? (
+                <button
+                  type="button"
+                  aria-label={`${format(d, "M 月 d 日")} ${t("cal.view.day")}`}
+                  className={`${numCls} ${focus} ${isToday(d) ? "" : "hover:bg-accent"}`}
+                  onClick={() => onSelectDay(d)}
+                >
+                  {d.getDate()}
+                </button>
+              ) : (
+                <span className={numCls}>{d.getDate()}</span>
+              )}
+            </div>
+          );
+        })}
       </div>
       {allDay.length > 0 && (
         <div className="grid max-h-28 overflow-y-auto border-b border-border py-1" style={{ gridTemplateColumns: cols }}>
           <div className="pr-1 text-right text-2xs text-muted-foreground">{t("cal.allDay")}</div>
           {days.map((d) => (
-            <div key={d.toISOString()} className="flex min-w-0 flex-col gap-0.5 px-0.5">
+            <div
+              key={d.toISOString()}
+              className="flex min-w-0 flex-col gap-0.5 px-0.5"
+              onClick={onCreateAllDay ? () => onCreateAllDay(d) : undefined}
+            >
               {allDay
                 .filter((i) => coversDay(i, d))
                 .map((i) => (
@@ -249,7 +309,10 @@ export function TimeGrid({ days, items, onOpen, onCreateAt }: { days: Date[]; it
                       className={`cal-${i.layer} absolute flex flex-col items-start overflow-hidden rounded-md border border-background bg-(--cal-bg) px-1.5 py-0.5 text-left text-xs leading-tight text-(--cal-fg) ${focus} ${i.done ? "line-through opacity-70" : ""}`}
                       style={blockStyle(i, d, col, cols)}
                     >
-                      <span className="w-full truncate font-medium">{i.title}</span>
+                      <span className="flex w-full items-center gap-1 truncate font-medium">
+                        {i.layer === "task" && (i.done ? <G.ok size={11} aria-hidden className="shrink-0" /> : <G.idle size={11} aria-hidden className="shrink-0" />)}
+                        <span className="truncate">{i.title}</span>
+                      </span>
                       <span className="w-full truncate text-2xs opacity-80 tabular-nums">{itemTimeText(i)}</span>
                     </button>
                   );
@@ -277,7 +340,10 @@ export function AgendaRow({ item, onOpen }: { item: FeedItem; onOpen: (i: FeedIt
       <button type="button" onClick={() => onOpen(item)} className={`flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-accent ${focus}`}>
         <span aria-hidden className={`cal-${item.layer} h-8 w-1 shrink-0 rounded-full bg-(--cal-fg)`} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate text-sm ${item.done ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
+          <span className={`flex items-center gap-1.5 text-sm ${item.done ? "text-muted-foreground line-through" : ""}`}>
+            {item.layer === "task" && (item.done ? <G.ok size={14} aria-hidden className="shrink-0" /> : <G.idle size={14} aria-hidden className="shrink-0 text-muted-foreground" />)}
+            <span className="truncate">{item.title}</span>
+          </span>
           <span className="truncate text-xs text-muted-foreground">
             {[item.allDay ? t("cal.allDay") : itemTimeText(item), t(`cal.layer.${item.layer}`), item.projectName, item.location].filter(Boolean).join("・")}
           </span>
@@ -288,16 +354,30 @@ export function AgendaRow({ item, onOpen }: { item: FeedItem; onOpen: (i: FeedIt
   );
 }
 
-/** 議程：依日期分組的清單；跨日事件在每一天都列出（從期間第一天開始）。 */
+/** 議程：依日期分組的清單；跨日事件在每一天都列出（從期間第一天開始），開啟時捲到今天或最近即將到來的日期。 */
 export function AgendaView({ from, to, items, onOpen, empty }: { from: Date; to: Date; items: FeedItem[]; onOpen: (i: FeedItem) => void; empty?: ReactNode }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLElement>(null);
   const days: Date[] = [];
   for (let d = startOfDay(from); d < to; d = addDays(d, 1)) days.push(d);
   const groups = days.map((d) => ({ d, list: items.filter((i) => coversDay(i, d)) })).filter((g) => g.list.length > 0);
+  const todayStart = startOfDay(new Date());
+  const anchorIdx = groups.findIndex((g) => g.d >= todayStart);
+
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const target = anchorRef.current;
+    if (!box || !target) return;
+    box.scrollTop = Math.max(0, target.offsetTop - box.offsetTop);
+    // 只在換期間時捲動到今天／最近日期
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from.toISOString(), groups.length]);
+
   if (groups.length === 0) return <div className="p-4">{empty ?? <EmptyState>{t("cal.empty")}</EmptyState>}</div>;
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
-      {groups.map(({ d, list }) => (
-        <section key={d.toISOString()} className="flex flex-col pt-3" aria-label={format(d, "M 月 d 日")}>
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
+      {groups.map(({ d, list }, idx) => (
+        <section key={d.toISOString()} ref={idx === anchorIdx ? anchorRef : undefined} className="flex flex-col pt-3" aria-label={format(d, "M 月 d 日")}>
           <h3 className={`sticky top-0 z-10 flex items-baseline gap-2 bg-container px-2 py-1 text-xs font-medium ${isToday(d) ? "text-primary" : "text-muted-foreground"}`}>
             <span className="text-base tabular-nums text-foreground">{format(d, "M/d")}</span>
             <span>{weekdayShort(d)}</span>
@@ -319,18 +399,24 @@ export function DayList({ day, items, onOpen, onCreate }: { day: Date; items: Fe
   const list = items.filter((i) => coversDay(i, day)).sort((a, b) => Number(b.allDay) - Number(a.allDay) || itemStart(a).getTime() - itemStart(b).getTime());
   return (
     <section className="flex min-h-0 flex-col" aria-label={format(day, "M 月 d 日")}>
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <h3 className="text-sm font-medium">
-          {format(day, "M 月 d 日")}（{weekdayShort(day)}）
-        </h3>
-        <button type="button" className={button.sm.ghost} onClick={() => onCreate(day)}>
+      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 className="truncate text-sm font-medium tabular-nums">
+            {format(day, "M 月 d 日")}（{weekdayShort(day)}）
+          </h3>
+          {isToday(day) && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-2xs font-medium text-primary">{t("cal.today")}</span>}
+        </div>
+        <button type="button" className={`${button.sm.ghost} shrink-0`} onClick={() => onCreate(day)}>
+          <G.add size={14} aria-hidden />
           {t("cal.new")}
         </button>
       </div>
       {list.length === 0 ? (
-        <p className="px-3 pb-3 text-sm text-muted-foreground">{t("cal.emptyDay")}</p>
+        <div className="flex flex-col items-start gap-2 px-3 py-4">
+          <p className="text-sm text-muted-foreground">{t("cal.emptyDay")}</p>
+        </div>
       ) : (
-        <ul className="flex flex-col px-1 pb-2">
+        <ul className="flex flex-col px-1 py-1.5">
           {list.map((i) => (
             <AgendaRow key={i.key} item={i} onOpen={onOpen} />
           ))}

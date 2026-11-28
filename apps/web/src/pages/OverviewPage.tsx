@@ -124,35 +124,34 @@ export function OverviewPage({ me }: { me: Me }) {
           </Select>
         </PageBarFilters>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <button
-            ref={setPrefsAnchor}
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={prefsOpen}
-            aria-label={t("overview.sections")}
-            onClick={() => setPrefsOpen((v) => !v)}
-            className={button.sm.ghost}
-          >
-            <G.properties size={16} aria-hidden />
-            <span className="phone-sr-only">{t("overview.sections")}</span>
-            {hiddenCount > 0 && <span className="rounded-full bg-muted px-1.5 text-2xs font-medium tabular-nums text-muted-foreground">{SECTIONS.length - hiddenCount}/{SECTIONS.length}</span>}
-          </button>
-          <Popover anchor={prefsAnchor} open={prefsOpen} onClose={() => setPrefsOpen(false)} label={t("overview.sections")} width={240}>
-            {isPhone && (
-              <div className="border-b border-border px-2 pb-2">
-                <span className="text-sm font-medium">{t("overview.sections")}</span>
-              </div>
-            )}
-            <div role="group" aria-label={t("overview.sections")} className="flex flex-col gap-0.5 p-2">
-              <p className="pb-1 text-xs text-muted-foreground">{t("overview.sectionsHint")}</p>
-              {SECTIONS.map((s) => (
-                <label key={s} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-sm hover:bg-muted">
-                  <Checkbox checked={prefs.shown(s)} onCheckedChange={() => prefs.toggle(s)} />
-                  <span>{t(`overview.section.${s}`)}</span>
-                </label>
-              ))}
-            </div>
-          </Popover>
+          {!isPhone && (
+            <>
+              <button
+                ref={setPrefsAnchor}
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={prefsOpen}
+                aria-label={t("overview.sections")}
+                onClick={() => setPrefsOpen((v) => !v)}
+                className={button.sm.ghost}
+              >
+                <G.properties size={16} aria-hidden />
+                <span className="phone-sr-only">{t("overview.sections")}</span>
+                {hiddenCount > 0 && <span className="rounded-full bg-muted px-1.5 text-2xs font-medium tabular-nums text-muted-foreground">{SECTIONS.length - hiddenCount}/{SECTIONS.length}</span>}
+              </button>
+              <Popover anchor={prefsAnchor} open={prefsOpen} onClose={() => setPrefsOpen(false)} label={t("overview.sections")} width={240}>
+                <div role="group" aria-label={t("overview.sections")} className="flex flex-col gap-0.5 p-2">
+                  <p className="pb-1 text-xs text-muted-foreground">{t("overview.sectionsHint")}</p>
+                  {SECTIONS.map((s) => (
+                    <label key={s} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-sm hover:bg-muted">
+                      <Checkbox checked={prefs.shown(s)} onCheckedChange={() => prefs.toggle(s)} />
+                      <span>{t(`overview.section.${s}`)}</span>
+                    </label>
+                  ))}
+                </div>
+              </Popover>
+            </>
+          )}
           <button type="button" className={button.sm.primary} onClick={() => setQuickOpen(true)} disabled={quickProjects.length === 0} aria-label={t("task.new")}>
             <G.add size={16} aria-hidden />
             <span className="phone-sr-only">{t("task.new")}</span>

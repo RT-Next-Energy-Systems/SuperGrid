@@ -7,6 +7,7 @@ import { Pager, usePage } from "../../components/app/Pager";
 import { Link, PROJECT_STATUS_TONE, StatusDot } from "../../components/app/ui";
 import { type ApiError, api } from "../../lib/api";
 import { errorMessage, t } from "../../i18n";
+import { useDevice } from "../../lib/device";
 import { formatDate, formatRelative } from "../../lib/format";
 import { showToast } from "../../lib/toast";
 import type { ProjectSummary } from "../project/types";
@@ -21,6 +22,7 @@ const CI_LABEL = { success: "overview.ci.success", failure: "overview.ci.failure
 const CI_TONE = { success: "ok", failure: "danger", running: "progress" } as const;
 
 function ProjectRow({ p, today, pinned, onTogglePin }: { p: ProjectSummary; today: string; pinned: boolean; onTogglePin: () => void }) {
+  const { isPhone } = useDevice();
   const pr = progressOf(p);
   const pct = pr.total === 0 ? 0 : Math.round((pr.done / pr.total) * 100);
   const late = p.dueDate !== null && p.dueDate < today && p.status !== "done";
@@ -46,9 +48,11 @@ function ProjectRow({ p, today, pinned, onTogglePin }: { p: ProjectSummary; toda
             </span>
           )}
         </span>
-        <span className="truncate text-xs text-muted-foreground">
-          {p.latestUpdate ? `${p.latestUpdate.summary}（${formatRelative(p.latestUpdate.createdAt)}）` : p.nextMilestone ? t("overview.nextMilestone", { title: p.nextMilestone.title, date: formatDate(p.nextMilestone.dueDate) }) : t("overview.noUpdate")}
-        </span>
+        {(p.latestUpdate || p.nextMilestone || !isPhone) && (
+          <span className="truncate text-xs text-muted-foreground">
+            {p.latestUpdate ? `${p.latestUpdate.summary}（${formatRelative(p.latestUpdate.createdAt)}）` : p.nextMilestone ? t("overview.nextMilestone", { title: p.nextMilestone.title, date: formatDate(p.nextMilestone.dueDate) }) : t("overview.noUpdate")}
+          </span>
+        )}
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 tabular-nums">
             <span aria-hidden className="h-1.5 w-14 overflow-hidden rounded-full bg-border">
@@ -59,7 +63,7 @@ function ProjectRow({ p, today, pinned, onTogglePin }: { p: ProjectSummary; toda
           </span>
           {p.dueDate && <span className={`tabular-nums ${late ? "font-medium text-danger" : ""}`}>{formatDate(p.dueDate)}</span>}
           {p.overdueCount > 0 && <span className="rounded-sm bg-danger-soft px-1.5 py-0.5 text-2xs font-medium text-danger tabular-nums">{t("overview.projectOverdue", { n: p.overdueCount })}</span>}
-          {p.ciStatus && <StatusDot tone={CI_TONE[p.ciStatus]}>{t(CI_LABEL[p.ciStatus])}</StatusDot>}
+          {p.ciStatus && (!isPhone || p.ciStatus !== "success") && <StatusDot tone={CI_TONE[p.ciStatus]}>{t(CI_LABEL[p.ciStatus])}</StatusDot>}
         </span>
       </Link>
     </li>

@@ -21,6 +21,7 @@ import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/
 import { MenuItem, Popover } from "../../components/app/Popover";
 import { errorMessage, t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
+import { useDevice } from "../../lib/device";
 import { showToast } from "../../lib/toast";
 import { navigate, useSearch } from "../../lib/router";
 import { useApi, useInterval } from "../../lib/use-api";
@@ -115,6 +116,7 @@ function DepartmentPicker({ value, onChange, disabled }: { value: string[]; onCh
 }
 
 export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail; tab: ListTab; repos: Repo[] }) {
+  const { isDesktop, isPhone } = useDevice();
   const search = useSearch();
   // 篩選放在網址：重新整理、上一頁、分享連結都會保留。
   const state = ((["open", "completed", "all"] as const).find((v) => v === search.get("state")) ?? "open");
@@ -158,6 +160,8 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const [bulkConfirmDelete, setBulkConfirmDelete] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -315,9 +319,11 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
       {!isNative && repos.length > 1 && (
         <RepoSelect repos={repos} value={quickRepo} onChange={setQuickRepo} />
       )}
-      <button type="button" onClick={() => setCreating(true)} className={button.sm.secondary}>
-        {t("task.fullForm")}
-      </button>
+      {!isPhone && (
+        <button type="button" onClick={() => setCreating(true)} className={button.sm.secondary}>
+          {t("task.fullForm")}
+        </button>
+      )}
       {quickTitle.trim() && (
         <button type="submit" disabled={quickBusy} className={button.sm.primary}>
           {t("task.create")}
@@ -430,84 +436,222 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     return () => window.removeEventListener("keydown", onKey);
   }, [view, creating, open, bulkConfirmDelete, canQuickAdd, displayedItems, activeId, selectedIds.size, editable, statusOptions, priorityOptions, toggleSelect]);
 
+  const activeFilterCount =
+    (view === "list" && state !== "open" ? 1 : 0) +
+    (mine ? 1 : 0) +
+    (tab === "general" && deptFilter ? 1 : 0) +
+    (view === "list" && priorityFilter ? 1 : 0) +
+    (view === "list" && listGroup !== "none" ? 1 : 0) +
+    (view === "list" && sortBy !== "default" ? 1 : 0) +
+    (view === "board" && !isNative && group !== "status" ? 1 : 0);
+
+  const clearTaskFilters = () => {
+    const next = new URLSearchParams(window.location.search);
+    for (const k of ["state", "mine", "dept", "priority", "lgroup", "sort", "group", "page"]) next.delete(k);
+    navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ""}`, { replace: true });
+  };
+
   return (
     <section className="@container flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {view === "list" && (
-          <Segmented
-            label={t("task.status")}
-            value={state}
-            onChange={setStateFilter}
-            options={[
-              { value: "open", label: t("task.filter.open") },
-              { value: "completed", label: t("task.filter.completed") },
-              { value: "all", label: t("task.filter.all") },
-            ]}
-          />
-        )}
-        {view === "board" && !isNative && (
-          <Segmented
-            label={t("task.board.group")}
-            value={group}
-            onChange={(v) => setParam("group", v === "status" ? null : v)}
-            options={[
-              { value: "status", label: t("task.status") },
-              { value: "priority", label: t("task.priority") },
-            ]}
-          />
-        )}
-        <button
-          type="button"
-          aria-pressed={mine}
-          onClick={() => setMine((v) => !v)}
-          className={`${button.sm.secondary} ${mine ? "on-selected border-transparent bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
-        >
-          {t("task.filter.mine")}
-        </button>
-        {tab === "general" && (
-          <Select aria-label={t("task.departments")} value={deptFilter} onChange={(e) => setParam("dept", e.target.value || null)} size="sm" className="max-w-40">
-            <option value="">{t("task.filter.allDepartments")}</option>
-            {deptList.status === "ready" && deptList.data.departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-          </Select>
-        )}
-        {view === "list" && (
+      <div className={`flex items-center gap-2 ${isDesktop ? "flex-wrap" : "flex-nowrap"}`}>
+        {isDesktop ? (
           <>
-            <Select aria-label={t("task.priority")} value={priorityFilter} onChange={(e) => setParam("priority", e.target.value || null)} size="sm" className="max-w-36">
-              <option value="">{t("task.filter.allPriorities")}</option>
-              {(["urgent", "high", "medium", "low", "none"] as const).map((p) => (
-                <option key={p} value={p}>{t(`task.priority.${p}`)}</option>
-              ))}
-            </Select>
-            <Select aria-label={t("task.groupBy")} value={listGroup} onChange={(e) => setParam("lgroup", e.target.value === "none" ? null : e.target.value)} size="sm" className="max-w-32">
-              <option value="none">{t("task.group.none")}</option>
-              <option value="status">{t("task.group.status")}</option>
-              <option value="priority">{t("task.group.priority")}</option>
-            </Select>
-            <Select aria-label={t("task.sortBy")} value={sortBy} onChange={(e) => setParam("sort", e.target.value === "default" ? null : e.target.value)} size="sm" className="max-w-36">
-              <option value="default">{t("task.sort.default")}</option>
-              <option value="priority">{t("task.sort.priority")}</option>
-              <option value="dueDate">{t("task.sort.dueDate")}</option>
-            </Select>
+            {view === "list" && (
+              <Segmented
+                label={t("task.status")}
+                value={state}
+                onChange={setStateFilter}
+                options={[
+                  { value: "open", label: t("task.filter.open") },
+                  { value: "completed", label: t("task.filter.completed") },
+                  { value: "all", label: t("task.filter.all") },
+                ]}
+              />
+            )}
+            {view === "board" && !isNative && (
+              <Segmented
+                label={t("task.board.group")}
+                value={group}
+                onChange={(v) => setParam("group", v === "status" ? null : v)}
+                options={[
+                  { value: "status", label: t("task.status") },
+                  { value: "priority", label: t("task.priority") },
+                ]}
+              />
+            )}
+            <button
+              type="button"
+              aria-pressed={mine}
+              onClick={() => setMine((v) => !v)}
+              className={`${button.sm.secondary} ${mine ? "on-selected border-transparent bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
+            >
+              {t("task.filter.mine")}
+            </button>
+            {tab === "general" && (
+              <Select aria-label={t("task.departments")} value={deptFilter} onChange={(e) => setParam("dept", e.target.value || null)} size="sm" className="max-w-40">
+                <option value="">{t("task.filter.allDepartments")}</option>
+                {deptList.status === "ready" && deptList.data.departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+              </Select>
+            )}
+            {view === "list" && (
+              <>
+                <Select aria-label={t("task.priority")} value={priorityFilter} onChange={(e) => setParam("priority", e.target.value || null)} size="sm" className="max-w-36">
+                  <option value="">{t("task.filter.allPriorities")}</option>
+                  {(["urgent", "high", "medium", "low", "none"] as const).map((p) => (
+                    <option key={p} value={p}>{t(`task.priority.${p}`)}</option>
+                  ))}
+                </Select>
+                <Select aria-label={t("task.groupBy")} value={listGroup} onChange={(e) => setParam("lgroup", e.target.value === "none" ? null : e.target.value)} size="sm" className="max-w-32">
+                  <option value="none">{t("task.group.none")}</option>
+                  <option value="status">{t("task.group.status")}</option>
+                  <option value="priority">{t("task.group.priority")}</option>
+                </Select>
+                <Select aria-label={t("task.sortBy")} value={sortBy} onChange={(e) => setParam("sort", e.target.value === "default" ? null : e.target.value)} size="sm" className="max-w-36">
+                  <option value="default">{t("task.sort.default")}</option>
+                  <option value="priority">{t("task.sort.priority")}</option>
+                  <option value="dueDate">{t("task.sort.dueDate")}</option>
+                </Select>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <Segmented
+              label={t("task.view")}
+              value={view}
+              onChange={(v) => setParam("layout", v === "list" ? null : v)}
+              options={[
+                { value: "list", label: t("task.view.list") },
+                { value: "board", label: t("task.view.board") },
+              ]}
+            />
+            <button
+              ref={setFilterAnchor}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={filterOpen}
+              aria-label={activeFilterCount > 0 ? `${t("filters.title")} (${activeFilterCount})` : t("filters.title")}
+              className={`${button.sm.secondary} shrink-0`}
+              onClick={() => setFilterOpen((v) => !v)}
+            >
+              <G.filter size={16} aria-hidden />
+              <span>{t("filters.title")}</span>
+              {activeFilterCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{activeFilterCount}</span>}
+            </button>
+            <Popover anchor={filterAnchor} open={filterOpen} onClose={() => setFilterOpen(false)} label={t("filters.title")} width={288}>
+              {isPhone && (
+                <div className="flex items-center justify-between border-b border-border px-2 pb-2">
+                  <span className="text-sm font-medium">{t("filters.title")}</span>
+                  {activeFilterCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{activeFilterCount}</span>}
+                </div>
+              )}
+              <div className="flex flex-col gap-3 p-2">
+                {view === "list" && (
+                  <Field label={t("task.status")}>
+                    <Segmented
+                      label={t("task.status")}
+                      value={state}
+                      onChange={setStateFilter}
+                      options={[
+                        { value: "open", label: t("task.filter.open") },
+                        { value: "completed", label: t("task.filter.completed") },
+                        { value: "all", label: t("task.filter.all") },
+                      ]}
+                    />
+                  </Field>
+                )}
+                {view === "board" && !isNative && (
+                  <Field label={t("task.board.group")}>
+                    <Segmented
+                      label={t("task.board.group")}
+                      value={group}
+                      onChange={(v) => setParam("group", v === "status" ? null : v)}
+                      options={[
+                        { value: "status", label: t("task.status") },
+                        { value: "priority", label: t("task.priority") },
+                      ]}
+                    />
+                  </Field>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={mine}
+                  onClick={() => setMine((v) => !v)}
+                  className={`${button.sm.secondary} w-full justify-center ${mine ? "on-selected border-transparent bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
+                >
+                  {t("task.filter.mine")}
+                </button>
+                {tab === "general" && (
+                  <Field label={t("task.departments")} htmlFor="wi-filter-dept">
+                    <Select id="wi-filter-dept" aria-label={t("task.departments")} value={deptFilter} onChange={(e) => setParam("dept", e.target.value || null)} size="sm">
+                      <option value="">{t("task.filter.allDepartments")}</option>
+                      {deptList.status === "ready" && deptList.data.departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
+                    </Select>
+                  </Field>
+                )}
+                {view === "list" && (
+                  <>
+                    <Field label={t("task.priority")} htmlFor="wi-filter-pri">
+                      <Select id="wi-filter-pri" aria-label={t("task.priority")} value={priorityFilter} onChange={(e) => setParam("priority", e.target.value || null)} size="sm">
+                        <option value="">{t("task.filter.allPriorities")}</option>
+                        {(["urgent", "high", "medium", "low", "none"] as const).map((p) => (
+                          <option key={p} value={p}>{t(`task.priority.${p}`)}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label={t("task.groupBy")} htmlFor="wi-filter-grp">
+                      <Select id="wi-filter-grp" aria-label={t("task.groupBy")} value={listGroup} onChange={(e) => setParam("lgroup", e.target.value === "none" ? null : e.target.value)} size="sm">
+                        <option value="none">{t("task.group.none")}</option>
+                        <option value="status">{t("task.group.status")}</option>
+                        <option value="priority">{t("task.group.priority")}</option>
+                      </Select>
+                    </Field>
+                    <Field label={t("task.sortBy")} htmlFor="wi-filter-sort">
+                      <Select id="wi-filter-sort" aria-label={t("task.sortBy")} value={sortBy} onChange={(e) => setParam("sort", e.target.value === "default" ? null : e.target.value)} size="sm">
+                        <option value="default">{t("task.sort.default")}</option>
+                        <option value="priority">{t("task.sort.priority")}</option>
+                        <option value="dueDate">{t("task.sort.dueDate")}</option>
+                      </Select>
+                    </Field>
+                  </>
+                )}
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearTaskFilters();
+                      setFilterOpen(false);
+                    }}
+                    className={`${button.sm.ghost} self-start`}
+                  >
+                    <G.close size={14} aria-hidden />
+                    {t("overview.clearFilter")}
+                  </button>
+                )}
+              </div>
+            </Popover>
           </>
         )}
-        {!editable && <span className="ml-auto text-xs text-muted-foreground">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>}
+        {!editable && <span className="ml-auto text-xs text-muted-foreground phone-sr-only">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>}
         {editable && (isNative || repos.length > 0) && (
-          <button type="button" onClick={() => setCreating(true)} className={`${button.sm.primary} ml-auto`}>
+          <button type="button" aria-label={newLabel} onClick={() => setCreating(true)} className={`${button.sm.primary} ml-auto shrink-0`}>
             <G.add size={16} aria-hidden />
-            {newLabel}
+            <span className="phone-sr-only">{newLabel}</span>
           </button>
         )}
-        <div className={editable && !(isNative || repos.length > 0) ? "ml-auto" : undefined}>
-          <Segmented
-            label={t("task.view")}
-            value={view}
-            onChange={(v) => setParam("layout", v === "list" ? null : v)}
-            options={[
-              { value: "list", label: t("task.view.list") },
-              { value: "board", label: t("task.view.board") },
-            ]}
-          />
-        </div>
+        {isDesktop && (
+          <div className={editable && !(isNative || repos.length > 0) ? "ml-auto" : undefined}>
+            <Segmented
+              label={t("task.view")}
+              value={view}
+              onChange={(v) => setParam("layout", v === "list" ? null : v)}
+              options={[
+                { value: "list", label: t("task.view.list") },
+                { value: "board", label: t("task.view.board") },
+              ]}
+            />
+          </div>
+        )}
       </div>
 
       <ErrorText error={actionError} />
@@ -543,7 +687,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
               }}
               className={`flex min-h-11 cursor-pointer items-center gap-1 border-b px-3 transition-colors duration-120 ease-out last:border-b-0 hover:bg-accent/50 ${isActive ? "bg-accent/40 ring-1 ring-inset ring-ring" : ""} ${isSelected ? "bg-accent/30" : ""}`}
             >
-              {editable && (
+              {editable && !isPhone && (
                 <span
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex shrink-0 items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
@@ -555,15 +699,17 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                   />
                 </span>
               )}
-              <PickerMenu
-                label={t("task.priority")}
-                value={item.priority ?? "none"}
-                disabled={!editable}
-                options={priorityOptions}
-                onSelect={(v) => void patch(item, { priority: v === "none" ? null : v })}
-              >
-                <PriorityIcon priority={item.priority} />
-              </PickerMenu>
+              {!isPhone && (
+                <PickerMenu
+                  label={t("task.priority")}
+                  value={item.priority ?? "none"}
+                  disabled={!editable}
+                  options={priorityOptions}
+                  onSelect={(v) => void patch(item, { priority: v === "none" ? null : v })}
+                >
+                  <PriorityIcon priority={item.priority} />
+                </PickerMenu>
+              )}
               <PickerMenu
                 label={t("task.status")}
                 value={item.status}
@@ -580,10 +726,30 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                   setActiveId(item.id);
                   setOpen(item.id);
                 }}
-                className="ml-1 min-w-0 flex-1 truncate rounded-md py-2 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="ml-1 min-w-0 flex-1 rounded-md py-2 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
-                <span className={item.isCompleted ? "text-muted-foreground line-through" : ""}>{item.title}</span>
-                {item.pending && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("task.pending")}</span>}
+                <span className={`${isPhone ? "line-clamp-2" : "block truncate"} ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
+                {item.pending && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{t("task.pending")}</span>}
+                {isPhone && (item.priority || item.repo || item.dueDate) && (
+                  <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs font-normal text-muted-foreground">
+                    {item.priority && (
+                      <span className="inline-flex shrink-0 items-center" title={t(`task.priority.${item.priority}`)}>
+                        <PriorityIcon priority={item.priority} />
+                      </span>
+                    )}
+                    {item.repo && (
+                      <span className="truncate font-mono">
+                        {item.repo.displayName}
+                        {item.number ? `#${item.number}` : ""}
+                      </span>
+                    )}
+                    {item.dueDate && (
+                      <span className="ml-auto shrink-0">
+                        <DueBadge date={item.dueDate} />
+                      </span>
+                    )}
+                  </span>
+                )}
               </button>
               <span className="flex shrink-0 items-center gap-2">
                 {item.repo && (
@@ -598,15 +764,19 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                     {l.name}
                   </span>
                 ))}
-                <CalendarStatus sync={syncById.get(item.id)} projectId={project.id} itemId={item.id} onRetried={reloadSync} />
+                {(!isPhone || syncById.get(item.id)?.status === "failed") && (
+                  <CalendarStatus sync={syncById.get(item.id)} projectId={project.id} itemId={item.id} onRetried={reloadSync} />
+                )}
                 <span className="flex -space-x-1">
-                  {item.assignees.slice(0, 3).map((a) => (
+                  {item.assignees.slice(0, isPhone ? 1 : 3).map((a) => (
                     <Avatar key={a.userId ?? a.githubLogin} name={a.name ?? "?"} src={a.avatarUrl} />
                   ))}
                 </span>
-                <span className="text-right empty:hidden sm:min-w-12 sm:empty:block">
-                  <DueBadge date={item.dueDate} />
-                </span>
+                {!isPhone && (
+                  <span className="text-right empty:hidden sm:min-w-12 sm:empty:block">
+                    <DueBadge date={item.dueDate} />
+                  </span>
+                )}
               </span>
             </li>
           );

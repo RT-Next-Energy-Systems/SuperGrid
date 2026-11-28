@@ -91,7 +91,7 @@ export function Noticeboard({ notices, pages, canManage, reload }: { notices: No
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Notice | null>(null);
   const [expanded, setExpanded] = useState(false);
-  if (notices.length === 0 && !canManage) return null;
+  if (notices.length === 0 && (!canManage || isPhone)) return null;
 
   const limit = touch ? 2 : notices.length;
   const visible = notices.slice(0, limit);

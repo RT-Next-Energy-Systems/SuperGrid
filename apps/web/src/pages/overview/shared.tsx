@@ -253,7 +253,7 @@ export function TaskRow({ item: serverItem, today, onChanged, onOpen, showAssign
               </span>
             )}
             <span className="truncate">{item.projectName}</span>
-            <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-2xs">{sourceLabel}</span>
+            {(!isPhone || item.repo) && <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-2xs">{sourceLabel}</span>}
           </span>
         </span>
         {showAssignees && item.assignees.length > 0 && (

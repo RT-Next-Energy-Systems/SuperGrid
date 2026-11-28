@@ -24,7 +24,7 @@ function dayRange() {
   return { from, to };
 }
 
-function AgendaRow({ item }: { item: FeedItem }) {
+function AgendaRow({ item, compact }: { item: FeedItem; compact: boolean }) {
   const href = item.eventId ? `/calendar?event=${item.eventId}` : item.href;
   const external = item.layer === "google" && href !== null;
   const body = (
@@ -35,9 +35,10 @@ function AgendaRow({ item }: { item: FeedItem }) {
         <span className="truncate text-xs text-muted-foreground tabular-nums">
           {item.allDay ? t("cal.allDay") : itemTimeText(item)}
           {item.projectName ? `・${item.projectName}` : ""}
+          {compact ? `・${t(`cal.layer.${item.layer}`)}` : ""}
         </span>
       </span>
-      <span className={`cal-${item.layer} mt-0.5 shrink-0 rounded-sm bg-(--cal-bg) px-1.5 py-0.5 text-2xs font-medium text-(--cal-fg)`}>{t(`cal.layer.${item.layer}`)}</span>
+      {!compact && <span className={`cal-${item.layer} mt-0.5 shrink-0 rounded-sm bg-(--cal-bg) px-1.5 py-0.5 text-2xs font-medium text-(--cal-fg)`}>{t(`cal.layer.${item.layer}`)}</span>}
     </>
   );
   const cls = "flex min-h-12 items-start gap-3 border-b border-border px-4 py-2.5 last:border-b-0 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -54,6 +55,7 @@ function AgendaRow({ item }: { item: FeedItem }) {
 }
 
 export function AgendaCard() {
+  const { isPhone } = useDevice();
   const range = useMemo(dayRange, []);
   const q = new URLSearchParams({ from: range.from.toISOString(), to: range.to.toISOString() });
   const { state, reload } = useApi<{ items: FeedItem[]; google: GoogleStatus }>(`/overview/agenda?${q}`);
@@ -86,7 +88,7 @@ export function AgendaCard() {
                 </div>
               ) : (
                 <>
-                  {today.length > 0 && today.map((i) => <AgendaRow key={i.key} item={i} />)}
+                  {today.length > 0 && today.map((i) => <AgendaRow key={i.key} item={i} compact={isPhone} />)}
                   {today.length === 0 && (
                     <div className="px-4">
                       <EmptyState compact>{t("cal.emptyDay")}</EmptyState>
@@ -96,7 +98,7 @@ export function AgendaCard() {
                     <>
                       <div className="flex h-8 items-center bg-muted/50 px-4 text-xs font-medium text-muted-foreground">{t("overview.tomorrow")}</div>
                       {next.map((i) => (
-                        <AgendaRow key={i.key} item={i} />
+                        <AgendaRow key={i.key} item={i} compact={isPhone} />
                       ))}
                     </>
                   )}

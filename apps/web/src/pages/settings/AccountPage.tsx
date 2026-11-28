@@ -123,6 +123,7 @@ function DeviceDetail({ device, onClose, onChanged }: { device: DeviceInfo; onCl
 }
 
 function Devices() {
+  const { isPhone } = useDevice();
   const { state, reload } = useApi<{ devices: DeviceInfo[] }>("/me/devices");
   const [open, setOpen] = useState<string | null>(null);
   const devices = state.status === "ready" ? state.data.devices : [];
@@ -148,10 +149,10 @@ function Devices() {
                     {d.current && <StatusDot tone="ok">{t("account.device.current")}</StatusDot>}
                   </span>
                   <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                    <span className="tabular-nums">{t("account.device.loggedIn", { date: formatFullDate(d.createdAt) })}</span>
+                    {!isPhone && <span className="tabular-nums">{t("account.device.loggedIn", { date: formatFullDate(d.createdAt) })}</span>}
                     <span className="tabular-nums">{d.current ? t("account.device.online") : t("account.device.lastActive", { time: formatRelative(d.lastActiveAt) })}</span>
-                    {d.otherBrowsers.length > 0 && <span>{t("account.device.others", { browsers: d.otherBrowsers.join("、") })}</span>}
-                    {d.location ? <span>{d.location}</span> : d.ip ? <span className="font-mono tabular-nums">{d.ip}</span> : null}
+                    {!isPhone && d.otherBrowsers.length > 0 && <span>{t("account.device.others", { browsers: d.otherBrowsers.join("、") })}</span>}
+                    {!isPhone && (d.location ? <span>{d.location}</span> : d.ip ? <span className="font-mono tabular-nums">{d.ip}</span> : null)}
                   </span>
                 </span>
                 <G.chevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />

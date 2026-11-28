@@ -15,6 +15,7 @@ import { Badge, Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, 
 import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";
 import type { Me } from "../lib/auth-client";
+import { useDevice } from "../lib/device";
 import { daysUntil } from "../lib/format";
 import { Pager, usePage } from "../components/app/Pager";
 import { navigate, useSearch } from "../lib/router";
@@ -24,15 +25,16 @@ import type { ProjectSummary } from "./project/types";
 const STATUSES = ["planning", "active", "paused", "done"] as const;
 const GROUPS = ["circuit", "code", "mechanical"] as const;
 
-function Countdown({ date }: { date: string | null }) {
+function Countdown({ date, compact = false }: { date: string | null; compact?: boolean }) {
   const days = daysUntil(date);
-  if (days === null) return <span className="text-xs text-muted-foreground">{t("project.noDueDate")}</span>;
+  if (days === null) return compact ? null : <span className="text-xs text-muted-foreground">{t("project.noDueDate")}</span>;
   if (days < 0) return <span className="text-xs font-medium text-danger">{t("project.overdue", { days: -days })}</span>;
   if (days === 0) return <span className="text-xs font-medium text-warn">{t("project.dueToday")}</span>;
   return <span className="text-xs text-muted-foreground tabular-nums">{t("project.daysLeft", { days })}</span>;
 }
 
 function ProjectCard({ project }: { project: ProjectSummary }) {
+  const { isPhone } = useDevice();
   const overdue = (daysUntil(project.dueDate) ?? 1) < 0 && project.status !== "done";
   return (
     <Link
@@ -44,7 +46,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
         {project.visibility === "private" && <G.lock size={16} strokeWidth={1.5} aria-label={t("project.private")} className="mt-1 shrink-0 text-muted-foreground" />}
       </div>
       {/* 沒有任何工作項的分類不顯示 0/0（design.md 2.1：數字沒有資訊就不放）。 */}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 empty:hidden">
         {(["general", "circuit", "code"] as const).map((tab) =>
           (project.progress[tab]?.total ?? 0) > 0 ? (
             <Progress key={tab} label={t(`tab.${tab}`)} done={project.progress[tab]!.done} total={project.progress[tab]!.total} overdue={overdue} />
@@ -54,8 +56,8 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
       <div className="flex items-center gap-2">
         {project.owner && <Avatar name={project.owner.name} src={project.owner.avatarUrl} />}
         <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{tx(`project.status.${project.status}`, project.status)}</StatusDot>
-        <span className="ml-auto">
-          <Countdown date={project.dueDate} />
+        <span className="ml-auto empty:hidden">
+          <Countdown date={project.dueDate} compact={isPhone} />
         </span>
       </div>
     </Link>
@@ -64,6 +66,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
 
 /** 精簡列表（PRJ-5）：一專案一列，桌機單行、手機自動換行；資訊與卡片相同。 */
 function ProjectRow({ project }: { project: ProjectSummary }) {
+  const { isPhone } = useDevice();
   const overdue = (daysUntil(project.dueDate) ?? 1) < 0 && project.status !== "done";
   const parts = (["general", "circuit", "code"] as const).filter((tab) => (project.progress[tab]?.total ?? 0) > 0);
   return (
@@ -92,10 +95,10 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
         })}
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-3">
-        {project.owner && <Avatar name={project.owner.name} src={project.owner.avatarUrl} />}
+        {!isPhone && project.owner && <Avatar name={project.owner.name} src={project.owner.avatarUrl} />}
         <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{tx(`project.status.${project.status}`, project.status)}</StatusDot>
-        <span className="min-w-20 text-right">
-          <Countdown date={project.dueDate} />
+        <span className="text-right empty:hidden sm:min-w-20 sm:empty:block">
+          <Countdown date={project.dueDate} compact={isPhone} />
         </span>
       </span>
     </Link>

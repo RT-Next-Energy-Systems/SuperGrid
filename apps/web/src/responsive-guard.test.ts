@@ -445,4 +445,12 @@ describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15�
     expect(db).toContain("aria-label={label}");
     expect(db).toContain('isPhone ? "sr-only" : undefined');
   });
+
+  it("手機去噪與任務工具列收斂：WorkItems 觸控篩選收進 Popover、手機列不擠多顆前置鈕，總覽無公告不顯示空框", () => {
+    const wi = read("pages/project/WorkItems.tsx");
+    expect(wi).toContain("useDevice()");
+    expect(wi).toContain("<Popover");
+    expect(wi).toContain("editable && !isPhone");
+    expect(read("pages/overview/Top.tsx")).toContain("(!canManage || isPhone)");
+  });
 });
