@@ -32,6 +32,8 @@ export const EVENT_TYPES = [
   "calendar_event.changed",
   // 新綁定的 repo：GitHub adapter 做第一次同步
   "repo.added",
+  // 外部整合系統送入的事件（ADR 0051）
+  "external.event_received",
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

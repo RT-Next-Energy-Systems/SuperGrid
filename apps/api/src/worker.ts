@@ -9,6 +9,7 @@ import { createCipher } from "./crypto.js";
 import { createDb } from "./db/client.js";
 import { type AdapterContext, deliverDue, fanOut, purgeOldEvents } from "./events/dispatcher.js";
 import { emitDueDateEvents } from "./events/scheduler.js";
+import { purgeExpiredIdempotency } from "./external/middleware.js";
 import { createGitHubService } from "./github/service.js";
 
 const config = loadConfig();
@@ -67,6 +68,7 @@ await Promise.all([
   every("due-dates", 15 * 60_000, () => emitDueDateEvents(db, new Date(), config.APP_TIMEZONE)),
   every("github-sync", 10 * 60_000, () => github.syncAll()),
   every("purge", 6 * 60 * 60_000, () => purgeOldEvents(db, new Date())),
+  every("external-idempotency-purge", 6 * 60 * 60_000, () => purgeExpiredIdempotency(db, new Date())),
   every("calendar-purge", 24 * 60 * 60_000, () => purgeDeletedCalendarEvents(db, new Date())),
 ]);
 await pool.end();

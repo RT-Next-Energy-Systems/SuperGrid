@@ -56,6 +56,7 @@
 | [0048](./0048-calendar-and-tablet-nav.md) | 日曆頁（參考 big-calendar，MIT）：個人、團隊、專案、任務、Google 分類；平板改用與手機相同的膠囊導覽、搜尋格改工具箱；AI 範圍可在設定頁調整；裁切容器改 overflow: clip | 提議中 |
 | [0049](./0049-overview-workspace-hub.md) | 總覽升級為團隊與專案總控台：團隊視角（工作負載、待分派、趨勢與風險）、待我處理、置頂公告、專案釘選／近況／里程碑；首屏只查本地資料庫、日程與環境警示拆成獨立端點；AI 不碰個人與環境資料 | 提議中 |
 | [0050](./0050-three-mode-display-standard.md) | 三種顯示模式統一規範（docs/display-modes.md）：整合電腦、平板（直／橫）、手機的版面、導覽、典型版面與不變條件（D1–D5、M1–M16），統一平板方向真相並深化跨模式 UI/UX | 提議中 |
+| [0051](./0051-external-integration-api.md) | 外部自架系統整合 API 架構（`/api/ext/v1`、Service Token、冪等、Webhook 簽章） | 已採納 |
 
 ## 新增 ADR
 

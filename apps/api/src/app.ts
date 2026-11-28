@@ -39,6 +39,8 @@ import { createAiRuntime } from "./ai/runtime.js";
 import type { createRateLimiter } from "./ai/tokens.js";
 import { createClientResolver, type FetchJson, oauthUrls } from "./ai/oauth.js";
 import { oauthPublicRoutes, oauthSessionRoutes } from "./ai/oauth-routes.js";
+import { externalAdminRoutes } from "./external/admin-routes.js";
+import { externalPublicRoutes } from "./external/routes.js";
 
 export interface AppDeps {
   auth: AuthService;
@@ -98,6 +100,9 @@ export function createApp(deps: AppDeps) {
   // OAuth（ADR 0042）：token、動態註冊、撤銷不需要登入；同意頁的 API 在下面需要登入的區塊。
   app.route("/", oauthPublicRoutes(db, urls));
 
+  // 外部自架系統整合 API（ADR 0051）：以 sg_svc_ Bearer token 驗證，獨立於瀏覽器 session。
+  app.route("/", externalPublicRoutes(db));
+
   // 其餘 route 都需要登入（AUTH-1、ADR 0008）。
   const protectedRoutes = new Hono<AuthEnv>();
   protectedRoutes.use("*", requireUser(auth, load));
@@ -124,6 +129,7 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectExtrasRoutes(db));
   protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
+  protectedRoutes.route("/", externalAdminRoutes(db, cipher));
   protectedRoutes.route("/", calendarAccountRoutes(db));
   protectedRoutes.route("/", calendarEventRoutes(db, { tokenFor: deps.calendarTokens ?? null, fetch: deps.fetch }));
   protectedRoutes.route("/", githubAccountRoutes(db, config));
