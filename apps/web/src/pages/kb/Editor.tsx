@@ -26,6 +26,7 @@ import { MathBlock, MathInline } from "./technical";
 import { BgColor, Column, Columns, TextColor, ToggleSummary } from "./layout";
 import { BubbleToolbar } from "./BubbleToolbar";
 import { DatabaseEmbed, DatabasePicker } from "./database/DatabaseEmbed";
+import { ProjectTasksEmbed, ProjectTasksPicker } from "./ProjectTasksEmbed";
 import type { ViewType } from "./database/types";
 import { SlashCommand, type SlashContext } from "./SlashCommand";
 import { uploadFile, uploadImage } from "./images";
@@ -62,18 +63,20 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
   const fileInput = useRef<HTMLInputElement>(null);
   const attachInput = useRef<HTMLInputElement>(null);
   const [dbPickerAnchor, setDbPickerAnchor] = useState<HTMLElement | null>(null);
+  const [projectTasksPickerAnchor, setProjectTasksPickerAnchor] = useState<HTMLElement | null>(null);
   const [taskPickerAnchor, setTaskPickerAnchor] = useState<HTMLElement | null>(null);
   const [syncedPickerAnchor, setSyncedPickerAnchor] = useState<HTMLElement | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [linkOpen, setLinkOpen] = useState(false);
 
   // 「/」選單與快速鍵用的動作；放在 ref 裡，編輯器不必因為它們改變而重建。
-  const slashCtx = useRef<SlashContext>({ canCreatePage, pickImage() {}, pickFile() {}, openDatabasePicker() {}, openTaskPicker() {}, createSyncedBlock() {}, openSyncedPicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } });
+  const slashCtx = useRef<SlashContext>({ canCreatePage, pickImage() {}, pickFile() {}, openDatabasePicker() {}, openProjectTasksPicker() {}, openTaskPicker() {}, createSyncedBlock() {}, openSyncedPicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } });
   slashCtx.current = {
     canCreatePage: canCreatePage && Boolean(spaceId),
     pickImage: () => fileInput.current?.click(),
     pickFile: () => attachInput.current?.click(),
     openDatabasePicker: () => setDbPickerAnchor(wrapRef.current),
+    openProjectTasksPicker: () => setProjectTasksPickerAnchor(wrapRef.current),
     openTaskPicker: () => setTaskPickerAnchor(wrapRef.current),
     openSyncedPicker: () => setSyncedPickerAnchor(wrapRef.current),
     createSyncedBlock: () => void insertSynced(null),
@@ -183,6 +186,7 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
         Placeholder.configure({ placeholder: t("kb.bodyPlaceholder") }),
         PageMention,
         DatabaseEmbed.configure({ user: { id: user.id, name: user.name } }),
+        ProjectTasksEmbed,
       ],
       editorProps: {
         attributes: { class: "prose-kb min-h-[50vh] focus:outline-none", "aria-label": t("kb.title") },
@@ -271,6 +275,13 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
           <BlockHandle editor={editor} />
           {dbPickerAnchor && (
             <DatabasePicker anchor={dbPickerAnchor} onClose={() => setDbPickerAnchor(null)} onPick={(databaseId) => editor.chain().focus().insertContent({ type: "databaseView", attrs: { databaseId } }).run()} />
+          )}
+          {projectTasksPickerAnchor && (
+            <ProjectTasksPicker
+              anchor={projectTasksPickerAnchor}
+              onClose={() => setProjectTasksPickerAnchor(null)}
+              onPick={(projectId) => editor.chain().focus().insertContent({ type: "projectTasksView", attrs: { projectId } }).run()}
+            />
           )}
           {syncedPickerAnchor && <SyncedPicker anchor={syncedPickerAnchor} onClose={() => setSyncedPickerAnchor(null)} onPick={(id) => (setSyncedPickerAnchor(null), void insertSynced(id))} />}
           {taskPickerAnchor && (

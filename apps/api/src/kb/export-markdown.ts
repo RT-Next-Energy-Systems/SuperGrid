@@ -167,6 +167,8 @@ function block(node: PMNode, o: Required<ExportOptions>, depth = 0): string {
       return `> ${o.labels.database}`;
     case "databaseView":
       return `> ${o.labels.database}`;
+    case "projectTasksView":
+      return `> ${o.labels.task}`;
     case "pageMention":
       return inline([node], o);
     default:

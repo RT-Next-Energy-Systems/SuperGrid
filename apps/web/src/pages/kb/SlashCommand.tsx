@@ -21,6 +21,8 @@ export interface SlashContext {
   pickFile(): void;
   /** 開啟「連結資料庫檢視」的選單。 */
   openDatabasePicker(): void;
+  /** 開啟「嵌入專案任務視圖」的選單。 */
+  openProjectTasksPicker(): void;
   /** 開啟「任務晶片」的搜尋選單（TSK-8）。 */
   openTaskPicker(): void;
   /** 在這一頁建立新的同步區塊（KB-52）並插入。 */
@@ -112,6 +114,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "synced-new", group: "advanced", title: "同步區塊", description: "建立內容會同步到所有副本的區塊。", keywords: ["synced", "sync", "transclusion", "同步區塊", "同步"], icon: G.sync, run: (_e, c) => c.createSyncedBlock() },
   { id: "synced-existing", group: "advanced", title: "插入既有的同步區塊", description: "把別處的同步區塊放到這一頁。", keywords: ["synced", "existing", "copy", "同步區塊", "既有"], icon: G.sync, run: (_e, c) => c.openSyncedPicker() },
   { id: "db-link", group: "database", title: "連結資料庫檢視", description: "嵌入既有資料庫的檢視。", keywords: ["linked", "link", "database", "view", "連結資料庫", "嵌入"], icon: G.database, run: (_e, c) => c.openDatabasePicker() },
+  { id: "project-tasks-link", group: "database", title: "專案任務視圖", description: "嵌入專案的即時任務清單。", keywords: ["tasks", "project", "linked", "workitems", "專案任務", "任務清單", "嵌入"], icon: G.task, run: (_e, c) => c.openProjectTasksPicker() },
 
   { id: "mention", group: "inline", title: "提及頁面", description: "提及知識庫中的頁面。", keywords: ["mention", "@", "page", "提及", "引用"], icon: G.mention, run: (e) => void e.chain().focus().insertContent("@").run() },
   { id: "date", group: "inline", title: "日期", description: "插入今天的日期。", keywords: ["date", "today", "time", "reminder", "日期", "今天"], icon: G.calendar, run: (e) => void e.chain().focus().insertContent(today()).run() },
@@ -225,7 +228,7 @@ function renderer() {
 export const SlashCommand = Extension.create<{ getContext: () => SlashContext }>({
   name: "slashCommand",
   addOptions() {
-    return { getContext: () => ({ canCreatePage: false, pickImage() {}, pickFile() {}, openDatabasePicker() {}, openTaskPicker() {}, createSyncedBlock() {}, openSyncedPicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } }) };
+    return { getContext: () => ({ canCreatePage: false, pickImage() {}, pickFile() {}, openDatabasePicker() {}, openProjectTasksPicker() {}, openTaskPicker() {}, createSyncedBlock() {}, openSyncedPicker() {}, async createSubpage() { return null; }, async createInlineDatabase() { return null; } }) };
   },
   addProseMirrorPlugins() {
     return [

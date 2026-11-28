@@ -1,6 +1,6 @@
 // 側邊欄的頁面區（對齊 Notion 的左側頁面欄，KB-31、KB-32、KB-38）：我的最愛、團隊知識（部門為第一層）、專案知識。
 // 樹的邏輯與元件在 PageTree.tsx，團隊知識、專案知識、/kb 總覽、專案的知識庫分頁共用同一份。
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "./StateView";
 import { t } from "../../i18n";
 import { useDevice } from "../../lib/device";
@@ -33,6 +33,24 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
   const [kbOpen, setKbOpen] = useState(() => !readSet("sg:kb-closed").has("1"));
   const [addMenu, setAddMenu] = useState<{ space: TreeSpace; el: HTMLElement } | null>(null);
   const favIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
+  const [recent, setRecent] = useState<{ id: string; title: string; icon: string | null; kind: "page" | "database" | "row" | "department" }[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("sg:kb-recent") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setRecent(JSON.parse(localStorage.getItem("sg:kb-recent") ?? "[]"));
+      } catch {
+        setRecent([]);
+      }
+    };
+    window.addEventListener("sg:kb-recent", sync);
+    return () => window.removeEventListener("sg:kb-recent", sync);
+  }, []);
 
   const toggleKb = () => {
     setKbOpen((v) => {
@@ -107,6 +125,31 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
                     >
                       <PageIcon page={f} />
                       <span className="truncate">{f.title || t("kb.untitled")}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {recent.length > 0 && (
+            <section aria-label={t("side.recent")} className="flex flex-col">
+              <h2 className={groupLabel}>{t("side.recent")}</h2>
+              <ul>
+                {recent.map((r) => (
+                  <li key={r.id}>
+                    <a
+                      href={`/kb/${r.id}`}
+                      aria-current={kbMatch === r.id ? "page" : undefined}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.button !== 0) return;
+                        e.preventDefault();
+                        navigate(`/kb/${r.id}`);
+                      }}
+                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === r.id ? "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
+                    >
+                      <PageIcon page={r} />
+                      <span className="truncate">{r.title || t("kb.untitled")}</span>
                     </a>
                   </li>
                 ))}

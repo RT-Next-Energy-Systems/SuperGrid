@@ -2,15 +2,16 @@
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../components/app/glyphs";
-import { type BoardGroup, TaskBoard } from "./TaskBoard";
+import { type BoardGroup, boardColumns, columnOf, TaskBoard } from "./TaskBoard";
 import { TaskPages } from "./TaskPages";
 import { MarkdownField } from "../../components/app/MarkdownField";
 import { shrinkImage } from "../kb/images";
 import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
+import { ExpandChevron, Reveal } from "../../components/app/Reveal";
 import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Pager, usePage } from "../../components/app/Pager";
@@ -122,6 +123,9 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   // TSK-7：清單／看板（參數叫 layout，不能叫 view：程式、電路分頁的 view 是 Issue／預覽等分頁）；GitHub Issue 的看板可依狀態或優先級分欄（通用任務固定依狀態）。選擇放網址，重新整理仍保留。
   const view = search.get("layout") === "board" ? "board" : "list";
   const group: BoardGroup = tab !== "general" && search.get("group") === "priority" ? "priority" : "status";
+  const listGroup: "none" | BoardGroup = search.get("lgroup") === "status" ? "status" : search.get("lgroup") === "priority" ? "priority" : "none";
+  const priorityFilter = search.get("priority") ?? "";
+  const sortBy = search.get("sort") === "priority" ? "priority" : search.get("sort") === "dueDate" ? "dueDate" : "default";
   const deptFilter = search.get("dept") ?? "";
   const { state: deptList } = useApi<{ departments: Department[] }>(tab === "general" ? "/kb/departments" : null);
   function setParam(key: string, value: string | null) {
@@ -148,6 +152,17 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const [quickRepo, setQuickRepo] = useState(repos.length === 1 ? repos[0]!.id : "");
   const [quickBusy, setQuickBusy] = useState(false);
   const [actionError, setActionError] = useState<ApiError | null>(null);
+  const quickInputRef = useRef<HTMLInputElement>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkConfirmDelete, setBulkConfirmDelete] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setActiveId(null);
+  }, [tab, view]);
   const isNative = tab === "general";
   // Issue 一定要屬於某個 repo；沒有連結 repo 時無法快速新增。
   const canQuickAdd = editable && (isNative || repos.length > 0) && (view === "board" || state !== "completed");
@@ -156,7 +171,41 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   const [optimistic, setOptimistic] = useState<Record<string, Partial<WorkItem>>>({});
   const serverItems = useMemo(() => (list.status === "ready" ? list.data.items : []), [list]);
   const items = useMemo(() => serverItems.map((i) => (optimistic[i.id] ? { ...i, ...optimistic[i.id] } : i)), [serverItems, optimistic]);
-  const pg = usePage(items.length);
+  const visibleItems = useMemo(() => {
+    const rank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
+    let next = items;
+    if (priorityFilter === "none") next = next.filter((i) => i.priority === null);
+    else if (priorityFilter) next = next.filter((i) => i.priority === priorityFilter);
+    if (sortBy === "priority") {
+      next = [...next].sort((a, b) => (rank[a.priority ?? ""] ?? 4) - (rank[b.priority ?? ""] ?? 4));
+    } else if (sortBy === "dueDate") {
+      next = [...next].sort((a, b) => {
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+    }
+    return next;
+  }, [items, priorityFilter, sortBy]);
+  const pg = usePage(visibleItems.length);
+  const groupedList = useMemo(() => {
+    if (view !== "list" || listGroup === "none") return null;
+    const cols = boardColumns(isNative, listGroup);
+    return cols
+      .map((col) => ({
+        ...col,
+        items: visibleItems.filter((item) => columnOf(item, listGroup) === col.key),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [view, listGroup, isNative, visibleItems]);
+  const displayedItems = useMemo(() => {
+    if (view !== "list") return [];
+    if (groupedList) {
+      return groupedList.flatMap((g) => (collapsedGroups.has(g.key) ? [] : g.items));
+    }
+    return visibleItems.slice(pg.from, pg.to);
+  }, [view, groupedList, collapsedGroups, visibleItems, pg.from, pg.to]);
   const clearOptimistic = (id: string, mine?: Partial<WorkItem>) =>
     setOptimistic((prev) => {
       if (!(id in prev) || (mine && prev[id] !== mine)) return prev;
@@ -254,6 +303,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           >
       <G.add size={16} aria-hidden className="shrink-0 text-muted-foreground" />
       <input
+        ref={quickInputRef}
         value={quickTitle}
         onChange={(e) => setQuickTitle(e.target.value)}
         placeholder={newLabel}
@@ -286,6 +336,99 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
     label: t(`task.priority.${p ?? "none"}`),
     icon: <PriorityIcon priority={p} />,
   }));
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  async function batchPatch(changes: Record<string, unknown>) {
+    const targets = items.filter((i) => selectedIds.has(i.id));
+    if (targets.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    const results = await Promise.all(targets.map((it) => api("PATCH", `/projects/${project.id}/work-items/${it.id}`, changes)));
+    setBulkBusy(false);
+    const okCount = results.filter((r) => r.ok).length;
+    if (okCount > 0) showToast({ message: t("task.bulk.updated", { count: okCount }) });
+    const firstErr = results.find((r) => !r.ok);
+    if (firstErr && !firstErr.ok) showToast({ tone: "error", message: errorMessage(firstErr.error) });
+    setSelectedIds(new Set());
+    void Promise.all([reload(), reloadSync()]);
+  }
+
+  async function batchDelete() {
+    const targets = items.filter((i) => selectedIds.has(i.id) && i.source === "native");
+    setBulkConfirmDelete(false);
+    if (targets.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    const results = await Promise.all(targets.map((it) => api("DELETE", `/projects/${project.id}/work-items/${it.id}`)));
+    setBulkBusy(false);
+    const okCount = results.filter((r) => r.ok).length;
+    if (okCount > 0) showToast({ message: t("task.bulk.deleted", { count: okCount }) });
+    const firstErr = results.find((r) => !r.ok);
+    if (firstErr && !firstErr.ok) showToast({ tone: "error", message: errorMessage(firstErr.error) });
+    setSelectedIds(new Set());
+    void Promise.all([reload(), reloadSync()]);
+  }
+
+  useEffect(() => {
+    if (view !== "list" || creating || open || bulkConfirmDelete) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [aria-expanded="true"][aria-haspopup="menu"]')) return;
+      const key = e.key.toLowerCase();
+      if (key === "c" && canQuickAdd) {
+        e.preventDefault();
+        quickInputRef.current?.focus();
+        return;
+      }
+      if (e.key === "Escape") {
+        if (selectedIds.size > 0 || activeId) {
+          setSelectedIds(new Set());
+          setActiveId(null);
+        }
+        return;
+      }
+      if (displayedItems.length === 0) return;
+      const idx = activeId ? displayedItems.findIndex((i) => i.id === activeId) : -1;
+      if (key === "j" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const nextIdx = idx < displayedItems.length - 1 ? idx + 1 : 0;
+        setActiveId(displayedItems[nextIdx]!.id);
+      } else if (key === "k" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const prevIdx = idx > 0 ? idx - 1 : displayedItems.length - 1;
+        setActiveId(displayedItems[prevIdx]!.id);
+      } else if ((e.key === "Enter" || key === "o") && idx >= 0) {
+        e.preventDefault();
+        setOpen(displayedItems[idx]!.id);
+      } else if (key === "x" && editable && idx >= 0) {
+        e.preventDefault();
+        toggleSelect(displayedItems[idx]!.id);
+      } else if (key === "s" && editable && idx >= 0) {
+        e.preventDefault();
+        const cur = displayedItems[idx]!;
+        const opts = statusOptions.map((o) => o.value);
+        const nextStatus = opts[(opts.indexOf(cur.status) + 1) % opts.length]!;
+        void patch(cur, { status: nextStatus }, nextStatus === "done" || nextStatus === "closed" ? { status: cur.status } : undefined);
+      } else if (key === "p" && editable && idx >= 0) {
+        e.preventDefault();
+        const cur = displayedItems[idx]!;
+        const opts = priorityOptions.map((o) => o.value);
+        const curVal = cur.priority ?? "none";
+        const nextPri = opts[(opts.indexOf(curVal) + 1) % opts.length]!;
+        void patch(cur, { priority: nextPri === "none" ? null : nextPri });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, creating, open, bulkConfirmDelete, canQuickAdd, displayedItems, activeId, selectedIds.size, editable, statusOptions, priorityOptions, toggleSelect]);
 
   return (
     <section className="@container flex flex-col gap-3">
@@ -327,6 +470,26 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
             {deptList.status === "ready" && deptList.data.departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
           </Select>
         )}
+        {view === "list" && (
+          <>
+            <Select aria-label={t("task.priority")} value={priorityFilter} onChange={(e) => setParam("priority", e.target.value || null)} size="sm" className="max-w-36">
+              <option value="">{t("task.filter.allPriorities")}</option>
+              {(["urgent", "high", "medium", "low", "none"] as const).map((p) => (
+                <option key={p} value={p}>{t(`task.priority.${p}`)}</option>
+              ))}
+            </Select>
+            <Select aria-label={t("task.groupBy")} value={listGroup} onChange={(e) => setParam("lgroup", e.target.value === "none" ? null : e.target.value)} size="sm" className="max-w-32">
+              <option value="none">{t("task.group.none")}</option>
+              <option value="status">{t("task.group.status")}</option>
+              <option value="priority">{t("task.group.priority")}</option>
+            </Select>
+            <Select aria-label={t("task.sortBy")} value={sortBy} onChange={(e) => setParam("sort", e.target.value === "default" ? null : e.target.value)} size="sm" className="max-w-36">
+              <option value="default">{t("task.sort.default")}</option>
+              <option value="priority">{t("task.sort.priority")}</option>
+              <option value="dueDate">{t("task.sort.dueDate")}</option>
+            </Select>
+          </>
+        )}
         {!editable && <span className="ml-auto text-xs text-muted-foreground">{t("task.readOnly", { tab: t(`tab.${tab}`) })}</span>}
         {editable && (isNative || repos.length > 0) && (
           <button type="button" onClick={() => setCreating(true)} className={`${button.sm.primary} ml-auto`}>
@@ -367,17 +530,31 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
           />
         </>
       )}
-      {list.status === "ready" && view === "list" && (canQuickAdd || items.length > 0) && (
-        <ul className="rounded-md border bg-card [&>li:first-child]:rounded-t-md [&>li:last-child]:rounded-b-md">
-          {canQuickAdd && (
-            <li className="border-b last:border-b-0">{quickAddForm}</li>
-          )}
-          {items.slice(pg.from, pg.to).map((item) => (
+      {list.status === "ready" && view === "list" && (canQuickAdd || visibleItems.length > 0) && (() => {
+        const renderRow = (item: WorkItem) => {
+          const isSelected = selectedIds.has(item.id);
+          const isActive = activeId === item.id;
+          return (
             <li
               key={item.id}
-              onClick={() => setOpen(item.id)}
-              className="flex min-h-11 cursor-pointer items-center gap-1 border-b px-3 transition-colors duration-120 ease-out last:border-b-0 hover:bg-accent/50"
+              onClick={() => {
+                setActiveId(item.id);
+                setOpen(item.id);
+              }}
+              className={`flex min-h-11 cursor-pointer items-center gap-1 border-b px-3 transition-colors duration-120 ease-out last:border-b-0 hover:bg-accent/50 ${isActive ? "bg-accent/40 ring-1 ring-inset ring-ring" : ""} ${isSelected ? "bg-accent/30" : ""}`}
             >
+              {editable && (
+                <span
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex shrink-0 items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                >
+                  <Checkbox
+                    aria-label={t("task.bulk.selectItem", { title: item.title })}
+                    checked={isSelected}
+                    onCheckedChange={() => toggleSelect(item.id)}
+                  />
+                </span>
+              )}
               <PickerMenu
                 label={t("task.priority")}
                 value={item.priority ?? "none"}
@@ -400,6 +577,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  setActiveId(item.id);
                   setOpen(item.id);
                 }}
                 className="ml-1 min-w-0 flex-1 truncate rounded-md py-2 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -431,10 +609,100 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                 </span>
               </span>
             </li>
-          ))}
-        </ul>
+          );
+        };
+
+        if (groupedList) {
+          return (
+            <div className="flex flex-col gap-3">
+              {canQuickAdd && <div className="rounded-md border bg-card">{quickAddForm}</div>}
+              {groupedList.map((g) => {
+                const isOpen = !collapsedGroups.has(g.key);
+                return (
+                  <section key={g.key} className="rounded-md border bg-card">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setCollapsedGroups((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(g.key)) next.delete(g.key);
+                          else next.add(g.key);
+                          return next;
+                        })
+                      }
+                      className="flex h-10 w-full items-center gap-2 border-b border-border px-3 text-left text-sm font-medium hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <ExpandChevron open={isOpen} />
+                      {g.icon}
+                      <span>{g.label}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{g.items.length}</span>
+                    </button>
+                    <Reveal open={isOpen}>
+                      <ul className="[&>li:last-child]:rounded-b-md">{g.items.map(renderRow)}</ul>
+                    </Reveal>
+                  </section>
+                );
+              })}
+            </div>
+          );
+        }
+
+        return (
+          <ul className="rounded-md border bg-card [&>li:first-child]:rounded-t-md [&>li:last-child]:rounded-b-md">
+            {canQuickAdd && (
+              <li className="border-b last:border-b-0">{quickAddForm}</li>
+            )}
+            {visibleItems.slice(pg.from, pg.to).map(renderRow)}
+          </ul>
+        );
+      })()}
+      {list.status === "ready" && view === "list" && !groupedList && <Pager {...pg} total={visibleItems.length} />}
+      {list.status === "ready" && view === "list" && visibleItems.length > 0 && (
+        <p className="hidden text-xs text-muted-foreground lg:block">{t("task.keyboardHint")}</p>
       )}
-      {list.status === "ready" && view === "list" && <Pager {...pg} total={items.length} />}
+      {editable && view === "list" && selectedIds.size > 0 && (
+        <div
+          role="region"
+          aria-label={t("task.bulk.selected", { count: selectedIds.size })}
+          className="fixed bottom-[calc(var(--bottom-nav-h,0px)+1rem)] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 shadow-lg"
+        >
+          <span className="text-xs font-medium tabular-nums">{t("task.bulk.selected", { count: selectedIds.size })}</span>
+          <PickerMenu
+            label={t("task.bulk.setStatus")}
+            value=""
+            disabled={bulkBusy}
+            options={statusOptions}
+            onSelect={(v) => void batchPatch({ status: v })}
+          >
+            <span className={`${button.sm.secondary} inline-flex items-center gap-1`}>{t("task.bulk.setStatus")}</span>
+          </PickerMenu>
+          <PickerMenu
+            label={t("task.bulk.setPriority")}
+            value=""
+            disabled={bulkBusy}
+            options={priorityOptions}
+            onSelect={(v) => void batchPatch({ priority: v === "none" ? null : v })}
+          >
+            <span className={`${button.sm.secondary} inline-flex items-center gap-1`}>{t("task.bulk.setPriority")}</span>
+          </PickerMenu>
+          {isNative && (
+            <button type="button" disabled={bulkBusy} onClick={() => setBulkConfirmDelete(true)} className={button.sm.danger}>
+              {t("task.bulk.delete")}
+            </button>
+          )}
+          <button type="button" disabled={bulkBusy} onClick={() => setSelectedIds(new Set())} className={button.sm.ghost}>
+            {t("task.bulk.clear")}
+          </button>
+        </div>
+      )}
+      <ConfirmDialog
+        open={bulkConfirmDelete}
+        message={t("task.bulk.deleteConfirm", { count: items.filter((i) => selectedIds.has(i.id) && i.source === "native").length })}
+        confirmLabel={t("task.bulk.delete")}
+        onCancel={() => setBulkConfirmDelete(false)}
+        onConfirm={batchDelete}
+      />
 
       <Drawer
         open={creating}
@@ -522,6 +790,7 @@ export function WorkItemDrawer({
           item={item}
           editable={editable}
           onDirtyChange={setDirty}
+          onAutoSaved={() => void Promise.resolve(onChanged())}
           onDone={(queued) => {
             close();
             void Promise.resolve(onChanged());
@@ -545,6 +814,7 @@ export function WorkItemForm({
   initialTitle,
   initialRepoId,
   onDirtyChange,
+  onAutoSaved,
   onDone,
 }: {
   project: ProjectDetail;
@@ -555,6 +825,7 @@ export function WorkItemForm({
   initialTitle?: string;
   initialRepoId?: string;
   onDirtyChange?: (dirty: boolean) => void;
+  onAutoSaved?: () => void;
   onDone: (queued?: boolean) => Promise<void> | void;
 }) {
   const isNative = tab === "general";
@@ -570,18 +841,53 @@ export function WorkItemForm({
   const [repoId, setRepoId] = useState(item?.repo?.id ?? (initialRepoId || (repos.length === 1 ? repos[0]!.id : "")));
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
+  const [autoSaveState, setAutoSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const dirty = item
-    ? title !== item.title ||
-      body !== item.body ||
-      status !== item.status ||
-      (priority || null) !== item.priority ||
-      (dueDate || null) !== item.dueDate ||
-      (isNative ? [...depts].sort().join() !== item.labels.map((l) => l.name).sort().join() : labels !== item.labels.map((l) => l.name).join(", ")) ||
-      [...assignees].sort().join() !== item.assignees.map((a) => a.userId).filter(Boolean).sort().join()
-    : Boolean(title || body);
+  const dirty = !item && Boolean(title || body);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+
+  const savedRef = useRef({
+    title: item?.title ?? "",
+    body: item?.body ?? "",
+    labels: item?.labels.map((l) => l.name).join(", ") ?? "",
+  });
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const patchField = useCallback(async (changes: Record<string, unknown>) => {
+    if (!item || !editable || Object.keys(changes).length === 0) return;
+    setAutoSaveState("saving");
+    setError(null);
+    const res = await api<{ queued: string[] }>("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
+    if (!res.ok) {
+      setAutoSaveState("idle");
+      setError(res.error);
+      return;
+    }
+    setAutoSaveState("saved");
+    onAutoSaved?.();
+  }, [item, editable, project.id, onAutoSaved]);
+
+  // 文字欄位（標題、內文、標籤）輸入停頓 600ms 自動儲存，避免按 Esc 或直接關抽屜時遺失。
+  useEffect(() => {
+    if (!item || !editable) return;
+    const changes: Record<string, unknown> = {};
+    if (title.trim() && title !== savedRef.current.title) changes.title = title;
+    if (body !== savedRef.current.body) changes.body = body;
+    if (!isNative && labels !== savedRef.current.labels) {
+      changes.labels = labels.split(/[,，]/).map((s) => s.trim()).filter(Boolean).map((name) => ({ name }));
+    }
+    if (Object.keys(changes).length === 0) return;
+    debounceRef.current = setTimeout(() => {
+      if (changes.title !== undefined) savedRef.current.title = title;
+      if (changes.body !== undefined) savedRef.current.body = body;
+      if (changes.labels !== undefined) savedRef.current.labels = labels;
+      void patchField(changes);
+    }, 600);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [item, editable, isNative, title, body, labels, patchField]);
 
   async function save() {
     setSaving(true);
@@ -603,25 +909,8 @@ export function WorkItemForm({
       labels: labelList,
     };
     if (item) {
-      // 只送出有變更的欄位；本機資料庫立即生效、畫面立即關閉，GitHub 的欄位排入佇列於背景完成同步。
-      const changes: Record<string, unknown> = {};
-      if (title !== item.title) changes.title = title;
-      if (body !== item.body) changes.body = body;
-      if (status !== item.status) changes.status = status;
-      if ((priority || null) !== item.priority) changes.priority = priority || null;
-      if ((dueDate || null) !== item.dueDate) changes.dueDate = dueDate || null;
-      const before = item.assignees.map((a) => a.userId).filter(Boolean).sort().join();
-      if ([...assignees].sort().join() !== before) changes.assigneeIds = assignees;
-      if ([...labelList.map((l) => l.name)].sort().join() !== item.labels.map((l) => l.name).sort().join()) changes.labels = labelList;
-      if (Object.keys(changes).length === 0) {
-        setSaving(false);
-        await onDone(false);
-        return;
-      }
-      const res = await api<{ queued: string[] }>("PATCH", `/projects/${project.id}/work-items/${item.id}`, changes);
+      await patchField(payload);
       setSaving(false);
-      if (!res.ok) return setError(res.error);
-      await onDone(Boolean(res.data.queued?.length));
       return;
     }
     const res = await api("POST", `/projects/${project.id}/work-items`, { ...payload, tab, ...(repoId ? { repoId } : {}) });
@@ -674,22 +963,53 @@ export function WorkItemForm({
       )}
       {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
       <Field label={t("task.title")} htmlFor="wi-title" required>
-        <Input id="wi-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={256} disabled={disabled} />
+        <Input
+          id="wi-title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={() => {
+            if (item && title.trim() && title !== savedRef.current.title) {
+              savedRef.current.title = title;
+              void patchField({ title });
+            }
+          }}
+          required
+          maxLength={256}
+          disabled={disabled}
+        />
       </Field>
       <Field label={t("task.body")} htmlFor="wi-body">
-        <MarkdownField
-          id="wi-body"
-          value={body}
-          onChange={setBody}
-          disabled={disabled}
-          members={project.members}
-          imageUnsupportedHint={!isNative}
-          onUploadImage={isNative ? uploadTaskImage : undefined}
-        />
+        <div
+          onBlur={() => {
+            if (item && body !== savedRef.current.body) {
+              savedRef.current.body = body;
+              void patchField({ body });
+            }
+          }}
+        >
+          <MarkdownField
+            id="wi-body"
+            value={body}
+            onChange={setBody}
+            disabled={disabled}
+            members={project.members}
+            imageUnsupportedHint={!isNative}
+            onUploadImage={isNative ? uploadTaskImage : undefined}
+          />
+        </div>
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label={t("task.status")} htmlFor="wi-status">
-          <Select id="wi-status" value={status} onChange={(e) => setStatus(e.target.value)} disabled={disabled}>
+          <Select
+            id="wi-status"
+            value={status}
+            onChange={(e) => {
+              const v = e.target.value;
+              setStatus(v);
+              if (item) void patchField({ status: v });
+            }}
+            disabled={disabled}
+          >
             {statuses.map((s) => (
               <option key={s} value={s}>
                 {t(`task.status.${s}`)}
@@ -698,7 +1018,16 @@ export function WorkItemForm({
           </Select>
         </Field>
         <Field label={t("task.priority")} htmlFor="wi-priority">
-          <Select id="wi-priority" value={priority} onChange={(e) => setPriority(e.target.value)} disabled={disabled}>
+          <Select
+            id="wi-priority"
+            value={priority}
+            onChange={(e) => {
+              const v = e.target.value;
+              setPriority(v);
+              if (item) void patchField({ priority: v || null });
+            }}
+            disabled={disabled}
+          >
             <option value="">{t("task.priority.none")}</option>
             {(["low", "medium", "high", "urgent"] as const).map((p) => (
               <option key={p} value={p}>
@@ -708,7 +1037,17 @@ export function WorkItemForm({
           </Select>
         </Field>
         <Field label={t("task.dueDate")} htmlFor="wi-due">
-          <Input id="wi-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} disabled={disabled} />
+          <Input
+            id="wi-due"
+            type="date"
+            value={dueDate}
+            onChange={(e) => {
+              const v = e.target.value;
+              setDueDate(v);
+              if (item) void patchField({ dueDate: v || null });
+            }}
+            disabled={disabled}
+          />
         </Field>
       </div>
       <fieldset className="flex flex-col gap-1" disabled={disabled}>
@@ -719,7 +1058,11 @@ export function WorkItemForm({
               <Checkbox
                 className="size-4"
                 checked={assignees.includes(m.id)}
-                onCheckedChange={(checked) => setAssignees((prev) => ((checked === true) ? [...prev, m.id] : prev.filter((id) => id !== m.id)))}
+                onCheckedChange={(checked) => {
+                  const next = checked === true ? [...assignees, m.id] : assignees.filter((id) => id !== m.id);
+                  setAssignees(next);
+                  if (item) void patchField({ assigneeIds: next });
+                }}
               />
               <Avatar name={m.name} src={m.avatarUrl} />
               {m.name}
@@ -736,19 +1079,49 @@ export function WorkItemForm({
       </fieldset>
       {isNative ? (
         <Field label={t("task.departments")}>
-          <DepartmentPicker value={depts} onChange={setDepts} disabled={disabled} />
+          <DepartmentPicker
+            value={depts}
+            onChange={(next) => {
+              setDepts(next);
+              if (item) void patchField({ labels: next.map((name) => ({ name })) });
+            }}
+            disabled={disabled}
+          />
         </Field>
       ) : (
         <Field label={t("task.labels")} htmlFor="wi-labels" hint={t("task.labelsHint")}>
-          <Input id="wi-labels" value={labels} onChange={(e) => setLabels(e.target.value)} disabled={disabled} />
+          <Input
+            id="wi-labels"
+            value={labels}
+            onChange={(e) => setLabels(e.target.value)}
+            onBlur={() => {
+              if (item && labels !== savedRef.current.labels) {
+                savedRef.current.labels = labels;
+                const labelList = labels
+                  .split(/[,，]/)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .map((name) => ({ name }));
+                void patchField({ labels: labelList });
+              }
+            }}
+            disabled={disabled}
+          />
         </Field>
       )}
       <ErrorText error={error} />
       {editable && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
-            {item ? t("task.save") : t("task.create")}
-          </button>
+          {!item && (
+            <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
+              {t("task.create")}
+            </button>
+          )}
+          {item && autoSaveState !== "idle" && (
+            <span className="text-xs text-muted-foreground" aria-live="polite">
+              {autoSaveState === "saving" ? t("task.autoSaving") : t("task.autoSaved")}
+            </span>
+          )}
           {item?.pending && (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <G.sync size={16} strokeWidth={1.5} aria-hidden />

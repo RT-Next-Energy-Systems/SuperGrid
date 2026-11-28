@@ -29,12 +29,13 @@ const navActive = "on-selected bg-selected font-medium !text-selected-foreground
 const sideIcon = `inline-flex hit-ext size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
 const PIN_KEY = "sg:sidebar-pinned";
-const PIN_MIN_WIDTH = 1280;
+const PIN_MIN_WIDTH = 1024;
 function readPinned() {
   try {
-    return localStorage.getItem(PIN_KEY) === "1";
+    const v = localStorage.getItem(PIN_KEY);
+    return v === null ? true : v === "1";
   } catch {
-    return false;
+    return true;
   }
 }
 

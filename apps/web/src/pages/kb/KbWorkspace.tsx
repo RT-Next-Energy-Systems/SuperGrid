@@ -186,6 +186,18 @@ export function PageView({
   const { device } = useDevice();
   const outline = useOutline(contentEl);
   const page = state.status === "ready" ? state.data : null;
+  useEffect(() => {
+    if (!page || page.kind === "department") return;
+    try {
+      const raw = localStorage.getItem("sg:kb-recent");
+      const list: { id: string; title: string; icon: string | null; kind: PageDetail["kind"] }[] = raw ? JSON.parse(raw) : [];
+      const next = [{ id: page.id, title: page.title, icon: page.icon, kind: page.kind }, ...list.filter((r) => r.id !== page.id)].slice(0, 5);
+      localStorage.setItem("sg:kb-recent", JSON.stringify(next));
+      window.dispatchEvent(new Event("sg:kb-recent"));
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [page?.id, page?.title, page?.icon, page?.kind]);
   const { state: tree, reload: reloadTree } = useApi<{ canEdit: boolean; pages: PageNode[] }>(page ? `/kb/spaces/${page.spaceId}/pages` : null);
   const space = spaces.find((s) => s.id === page?.spaceId);
 
