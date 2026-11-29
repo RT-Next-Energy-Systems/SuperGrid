@@ -15,6 +15,7 @@ import {
 import { parseBody, uuidParam } from "../http.js";
 import { generateWebhookSecret } from "./signing.js";
 import { generateServiceToken, serviceTokenStatus } from "./tokens.js";
+import { SUPPORTED_WEBHOOK_EVENTS } from "./webhook-adapter.js";
 
 const createClientSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -50,6 +51,8 @@ export function externalAdminRoutes(db: Db, cipher: Cipher | undefined) {
     const clients = await db.select().from(externalClients).orderBy(desc(externalClients.createdAt));
     const tokens = await db.select().from(externalTokens).orderBy(desc(externalTokens.createdAt));
     return c.json({
+      supportedScopes: [...EXTERNAL_SCOPES],
+      supportedWebhookEvents: [...SUPPORTED_WEBHOOK_EVENTS],
       clients: clients.map((cl) => ({
         id: cl.id,
         name: cl.name,

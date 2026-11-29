@@ -1,11 +1,13 @@
 // 外部整合 API v1（/api/ext/v1/*，ADR 0051）。
-import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { externalInboundEvents } from "../db/schema-external.js";
 import { projectMembers, projects, repos, users, workItems, PRIORITIES } from "../db/schema.js";
 import { emit } from "../events/emit.js";
+import { GitHubError } from "../github/client.js";
+import { GitHubDisabledError, type GitHubService } from "../github/service.js";
 import { uuidParam } from "../http.js";
 import { type ExternalEnv, extError, requireExternalClient, requireScope, withIdempotency } from "./middleware.js";
 import { clientCanAccessProject, createExternalRateLimiter } from "./tokens.js";
@@ -53,7 +55,15 @@ function parseLimit(raw: string | undefined, fallback = 50) {
   return Math.min(n, 100);
 }
 
-export function externalV1Routes(db: Db, limiter = createExternalRateLimiter()) {
+export interface ExternalV1Options {
+  limiter?: ReturnType<typeof createExternalRateLimiter>;
+  github?: GitHubService;
+}
+
+export function externalV1Routes(db: Db, options: ExternalV1Options | ReturnType<typeof createExternalRateLimiter> = {}) {
+  const opts: ExternalV1Options = "check" in options ? { limiter: options } : options;
+  const limiter = opts.limiter ?? createExternalRateLimiter();
+  const github = opts.github;
   const app = new Hono<ExternalEnv>();
   app.use("*", requireExternalClient(db, EXT_API_VERSION, limiter));
 
@@ -76,10 +86,81 @@ export function externalV1Routes(db: Db, limiter = createExternalRateLimiter()) 
         idempotency: true,
         cursorPagination: true,
         inboundEvents: true,
+        githubTokenDelegation: Boolean(github?.enabled),
         webhookSignatures: "hmac-sha256-v1",
         supportedEventTypes: [...SUPPORTED_INBOUND_EVENTS],
       },
     });
+  });
+
+  /** GitHub App installation token 委派（需 github:token），供 KIVO 存取 KiCad library repo 與建置狀態。 */
+  app.get("/github/token", requireScope("github:token"), async (c) => {
+    if (!github || !github.enabled) {
+      return extError(c, 503, "github_unavailable", "GitHub App is not configured.");
+    }
+    const { client } = c.get("external");
+    const projectId = c.req.query("projectId")?.trim();
+    let installationId: number | undefined;
+
+    if (projectId) {
+      if (!uuidParam.safeParse(projectId).success) {
+        return extError(c, 400, "invalid_input", "Invalid project id.");
+      }
+      if (!clientCanAccessProject(client, projectId)) {
+        return extError(c, 403, "forbidden", "Project outside client scope.");
+      }
+      const [project] = await db
+        .select({ id: projects.id, visibility: projects.visibility })
+        .from(projects)
+        .where(eq(projects.id, projectId));
+      if (!project) return extError(c, 404, "not_found", "Project not found.");
+      if (project.visibility === "private" && !client.projectIds) {
+        return extError(c, 403, "forbidden", "Private project requires explicit projectIds allowlist.");
+      }
+      const projectRepos = await db
+        .select()
+        .from(repos)
+        .where(eq(repos.projectId, projectId))
+        .orderBy(asc(repos.sortOrder));
+      const linked = projectRepos.find((r) => r.installationId !== null);
+      if (linked?.installationId) {
+        installationId = linked.installationId;
+      } else if (projectRepos[0]) {
+        const updated = await github.linkRepo(projectRepos[0]).catch(() => projectRepos[0]);
+        if (updated?.installationId) installationId = updated.installationId;
+      }
+      if (!installationId) {
+        return extError(c, 503, "github_unavailable", "No GitHub App installation found for this project.");
+      }
+    } else if (client.projectIds) {
+      if (client.projectIds.length === 0) {
+        return extError(c, 403, "forbidden", "Client has no authorized projects.");
+      }
+      const [repoWithInst] = await db
+        .select({ installationId: repos.installationId })
+        .from(repos)
+        .where(and(inArray(repos.projectId, client.projectIds), isNotNull(repos.installationId)))
+        .orderBy(asc(repos.createdAt))
+        .limit(1);
+      if (repoWithInst?.installationId) {
+        installationId = repoWithInst.installationId;
+      }
+    }
+
+    try {
+      const result = await github.delegatedToken(installationId);
+      return c.json(result);
+    } catch (err) {
+      if (err instanceof GitHubDisabledError) {
+        return extError(c, 503, "github_unavailable", "GitHub App is not configured.");
+      }
+      if (err instanceof GitHubError) {
+        const status = err.status === 404 || err.status === 503 ? 503 : 502;
+        const code = status === 503 ? "github_unavailable" : "github_error";
+        return extError(c, status, code, err.message);
+      }
+      throw err;
+    }
   });
 
   /** 組織成員清單（需 users:read）。 */
@@ -372,6 +453,8 @@ export function externalV1Routes(db: Db, limiter = createExternalRateLimiter()) 
             sourceSystem: evt.source_system,
             clientSlug: client.slug,
             summary: typeof evt.payload.summary === "string" ? evt.payload.summary : undefined,
+            severity: typeof evt.payload.severity === "string" ? evt.payload.severity : undefined,
+            url: typeof evt.payload.url === "string" ? evt.payload.url : undefined,
           },
         });
       }

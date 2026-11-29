@@ -10,6 +10,14 @@ export interface Message {
   url: string;
 }
 
+const EXTERNAL_EVENT_LABEL: Record<string, string> = {
+  "inventory.low_stock": "庫存低於安全水位",
+  "bom.shortage": "BOM 缺料",
+  "component.review_required": "元件待審查",
+  "assembly.build_updated": "組裝建置更新",
+  "supplier.risk_detected": "供應商風險警示",
+};
+
 const strings: Record<string, (p: { actor: string; subject: string; title: string; extra: string }) => string> = {
   "task.assigned": ({ actor, subject, title }) => `${actor} 將「${title}」指派給 ${subject}`,
   "task.due_soon": ({ title, extra }) => `「${title}」明天到期（${extra}）`,
@@ -18,6 +26,7 @@ const strings: Record<string, (p: { actor: string; subject: string; title: strin
   "member.mentioned": ({ actor, subject, title }) => `${actor} 在「${title}」提及 ${subject}`,
   "project.member_added": ({ actor, subject }) => `${actor} 將 ${subject} 加入專案`,
   "pr.review_requested": ({ subject, title, extra }) => `${extra} 要求 ${subject} 審查「${title}」`,
+  "external.event_received": ({ actor, title, extra }) => (title ? `[${actor}] ${title}` : `[${actor}] ${extra}`),
 };
 
 const STATUS_LABEL: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成", open: "開啟", in_review: "審查中", closed: "關閉" };
@@ -29,7 +38,7 @@ export async function buildMessage(db: Db, event: EventRow, appUrl: string): Pro
   const userIds = [event.actorId, payload.userId, event.subjectType === "user" ? event.subjectId : null].filter(
     (v): v is string => typeof v === "string",
   );
-  let title = String(payload.title ?? "");
+  let title = String(payload.title ?? payload.summary ?? "");
   const needItemTitle = !title && event.subjectType === "work_item";
   // 成員名稱、專案名稱、工作項標題三個查詢互不相依，同時送出（每個事件、每個通道都會呼叫）。
   const [userRows, [project], [item]] = await Promise.all([
@@ -46,7 +55,14 @@ export async function buildMessage(db: Db, event: EventRow, appUrl: string): Pro
       ? `「${STATUS_LABEL[String(payload.to)] ?? payload.to}」`
       : event.type === "pr.review_requested"
         ? String(payload.requester ?? "")
-        : String(payload.dueDate ?? "");
+        : event.type === "external.event_received"
+          ? `${EXTERNAL_EVENT_LABEL[String(payload.eventType ?? "")] ?? String(payload.eventType ?? "外部事件")}（${event.subjectId}）`
+          : String(payload.dueDate ?? "");
+
+  const actor =
+    event.type === "external.event_received"
+      ? String(payload.sourceSystem ?? payload.clientSlug ?? "external")
+      : name(event.actorId);
 
   const url =
     typeof payload.url === "string"
@@ -56,7 +72,7 @@ export async function buildMessage(db: Db, event: EventRow, appUrl: string): Pro
         : appUrl;
   return {
     title: project?.name ?? "SuperGrid",
-    text: render({ actor: name(event.actorId), subject, title, extra }),
+    text: render({ actor, subject, title, extra }),
     url,
   };
 }

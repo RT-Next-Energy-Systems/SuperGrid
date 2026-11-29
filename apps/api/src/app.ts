@@ -101,7 +101,7 @@ export function createApp(deps: AppDeps) {
   app.route("/", oauthPublicRoutes(db, urls));
 
   // 外部自架系統整合 API（ADR 0051）：以 sg_svc_ Bearer token 驗證，獨立於瀏覽器 session。
-  app.route("/", externalPublicRoutes(db));
+  app.route("/", externalPublicRoutes(db, { github }));
 
   // 其餘 route 都需要登入（AUTH-1、ADR 0008）。
   const protectedRoutes = new Hono<AuthEnv>();

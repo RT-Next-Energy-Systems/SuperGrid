@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { rolePermissions, roles, userRoles, users } from "../db/schema.js";
+import { emit } from "../events/emit.js";
 import { countActiveAdmins, loadAccess } from "./access.js";
 import { MAX_LEVEL, PERMISSION_KEYS, type PermissionKey } from "./keys.js";
 import { type Access, canManageLevel, type Effect, forbiddenPermissionChanges } from "./rules.js";
@@ -266,6 +267,13 @@ export async function setMemberRoles(
 
     await tx.delete(userRoles).where(eq(userRoles.userId, userId));
     if (wanted.length > 0) await tx.insert(userRoles).values(wanted.map((roleId) => ({ userId, roleId })));
+    await emit(tx, {
+      type: "user.roles_changed",
+      actorId: actor.id,
+      subjectType: "user",
+      subjectId: userId,
+      payload: { userId, roleIds: wanted },
+    });
     return ok(null);
   });
 }
@@ -287,6 +295,13 @@ export async function setMemberActive(
       return fail({ error: "last_admin" });
     }
     await tx.update(users).set({ isActive }).where(eq(users.id, userId));
+    await emit(tx, {
+      type: "user.status_changed",
+      actorId: actor.id,
+      subjectType: "user",
+      subjectId: userId,
+      payload: { userId, isActive },
+    });
     return ok(null);
   });
 }

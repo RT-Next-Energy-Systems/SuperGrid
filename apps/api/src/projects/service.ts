@@ -341,7 +341,7 @@ export async function updateProject(
       actorId: actor.id,
       subjectType: "project",
       subjectId: projectId,
-      payload: { changed, calendarRelevant: dateChanged },
+      payload: { changed, calendarRelevant: dateChanged, ...(input.archived !== undefined ? { archived: input.archived } : {}) },
     });
   });
   return ok(null);
@@ -430,6 +430,16 @@ export async function setMembers(
           .delete(projectGroupMembers)
           .where(and(inArray(projectGroupMembers.groupId, groupIds), inArray(projectGroupMembers.userId, removed)));
       }
+      await emit(
+        tx,
+        removed.map((userId) => ({
+          type: "project.member_removed" as const,
+          projectId,
+          actorId: actor.id,
+          subjectType: "user",
+          subjectId: userId,
+        })),
+      );
     }
     if (added.length > 0) {
       await tx.insert(projectMembers).values(added.map((userId) => ({ projectId, userId })));

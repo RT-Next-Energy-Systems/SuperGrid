@@ -14,10 +14,13 @@ export const EVENT_TYPES = [
   "task.status_changed",
   "member.mentioned",
   "project.member_added",
+  "project.member_removed",
   "pr.review_requested",
   // 其他事件（日曆同步、GitHub 回寫、近期活動）
   "project.created",
   "project.updated",
+  "user.status_changed",
+  "user.roles_changed",
   // 專案近況與里程碑（OVR-9、OVR-10）：與設定變更的 project.updated 分開，免得近期活動被設定異動洗版。
   "project.update_posted",
   "project.milestone_changed",

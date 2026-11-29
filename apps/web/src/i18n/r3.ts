@@ -257,6 +257,7 @@ export const r3Messages = {
   "inbox.kind.member.mentioned": "提及",
   "inbox.kind.project.member_added": "加入專案",
   "inbox.kind.pr.review_requested": "要求審查",
+  "inbox.kind.external.event_received": "外部系統",
   "task.view": "檢視方式",
   "task.view.list": "清單",
   "task.view.board": "看板",

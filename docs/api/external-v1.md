@@ -59,6 +59,7 @@
 | `work_items:write` | 在授權專案內建立／更新任務（例如 BOM 缺料採購單、審查任務） |
 | `events:write` | 推送標準整合事件至 SuperGrid（`/api/ext/v1/events`） |
 | `webhooks:read` | 查詢本身的 Webhook 設定與投遞狀態 |
+| `github:token` | 透過 SuperGrid GitHub App 委派取得短期 installation token（`/api/ext/v1/github/token`） |
 
 ### 3.3 專案隔離邊界（`projectIds`）
 - 每個 `external_client` 可設定 `projectIds`：
@@ -91,6 +92,7 @@
 - `404 not_found`：資源不存在
 - `409 idempotency_conflict`：同一個 `Idempotency-Key` 帶了不同的請求內容
 - `429 rate_limited`：超過速率限制
+- `503 github_unavailable`：SuperGrid 尚未設定 GitHub App 或無可用的 installation
 
 ### 4.2 Cursor 分頁
 清單端點支援 `?limit=50&cursor=<opaque_cursor>`（`limit` 範圍 1–100，預設 50）：
@@ -127,13 +129,14 @@
     "name": "KiVo",
     "slug": "kivo",
     "kind": "component_platform",
-    "scopes": ["projects:read", "users:read", "work_items:write", "events:write"],
+    "scopes": ["projects:read", "users:read", "work_items:write", "events:write", "github:token"],
     "projectIds": null
   },
   "capabilities": {
     "idempotency": true,
     "cursorPagination": true,
     "inboundEvents": true,
+    "githubTokenDelegation": true,
     "webhookSignatures": "hmac-sha256-v1",
     "supportedEventTypes": [
       "inventory.low_stock",
@@ -203,29 +206,52 @@
 - 以 `(client_id, event_id)` 與 `(client_id, idempotency_key)` 雙重去重，重複送達回傳 `200 OK`（`{ status: "duplicate", eventId }`）。
 - 驗證 `payload.project_id` 是否在 client 的 `projectIds` 權限內。
 - 記錄於 `external_inbound_events` 並寫入 SuperGrid 內部活動／事件管線；若 `version` 高於已知版本，未知欄位保留於 `payload` 不報錯，確保向前／向後相容。
+- 收件匣通知派送（`external.event_received`）：
+  - 若有 `payload.project_id`，派送通知給該專案所有啟用中的成員。
+  - 若缺少 `payload.project_id`（例如 `component.review_required`、`supplier.risk_detected`），派送給具管理員角色或 `system.integrations.manage` 權限的成員，確保訊息顯示於收件匣而不靜默丟棄。
+
+### 6.8 GitHub App Token 委派：`GET /api/ext/v1/github/token`（需 `github:token`）
+供外部系統（如 KiVo）直接使用 SuperGrid 的 GitHub App installation token 存取 KiCad library repo 與建置狀態，無需在外部系統重複維護 GitHub App 私鑰或 OAuth 憑證。
+- 查詢參數（選用）：`projectId`（UUID）— 指定時會驗證 `projectIds` 權限與專案可見性，並取該專案綁定 repo 的 installation。
+- 成功回應 `200 OK`：
+```json
+{
+  "token": "ghs_...",
+  "expiresAt": "2026-11-29T14:00:00.000Z"
+}
+```
+- 若 SuperGrid 未設定 GitHub App 或找不到可用 installation，回傳 `503 github_unavailable`。
 
 ---
 
 ## 7. Outbound Webhook 規格（SuperGrid → 外部系統）
 
 當 SuperGrid 發生專案、成員或工作項目變更時，可透過註冊的 `webhookUrl` 推播給外部系統：
+- 支援事件類型（`X-SuperGrid-Event`）：
+  - 專案：`project.created`、`project.updated`、`project.archived`、`project.member_changed`
+  - 成員：`user.deactivated`、`user.updated`
+  - 工作項目：`work_item.created`、`work_item.updated`、`work_item.deleted`
+  - （若 `webhookEvents` 為空陣列 `[]`，預設訂閱全部上述事件；亦可指定清單或 `["*"]`）
 - HTTP Method：`POST`
 - 標頭：
   - `Content-Type: application/json`
-  - `X-SuperGrid-Event: <event_type>`（如 `project.updated`、`project.archived`、`project.member_changed`）
+  - `X-SuperGrid-Event: <event_type>`
   - `X-SuperGrid-Delivery: <uuid>`
   - `X-SuperGrid-Signature: t=<unix_seconds>,v1=<hmac_sha256_hex>`
 - 簽章驗證方式：
   - 簽章原文為 `${t}.${rawBody}`，以 client 的 `webhookSecret` 計算 HMAC-SHA256 hex。
   - 外部系統應驗證時間戳 `|now - t| <= 300` 秒以防重放攻擊，並使用常數時間比對（`crypto.timingSafeEqual`）。
+- 重試與退避：
+  - 透過 SuperGrid 背景事件分發器（`dispatcher.ts`）投遞；遇 `5xx`、`408`、`429` 或網路逾時時以指數退避重試（最多 8 次，`30s * 2^(attempts-1)`，上限 6 小時）；遇 `4xx`（非 `408`/`429`）視為永久失敗不再重試。
 
 ---
 
 ## 8. 管理端點（SuperGrid 內部管理員專用）
 
 需登入且具備 `system.integrations.manage` 權限（不開放給外部 Token 或 MCP）：
-- `GET /api/external-clients`：列出已註冊外部系統與其 Token 摘要（僅顯示前綴，不回傳雜湊）
-- `POST /api/external-clients`：註冊新外部系統（自動產生 Webhook Secret，僅回傳一次）
+- `GET /api/external-clients`：列出已註冊外部系統、可用 `supportedScopes`／`supportedWebhookEvents` 與 Token 摘要（僅顯示前綴，不回傳雜湊）
+- `POST /api/external-clients`：註冊新外部系統（自動產生 Webhook Secret，僅回傳一次）。例如註冊 KiVo：
+  `{ "name": "KiVo", "slug": "kivo", "kind": "component_platform", "scopes": ["users:read", "projects:read", "work_items:write", "events:write", "github:token"], "webhookUrl": "https://kivo.example.com/webhooks/supergrid" }`
 - `PATCH /api/external-clients/:id`：更新名稱、狀態（`active` / `suspended`）、`scopes`、`projectIds`、`webhookUrl`
 - `DELETE /api/external-clients/:id`：移除外部系統（級聯撤銷所有 Token）
 - `POST /api/external-clients/:id/tokens`：核發新 `sg_svc_` Token（可設定有效天數，支援輪替）

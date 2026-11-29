@@ -57,17 +57,39 @@ export class GitHubClient {
     return res;
   }
 
-  async installationToken(installationId: number) {
+  async installationTokenWithExpiry(installationId: number): Promise<{ token: string; expiresAt: string | null }> {
     const cached = this.tokens.get(installationId);
-    if (cached && cached.expiresAt > Date.now() + 5 * 60_000) return cached.token;
+    if (cached && cached.expiresAt > Date.now() + 5 * 60_000) {
+      return {
+        token: cached.token,
+        expiresAt: Number.isFinite(cached.expiresAt) ? new Date(cached.expiresAt).toISOString() : null,
+      };
+    }
     const res = await this.raw(`/app/installations/${installationId}/access_tokens`, {
       method: "POST",
       token: appJwt(this.cfg),
     });
     if (!res.ok) throw new GitHubError(`Installation token failed (${res.status})`, res.status);
-    const body = (await res.json()) as { token: string; expires_at: string };
-    this.tokens.set(installationId, { token: body.token, expiresAt: Date.parse(body.expires_at) });
-    return body.token;
+    const body = (await res.json()) as { token: string; expires_at?: string | null };
+    const parsedExp = body.expires_at ? Date.parse(body.expires_at) : Number.NaN;
+    const expiresAtMs = Number.isFinite(parsedExp) ? parsedExp : Date.now() + 60 * 60_000;
+    this.tokens.set(installationId, { token: body.token, expiresAt: expiresAtMs });
+    return {
+      token: body.token,
+      expiresAt: Number.isFinite(parsedExp) ? new Date(parsedExp).toISOString() : null,
+    };
+  }
+
+  async installationToken(installationId: number) {
+    return (await this.installationTokenWithExpiry(installationId)).token;
+  }
+
+  /** 列出此 GitHub App 已安裝的 installation IDs。 */
+  async listInstallations(): Promise<number[]> {
+    const res = await this.raw("/app/installations?per_page=100", { method: "GET", token: appJwt(this.cfg) });
+    if (!res.ok) throw new GitHubError(`List installations failed (${res.status})`, res.status);
+    const items = (await res.json()) as { id: number }[];
+    return items.map((i) => i.id);
   }
 
   /** 找出 repo 所屬的 installation；App 沒有安裝在該 repo 時回傳 null。 */

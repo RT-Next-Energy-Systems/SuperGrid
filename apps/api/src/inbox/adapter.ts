@@ -1,15 +1,25 @@
 // 站內收件匣 adapter（NTF-7、ADR 0034）：把事件寫成「收件人」各一列的通知。
 // 與 Slack、Discord 等通道 adapter 不同，它的「目標」是使用者：targets() 算出該通知誰，deliver() 寫入 user_notifications。
 // (user_id, event_id) 唯一，事件重送時不重複通知（adapter 必須冪等）。
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { userNotifications, users, workItemAssignees } from "../db/schema.js";
+import { externalClients } from "../db/schema-external.js";
+import { projectMembers, rolePermissions, roles, userNotifications, userRoles, users, workItemAssignees } from "../db/schema.js";
 import { type Adapter, type AdapterContext, type EventRow, PermanentError } from "../events/dispatcher.js";
 import { buildMessage } from "../notifications/messages.js";
 import { loadWorkItem } from "../work-items/service.js";
 
-/** 會進收件匣的事件，也就是 NTF-4 的七種。 */
-const INBOX_EVENTS = new Set(["task.assigned", "task.due_soon", "task.overdue", "task.status_changed", "member.mentioned", "project.member_added", "pr.review_requested"]);
+/** 會進收件匣的事件，包含 NTF-4 的七種與外部整合事件（ADR 0051）。 */
+const INBOX_EVENTS = new Set([
+  "task.assigned",
+  "task.due_soon",
+  "task.overdue",
+  "task.status_changed",
+  "member.mentioned",
+  "project.member_added",
+  "pr.review_requested",
+  "external.event_received",
+]);
 
 const isString = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 
@@ -35,6 +45,41 @@ export async function inboxRecipients(db: Db, event: EventRow): Promise<string[]
         .from(workItemAssignees)
         .where(eq(workItemAssignees.workItemId, event.subjectId));
       ids = rows.map((r) => r.userId).filter(isString);
+      break;
+    }
+    case "external.event_received": {
+      if (event.projectId) {
+        const rows = await db
+          .select({ userId: projectMembers.userId })
+          .from(projectMembers)
+          .where(eq(projectMembers.projectId, event.projectId));
+        ids = rows.map((r) => r.userId).filter(isString);
+      } else {
+        // 無特定專案的外部事件（如 component.review_required、supplier.risk_detected）：通知管理員與具整合管理權限者。
+        const adminRows = await db
+          .select({ userId: userRoles.userId })
+          .from(userRoles)
+          .innerJoin(roles, eq(roles.id, userRoles.roleId))
+          .leftJoin(rolePermissions, eq(rolePermissions.roleId, roles.id))
+          .where(
+            or(
+              eq(roles.systemKey, "admin"),
+              and(eq(rolePermissions.permissionKey, "system.integrations.manage"), eq(rolePermissions.effect, "allow")),
+            ),
+          );
+        ids = adminRows.map((r) => r.userId).filter(isString);
+        if (ids.length === 0 && isString(payload.clientSlug)) {
+          const [cl] = await db
+            .select({ createdBy: externalClients.createdBy })
+            .from(externalClients)
+            .where(eq(externalClients.slug, payload.clientSlug));
+          if (cl?.createdBy) ids = [cl.createdBy];
+        }
+        if (ids.length === 0) {
+          const fallback = await db.select({ id: users.id }).from(users).where(eq(users.isActive, true)).limit(20);
+          ids = fallback.map((u) => u.id);
+        }
+      }
       break;
     }
   }

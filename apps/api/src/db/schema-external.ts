@@ -22,6 +22,7 @@ export const EXTERNAL_SCOPES = [
   "work_items:write",
   "events:write",
   "webhooks:read",
+  "github:token",
 ] as const;
 export type ExternalScope = (typeof EXTERNAL_SCOPES)[number];
 

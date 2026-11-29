@@ -425,6 +425,22 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     return cachedFile(repo, await installation(repo), sha, filePath);
   }
 
+  /** 取得 GitHub App installation token 供外部系統委派使用（使用既有快取機制）。 */
+  async function delegatedToken(installationId?: number): Promise<{ token: string; expiresAt: string | null }> {
+    const c = gh();
+    if (installationId) return c.installationTokenWithExpiry(installationId);
+    const [repo] = await db
+      .select({ installationId: repos.installationId })
+      .from(repos)
+      .where(isNotNull(repos.installationId))
+      .orderBy(asc(repos.createdAt))
+      .limit(1);
+    if (repo?.installationId) return c.installationTokenWithExpiry(repo.installationId);
+    const ids = await c.listInstallations();
+    if (ids.length === 0) throw new GitHubError("No GitHub App installation found", 503);
+    return c.installationTokenWithExpiry(ids[0]!);
+  }
+
   return {
     enabled,
     linkRepo,
@@ -436,6 +452,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     kicadSources,
     listFiles,
     readFileAt,
+    delegatedToken,
     installUrl: config.GITHUB_APP_SLUG ? `https://github.com/apps/${config.GITHUB_APP_SLUG}/installations/new` : null,
   };
 }
