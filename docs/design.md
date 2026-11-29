@@ -109,6 +109,7 @@
 
 規則：
 - 選取要用 `bg-selected text-selected-foreground`，不要用 `bg-accent`、`bg-sidebar-accent` 或 `bg-primary` 表示「目前所在」；`--accent` 只給 hover 與選單的游標列。
+- **例外：電腦側欄與頁面樹的「目前所在」用 `.nav-active`**（`index.css`，照 GridZero `NavActiveHighlight`：往右緣漸層的 `--primary` 22% 淡底 + 右緣 2px `--primary` 色條，2px 圓角；單色、淺深色都過對比）。它自帶 hover 不被灰底蓋掉，不需要 `hover:bg-selected`。分頁、切換器等其他地方仍是實心 `--selected`。
 - 選取項要同時有 `hover:bg-selected`，否則游標移過去會被 hover 的灰底蓋掉、字看不見。
 - 列本身已有 `text-sidebar-foreground` 這類文字色時，選取的字色要寫 `!text-selected-foreground`（同層級的類別誰贏取決於 CSS 順序，會變成白底白字，2026/11/26 抓到過）。
 - 選取不能只靠顏色：目前項目另外加字重（`font-medium`）或圖示線寬。

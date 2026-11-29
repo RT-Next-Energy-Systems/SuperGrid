@@ -76,16 +76,17 @@ describe("深色模式邊框線清晰度", () => {
 // 「目前所在」只用 --selected（docs/design.md 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
 describe("選取色（design.md 3.3）", () => {
   const files = ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx", "components/app/Segmented.tsx"];
-  it.each(files)("%s 用 bg-selected 表示目前所在，不用灰底 accent", (f) => {
+  it.each(files)("%s 用 bg-selected（側欄與頁面樹用 .nav-active）表示目前所在，不用灰底 accent", (f) => {
     const t = readFileSync(join(import.meta.dirname, f), "utf8");
-    expect(t).toContain("bg-selected");
+    expect(t).toMatch(/bg-selected|nav-active/);
     expect(t).not.toMatch(/(active|navActive)[^\n]*bg-(sidebar-)?accent font-medium/);
     expect(t).not.toContain("text-sidebar-accent-foreground");
   });
-  it("active 的列保留 hover:bg-selected，游標移過去不被 hover 的灰底蓋掉", () => {
+  it("側欄 active 的列用 .nav-active，且它的 hover 不被灰底蓋掉", () => {
     for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx"]) {
-      expect(readFileSync(join(import.meta.dirname, f), "utf8"), f).toContain("hover:bg-selected");
+      expect(readFileSync(join(import.meta.dirname, f), "utf8"), f).toContain("nav-active");
     }
+    expect(readFileSync(join(import.meta.dirname, "index.css"), "utf8")).toMatch(/\.nav-active:hover\s*\{\s*background-color: transparent/);
   });
 });
 
@@ -103,7 +104,9 @@ describe("選取底色上的文字不會被元件預設蓋掉", () => {
   });
   it("選取項掛 on-selected，裡面的 muted 小圖示與計數才不會在實心底上看不見", () => {
     for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]) {
-      expect(src(f), f).toContain("on-selected");
+      // 側欄與頁面樹用 .nav-active（淡底，不是實心 --selected），裡面的 muted 不需要也不能改成選取字色。
+      if (f.endsWith("Shell.tsx") || f.endsWith("PageSidebar.tsx")) expect(src(f), f).toContain("nav-active");
+      else expect(src(f), f).toContain("on-selected");
     }
     expect(css).toMatch(/\.on-selected \.text-muted-foreground/);
   });

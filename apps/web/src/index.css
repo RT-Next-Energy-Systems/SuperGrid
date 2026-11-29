@@ -887,6 +887,29 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
   color: color-mix(in oklab, var(--selected-foreground) 78%, transparent);
 }
 
+/* 電腦側欄「目前所在」（照 GridZero components/sidebar.tsx 的 NavActiveHighlight）：往右緣漸層的淡底 + 右緣 2px 色條。
+   顏色只用 --primary（單色，淺色近黑、深色白）；不分層所以贏過 Tailwind 的 hover:bg-sidebar-accent；docs/design.md 3.3。 */
+.nav-active {
+  position: relative;
+  border-radius: 2px;
+  background-color: transparent;
+  background-image: linear-gradient(to right, transparent 0%, color-mix(in oklab, var(--primary) 22%, transparent) 100%);
+  color: var(--sidebar-foreground);
+  font-weight: 500;
+}
+.nav-active:hover {
+  background-color: transparent;
+}
+.nav-active::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 2px;
+  border-radius: 2px;
+  background-color: var(--primary);
+}
+
 /* 手機模式（html[data-device="phone"]）將 PageBar 按鈕文字摺疊為圖示（保留螢幕閱讀器文字），平板與電腦完整顯示文字（display-modes.md 2.2）。 */
 html[data-device="phone"] .phone-sr-only {
   position: absolute;

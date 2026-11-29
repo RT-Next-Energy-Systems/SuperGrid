@@ -25,9 +25,8 @@ import { navigate } from "../../lib/router";
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 shrink-0 relative items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
-// 選中項：只照 GridZero components/sidebar.tsx（NavActiveHighlight）的外框——2px 圓角 + 右緣 2px 色條；
-// 底色與字色維持 design.md 3.3 的 --selected（不用 GridZero 的寫死藍色與漸層）。
-const navActive = "on-selected !rounded-xs bg-selected font-medium !text-selected-foreground hover:bg-selected! after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:rounded-xs after:bg-selected-foreground/70 after:content-['']";
+// 選中項：GridZero 的漸層淡底 + 右緣色條，樣式在 index.css 的 .nav-active（顏色只用 --primary，design.md 3.3）。
+const navActive = "nav-active";
 const sideIcon = `inline-flex hit-ext size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
 const PIN_KEY = "sg:sidebar-pinned";

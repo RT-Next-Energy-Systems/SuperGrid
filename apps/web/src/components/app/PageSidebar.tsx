@@ -75,7 +75,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
         onClick={() => {
           if (active) onRepeat?.();
         }}
-        className={`flex h-8 ${touch ? "!h-11" : ""} items-center justify-center rounded-md text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focusRing} ${active ? "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
+        className={`flex h-8 ${touch ? "!h-11" : ""} items-center justify-center rounded-md text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focusRing} ${active ? "nav-active" : ""}`}
       >
         <G.kb size={16} aria-hidden />
         <span className="sr-only">{t("nav.kb")}</span>
@@ -90,7 +90,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex items-center">
-        <Link href="/kb" aria-current={path === "/kb" ? "page" : undefined} onClick={() => { if (path === "/kb") onRepeat?.(); }} className={`${rowBtn} flex-1 ${path === "/kb" ? "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}>
+        <Link href="/kb" aria-current={path === "/kb" ? "page" : undefined} onClick={() => { if (path === "/kb") onRepeat?.(); }} className={`${rowBtn} flex-1 ${path === "/kb" ? "nav-active" : ""}`}>
           <G.kb size={16} aria-hidden className="shrink-0" />
           {t("nav.kb")}
         </Link>
@@ -121,7 +121,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
                         e.preventDefault();
                         navigate(`/kb/${f.id}`);
                       }}
-                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === f.id ? "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
+                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === f.id ? "nav-active" : ""}`}
                     >
                       <PageIcon page={f} />
                       <span className="truncate">{f.title || t("kb.untitled")}</span>
@@ -146,7 +146,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
                         e.preventDefault();
                         navigate(`/kb/${r.id}`);
                       }}
-                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === r.id ? "on-selected bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
+                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === r.id ? "nav-active" : ""}`}
                     >
                       <PageIcon page={r} />
                       <span className="truncate">{r.title || t("kb.untitled")}</span>
