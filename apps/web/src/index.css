@@ -252,6 +252,14 @@
   * {
     border-color: var(--border);
   }
+  /* 捲軸（design.md 7.3）：全站一種細捲軸、沒有上下左右箭頭、只用 token 顏色；系統預設的粗捲軸不得露出來。 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  *:hover {
+    scrollbar-color: var(--muted-foreground) transparent;
+  }
   body {
     background: var(--sidebar);
     color: var(--foreground);

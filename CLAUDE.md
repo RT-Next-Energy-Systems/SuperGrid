@@ -99,6 +99,8 @@ API 的跨模組共用：`http.ts`（輸入驗證、錯誤回應、`clientIp`）
 
 21. **新功能的資源檢查**（ADR 0053）：新增常駐的 Map／Set／快取時要有上限、可重建的要 `registerCache`；新增會持續成長的資料表時要在 `apps/api/src/maintenance/policy.ts` 加保留政策、在 `retention.ts` 實作，並更新 docs/operations/resource-policy.md 第 3 節；列表查詢不讀 `ydoc`、`snapshot` 這類大欄位。清單見該文件第 4 節。
 
+22. **不得露出系統預設捲軸**（design.md 7.3）：全站捲軸由 `index.css` 統一成細捲軸、無箭頭；元件不自設捲軸樣式、不用 `overflow-scroll`；側邊欄、頁面樹、選單內的清單不橫向捲動（`overflow-x-hidden`、`truncate`、`min-w-0`）。`apps/web/src/scrollbar-guard.test.ts` 會檢查。
+
 ## 參考專案：Grid
 
 - 文件與對話中提到的「Grid」，一律指 https://github.com/RT-Next-Energy-Systems/grid。

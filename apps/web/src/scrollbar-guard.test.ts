@@ -1,0 +1,39 @@
+// 捲軸規範（design.md 7.3）：不得露出系統預設捲軸；側邊欄與頁面樹不橫向捲動。
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const SRC = import.meta.dirname;
+const read = (f: string) => readFileSync(join(SRC, f), "utf8");
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? files(p) : /\.tsx$/.test(name) && !/\.test\./.test(name) ? [p] : [];
+  });
+}
+
+describe("捲軸規範（design.md 7.3）", () => {
+  it("index.css 對全站設定細捲軸，且只用 token 顏色", () => {
+    const css = read("index.css");
+    expect(css).toMatch(/\*\s*\{[^}]*scrollbar-width:\s*thin/);
+    expect(css).toMatch(/\*\s*\{[^}]*scrollbar-color:\s*var\(--border\)/);
+  });
+
+  it("不使用 overflow-scroll、overflow-x-scroll、overflow-y-scroll（永遠顯示捲軸）", () => {
+    const bad = files(SRC).filter((f) => /\boverflow(-[xy])?-scroll\b/.test(readFileSync(f, "utf8")));
+    expect(bad.map((f) => f.slice(SRC.length + 1))).toEqual([]);
+  });
+
+  it("元件不自己設定捲軸顏色或寬度（只有 index.css 可以）", () => {
+    const bad = files(SRC).filter((f) => /scrollbar-(color|width)|::-webkit-scrollbar/.test(readFileSync(f, "utf8")));
+    expect(bad.map((f) => f.slice(SRC.length + 1))).toEqual([]);
+  });
+
+  it("側邊欄與頁面樹不橫向捲動", () => {
+    expect(read("components/app/Shell.tsx")).toMatch(/<nav aria-label=\{t\("app\.name"\)\} className=\{`[^`]*overflow-y-auto overflow-x-hidden/);
+    for (const f of ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx"]) {
+      expect(read(f), f).not.toMatch(/overflow-x-(auto|scroll)|overflow-(auto|scroll)\b/);
+    }
+  });
+});

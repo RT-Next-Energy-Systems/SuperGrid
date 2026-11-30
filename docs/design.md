@@ -346,6 +346,18 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 例外（已記錄）：裝置名稱是表單欄位（個人設定的抽屜內，有標籤與「改名」按鈕），不是行內改名；指令面板（Ctrl/Cmd+K）、資料庫儲存格的選項編輯器、Git 樹狀圖的提交清單各自有 `role="listbox"`，是獨立的能力；`BubbleToolbar` 的「轉換為」下拉需要不搶編輯器焦點，容器自刻，項目用 `MenuItem`；`RowPanel`（資料庫列的側邊預覽）可展開為整頁，與 `Drawer` 分開。
 
+### 7.3 捲軸（不得露出系統預設捲軸）
+
+系統預設的捲軸（Windows 的粗捲軸、上下左右箭頭鈕、亮色軌道）在深色介面上很突兀，**全站不得出現**。規則：
+
+1. `index.css` 的 `@layer base` 對 `*` 設定 `scrollbar-width: thin` 與 `scrollbar-color`（只用 token：平時 `--border`，游標在上面時 `--muted-foreground`，軌道透明）。這會一併去掉箭頭鈕。**不要在元件裡另外設定捲軸顏色或寬度。**
+2. **側邊欄、頁面樹、選單、抽屜內的清單不能橫向捲動**：容器 `overflow-x-hidden`，長標題用 `truncate`、子元素加 `min-w-0`。需要橫向捲動的只有資料表、時間軸、看板、程式碼區塊與分頁列。
+3. 橫向捲動的**分頁列與膠囊列**用 `no-scrollbar`（`ScrollStrip`／`Tabs`），以邊緣淡出提示還有內容（display-modes.md 第 8 節）。
+4. 不用 `overflow-scroll` 與 `overflow-x-scroll`（內容沒溢出也永遠顯示捲軸）；一律 `auto`。
+5. 手機與平板的觸控捲動是系統的覆蓋式捲軸，不受影響。
+
+自動檢查：`apps/web/src/scrollbar-guard.test.ts`。
+
 ## 8. 專屬元件規格
 
 這一節的元件 Circle 沒有對應（或只有部分相似），以本文件為準。

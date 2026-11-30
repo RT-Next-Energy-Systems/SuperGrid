@@ -235,7 +235,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             )}
           </div>
         )}
-        <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden py-1 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
+        <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden overscroll-contain py-1 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
           {/* 收件匣在最上方（NTF-7）：未讀數在文字旁；收合的 rail 只留圖示與右上角的小圓點。 */}
           <Link
             href="/inbox"
