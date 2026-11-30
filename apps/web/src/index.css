@@ -260,6 +260,10 @@
   *:hover {
     scrollbar-color: var(--muted-foreground) transparent;
   }
+  /* 只設縱向捲動的容器：CSS 會把另一軸一併算成 auto，內容稍寬就冒出橫向捲軸（頁面樹曾因此出現）。沒有明確寫 overflow-x-* 的一律不橫向捲動。 */
+  .overflow-y-auto:not([class*="overflow-x-"], [class*="lg:overflow-x-"]) {
+    overflow-x: hidden;
+  }
   body {
     background: var(--sidebar);
     color: var(--foreground);

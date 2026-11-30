@@ -354,7 +354,10 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 2. **側邊欄、頁面樹、選單、抽屜內的清單不能橫向捲動**：容器 `overflow-x-hidden`，長標題用 `truncate`、子元素加 `min-w-0`。需要橫向捲動的只有資料表、時間軸、看板、程式碼區塊與分頁列。
 3. 橫向捲動的**分頁列與膠囊列**用 `no-scrollbar`（`ScrollStrip`／`Tabs`），以邊緣淡出提示還有內容（display-modes.md 第 8 節）。
 4. 不用 `overflow-scroll` 與 `overflow-x-scroll`（內容沒溢出也永遠顯示捲軸）；一律 `auto`。
-5. 手機與平板的觸控捲動是系統的覆蓋式捲軸，不受影響。
+5. **只寫 `overflow-y-auto` 時，CSS 會把另一軸一併算成 `auto`**，內容稍寬或差 1px 就冒出橫向捲軸。`index.css` 因此有全站規則：沒有明確寫 `overflow-x-*` 的 `.overflow-y-auto` 一律 `overflow-x: hidden`。需要橫向捲動時明確寫 `overflow-x-auto`。
+6. 容器內的 `Reveal` 會讓內容底部多出 4px（內縮與負邊距），捲動容器要留 `pb-1`，否則縱向捲軸會在內容沒有溢出時出現（專案知識庫分頁的頁面樹曾因此同時出現橫向與縱向捲軸，2026/11/30）。
+7. 新增捲動容器後，在瀏覽器用開發者工具確認：`el.scrollWidth <= el.clientWidth` 且內容沒有超出時 `scrollHeight <= clientHeight`（375、768、1440 三個寬度）。
+8. 手機與平板的觸控捲動是系統的覆蓋式捲軸，不受影響。
 
 自動檢查：`apps/web/src/scrollbar-guard.test.ts`。
 

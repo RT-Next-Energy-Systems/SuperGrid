@@ -561,7 +561,7 @@ function onTreeChanged_(fn: () => void) {
 export function KbLayout({ tree, children }: { tree: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid min-h-[60dvh] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
-      <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--pagebar-h,44px)+8px)] lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto">{tree}</aside>
+      <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--pagebar-h,44px)+8px)] lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto lg:overflow-x-hidden lg:pb-1">{tree}</aside>
       <div className="min-w-0">{children}</div>
     </div>
   );

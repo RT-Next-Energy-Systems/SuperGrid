@@ -30,6 +30,11 @@ describe("捲軸規範（design.md 7.3）", () => {
     expect(bad.map((f) => f.slice(SRC.length + 1))).toEqual([]);
   });
 
+  it("只設縱向捲動的容器橫向一律隱藏（全站規則），頁面樹的容器明確寫 overflow-x-hidden", () => {
+    expect(read("index.css")).toMatch(/\.overflow-y-auto:not\([^)]*overflow-x-[^)]*\)\s*\{[^}]*overflow-x:\s*hidden/);
+    expect(read("pages/kb/KbWorkspace.tsx")).toContain("lg:overflow-y-auto lg:overflow-x-hidden lg:pb-1");
+  });
+
   it("側邊欄與頁面樹不橫向捲動", () => {
     expect(read("components/app/Shell.tsx")).toMatch(/<nav aria-label=\{t\("app\.name"\)\} className=\{`[^`]*overflow-y-auto overflow-x-hidden/);
     for (const f of ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx"]) {
