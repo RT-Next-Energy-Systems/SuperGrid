@@ -651,4 +651,71 @@ describe("database correctness and limits (audit 2026-11-30)", () => {
     expect(ring.json.config).toMatchObject({ showAs: "ring" });
     expect(ring.json.config.max).toBeUndefined();
   });
+  it("enforces required and unique on create, update, concurrent writes and import, and refuses unique over existing duplicates", async () => {
+    const { id } = await newDatabase();
+    const code = await addProp(id, { name: "編號", type: "text", config: { required: true, unique: true } });
+    expect(code.config).toMatchObject({ required: true, unique: true });
+    const create = (title: string, cells: Record<string, unknown> = {}) => call(user, "POST", `/kb/databases/${id}/rows`, { title, cells });
+    const noCode = await create("no code");
+    expect(noCode.status).toBe(400);
+    expect(noCode.json.field).toBe(code.id);
+    const a = await create("a", { [code.id]: "X" });
+    expect(a.status).toBe(201);
+    const dup = await create("b", { [code.id]: "X" });
+    expect(dup.status).toBe(400);
+    expect(dup.json.field).toBe(code.id);
+    const b = (await create("b", { [code.id]: "Y" })).json.id;
+    // 更新：改成已存在的值、把必填清空都會被拒絕；改成沒人用的值可以。
+    expect((await call(user, "PATCH", `/kb/databases/${id}/rows/${b}`, { cells: { [code.id]: "X" } })).status).toBe(400);
+    expect((await call(user, "PATCH", `/kb/databases/${id}/rows/${b}`, { cells: { [code.id]: null } })).status).toBe(400);
+    expect((await call(user, "PATCH", `/kb/databases/${id}/rows/${b}`, { cells: { [code.id]: "Z" } })).status).toBe(200);
+    // 改自己同樣的值不算重複。
+    expect((await call(user, "PATCH", `/kb/databases/${id}/rows/${b}`, { cells: { [code.id]: "Z" } })).status).toBe(200);
+    // 同時寫入同一個值：只有一個成功。
+    const race = await Promise.all([create("r1", { [code.id]: "RACE" }), create("r2", { [code.id]: "RACE" })]);
+    expect(race.map((r) => r.status).sort()).toEqual([201, 400]);
+    // 匯入：重複的列進 failed（檔案行號含表頭）。
+    const imp = await call(user, "POST", `/kb/databases/${id}/import`, { table: [["名稱", "編號"], ["m", "Q"], ["n", "Q"], ["o", "W"]] });
+    expect(imp.json).toMatchObject({ created: 2, failed: [3] });
+    // 在已經有重複值的屬性上啟用不可重複會被拒絕。
+    const note = await addProp(id, { name: "備註2", type: "text" });
+    for (const t of ["p", "q"]) await call(user, "POST", `/kb/databases/${id}/rows`, { title: t, cells: { [code.id]: `c-${t}`, [note.id]: "same" } });
+    const bad = await call(user, "PATCH", `/kb/databases/${id}/properties/${note.id}`, { config: { unique: true } });
+    expect(bad.status).toBe(400);
+    expect(bad.json.field).toBe("unique");
+    // 不適用的型別會丟掉旗標。
+    const box = await addProp(id, { name: "勾", type: "checkbox", config: { required: true, unique: true } });
+    expect(box.config.required).toBeUndefined();
+    expect(box.config.unique).toBeUndefined();
+  });
+
+  it("pages on the server: offset and limit slice the matched rows and the revision depends on the page", async () => {
+    const { id } = await newDatabase();
+    for (let i = 0; i < 7; i++) await call(user, "POST", `/kb/databases/${id}/rows`, { title: `r${i}` });
+    const page = (await query(id, { offset: 2, limit: 3 })).json;
+    expect(page.rows).toHaveLength(3);
+    expect(page.matched).toBe(7);
+    expect(page.total).toBe(7);
+    expect((await query(id, { offset: 5, limit: 3 })).json.rows).toHaveLength(2);
+    expect((await query(id, { offset: 50, limit: 3 })).json.rows).toHaveLength(0);
+    // 篩選後的總數也是符合的總數；不帶參數仍回傳全部。
+    const found = (await query(id, { search: "r1", offset: 0, limit: 5 })).json;
+    expect(found.matched).toBe(1);
+    expect((await query(id)).json.rows).toHaveLength(7);
+    // 換頁不會拿到「沒變」：版本包含 offset 與 limit。
+    const second = (await query(id, { offset: 3, limit: 3, revision: page.revision })).json;
+    expect(second.unchanged).toBe(false);
+    expect((await query(id, { offset: 2, limit: 3, revision: page.revision })).json.unchanged).toBe(true);
+    expect((await query(id, { limit: 0 })).status).toBe(400);
+  });
+
+  it("stores the table row height and rejects unknown values", async () => {
+    const { id, meta } = await newDatabase();
+    const view = meta.views[0];
+    const ok = await call(user, "PATCH", `/kb/databases/${id}/views/${view.id}`, { config: { rowHeight: "tall" } });
+    expect(ok.status).toBe(200);
+    expect(ok.json.config.rowHeight).toBe("tall");
+    const bad = await call(user, "PATCH", `/kb/databases/${id}/views/${view.id}`, { config: { rowHeight: "huge" } });
+    expect(bad.status).toBe(400);
+  });
 });

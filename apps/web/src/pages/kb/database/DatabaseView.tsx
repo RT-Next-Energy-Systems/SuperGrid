@@ -113,34 +113,6 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
   const report = useCallback((e: ApiError) => showToast({ message: errorMessage(e), tone: "error" }), []);
 
-  // ----- 查詢 -----
-  const queryKey = view ? JSON.stringify([view.id, config.filter, config.sorts, search]) : "";
-  const reloadRows = useCallback(async () => {
-    if (!view) return;
-    const id = ++seq.current;
-    // 帶上一次的 revision：伺服器確認沒有變化就只回 { unchanged }，不重算也不傳整包（每 5 秒輪詢的主要成本）。
-    const res = await api<QueryResult & { unchanged?: boolean; revision?: string }>("POST", `/kb/databases/${databaseId}/query`, { viewId: view.id, filter: config.filter ?? EMPTY_FILTER, sorts: config.sorts ?? [], search: search || undefined, revision: revisionRef.current ?? undefined });
-    if (id !== seq.current) return;
-    if (res.ok) {
-      setLoadError(null);
-      if (res.data.unchanged) return;
-      const { revision, unchanged: _unchanged, ...data } = res.data;
-      revisionRef.current = revision ?? null;
-      // 內容沒變就沿用原本的 state，整張表不必重新繪製。
-      setResult((prev) => (sameJson(prev, data) ? prev : data));
-    } else { revisionRef.current = null; setLoadError({ error: res.error, status: res.status }); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [databaseId, queryKey]);
-
-  useEffect(() => { void reloadRows(); }, [reloadRows]);
-  // 其他人的修改：每 5 秒、或視窗重新取得焦點時更新（KB-30）。
-  useEffect(() => {
-    const tick = () => { if (!document.hidden) void reloadRows(); };
-    const id = setInterval(tick, 5_000);
-    window.addEventListener("focus", tick);
-    return () => { clearInterval(id); window.removeEventListener("focus", tick); };
-  }, [reloadRows]);
-
   const allRows = useMemo(() => result?.rows ?? [], [result]);
   // 表格、清單、圖庫超過 20 列就分頁（頁碼放網址 ?dbpage=，ux-guidelines、ADR 0044）；有子項目時以頂層列分頁，子項目跟著父項目。看板、日曆、時間軸、表單要看全貌，不分頁。
   const pageable = view?.type === "table" || view?.type === "list" || view?.type === "gallery";
@@ -162,9 +134,41 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     };
     return roots.map((r) => family(r));
   }, [allRows, subCfg]);
-  const pg = usePage(pageable ? units.length : 0, PAGE_SIZE, "dbpage");
-  const rows = useMemo(() => (pageable ? units.slice(pg.from, pg.to).flat() : allRows), [pageable, units, pg.from, pg.to, allRows]);
+  // 沒有子項目的表格、清單、圖庫由伺服器分頁：只傳這一頁（查詢帶 offset／limit），總數用 matched。
+  // 有子項目時要把子列跟著父列排在一起，需要全部的列，仍在前端分頁。
+  const serverPaged = pageable && !subCfg;
+  const pg = usePage(serverPaged ? (result?.matched ?? 0) : pageable ? units.length : 0, PAGE_SIZE, "dbpage");
+  const rows = useMemo(() => (serverPaged ? allRows : pageable ? units.slice(pg.from, pg.to).flat() : allRows), [serverPaged, pageable, units, pg.from, pg.to, allRows]);
   const rowsById = useMemo(() => new Map(allRows.map((r) => [r.id, r] as const)), [allRows]);
+
+  // ----- 查詢 -----
+  const queryKey = view ? JSON.stringify([view.id, config.filter, config.sorts, search, serverPaged ? pg.from : null]) : "";
+  const reloadRows = useCallback(async () => {
+    if (!view) return;
+    const id = ++seq.current;
+    // 帶上一次的 revision：伺服器確認沒有變化就只回 { unchanged }，不重算也不傳整包（每 5 秒輪詢的主要成本）。
+    const res = await api<QueryResult & { unchanged?: boolean; revision?: string }>("POST", `/kb/databases/${databaseId}/query`, { viewId: view.id, filter: config.filter ?? EMPTY_FILTER, sorts: config.sorts ?? [], search: search || undefined, revision: revisionRef.current ?? undefined, ...(serverPaged ? { offset: pg.from, limit: PAGE_SIZE } : {}) });
+    if (id !== seq.current) return;
+    if (res.ok) {
+      setLoadError(null);
+      if (res.data.unchanged) return;
+      const { revision, unchanged: _unchanged, ...data } = res.data;
+      revisionRef.current = revision ?? null;
+      // 內容沒變就沿用原本的 state，整張表不必重新繪製。
+      setResult((prev) => (sameJson(prev, data) ? prev : data));
+    } else { revisionRef.current = null; setLoadError({ error: res.error, status: res.status }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [databaseId, queryKey]);
+
+  useEffect(() => { void reloadRows(); }, [reloadRows]);
+  // 其他人的修改：每 5 秒、或視窗重新取得焦點時更新（KB-30）。
+  useEffect(() => {
+    const tick = () => { if (!document.hidden) void reloadRows(); };
+    const id = setInterval(tick, 5_000);
+    window.addEventListener("focus", tick);
+    return () => { clearInterval(id); window.removeEventListener("focus", tick); };
+  }, [reloadRows]);
+
 
   // ----- 檢視設定 -----
   const updateConfig = useCallback(async (patch: Partial<ViewConfig>) => {
@@ -488,7 +492,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {view.type === "timeline" && <TimelineView {...common} />}
           {view.type === "form" && <FormView {...common} />}
           {view.type === "chart" && <ChartView {...common} />}
-          {pageable && <Pager {...pg} total={units.length} />}
+          {pageable && <Pager {...pg} total={serverPaged ? (result?.matched ?? 0) : units.length} />}
           {result?.truncated && <p className="text-xs text-muted-foreground">{t("db.truncated")}</p>}
           {result && result.matched !== result.total && <p className="text-xs tabular-nums text-muted-foreground">{t("db.matched", { n: result.matched, total: result.total })}</p>}
 

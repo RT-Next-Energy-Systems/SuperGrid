@@ -6,7 +6,7 @@ import { attachments, kbDbProperties, kbDbTemplates, kbPages } from "../../db/sc
 import { users } from "../../db/schema.js";
 import { fail, ok, type Result } from "../../http.js";
 import { type KbActor } from "../service.js";
-import { type FileRef, COMPUTED_TYPES, normalizeCell, options, type PropertyDef } from "./types.js";
+import { type FileRef, COMPUTED_TYPES, isEmptyValue, normalizeCell, options, type PropertyDef } from "./types.js";
 import { MAX_ROWS, type PageRow, countRows, loadProps, lockDatabase } from "./core.js";
 import { createProperty, updateProperty } from "./properties.js";
 
@@ -57,6 +57,32 @@ async function normalizeInput(
     cells[id] = v;
   }
   return ok({ title, cells });
+}
+
+/**
+ * 必填與不可重複（NocoDB 的 Required／Unique）。`isCreate` 時所有必填的屬性都要有值；更新時只檢查這次寫入的屬性（不能把必填的值清空）。
+ * 唯一性要在交易內、持有資料庫鎖時檢查，同時寫入同一個值才不會兩個都成功。
+ */
+async function checkConstraints(
+  t: Db,
+  props: PropertyDef[],
+  databaseId: string,
+  rowId: string | null,
+  cells: Record<string, unknown>,
+  isCreate: boolean,
+): Promise<{ field: string; message: string } | null> {
+  for (const p of props) {
+    const touched = isCreate || p.id in cells;
+    if (!touched) continue;
+    if (p.config.required === true && isEmptyValue(cells[p.id])) return { field: p.id, message: `「${p.name}」為必填` };
+    if (p.config.unique === true && !isEmptyValue(cells[p.id])) {
+      const dup = await t.execute(
+        sql`select 1 as x from kb_pages where parent_id = ${databaseId} and kind = 'row' and deleted_at is null and id is distinct from ${rowId}::uuid and (cells -> ${p.id}::text) = ${JSON.stringify(cells[p.id])}::jsonb limit 1`,
+      );
+      if (dup.rows.length) return { field: p.id, message: `「${p.name}」的值不可重複` };
+    }
+  }
+  return null;
 }
 
 /**
@@ -149,11 +175,14 @@ export async function createRow(
     if (v !== undefined && v !== null) cells[p.id] = v;
   }
   for (const p of props) if (p.type === "status" && cells[p.id] === undefined) cells[p.id] = options(p).find((o) => o.group === "todo")?.id ?? options(p)[0]?.id;
+  let violation: { field: string; message: string } | null = null;
   const id = await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     // 同一個資料庫的新增與排序一次一個：位置不會重複，列數也不會超過上限（超過的列查詢看不到，會變成「隱形」資料）。
     await lockDatabase(t, database.id);
     if ((await countRows(t, database.id)) >= MAX_ROWS) return null;
+    violation = await checkConstraints(t, props, database.id, null, cells, true);
+    if (violation) return null;
     const [{ next }] = (await t
       .select({ next: sql<number>`coalesce(max(${kbPages.position}), -1) + 1` })
       .from(kbPages)
@@ -175,6 +204,7 @@ export async function createRow(
     await t.update(kbPages).set({ cells: stored, ...(templateYdoc ? { ydoc: templateYdoc } : {}) }).where(eq(kbPages.id, row!.id));
     return row!.id;
   });
+  if (violation) return fail("invalid_input", violation);
   if (!id) return fail("invalid_input", { field: "rows" });
   return ok({ id });
 }
@@ -200,8 +230,13 @@ export async function updateRow(
     const after = new Set(((norm.value.cells[p.id] as { id: string }[] | null) ?? []).map((f) => f.id));
     removedFiles.push(...before.filter((id) => !after.has(id)));
   }
+  let violated: { field: string; message: string } | null = null;
   await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
+    // 這次寫入涉及不可重複的屬性時才鎖整個資料庫（檢查與寫入之間不能被別人插入相同的值）；一般的儲存格編輯不受影響。
+    if (props.some((p) => p.config.unique === true && p.id in norm.value.cells)) await lockDatabase(t, database.id);
+    violated = await checkConstraints(t, props, database.id, row.id, norm.value.cells, false);
+    if (violated) return;
     const [fresh] = await t.select().from(kbPages).where(eq(kbPages.id, row.id)).for("update");
     const cells = await applyCells(t, props, fresh!, norm.value.cells);
     const set: Partial<typeof kbPages.$inferInsert> = { cells, lastEditedBy: actor.id, updatedAt: new Date() };
@@ -209,6 +244,7 @@ export async function updateRow(
     if (input.icon !== undefined) set.icon = input.icon;
     await t.update(kbPages).set(set).where(eq(kbPages.id, row.id));
   });
+  if (violated) return fail("invalid_input", violated);
   await removeAttachments(db, removedFiles);
   return ok(undefined);
 }

@@ -200,7 +200,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                 } else if (e.key === " " && mode === "toggle") { e.preventDefault(); void commit(row, c, !value); }
                 else if ((e.key === "Delete" || e.key === "Backspace") && mode !== "none" && mode !== "toggle" && c.type !== "title") { e.preventDefault(); void commit(row, c, null); }
               }}
-              className={`group/cell relative flex min-h-9 min-w-0 items-center border-r border-border px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${frozen ? "sticky z-10 bg-inherit" : ""} ${config.wrap ? "items-start" : ""}`}
+              className={`group/cell relative flex ${config.rowHeight === "compact" ? "min-h-8" : config.rowHeight === "tall" ? "min-h-14" : "min-h-9"} min-w-0 items-center border-r border-border px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${frozen ? "sticky z-10 bg-inherit" : ""} ${config.wrap ? "items-start" : ""}`}
             >
               {ci === 0 && sub && (
                 <>

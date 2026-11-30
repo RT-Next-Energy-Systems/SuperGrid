@@ -42,8 +42,28 @@ function cleanOptions(raw: unknown, status: boolean): SelectOption[] | null {
 /** 可以設定預設值的屬性型別（Notion 的 Default value）。 */
 export const DEFAULT_VALUE_TYPES: ReadonlySet<PropertyType> = new Set(["text", "url", "email", "phone", "number", "rating", "checkbox", "select", "multi_select", "status", "date"]);
 
-/** 驗證並整理屬性設定（含預設值）；回傳整理後的 config，或錯誤。 */
+/** 可以設為「必填」與「不可重複」的屬性型別（NocoDB 的 Required／Unique；計算型、核取方塊、檔案、關聯不適用）。 */
+export const REQUIRED_TYPES: ReadonlySet<PropertyType> = new Set(["text", "number", "url", "email", "phone", "select", "multi_select", "status", "date", "person", "rating"]);
+export const UNIQUE_TYPES: ReadonlySet<PropertyType> = new Set(["text", "number", "url", "email", "phone", "select", "status"]);
+
+/** 驗證設定（含預設值），再加上必填與唯一的旗標；旗標只對適用的型別保留。 */
 async function validateConfig(db: Db, actor: KbActor, databaseId: string, props: PropertyDef[], type: PropertyType, raw: Record<string, any>, selfId?: string, strictDefault = true): Promise<Result<Record<string, any>>> {
+  const out = await validateWithDefault(db, actor, databaseId, props, type, raw, selfId, strictDefault);
+  if (!out.ok) return out;
+  const flags: Record<string, true> = {};
+  if (raw.required === true && REQUIRED_TYPES.has(type)) flags.required = true;
+  if (raw.unique === true && UNIQUE_TYPES.has(type)) flags.unique = true;
+  return ok({ ...out.value, ...flags });
+}
+
+/** 資料庫裡這個屬性目前有沒有重複的值（啟用「不可重複」前要先確認）。 */
+async function hasDuplicates(db: Db, databaseId: string, propertyId: string): Promise<boolean> {
+  const r = await db.execute(sql`select 1 as x from kb_pages where parent_id = ${databaseId} and kind = 'row' and deleted_at is null and (cells -> ${propertyId}::text) is not null group by cells -> ${propertyId}::text having count(*) > 1 limit 1`);
+  return r.rows.length > 0;
+}
+
+/** 驗證並整理屬性設定（含預設值）；回傳整理後的 config，或錯誤。 */
+async function validateWithDefault(db: Db, actor: KbActor, databaseId: string, props: PropertyDef[], type: PropertyType, raw: Record<string, any>, selfId?: string, strictDefault = true): Promise<Result<Record<string, any>>> {
   const cleaned = await validateTypeConfig(db, actor, databaseId, props, type, raw, selfId);
   if (!cleaned.ok || !DEFAULT_VALUE_TYPES.has(type) || raw.default === undefined || raw.default === null) return cleaned;
   // 日期的預設值只有「今天」（__today，建立列時依時區換成當天日期）。
@@ -287,6 +307,7 @@ export async function updateProperty(
   if (typeChanged && OPTION_TYPES.has(newType) && !(input.config && "options" in input.config)) merged.options = newType === "status" ? DEFAULT_STATUS_OPTIONS : [];
   const config = await validateConfig(db, actor, database.id, props, newType, merged, prop.id, Boolean(input.config && "default" in input.config));
   if (!config.ok) return config;
+  if (config.value.unique && !prop.config.unique && (await hasDuplicates(db, database.id, prop.id))) return fail("invalid_input", { field: "unique", message: "目前已經有重複的值，請先處理再啟用「不可重複」" });
 
   const updated = await db.transaction(async (tx) => {
     const t = tx as unknown as Db;

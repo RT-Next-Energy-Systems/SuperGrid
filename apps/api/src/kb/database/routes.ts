@@ -106,6 +106,7 @@ const viewConfig = z.object({
   subGroup: z.string().max(64).nullish(),
   chartType: z.enum(["bar", "line", "pie"]).optional(),
   chartValue: z.string().max(100).optional(),
+  rowHeight: z.enum(["compact", "normal", "tall"]).optional(),
 });
 
 const rowInput = z.object({ title: z.string().max(500).optional(), cells: z.record(z.string(), z.unknown()).optional(), icon: z.string().max(16).nullable().optional() });
@@ -186,7 +187,7 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     if (!found) return res;
     const input = await parseBody(
       c,
-      z.object({ viewId: z.uuid().optional(), filter: filterNode.optional(), sorts: z.array(sortSpec).max(10).optional(), search: z.string().max(200).optional(), revision: z.string().max(100).optional() }),
+      z.object({ viewId: z.uuid().optional(), filter: filterNode.optional(), sorts: z.array(sortSpec).max(10).optional(), search: z.string().max(200).optional(), revision: z.string().max(100).optional(), offset: z.number().int().min(0).max(1_000_000).optional(), limit: z.number().int().min(1).max(500).optional() }),
     );
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return c.json(await queryDatabase(db, actor(c), found.page, input, timezone));

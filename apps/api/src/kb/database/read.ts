@@ -42,6 +42,9 @@ export interface QueryInput {
   search?: string;
   /** 上一次回應的 revision：沒變就只回 `{ unchanged: true }`，不重算公式與彙整、不傳整包資料（每 5 秒輪詢，KB-30）。 */
   revision?: string;
+  /** 伺服器端分頁：只回傳篩選排序後的第 offset 到 offset+limit 列（`matched` 仍是符合的總數）。表格、清單、圖庫用；看板、日曆、時間軸、圖表需要全貌，不帶這兩個參數。 */
+  offset?: number;
+  limit?: number;
 }
 
 /**
@@ -65,7 +68,7 @@ async function revisionOf(db: Db, actor: KbActor, rootId: string, input: QueryIn
     input.viewId ? db.execute(sql`select md5(name || type || position::text || config::text) as h from kb_db_views where id = ${input.viewId}`) : Promise.resolve({ rows: [] }),
     db.execute(sql`select count(*)::int as c, max(updated_at) as u from users where is_active`),
   ]);
-  const params = JSON.stringify([input.viewId, input.filter, input.sorts, input.search]);
+  const params = JSON.stringify([input.viewId, input.filter, input.sorts, input.search, input.offset, input.limit]);
   return createHash("sha1").update(JSON.stringify([rows.rows, props.rows, views.rows, people.rows, params, actor.id, timezone, Math.floor(Date.now() / 60_000)])).digest("hex");
 }
 
@@ -166,7 +169,9 @@ async function runQuery(db: Db, actor: KbActor, database: PageRow, input: QueryI
   const refUsers = new Set<string>();
   const refRows = new Map<string, { title: string; databaseId: string; icon: string | null }>();
   const rowById = rowIndex();
-  const out = rows.map((r) => {
+  // 只輸出這一頁的列（儲存格、關聯與人員參照都只算這一頁）；篩選與排序仍要對全部的列算，因為公式與彙整是計算值。
+  const pageRows = input.limit ? rows.slice(input.offset ?? 0, (input.offset ?? 0) + input.limit) : rows;
+  const out = pageRows.map((r) => {
     const get = cellOf(r);
     const cells: Record<string, unknown> = {};
     for (const p of data.props) {

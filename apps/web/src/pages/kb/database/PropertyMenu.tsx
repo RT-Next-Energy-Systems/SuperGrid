@@ -159,11 +159,40 @@ function DefaultValue({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) =
   );
 }
 
+/** 必填與不可重複（NocoDB 的 Required／Unique）：只有適用的型別才出現。 */
+const REQUIRED_TYPES = new Set<PropertyType>(["text", "number", "url", "email", "phone", "select", "multi_select", "status", "date", "person", "rating"]);
+const UNIQUE_TYPES = new Set<PropertyType>(["text", "number", "url", "email", "phone", "select", "status"]);
+
+function Constraints({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
+  const { type, config } = draft;
+  const canRequire = REQUIRED_TYPES.has(type);
+  const canUnique = UNIQUE_TYPES.has(type);
+  if (!canRequire && !canUnique) return null;
+  const toggle = (key: "required" | "unique") => (checked: boolean | "indeterminate") => set({ config: { ...config, [key]: checked === true ? true : undefined } });
+  return (
+    <div className="flex flex-col gap-2">
+      {canRequire && (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox className="size-4" checked={config.required === true} onCheckedChange={toggle("required")} />
+          {t("db.required")}
+        </label>
+      )}
+      {canUnique && (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox className="size-4" checked={config.unique === true} onCheckedChange={toggle("unique")} />
+          {t("db.unique")}
+        </label>
+      )}
+    </div>
+  );
+}
+
 function ConfigEditor(props: { meta: DbMeta; draft: Draft; set: (p: Partial<Draft>) => void; creating: boolean; selfId?: string }) {
   return (
     <>
       <TypeConfigEditor {...props} />
       <DefaultValue draft={props.draft} set={props.set} />
+      <Constraints draft={props.draft} set={props.set} />
     </>
   );
 }

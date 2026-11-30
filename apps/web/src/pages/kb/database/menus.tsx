@@ -355,6 +355,14 @@ export function LayoutMenu({ anchor, props, view, onChange, onClose, hasSubItems
               <Switch checked={Boolean(cfg.showRowNumbers)} onChange={(showRowNumbers) => onChange({ showRowNumbers })} label={t("db.rowNumbers")} />
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("db.rowHeight")}
+              <Select size="sm" value={cfg.rowHeight ?? "normal"} onChange={(e) => onChange({ rowHeight: e.target.value as ViewConfig["rowHeight"] })}>
+                <option value="compact">{t("db.rowHeight.compact")}</option>
+                <option value="normal">{t("db.rowHeight.normal")}</option>
+                <option value="tall">{t("db.rowHeight.tall")}</option>
+              </Select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               {t("db.frozen")}
               <Select size="sm" value={cfg.frozen ?? 0} onChange={(e) => onChange({ frozen: Number(e.target.value) })}>
                 {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? t("db.frozen.title") : t("db.frozen.n", { n })}</option>)}
