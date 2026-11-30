@@ -10,6 +10,7 @@ import type { Db } from "../db/client.js";
 import { ciRuns, commits, gitRefs, githubWebhookDeliveries, pullRequests, releases } from "../db/schema-integrations.js";
 import { repos, users } from "../db/schema.js";
 import { layoutGraph, reachableFrom } from "../git/graph.js";
+import { registerCache } from "../maintenance/memory.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 import { GitHubError } from "./client.js";
 import { GitHubDisabledError, type GitHubService } from "./service.js";
@@ -71,6 +72,7 @@ const graphCache = new Map<string, { key: string; rows: ReturnType<typeof layout
 export function clearGraphCache() {
   graphCache.clear();
 }
+registerCache({ name: "github.graph", size: () => graphCache.size, clear: clearGraphCache });
 
 /** 專案內 repo 的唯讀檢視。 */
 export function repoViewRoutes(db: Db, github: GitHubService | undefined) {

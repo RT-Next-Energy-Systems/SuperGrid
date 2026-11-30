@@ -9,6 +9,7 @@ import { newlyMentioned } from "../events/mentions.js";
 import { visibleProjectIds } from "../overview/routes.js";
 import type { Access } from "../permissions/rules.js";
 import { loadProjectContext } from "../projects/access.js";
+import { unpackSnapshot } from "../maintenance/snapshots.js";
 import { type PageRule, UNRESTRICTED, pageRulesFor, spaceRules, viewableIds } from "./page-access.js";
 
 export interface KbActor {
@@ -425,7 +426,8 @@ export async function versionSnapshot(db: Db, pageId: string, versionId: string)
     .select()
     .from(kbPageVersions)
     .where(and(eq(kbPageVersions.id, versionId), eq(kbPageVersions.pageId, pageId)));
-  return row ?? null;
+  // 舊快照由維護工作壓縮存放（maintenance/snapshots.ts），讀取時還原。
+  return row ? { ...row, snapshot: unpackSnapshot(row.snapshot) } : null;
 }
 
 /**

@@ -6,6 +6,7 @@ import type { Db } from "../db/client.js";
 import { repos } from "../db/schema.js";
 import { GitHubError } from "../github/client.js";
 import { GitHubDisabledError, type GitHubService } from "../github/service.js";
+import { registerCache } from "../maintenance/memory.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
 import { findFootprintFile, findModelFile, footprintSvg, loadSymbolLibrary, standaloneSymbol, symbolProperties, symbolSvg, type SymbolLibrary } from "./library.js";
 
@@ -29,6 +30,9 @@ export function kicadLibraryRoutes(db: Db, github: GitHubService | undefined) {
   const parsed = new Map<string, SymbolLibrary>();
   // 繪好的 SVG 依 repo 版本快取（同一版本的元件庫不會變）。
   const svgs = new Map<string, string>();
+  registerCache({ name: "kicad.listing", size: () => cache.size, clear: () => cache.clear() });
+  registerCache({ name: "kicad.parsed", size: () => parsed.size, clear: () => parsed.clear() });
+  registerCache({ name: "kicad.svg", size: () => svgs.size, clear: () => svgs.clear() });
   const remember = (key: string, svg: string) => {
     svgs.set(key, svg);
     if (svgs.size > 300) svgs.delete(svgs.keys().next().value!);

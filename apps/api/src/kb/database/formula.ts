@@ -1,5 +1,7 @@
 // 公式引擎（KB-14）：自寫的小型運算式語言，語法接近 Notion 的公式（prop("名稱")、if、concat、dateBetween…）。
 // 不使用 eval；解析成語法樹後逐節點求值，並限制節點數與遞迴深度。
+import { registerCache } from "../../maintenance/memory.js";
+
 export type FormulaValue = number | string | boolean | null | Date | FormulaValue[];
 
 export class FormulaError extends Error {}
@@ -613,6 +615,8 @@ export function checkExpression(src: string): string | null {
 // 剖析失敗也快取同一個錯誤再丟出，結果與每次重新剖析相同。
 const PARSE_CACHE_MAX = 500;
 const parsed = new Map<string, { node: Node } | { error: unknown }>();
+
+registerCache({ name: "kb.formula.parse", size: () => parsed.size, clear: () => parsed.clear() });
 
 function parseCached(src: string): Node {
   let hit = parsed.get(src);

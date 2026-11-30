@@ -11,6 +11,8 @@ import { type AdapterContext, deliverDue, fanOut, purgeOldEvents } from "./event
 import { emitDueDateEvents } from "./events/scheduler.js";
 import { purgeExpiredIdempotency } from "./external/middleware.js";
 import { createGitHubService } from "./github/service.js";
+import { startMemoryGuard } from "./maintenance/memory.js";
+import { runRetention, summarize } from "./maintenance/retention.js";
 
 const config = loadConfig();
 const { db, pool } = createDb(config.DATABASE_URL);
@@ -62,6 +64,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
+const memoryGuard = startMemoryGuard({ label: "worker", limitBytes: Math.min(384 * 1024 * 1024, process.constrainedMemory?.() || Infinity) });
 console.log("[worker] started");
 await Promise.all([
   every("dispatch", 2_000, dispatchLoop),
@@ -70,5 +73,14 @@ await Promise.all([
   every("purge", 6 * 60 * 60_000, () => purgeOldEvents(db, new Date())),
   every("external-idempotency-purge", 6 * 60 * 60_000, () => purgeExpiredIdempotency(db, new Date())),
   every("calendar-purge", 24 * 60 * 60_000, () => purgeDeletedCalendarEvents(db, new Date())),
+  // 資料保留與壓縮（ADR 0053）：過期資料、垃圾桶、版本快照；啟動後先等 5 分鐘，避開重啟時的同步高峰。
+  (async () => {
+    await wait(5 * 60_000);
+    await every("maintenance", 6 * 60 * 60_000, async () => {
+      const report = await runRetention(db, new Date());
+      console.log(`[worker] maintenance: ${summarize(report)}`);
+    });
+  })(),
 ]);
+memoryGuard.stop();
 await pool.end();

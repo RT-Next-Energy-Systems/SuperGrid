@@ -15,6 +15,7 @@ import { createDb } from "./db/client.js";
 import { createGitHubService } from "./github/service.js";
 import { createCollab } from "./kb/collab.js";
 import { ensureTeamSpace } from "./kb/service.js";
+import { startMemoryGuard } from "./maintenance/memory.js";
 import { seedPermissions } from "./permissions/seed.js";
 import { createServerStatusService } from "./server-status/service.js";
 
@@ -34,6 +35,8 @@ const collab = createCollab(db, auth, config.BETTER_AUTH_URL);
 
 await seedPermissions(db, config.INITIAL_ADMIN_EMAILS);
 await ensureTeamSpace(db);
+
+const memoryGuard = startMemoryGuard({ label: "api" });
 
 const serverStatus = createServerStatusService({ glancesUrl: config.GLANCES_URL, piMetricsFile: config.PI_METRICS_FILE });
 const stopServerStatus = serverStatus.start();
@@ -82,6 +85,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     if (shuttingDown) return;
     shuttingDown = true;
     stopServerStatus();
+    memoryGuard.stop();
     await collab.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await pool.end();
