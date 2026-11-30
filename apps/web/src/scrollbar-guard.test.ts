@@ -35,6 +35,13 @@ describe("捲軸規範（design.md 7.3）", () => {
     expect(read("pages/kb/KbWorkspace.tsx")).toContain("lg:overflow-y-auto lg:overflow-x-hidden lg:pb-1");
   });
 
+  it("沒有高度上限的橫向捲動容器（資料庫表格）只橫向捲動，不另外長出縱向捲軸", () => {
+    const table = read("pages/kb/database/TableView.tsx");
+    expect(table).toContain('role="grid"');
+    expect(table).toMatch(/role="grid"[^>]*className="[^"]*overflow-x-auto overflow-y-hidden/);
+    expect(table).not.toMatch(/role="grid"[^>]*className="[^"]*overflow-auto/);
+  });
+
   it("側邊欄與頁面樹不橫向捲動", () => {
     expect(read("components/app/Shell.tsx")).toMatch(/<nav aria-label=\{t\("app\.name"\)\} className=\{`[^`]*overflow-y-auto overflow-x-hidden/);
     for (const f of ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx"]) {

@@ -318,7 +318,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
   );
 
   return (
-    <div ref={grid} role="grid" aria-label={meta.title} aria-rowcount={rows.length} className="group/table relative isolate overflow-auto rounded-md border bg-background">
+    <div ref={grid} role="grid" aria-label={meta.title} aria-rowcount={rows.length} className="group/table relative isolate overflow-x-auto overflow-y-hidden rounded-md border bg-background">
       {header}
       {groups ? (
         groups.map((g) => {
