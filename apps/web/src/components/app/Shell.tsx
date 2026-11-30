@@ -418,24 +418,15 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
       <div className="min-w-0 flex-1 print:!block print:!overflow-visible">
         <div className="flex h-full flex-col overflow-clip bg-container print:!block print:!h-auto print:!overflow-visible">
-          {touchNav && (
+          {/* 手機與平板不顯示左側導覽與品牌字：導覽在底部分頁列與工具箱；頂端精簡列只在有內容時出現（平板的搜尋、手機的未讀）。 */}
+          {touchNav && (tabletNav || unread > 0) && (
             <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2 print:hidden">
-              <button type="button" className={`${iconButton} inline-flex`} aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
-                <G.menu size={18} aria-hidden />
-              </button>
-              {/* 桌面 PWA 的標題列已經有品牌字，精簡列不重複；品牌固定緊接選單鈕，未讀收件匣靠最右（display-modes.md D4）。 */}
-              {!titlebar && (
-                <Link href="/" className={`hit-ext inline-flex items-center rounded-md px-1 font-brand text-base uppercase italic tracking-brand hover:opacity-80 ${focus}`}>
-                  {t("app.name")}
-                </Link>
-              )}
               {unread > 0 && !tabletNav && (
                 <Link href="/inbox" aria-label={t("inbox.unreadCount", { n: unread })} className={`${iconButton} relative ml-auto inline-flex`}>
                   <G.inbox size={18} aria-hidden />
                   <span aria-hidden className="absolute right-1 top-1 min-w-4 rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground">{unread > 99 ? "99+" : unread}</span>
                 </Link>
               )}
-              {/* 平板常接實體鍵盤：頂端精簡列多一顆搜尋（Ctrl/Cmd+K 也可以），手機的搜尋收在工具箱。 */}
               {tabletNav && (
                 <button type="button" className={`${iconButton} ml-auto inline-flex`} aria-label={t("nav.search")} title={`${t("nav.search")} (Ctrl K)`} onClick={() => setPaletteOpen(true)}>
                   <G.search size={18} aria-hidden />

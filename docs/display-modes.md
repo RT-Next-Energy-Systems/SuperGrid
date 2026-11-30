@@ -130,7 +130,7 @@ SuperGrid 在**電腦（Desktop）、平板（Tablet 直式／橫式）、手機
 | **D1** | 內容多欄網格與雙欄頁面的主容器使用 `@container` 容器查詢，不依賴視窗寬度斷點猜內容寬度 | 電腦釘選側欄（−244px）、平板直橫切換、雙螢幕並排時，視窗寬 ≠ 內容區寬 | `<main className="@container ...">`，搭配 `@2xl:`／`@4xl:`／`@5xl:` |
 | **D2** | 平板直式／橫式切換由 `lib/device.ts` 單一輸出 `data-tablet-layout="portrait\|landscape"` 與 `useDevice().isTabletLandscape`；CSS 不得用 `@media (orientation: landscape)` 單獨覆寫平板膠囊或工具箱 | 避免 900×700 橫平板或手動指定平板模式時，JS（是否顯示全標籤）與 CSS（膠囊寬度與工具箱欄數）不同步 | `html[data-device="tablet"][data-tablet-layout="landscape"]` |
 | **D3** | 鍵盤 `Esc` 攔截（收合側欄、退出全螢幕）必須檢查 Radix 對話框 `[role="dialog"], [role="alertdialog"]`，不得只檢查已淘汰的 `dialog[open]` | ADR 0045 後全站不再有原生 `<dialog>`；誤檢會導致在對話框按 Esc 時把底下的側欄或全螢幕一起關掉 | `Shell.tsx`、`ExpandPanel.tsx` |
-| **D4** | 觸控左側抽屜（手機與平板）頂端必須有可點擊關閉鈕，不得把電腦 rail 收合鈕渲染在抽屜內；手機頂端精簡列品牌字樣固定在選單鈕旁，未讀收件匣靠最右 | 避免平板抽屜出現無效的收合鈕，以及有未讀通知時手機品牌字樣被推到最右端 | `Shell.tsx`（`renderSidebar(rail, inDrawer)`） |
+| **D4** | 觸控左側抽屜（手機與平板）頂端必須有可點擊關閉鈕，不得把電腦 rail 收合鈕渲染在抽屜內；手機與平板（2026/11/30 起）頂端精簡列不顯示選單鈕與品牌字，導覽只靠底部分頁列與工具箱；精簡列只在有內容時出現（平板的搜尋、手機的未讀收件匣） | 避免平板抽屜出現無效的收合鈕；觸控模式不重複顯示左側導覽與品牌 | `Shell.tsx`（`renderSidebar(rail, inDrawer)`） |
 | **D5** | `a.ctl`（按鈕樣式的連結）與 `button.ctl` 在觸控模式走同一套可見高度與 `::after` 44px 點擊區規則；全域搜尋（`CommandPalette`）與抽屜（`Drawer`）皆須避讓螢幕鍵盤（`keyboardInset()`）與四邊安全區 | 同列按鈕與連結按鈕等高對齊；手機輸入搜尋或編輯長表單時，列表與送出鈕不被軟鍵盤與橫放瀏海遮住 | `index.css`、`CommandPalette.tsx`、`Drawer`（`ui.tsx`） |
 
 ### 手機與平板不變條件（M1–M16）

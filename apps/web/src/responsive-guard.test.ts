@@ -380,14 +380,14 @@ describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15�
     expect(read("components/app/ExpandPanel.tsx")).toContain('[role="dialog"], [role="alertdialog"]');
   });
 
-  it("D4：觸控左側抽屜附關閉鈕、外框不重複墊平板底部安全區，手機頂端列品牌在未讀收件匣之前", () => {
+  it("D4：觸控左側抽屜附關閉鈕、外框不重複墊平板底部安全區，手機與平板頂端精簡列不出現選單鈕與品牌字", () => {
     const shell = read("components/app/Shell.tsx");
     expect(shell).toContain("renderSidebar(false, true)");
     expect(shell).toContain('touchNav ? "" : "pb-[env(safe-area-inset-bottom)]"');
     const hdrStart = shell.indexOf("<header className=");
     const hdr = shell.slice(hdrStart, shell.indexOf("</header>", hdrStart));
-    expect(hdr.indexOf('t("app.name")')).toBeGreaterThan(-1);
-    expect(hdr.indexOf('href="/inbox"')).toBeGreaterThan(hdr.indexOf('t("app.name")'));
+    expect(hdr).not.toContain('t("app.name")');
+    expect(hdr).not.toContain('t("nav.menu")');
   });
 
   it("D5：按鈕連結（a.ctl）與按鈕觸控對等；CommandPalette 與 Drawer 避讓螢幕鍵盤與安全區；ExpandPanel 讓出左右安全區", () => {
