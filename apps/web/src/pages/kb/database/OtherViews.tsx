@@ -27,11 +27,14 @@ export function BoardView(p: ViewProps) {
   const { config, props, rows, refs, canEdit, updateConfig } = p;
   const { setCells, createOption } = useDb();
   const groupProp = props.find((x) => x.id === config.group?.propertyId && BOARD_GROUPABLE.has(x.type));
-  const [drag, setDrag] = useState<{ id: string; from: string } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; from: string; lane: string | null } | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const groups = useMemo(() => (groupProp && config.group ? groupRows(rows, groupProp, config.group, refs) : []), [groupProp, config.group, rows, refs]);
+  // 子群組（Notion 的 Sub-group）：看板依第二個屬性切成橫向的泳道，每條泳道各自有一組欄位。
+  const subProp = props.find((x) => x.id === config.subGroup && x.id !== groupProp?.id && BOARD_GROUPABLE.has(x.type));
+  const lanes = useMemo(() => (subProp && groupProp ? groupRows(rows, subProp, { propertyId: subProp.id, sort: "manual", hideEmpty: true, hiddenGroups: [] }, refs) : null), [subProp, groupProp, rows, refs]);
 
   if (!groupProp || !config.group) {
     const candidates = props.filter((x) => BOARD_GROUPABLE.has(x.type));
@@ -48,33 +51,40 @@ export function BoardView(p: ViewProps) {
     );
   }
 
-  function drop(target: RowGroup) {
+  function valueAfterMove(prop: Property, row: Row, from: string, target: RowGroup): unknown {
+    if (prop.type === "multi_select" || prop.type === "person") {
+      const cur = ((row.cells[prop.id] as string[] | null) ?? []).filter((id) => id !== from);
+      return target.isNoValue ? (cur.length ? cur : null) : [...new Set([...cur, String(target.value)])];
+    }
+    return target.isNoValue ? null : target.value;
+  }
+
+  function drop(target: RowGroup, lane: RowGroup | null) {
     if (!drag || !groupProp) return;
-    const row = rows.find((r) => r.id === drag.id);
+    const d = drag;
+    const row = rows.find((r) => r.id === d.id);
     setDrag(null);
     setOver(null);
-    if (!row || drag.from === target.key) return;
-    let value: unknown;
-    if (groupProp.type === "multi_select" || groupProp.type === "person") {
-      const cur = ((row.cells[groupProp.id] as string[] | null) ?? []).filter((id) => id !== drag.from);
-      value = target.isNoValue ? (cur.length ? cur : null) : [...new Set([...cur, String(target.value)])];
-    } else value = target.isNoValue ? null : target.value;
-    void setCells(row.id, { [groupProp.id]: value });
+    if (!row) return;
+    // 拖到別的欄改群組屬性；有子群組時拖到別的泳道也改子群組屬性，兩者可以同時改。
+    const cells: Record<string, unknown> = {};
+    if (d.from !== target.key) cells[groupProp.id] = valueAfterMove(groupProp, row, d.from, target);
+    if (subProp && lane && (d.lane ?? "") !== lane.key) cells[subProp.id] = valueAfterMove(subProp, row, d.lane ?? "", lane);
+    if (Object.keys(cells).length) void setCells(row.id, cells);
   }
 
   const size = config.cardSize === "small" ? "w-56" : config.cardSize === "large" ? "w-80" : "w-64";
 
-  return (
-    <div className="flex items-start gap-3 overflow-x-auto pb-2" role="list" aria-label={t("db.view.board")}>
-      {groups.map((g) => (
+  const ck = (g: RowGroup, lane: RowGroup | null) => `${lane?.key ?? ""}|${g.key}`;
+  const columns = (list: RowGroup[], lane: RowGroup | null) => list.map((g) => (
         <section
-          key={g.key}
+          key={ck(g, lane)}
           role="listitem"
           aria-label={g.label}
-          onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(g.key); } }}
-          onDragLeave={() => setOver((o) => (o === g.key ? null : o))}
-          onDrop={() => drop(g)}
-          className={`flex shrink-0 flex-col gap-2 rounded-lg p-2 ${size} ${over === g.key ? "bg-accent" : "bg-muted/40"}`}
+          onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(ck(g, lane)); } }}
+          onDragLeave={() => setOver((o) => (o === ck(g, lane) ? null : o))}
+          onDrop={() => drop(g, lane)}
+          className={`flex shrink-0 flex-col gap-2 rounded-lg p-2 ${size} ${over === ck(g, lane) ? "bg-accent" : "bg-muted/40"}`}
         >
           <header className="flex h-7 items-center gap-2">
             {g.isNoValue ? <span className="text-sm text-muted-foreground">{g.label}</span> : <span className={`opt opt-${g.color ?? "default"}`}>{g.label}</span>}
@@ -84,7 +94,7 @@ export function BoardView(p: ViewProps) {
                 <G.hide size={16} aria-hidden />
               </button>
               {canEdit && (
-                <button type="button" aria-label={t("db.newRowIn", { name: g.label })} title={t("db.newRow")} onClick={() => void p.addRow(groupPrefill(groupProp, g))} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+                <button type="button" aria-label={t("db.newRowIn", { name: g.label })} title={t("db.newRow")} onClick={() => void p.addRow({ ...groupPrefill(groupProp, g), ...(subProp && lane ? groupPrefill(subProp, lane) : {}) })} className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
                   <G.add size={16} aria-hidden />
                 </button>
               )}
@@ -92,12 +102,28 @@ export function BoardView(p: ViewProps) {
           </header>
           <div className="flex flex-col gap-2">
             {g.rows.map((row) => (
-              <RowCard key={row.id} row={row} props={props} config={{ ...config, hidden: [...(config.hidden ?? []), groupProp.id] }} refs={refs} draggable={canEdit} dragging={drag?.id === row.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ id: row.id, from: g.key }); }} onDragEnd={() => { setDrag(null); setOver(null); }} />
+              <RowCard key={row.id} row={row} props={props} config={{ ...config, hidden: [...(config.hidden ?? []), groupProp.id, ...(subProp ? [subProp.id] : [])] }} refs={refs} draggable={canEdit} dragging={drag?.id === row.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ id: row.id, from: g.key, lane: lane?.key ?? null }); }} onDragEnd={() => { setDrag(null); setOver(null); }} />
             ))}
           </div>
-          {canEdit && <AddRowButton onClick={() => void p.addRow(groupPrefill(groupProp, g))} className="w-full justify-start" />}
+          {canEdit && <AddRowButton onClick={() => void p.addRow({ ...groupPrefill(groupProp, g), ...(subProp && lane ? groupPrefill(subProp, lane) : {}) })} className="w-full justify-start" />}
         </section>
-      ))}
+  ));
+
+  return (
+    <div className="flex items-start gap-3 overflow-x-auto pb-2" role="list" aria-label={t("db.view.board")}>
+      {lanes ? (
+        <div className="flex min-w-max flex-col gap-4">
+          {lanes.map((lane) => (
+            <section key={lane.key} aria-label={lane.label} className="flex flex-col gap-2">
+              <h3 className="flex items-center gap-2 text-sm">
+                {lane.isNoValue ? <span className="text-muted-foreground">{lane.label}</span> : <span className={`opt opt-${lane.color ?? "default"}`}>{lane.label}</span>}
+                <span className="text-xs tabular-nums text-muted-foreground">{lane.rows.length}</span>
+              </h3>
+              <div className="flex items-start gap-3">{columns(groupRows(lane.rows, groupProp, { ...config.group!, hideEmpty: false }, refs), lane)}</div>
+            </section>
+          ))}
+        </div>
+      ) : columns(groups, null)}
       {canEdit && (groupProp.type === "select" || groupProp.type === "status" || groupProp.type === "multi_select") && (
         <div className="shrink-0">
           {adding ? (
@@ -134,7 +160,7 @@ export function ListView(p: ViewProps) {
   const groups = groupProp && config.group ? groupRows(rows, groupProp, config.group, refs) : null;
 
   const renderRow = (row: Row) => (
-    <li key={row.id} className="group/row flex min-h-10 items-center gap-3 border-b border-border px-2 hover:bg-accent/40">
+    <li key={row.id} className={`group/row flex min-h-10 items-center gap-3 border-b border-border px-2 ${row.color ? `row-tint row-tint-${row.color}` : "hover:bg-accent/40"}`}>
       <button type="button" onClick={() => openRow(row.id)} className="min-w-0 flex-1 truncate py-2 text-left text-sm font-medium focus-visible:underline focus-visible:outline-none">
         {String(row.cells[title.id] || "") || <span className="text-muted-foreground">{t("kb.untitled")}</span>}
       </button>

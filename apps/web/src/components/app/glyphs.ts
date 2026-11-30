@@ -89,6 +89,7 @@ import {
   PinIcon,
   PinOffIcon,
   PlugCircleIcon,
+  PieChartIcon,
   PlugIcon,
   PrinterIcon,
   QuoteIcon,
@@ -221,6 +222,7 @@ export const G = {
   viewCalendar: CalendarIcon,
   viewTimeline: ChartGanttIcon,
   viewForm: ClipboardListIcon,
+  viewChart: PieChartIcon,
   // 裝置
   phone: SmartphoneIcon,
   tablet: TabletIcon,
@@ -291,6 +293,7 @@ const VIEW: Record<string, Glyph> = {
   calendar: G.viewCalendar,
   timeline: G.viewTimeline,
   form: G.viewForm,
+  chart: G.viewChart,
 };
 
 /** 資料庫檢視類型 → 圖示。 */

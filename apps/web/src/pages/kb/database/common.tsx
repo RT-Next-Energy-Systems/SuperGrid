@@ -129,7 +129,7 @@ export function RowCard({
       onClick={() => openRow(row.id)}
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) openRow(row.id); }}
       aria-label={t("db.openRowNamed", { title: String(row.cells[title.id] || t("kb.untitled")) })}
-      className={`group relative flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3 text-left text-sm shadow-xs transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${dragging ? "opacity-50" : ""}`}
+      className={`group relative flex min-w-0 flex-col gap-2 rounded-lg border ${row.color ? `row-tint row-tint-${row.color}` : "bg-card hover:bg-accent/50"} p-3 text-left text-sm shadow-xs transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${dragging ? "opacity-50" : ""}`}
     >
       {preview && <img src={preview} alt="" loading="lazy" className="-mx-3 -mt-3 mb-1 h-32 w-[calc(100%+1.5rem)] rounded-t-lg object-cover" />}
       <span className="line-clamp-2 break-words font-medium">{String(row.cells[title.id] || "") || <span className="text-muted-foreground">{t("kb.untitled")}</span>}</span>

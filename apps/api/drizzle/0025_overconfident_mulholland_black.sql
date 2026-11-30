@@ -1,0 +1,1 @@
+CREATE INDEX "kb_pages_parent_idx" ON "kb_pages" USING btree ("parent_id","position");

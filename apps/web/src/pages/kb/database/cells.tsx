@@ -20,6 +20,36 @@ import {
   options,
 } from "./types";
 
+/** 數字「顯示為」進度條或環圈（Notion 的 Show as）；max 預設 100，超過 100% 以 100% 畫、數字照實顯示。 */
+function NumberShow({ value, prop }: { value: number; prop: Property }) {
+  const max = typeof prop.config.max === "number" && prop.config.max > 0 ? prop.config.max : 100;
+  const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  const text = <span className="tabular-nums">{formatNumber(value, prop)}</span>;
+  if (prop.config.showAs === "bar") {
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        <span role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={prop.name} className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
+          <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+        </span>
+        {text}
+      </span>
+    );
+  }
+  if (prop.config.showAs === "ring") {
+    const c = 2 * Math.PI * 8;
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        <svg viewBox="0 0 20 20" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={prop.name} className="size-5 shrink-0">
+          <circle cx={10} cy={10} r={8} fill="none" strokeWidth={3} className="stroke-muted" />
+          <circle cx={10} cy={10} r={8} fill="none" strokeWidth={3} strokeLinecap="round" strokeDasharray={`${(c * pct) / 100} ${c}`} transform="rotate(-90 10 10)" className="stroke-primary" />
+        </svg>
+        {text}
+      </span>
+    );
+  }
+  return text;
+}
+
 export function OptionTag({ option, onRemove }: { option: Pick<Option, "name" | "color">; onRemove?: () => void }) {
   return (
     <span className={`opt opt-${option.color}`}>
@@ -110,7 +140,7 @@ export function CellView({ prop, value, refs, wrap = false, rowId }: { prop: Pro
     case "url": return <a href={/^https?:\/\//.test(value) ? value : `https://${value}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className={`truncate ${textLink}`}>{value}</a>;
     case "email": return <a href={`mailto:${value}`} onClick={(e) => e.stopPropagation()} className={`truncate ${textLink}`}>{value}</a>;
     case "phone": return <a href={`tel:${value}`} onClick={(e) => e.stopPropagation()} className={`truncate ${textLink}`}>{value}</a>;
-    case "number": return <span className="tabular-nums">{formatNumber(value, prop)}</span>;
+    case "number": return <NumberShow value={value} prop={prop} />;
     case "checkbox": return <Checkbox aria-readonly="true" checked={!!value} tabIndex={-1} aria-label={prop.name} className="pointer-events-none size-4" />;
     case "select": case "status": {
       const o = options(prop).find((x) => x.id === value);

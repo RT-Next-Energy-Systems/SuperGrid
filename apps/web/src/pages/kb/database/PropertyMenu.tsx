@@ -114,7 +114,61 @@ function ButtonConfig({ meta, config, selfId, onChange }: { meta: DbMeta; config
 
 interface Draft { name: string; type: PropertyType; config: Record<string, any>; dual: boolean }
 
-function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; draft: Draft; set: (p: Partial<Draft>) => void; creating: boolean; selfId?: string }) {
+/** 型別設定加上預設值（Notion 的 Default value）；只有能驗證成單一值的型別才有。 */
+const DEFAULT_VALUE_TYPES = new Set<PropertyType>(["text", "url", "email", "phone", "number", "rating", "checkbox", "select", "multi_select", "status", "date"]);
+
+function DefaultValue({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
+  const { type, config } = draft;
+  if (!DEFAULT_VALUE_TYPES.has(type)) return null;
+  const value = config.default ?? null;
+  const setDefault = (v: unknown) => set({ config: { ...config, default: v } });
+  let control;
+  if (type === "select" || type === "status" || type === "multi_select") {
+    const opts = optionsOf({ config } as Property);
+    const current = type === "multi_select" ? ((value as string[] | null)?.[0] ?? "") : (value ?? "");
+    control = (
+      <Select size="sm" aria-label={t("db.default")} value={current} onChange={(e) => setDefault(e.target.value ? (type === "multi_select" ? [e.target.value] : e.target.value) : null)}>
+        <option value="">{t("db.default.none")}</option>
+        {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </Select>
+    );
+  } else if (type === "date") {
+    control = (
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox className="size-4" checked={value === "__today"} onCheckedChange={(checked) => setDefault(checked === true ? "__today" : null)} />
+        {t("db.default.today")}
+      </label>
+    );
+  } else if (type === "checkbox") {
+    control = (
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox className="size-4" checked={value === true} onCheckedChange={(checked) => setDefault(checked === true ? true : null)} />
+        {t("db.default.checked")}
+      </label>
+    );
+  } else if (type === "number" || type === "rating") {
+    control = <Input type="number" className="h-8" aria-label={t("db.default")} value={value ?? ""} onChange={(e) => setDefault(e.target.value === "" ? null : Number(e.target.value))} />;
+  } else {
+    control = <Input className="h-8" aria-label={t("db.default")} maxLength={500} value={value ?? ""} onChange={(e) => setDefault(e.target.value || null)} />;
+  }
+  return (
+    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {type !== "checkbox" && type !== "date" && t("db.default")}
+      {control}
+    </div>
+  );
+}
+
+function ConfigEditor(props: { meta: DbMeta; draft: Draft; set: (p: Partial<Draft>) => void; creating: boolean; selfId?: string }) {
+  return (
+    <>
+      <TypeConfigEditor {...props} />
+      <DefaultValue draft={props.draft} set={props.set} />
+    </>
+  );
+}
+
+function TypeConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; draft: Draft; set: (p: Partial<Draft>) => void; creating: boolean; selfId?: string }) {
   const { type, config } = draft;
   const dbs = useApi<{ databases: { id: string; title: string }[] }>(type === "relation" && creating ? "/kb/databases" : null);
   const relations = meta.properties.filter((p) => p.type === "relation" && p.id !== selfId);
@@ -133,6 +187,7 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
       );
     case "number":
       return (
+        <>
         <div className="flex gap-2">
           <label className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
             {t("db.number.format")}
@@ -147,6 +202,23 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
             <Input type="number" min={0} max={10} className={`h-8`} value={config.precision ?? ""} onChange={(e) => setConfig({ precision: e.target.value === "" ? undefined : Number(e.target.value) })} />
           </label>
         </div>
+        <div className="flex gap-2">
+          <label className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
+            {t("db.number.showAs")}
+            <Select size="sm" value={config.showAs ?? ""} onChange={(e) => setConfig({ showAs: e.target.value || undefined })}>
+              <option value="">{t("db.number.showAs.number")}</option>
+              <option value="bar">{t("db.number.showAs.bar")}</option>
+              <option value="ring">{t("db.number.showAs.ring")}</option>
+            </Select>
+          </label>
+          {config.showAs && (
+            <label className="flex w-24 flex-col gap-1 text-xs text-muted-foreground">
+              {t("db.number.showAs.max")}
+              <Input type="number" min={1} className="h-8" value={config.max ?? 100} onChange={(e) => setConfig({ max: e.target.value === "" ? undefined : Number(e.target.value) })} />
+            </label>
+          )}
+        </div>
+        </>
       );
     case "button":
       return <ButtonConfig meta={meta} config={config} selfId={selfId} onChange={setConfig} />;

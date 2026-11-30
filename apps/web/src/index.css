@@ -773,6 +773,16 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 .opt-purple { background:var(--opt-purple-bg); color:var(--opt-purple-fg); }
 .opt-pink { background:var(--opt-pink-bg); color:var(--opt-pink-fg); }
 .opt-red { background:var(--opt-red-bg); color:var(--opt-red-fg); }
+/* 條件式列色彩：沿用 .opt-* 的底色變數（淺色與深色都過 AA），與頁面底色混合成淡色，文字維持一般前景色。 */
+.row-tint-gray { background:color-mix(in oklab, var(--opt-gray-bg) 65%, var(--background)); }
+.row-tint-brown { background:color-mix(in oklab, var(--opt-brown-bg) 65%, var(--background)); }
+.row-tint-orange { background:color-mix(in oklab, var(--opt-orange-bg) 65%, var(--background)); }
+.row-tint-yellow { background:color-mix(in oklab, var(--opt-yellow-bg) 65%, var(--background)); }
+.row-tint-green { background:color-mix(in oklab, var(--opt-green-bg) 65%, var(--background)); }
+.row-tint-blue { background:color-mix(in oklab, var(--opt-blue-bg) 65%, var(--background)); }
+.row-tint-purple { background:color-mix(in oklab, var(--opt-purple-bg) 65%, var(--background)); }
+.row-tint-pink { background:color-mix(in oklab, var(--opt-pink-bg) 65%, var(--background)); }
+.row-tint-red { background:color-mix(in oklab, var(--opt-red-bg) 65%, var(--background)); }
 /* 日曆的分類色（CAL-5、ADR 0048）：只設變數，沿用 .opt-* 的色票（淺色與深色都過 AA）；元件用 bg-(--cal-bg) text-(--cal-fg)。 */
 .cal-personal { --cal-bg:var(--opt-blue-bg); --cal-fg:var(--opt-blue-fg); }
 .cal-team { --cal-bg:var(--opt-purple-bg); --cal-fg:var(--opt-purple-fg); }

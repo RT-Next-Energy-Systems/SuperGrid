@@ -146,7 +146,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
           setDragRow(null);
           setDropAt(null);
         }}
-        className={`group/row relative grid min-w-max border-b border-border ${isSel ? "bg-accent/60" : "bg-background hover:bg-accent/30"} ${dragRow === row.id ? "opacity-50" : ""}`}
+        className={`group/row relative grid min-w-max border-b border-border ${isSel ? "bg-accent/60" : row.color ? `row-tint row-tint-${row.color}` : "bg-background hover:bg-accent/30"} ${dragRow === row.id ? "opacity-50" : ""}`}
       >
         {dropAt?.id === row.id && <span aria-hidden className={`absolute left-0 right-0 z-30 h-0.5 bg-primary ${dropAt.after ? "bottom-0" : "top-0"}`} />}
         <div role="gridcell" style={{ left: 0 }} className="sticky z-20 flex items-center gap-0.5 bg-inherit pl-1 text-xs text-muted-foreground">

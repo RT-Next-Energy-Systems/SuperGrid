@@ -14,6 +14,8 @@ import { useDb } from "./context";
 import {
   BOARD_GROUPABLE,
   CALC_FUNCTIONS,
+  type ColorRule,
+  OPTION_COLORS,
   type FilterCondition,
   type FilterGroup,
   type FilterNode,
@@ -405,6 +407,36 @@ export function LayoutMenu({ anchor, props, view, onChange, onClose, hasSubItems
             </Select>
           </label>
         )}
+        {view.type === "chart" && (
+          <>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("db.chart.type")}
+              <Select size="sm" value={cfg.chartType ?? "bar"} onChange={(e) => onChange({ chartType: e.target.value as ViewConfig["chartType"] })}>
+                {(["bar", "line", "pie"] as const).map((x) => <option key={x} value={x}>{t(`db.chart.${x}` as any)}</option>)}
+              </Select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("db.chart.yAxis")}
+              <Select size="sm" value={cfg.chartValue ?? "count"} onChange={(e) => onChange({ chartValue: e.target.value })}>
+                <option value="count">{t("db.chart.count")}</option>
+                {props.filter((p) => p.type === "number").flatMap((p) => [
+                  <option key={`sum:${p.id}`} value={`sum:${p.id}`}>{t("db.chart.sum", { name: p.name })}</option>,
+                  <option key={`avg:${p.id}`} value={`avg:${p.id}`}>{t("db.chart.avg", { name: p.name })}</option>,
+                ])}
+              </Select>
+            </label>
+            <p className="text-xs text-muted-foreground">{t("db.chart.xHint")}</p>
+          </>
+        )}
+        {view.type === "board" && (
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            {t("db.subGroup")}
+            <Select size="sm" value={cfg.subGroup ?? ""} onChange={(e) => onChange({ subGroup: e.target.value || null })}>
+              <option value="">{t("db.subGroup.none")}</option>
+              {props.filter((p) => BOARD_GROUPABLE.has(p.type) && p.id !== cfg.group?.propertyId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </label>
+        )}
         {(view.type === "gallery" || view.type === "board") && (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {t("db.cardSize")}
@@ -465,6 +497,38 @@ export function useAnchor() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement | null>(null);
   return { open, setOpen, el, ref: (node: HTMLButtonElement | null) => { ref.current = node; setEl(node); } };
+}
+
+/** 列色彩規則（條件式色彩）：每條規則是「顏色＋一組條件」，由上而下第一條符合的決定顏色；最多 5 條。 */
+export function ColorRulesMenu({ anchor, props, value, onChange, onClose }: { anchor: HTMLElement | null; props: Property[]; value: ColorRule[]; onChange: (r: ColorRule[] | undefined) => void; onClose: () => void }) {
+  const set = (rules: ColorRule[]) => onChange(rules.length ? rules : undefined);
+  const colors = OPTION_COLORS.filter((c) => c !== "default");
+  return (
+    <Popover anchor={anchor} open onClose={onClose} width={560} label={t("db.colorRules")}>
+      <div className="flex flex-col gap-3 p-2">
+        {value.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("db.colorRules.empty")}</p>}
+        {value.map((rule, i) => (
+          <div key={rule.id} className="flex flex-col gap-2 rounded-md border border-border p-2">
+            <div className="flex items-center gap-2">
+              <span className={`opt opt-${rule.color}`}>{t("db.colorRules.rowColor")}</span>
+              <Select size="sm" className={`w-24 px-1 opt opt-${rule.color}`} aria-label={t("db.optionColor")} value={rule.color} onChange={(e) => set(value.map((r, j) => (j === i ? { ...r, color: e.target.value } : r)))}>
+                {colors.map((c) => <option key={c} value={c}>{t(`db.color.${c}` as any)}</option>)}
+              </Select>
+              <button type="button" className="ctl ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-danger hover:bg-danger-soft" onClick={() => set(value.filter((_, j) => j !== i))}>
+                <G.remove size={16} aria-hidden /> {t("db.remove")}
+              </button>
+            </div>
+            <GroupEditor props={props} group={rule.filter} depth={0} onChange={(g) => set(value.map((r, j) => (j === i ? { ...r, filter: g.children.length ? g : r.filter } : r)))} />
+          </div>
+        ))}
+        {value.length < 5 && (
+          <button type="button" className="ctl inline-flex h-8 items-center gap-1 self-start rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => set([...value, { id: crypto.randomUUID(), color: colors[value.length % colors.length]!, filter: { op: "and", children: [defaultCondition(props[0]!)] } }])}>
+            <G.add size={16} aria-hidden /> {t("db.colorRules.add")}
+          </button>
+        )}
+      </div>
+    </Popover>
+  );
 }
 
 export { OptionTag };

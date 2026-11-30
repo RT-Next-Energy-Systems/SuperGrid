@@ -26,7 +26,7 @@ export type PropertyType =
   | "created_by"
   | "last_edited_by";
 
-export type ViewType = "table" | "board" | "list" | "gallery" | "calendar" | "timeline" | "form";
+export type ViewType = "table" | "board" | "list" | "gallery" | "calendar" | "timeline" | "form" | "chart";
 
 export interface FileRef { id: string; name: string; size: number; mime: string }
 
@@ -56,7 +56,16 @@ export const isGroup = (n: FilterNode): n is FilterGroup => n.op === "and" || n.
 export interface SortSpec { propertyId: string; direction: "asc" | "desc" }
 export interface GroupSpec { propertyId: string; sort: "manual" | "asc" | "desc"; hideEmpty: boolean; hiddenGroups: string[] }
 
+/** 條件式列色彩：第一條符合的規則決定該列的底色（Notion 的 Conditional color）。 */
+export interface ColorRule { id: string; color: string; filter: FilterGroup }
+
 export interface ViewConfig {
+  colorRules?: ColorRule[];
+  /** 圖表檢視：圖形（長條／折線／圓餅）與 Y 軸（count、sum:屬性id、avg:屬性id）；X 軸用「分組」設定。 */
+  chartType?: "bar" | "line" | "pie";
+  chartValue?: string;
+  /** 看板的子群組：第二個分組屬性的 id，把看板切成橫向泳道。 */
+  subGroup?: string | null;
   filter?: FilterGroup;
   sorts?: SortSpec[];
   group?: GroupSpec | null;
@@ -102,6 +111,8 @@ export interface Row {
   position: number;
   createdAt: string;
   updatedAt: string;
+  /** 伺服器依檢視的列色彩規則算出的顏色（沒有符合的規則就沒有）。 */
+  color?: string;
 }
 
 export interface Refs {
@@ -120,7 +131,7 @@ export const PROPERTY_TYPES: PropertyType[] = [
   "text", "number", "rating", "select", "multi_select", "status", "date", "person", "checkbox", "url", "email", "phone", "files", "unique_id", "button",
   "relation", "rollup", "formula", "created_time", "last_edited_time", "created_by", "last_edited_by",
 ];
-export const VIEW_TYPES: ViewType[] = ["table", "board", "list", "gallery", "calendar", "timeline", "form"];
+export const VIEW_TYPES: ViewType[] = ["table", "board", "list", "gallery", "calendar", "timeline", "form", "chart"];
 export const OPTION_COLORS = ["default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
 export const ROLLUP_FUNCTIONS = [
   "show_original", "count_all", "count_values", "count_unique", "count_empty", "count_not_empty", "percent_empty",

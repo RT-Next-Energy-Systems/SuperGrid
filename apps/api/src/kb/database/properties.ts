@@ -39,8 +39,23 @@ function cleanOptions(raw: unknown, status: boolean): SelectOption[] | null {
   return out;
 }
 
-/** 驗證並整理屬性設定；回傳整理後的 config，或錯誤。 */
-async function validateConfig(
+/** 可以設定預設值的屬性型別（Notion 的 Default value）。 */
+export const DEFAULT_VALUE_TYPES: ReadonlySet<PropertyType> = new Set(["text", "url", "email", "phone", "number", "rating", "checkbox", "select", "multi_select", "status", "date"]);
+
+/** 驗證並整理屬性設定（含預設值）；回傳整理後的 config，或錯誤。 */
+async function validateConfig(db: Db, actor: KbActor, databaseId: string, props: PropertyDef[], type: PropertyType, raw: Record<string, any>, selfId?: string, strictDefault = true): Promise<Result<Record<string, any>>> {
+  const cleaned = await validateTypeConfig(db, actor, databaseId, props, type, raw, selfId);
+  if (!cleaned.ok || !DEFAULT_VALUE_TYPES.has(type) || raw.default === undefined || raw.default === null) return cleaned;
+  // 日期的預設值只有「今天」（__today，建立列時依時區換成當天日期）。
+  if (type === "date") return raw.default === "__today" ? ok({ ...cleaned.value, default: "__today" }) : strictDefault ? fail<Record<string, any>>("invalid_input", { field: "default" }) : cleaned;
+  // 預設值要能通過該屬性本身的驗證（選項要存在、數字要有限、評分不得超過上限…），不合格就拒絕，不靜默丟掉。
+  const value = normalizeCell({ id: "", name: "", type, config: cleaned.value, position: 0 }, raw.default);
+  // 舊的預設值因為別的修改失效（例如選項被刪掉）時靜默丟掉；使用者這次明確送來的預設值不合格才報錯。
+  if (value === undefined || value === null) return strictDefault ? fail<Record<string, any>>("invalid_input", { field: "default" }) : cleaned;
+  return ok({ ...cleaned.value, default: value });
+}
+
+async function validateTypeConfig(
   db: Db,
   actor: KbActor,
   databaseId: string,
@@ -61,6 +76,9 @@ async function validateConfig(
       const format = ["number", "percent", "currency"].includes(raw.format) ? raw.format : "number";
       const out: Record<string, any> = { format };
       if (Number.isInteger(raw.precision) && raw.precision >= 0 && raw.precision <= 10) out.precision = raw.precision;
+      // 顯示為進度條／環圈（Notion 的 Show as）；max 是 100% 對應的值。
+      if (raw.showAs === "bar" || raw.showAs === "ring") out.showAs = raw.showAs;
+      if (out.showAs && typeof raw.max === "number" && Number.isFinite(raw.max) && raw.max > 0) out.max = raw.max;
       if (format === "currency") out.currency = typeof raw.currency === "string" && /^[A-Z]{3}$/.test(raw.currency) ? raw.currency : "TWD";
       return ok(out);
     }
@@ -267,7 +285,7 @@ export async function updateProperty(
   const baseConfig = typeChanged ? defaultConfig(newType) : prop.config;
   const merged = { ...baseConfig, ...(input.config ?? {}) };
   if (typeChanged && OPTION_TYPES.has(newType) && !(input.config && "options" in input.config)) merged.options = newType === "status" ? DEFAULT_STATUS_OPTIONS : [];
-  const config = await validateConfig(db, actor, database.id, props, newType, merged, prop.id);
+  const config = await validateConfig(db, actor, database.id, props, newType, merged, prop.id, Boolean(input.config && "default" in input.config));
   if (!config.ok) return config;
 
   const updated = await db.transaction(async (tx) => {

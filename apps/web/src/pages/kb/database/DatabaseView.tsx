@@ -20,7 +20,8 @@ import { useApi } from "../../../lib/use-api";
 import { KbEditor } from "../Editor";
 import { BoardView, CalendarView, GalleryView, ListView } from "./OtherViews";
 import { DbContext, type DbContextValue, type PersonInfo } from "./context";
-import { FilterMenu, GroupMenu, LayoutMenu, PropertiesMenu, SortMenu, countConditions } from "./menus";
+import { ChartView } from "./ChartView";
+import { ColorRulesMenu, FilterMenu, GroupMenu, LayoutMenu, PropertiesMenu, SortMenu, countConditions } from "./menus";
 import { makeOps } from "./ops";
 import { RowProperties } from "./RowPanel";
 import { TableView } from "./TableView";
@@ -45,7 +46,7 @@ import {
   toCsv,
 } from "./types";
 
-const VIEW_ICONS: Record<ViewType, Glyph> = { table: viewGlyph("table"), board: viewGlyph("board"), list: viewGlyph("list"), gallery: viewGlyph("gallery"), calendar: viewGlyph("calendar"), timeline: viewGlyph("timeline"), form: viewGlyph("form") };
+const VIEW_ICONS: Record<ViewType, Glyph> = { table: viewGlyph("table"), board: viewGlyph("board"), list: viewGlyph("list"), gallery: viewGlyph("gallery"), calendar: viewGlyph("calendar"), timeline: viewGlyph("timeline"), form: viewGlyph("form"), chart: viewGlyph("chart") };
 const EMPTY_FILTER: FilterGroup = { op: "and", children: [] };
 
 function ToolbarButton({ label, active = false, count, icon: Icon, onClick, innerRef }: { label: string; active?: boolean; count?: number; icon: typeof G.filter; onClick: () => void; innerRef?: (el: HTMLButtonElement | null) => void }) {
@@ -66,7 +67,7 @@ function ToolbarButton({ label, active = false, count, icon: Icon, onClick, inne
   );
 }
 
-type PanelName = "filter" | "sort" | "group" | "props" | "layout" | "more" | "newView" | "viewMenu" | "template" | null;
+type PanelName = "filter" | "sort" | "group" | "props" | "layout" | "more" | "colors" | "newView" | "viewMenu" | "template" | null;
 
 export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded = false, initialViewId = null, onViewChange }: { databaseId: string; me: Pick<Me, "id" | "name">; hrefFor: (id: string) => string; onTreeChanged?: () => void; /** 嵌在頁面裡：檢視由頁面節點記住，不寫 sessionStorage。 */ embedded?: boolean; initialViewId?: string | null; onViewChange?: (viewId: string) => void }) {
   const metaState = useApi<DbMeta>(`/kb/databases/${databaseId}`);
@@ -84,6 +85,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   const anchors = useRef<Record<string, HTMLElement | null>>({});
   const setAnchor = (name: string) => (el: HTMLElement | null) => { anchors.current[name] = el; };
   const seq = useRef(0);
+  const revisionRef = useRef<string | null>(null);
   const persistTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -116,10 +118,17 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   const reloadRows = useCallback(async () => {
     if (!view) return;
     const id = ++seq.current;
-    const res = await api<QueryResult>("POST", `/kb/databases/${databaseId}/query`, { viewId: view.id, filter: config.filter ?? EMPTY_FILTER, sorts: config.sorts ?? [], search: search || undefined });
+    // 帶上一次的 revision：伺服器確認沒有變化就只回 { unchanged }，不重算也不傳整包（每 5 秒輪詢的主要成本）。
+    const res = await api<QueryResult & { unchanged?: boolean; revision?: string }>("POST", `/kb/databases/${databaseId}/query`, { viewId: view.id, filter: config.filter ?? EMPTY_FILTER, sorts: config.sorts ?? [], search: search || undefined, revision: revisionRef.current ?? undefined });
     if (id !== seq.current) return;
-    // 每 5 秒輪詢：內容沒變就沿用原本的 state，整張表不必重新繪製。
-    if (res.ok) { setResult((prev) => (sameJson(prev, res.data) ? prev : res.data)); setLoadError(null); } else setLoadError({ error: res.error, status: res.status });
+    if (res.ok) {
+      setLoadError(null);
+      if (res.data.unchanged) return;
+      const { revision, unchanged: _unchanged, ...data } = res.data;
+      revisionRef.current = revision ?? null;
+      // 內容沒變就沿用原本的 state，整張表不必重新繪製。
+      setResult((prev) => (sameJson(prev, data) ? prev : data));
+    } else { revisionRef.current = null; setLoadError({ error: res.error, status: res.status }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [databaseId, queryKey]);
 
@@ -362,12 +371,15 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
   async function importCsv(file: File) {
     const table = parseCsv(await file.text());
-    const res = await api<{ created: number }>("POST", `/kb/databases/${databaseId}/import`, { table });
+    const res = await api<{ created: number; failed?: number[] }>("POST", `/kb/databases/${databaseId}/import`, { table });
     if (!res.ok) return setError(res.error);
     setError(null);
     await metaState.reload();
     await reloadRows();
-    showToast({ message: t("db.imported", { n: res.data.created }) });
+    const failed = res.data.failed ?? [];
+    // 有失敗的列要講清楚是哪幾行（最多列 10 個），不再只顯示成功的數量。
+    if (failed.length) showToast({ message: t("db.importedPartial", { n: res.data.created, m: failed.length, rows: failed.slice(0, 10).join("、") + (failed.length > 10 ? "…" : "") }), tone: "error" });
+    else showToast({ message: t("db.imported", { n: res.data.created }) });
   }
 
   if (metaState.state.status === "loading") return <Skeleton rows={6} height="h-8" />;
@@ -475,6 +487,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {view.type === "calendar" && <CalendarView {...common} />}
           {view.type === "timeline" && <TimelineView {...common} />}
           {view.type === "form" && <FormView {...common} />}
+          {view.type === "chart" && <ChartView {...common} />}
           {pageable && <Pager {...pg} total={units.length} />}
           {result?.truncated && <p className="text-xs text-muted-foreground">{t("db.truncated")}</p>}
           {result && result.matched !== result.total && <p className="text-xs tabular-nums text-muted-foreground">{t("db.matched", { n: result.matched, total: result.total })}</p>}
@@ -497,11 +510,13 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               ))}
             </Popover>
           )}
+          {panel === "colors" && <ColorRulesMenu anchor={anchors.current.more ?? null} props={props} value={config.colorRules ?? []} onChange={(colorRules) => void updateConfig({ colorRules })} onClose={() => setPanel(null)} />}
           {panel === "more" && (
             <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={220} label={t("db.more")}>
               <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportCsv(); }}>{t("db.export")}</MenuItem>
               <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportNocoDb(); }}>{t("db.exportNocoDb")}</MenuItem>
               {canEdit && <MenuItem icon={<G.upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
+              {canEdit && <MenuItem icon={<G.palette size={16} />} onClick={() => setPanel("colors")}>{t("db.colorRules")}</MenuItem>}
             </Popover>
           )}
           {panel === "newView" && (

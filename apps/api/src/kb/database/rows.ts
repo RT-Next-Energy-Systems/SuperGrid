@@ -7,7 +7,7 @@ import { users } from "../../db/schema.js";
 import { fail, ok, type Result } from "../../http.js";
 import { type KbActor } from "../service.js";
 import { type FileRef, COMPUTED_TYPES, normalizeCell, options, type PropertyDef } from "./types.js";
-import { type PageRow, loadProps, loadRows } from "./core.js";
+import { MAX_ROWS, type PageRow, countRows, loadProps, lockDatabase } from "./core.js";
 import { createProperty, updateProperty } from "./properties.js";
 
 // ---------- 列 ----------
@@ -59,22 +59,30 @@ async function normalizeInput(
   return ok({ title, cells });
 }
 
-/** 雙向關聯：把 rowId 加進或移出對方列的反向屬性。 */
+/**
+ * 雙向關聯：把 rowId 加進或移出對方列的反向屬性。
+ * 用單一 UPDATE 在資料庫內原子地改陣列（不先讀再寫），同時有多人把不同的列連到同一列時不會互相蓋掉。
+ */
 async function syncReverse(db: Db, prop: PropertyDef, rowId: string, before: string[], after: string[]) {
   const reverseId = prop.config.reversePropertyId as string | null | undefined;
   if (!reverseId) return;
   const added = after.filter((id) => !before.includes(id));
   const removed = before.filter((id) => !after.includes(id));
-  for (const id of [...added, ...removed]) {
-    // 只需要對方列的 cells，不讀它的頁面內容。
-    const [target] = await db.select({ cells: kbPages.cells }).from(kbPages).where(and(eq(kbPages.id, id), isNull(kbPages.deletedAt)));
-    if (!target) continue;
-    const current = Array.isArray(target.cells[reverseId]) ? (target.cells[reverseId] as string[]) : [];
-    const next = added.includes(id) ? [...new Set([...current, rowId])] : current.filter((x) => x !== rowId);
+  const current = sql`coalesce(cells -> ${reverseId}::text, '[]'::jsonb)`;
+  if (added.length) {
     await db
       .update(kbPages)
-      .set(next.length ? { cells: sql`cells || ${JSON.stringify({ [reverseId]: next })}::jsonb` } : { cells: sql`cells - ${reverseId}::text` })
-      .where(eq(kbPages.id, id));
+      .set({
+        cells: sql`jsonb_set(cells, array[${reverseId}::text], case when ${current} @> to_jsonb(${rowId}::text) then ${current} else ${current} || to_jsonb(${rowId}::text) end, true)`,
+      })
+      .where(and(inArray(kbPages.id, added), isNull(kbPages.deletedAt)));
+  }
+  if (removed.length) {
+    const kept = sql`(select coalesce(jsonb_agg(e), '[]'::jsonb) from jsonb_array_elements(${current}) as e where e <> to_jsonb(${rowId}::text))`;
+    await db
+      .update(kbPages)
+      .set({ cells: sql`case when jsonb_array_length(${kept}) = 0 then cells - ${reverseId}::text else jsonb_set(cells, array[${reverseId}::text], ${kept}) end` })
+      .where(and(inArray(kbPages.id, removed), isNull(kbPages.deletedAt)));
   }
 }
 
@@ -97,8 +105,16 @@ export async function createRow(
   actor: KbActor,
   database: PageRow,
   input: { title?: string; cells?: Record<string, unknown>; position?: number; templateId?: string },
+  opts: {
+    /** 匯入時一次載好屬性，不必每一列重查。 */
+    props?: PropertyDef[];
+    /** 今天（依時區）：日期屬性的預設值「今天」要用。 */
+    today?: string;
+    /** 複製列時不套用預設值（複本應該和原列一樣，不是補上預設）。 */
+    skipDefaults?: boolean;
+  } = {},
 ): Promise<Result<{ id: string }>> {
-  const props = await loadProps(db, database.id);
+  const props = opts.props ?? (await loadProps(db, database.id));
   let source: { title?: string; cells?: Record<string, unknown> } = input;
   let templateYdoc: Buffer | null = null;
   if (input.templateId) {
@@ -122,9 +138,22 @@ export async function createRow(
     if (subErr) return fail("invalid_input", { field: subErr });
   }
   const cells = { ...norm.value.cells };
+  // 屬性的預設值（Notion 的 Default value）：只補沒有明確給值的屬性；已失效的預設值直接略過。
+  for (const p of opts.skipDefaults ? [] : props) {
+    if (cells[p.id] !== undefined || p.config.default === undefined || p.config.default === null) continue;
+    if (p.type === "date" && p.config.default === "__today") {
+      if (opts.today) cells[p.id] = { start: opts.today };
+      continue;
+    }
+    const v = normalizeCell(p, p.config.default);
+    if (v !== undefined && v !== null) cells[p.id] = v;
+  }
   for (const p of props) if (p.type === "status" && cells[p.id] === undefined) cells[p.id] = options(p).find((o) => o.group === "todo")?.id ?? options(p)[0]?.id;
   const id = await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
+    // 同一個資料庫的新增與排序一次一個：位置不會重複，列數也不會超過上限（超過的列查詢看不到，會變成「隱形」資料）。
+    await lockDatabase(t, database.id);
+    if ((await countRows(t, database.id)) >= MAX_ROWS) return null;
     const [{ next }] = (await t
       .select({ next: sql<number>`coalesce(max(${kbPages.position}), -1) + 1` })
       .from(kbPages)
@@ -146,6 +175,7 @@ export async function createRow(
     await t.update(kbPages).set({ cells: stored, ...(templateYdoc ? { ydoc: templateYdoc } : {}) }).where(eq(kbPages.id, row!.id));
     return row!.id;
   });
+  if (!id) return fail("invalid_input", { field: "rows" });
   return ok({ id });
 }
 
@@ -241,8 +271,13 @@ async function validateSubItems(db: Db, databaseId: string, sub: SubItems, rowId
   const hasParent = sub.parentPropertyId in cells;
   const hasChild = sub.childPropertyId in cells;
   if (!hasParent && !hasChild) return null;
-  const rows = await loadRows(db, databaseId);
-  const parentOf = new Map(rows.map((r) => [r.id, ((r.cells[sub.parentPropertyId] as string[] | undefined) ?? [])[0] ?? null]));
+  // 只需要每列的「父項目」，不讀整列的儲存格與其他欄位。
+  const rows = await db
+    .select({ id: kbPages.id, parent: sql<string | null>`(cells -> ${sub.parentPropertyId}::text) ->> 0` })
+    .from(kbPages)
+    .where(and(eq(kbPages.parentId, databaseId), eq(kbPages.kind, "row"), isNull(kbPages.deletedAt)))
+    .limit(MAX_ROWS);
+  const parentOf = new Map(rows.map((r) => [r.id, r.parent ?? null]));
   if (hasParent) {
     const parents = cells[sub.parentPropertyId];
     if (Array.isArray(parents)) {
@@ -346,27 +381,42 @@ export async function duplicateRow(db: Db, actor: KbActor, database: PageRow, ro
   const props = await loadProps(db, database.id);
   const cells: Record<string, unknown> = {};
   for (const p of props) if (!COMPUTED_TYPES.has(p.type) && p.type !== "title" && p.type !== "files" && row.cells[p.id] !== undefined) cells[p.id] = row.cells[p.id];
-  const created = await createRow(db, actor, database, { title: row.title ? `${row.title} (複本)` : "", cells });
+  const created = await createRow(db, actor, database, { title: row.title ? `${row.title} (複本)` : "", cells }, { skipDefaults: true });
   if (created.ok && row.ydoc) await db.update(kbPages).set({ ydoc: row.ydoc, textContent: row.textContent }).where(eq(kbPages.id, created.value.id));
   // 複本緊接在原列後面。
   if (created.ok) await moveRow(db, database, created.value.id, row.id, true);
   return created;
 }
 
-/** 手動排序：把 rowId 移到 targetId 前（或後）；targetId 為 null 表示最後。重新編號整個資料庫。 */
+/**
+ * 手動排序：把 rowId 移到 targetId 前（或後）；targetId 為 null 表示最後。
+ * 重新編號整個資料庫（順便消除重複的位置），但只讀 id 與位置，並用一個 UPDATE 只寫有變動的列，
+ * 不再逐列更新（原本 5000 列拖一次要 5000 次 UPDATE）。
+ */
 export async function moveRow(db: Db, database: PageRow, rowId: string, targetId: string | null, after = false): Promise<boolean> {
-  const rows = await loadRows(db, database.id);
-  const ids = rows.map((r) => r.id).filter((id) => id !== rowId);
-  if (!rows.some((r) => r.id === rowId)) return false;
-  let index = ids.length;
-  if (targetId) {
-    const at = ids.indexOf(targetId);
-    if (at < 0) return false;
-    index = after ? at + 1 : at;
-  }
-  ids.splice(index, 0, rowId);
-  await db.transaction(async (tx) => {
-    for (let i = 0; i < ids.length; i++) await tx.update(kbPages).set({ position: i }).where(eq(kbPages.id, ids[i]!));
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    await lockDatabase(t, database.id);
+    const rows = await t
+      .select({ id: kbPages.id, position: kbPages.position })
+      .from(kbPages)
+      .where(and(eq(kbPages.parentId, database.id), eq(kbPages.kind, "row"), isNull(kbPages.deletedAt)))
+      .orderBy(asc(kbPages.position), asc(kbPages.createdAt))
+      .limit(MAX_ROWS);
+    if (!rows.some((r) => r.id === rowId)) return false;
+    const ids = rows.map((r) => r.id).filter((id) => id !== rowId);
+    let index = ids.length;
+    if (targetId) {
+      const at = ids.indexOf(targetId);
+      if (at < 0) return false;
+      index = after ? at + 1 : at;
+    }
+    ids.splice(index, 0, rowId);
+    const old = new Map(rows.map((r) => [r.id, r.position]));
+    const changed = ids.flatMap((id, pos) => (old.get(id) === pos ? [] : [{ id, pos }]));
+    if (changed.length) {
+      await t.execute(sql`update kb_pages set position = v.pos from jsonb_to_recordset(${JSON.stringify(changed)}::jsonb) as v(id uuid, pos int) where kb_pages.id = v.id`);
+    }
+    return true;
   });
-  return true;
 }

@@ -52,6 +52,23 @@ export async function loadRows(db: Db, databaseId: string): Promise<RowData[]> {
   return rows.map(toRow);
 }
 
+/**
+ * 交易內序列化同一個資料庫的列寫入（新增、排序）：避免同時新增得到相同位置、同時新增超過列數上限。
+ * 交易結束時自動釋放；必須在交易內呼叫。
+ */
+export async function lockDatabase(tx: Db, databaseId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${databaseId}, 0))`);
+}
+
+/** 資料庫目前的列數（不含已刪除）。 */
+export async function countRows(db: Db, databaseId: string): Promise<number> {
+  const [r] = (await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(kbPages)
+    .where(and(eq(kbPages.parentId, databaseId), eq(kbPages.kind, "row"), isNull(kbPages.deletedAt)))) as [{ n: number }];
+  return Number(r.n);
+}
+
 export function listViews(db: Db, databaseId: string) {
   return db.select().from(kbDbViews).where(eq(kbDbViews.databaseId, databaseId)).orderBy(asc(kbDbViews.position), asc(kbDbViews.createdAt));
 }

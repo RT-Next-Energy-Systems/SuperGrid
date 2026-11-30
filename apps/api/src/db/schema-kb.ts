@@ -65,6 +65,8 @@ export const kbPages = pgTable(
   },
   (t) => [
     index("kb_pages_space_parent_idx").on(t.spaceId, t.parentId, t.position),
+    // 資料庫的列查詢只用 parent_id（不帶 space_id），表格每 5 秒輪詢一次：沒有它會掃整張表。
+    index("kb_pages_parent_idx").on(t.parentId, t.position),
     index("kb_pages_search_idx").using("gin", t.searchVector),
     index("kb_pages_title_trgm_idx").using("gin", t.title.op("gin_trgm_ops")),
     index("kb_pages_text_trgm_idx").using("gin", t.textContent.op("gin_trgm_ops")),

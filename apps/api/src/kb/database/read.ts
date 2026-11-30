@@ -1,8 +1,8 @@
 // 查詢、列詳情、資料庫清單、CSV 匯出與匯入（KB-14、ADR 0015）。
 import { viewableIds } from "../page-access.js";
 import { localDate } from "../../dates.js";
-import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { kbPages, kbSpaces } from "../../db/schema-kb.js";
 import { users } from "../../db/schema.js";
@@ -10,18 +10,63 @@ import { fail, ok, type Result } from "../../http.js";
 import { type KbActor, pageAccessOnly, spaceAccess } from "../service.js";
 import { Computer, type DbData, type FilterNode, matchFilter, compareRows, type RowData, type SortSpec } from "./query.js";
 import { OPTION_COLORS, options, type PropertyDef, type SelectOption } from "./types.js";
-import { MAX_ROWS, type PageRow, loadProps, loadRows } from "./core.js";
+import { MAX_ROWS, type PageRow, countRows, loadProps, loadRows } from "./core.js";
 import { createProperty, updateProperty } from "./properties.js";
 import { createRow } from "./rows.js";
 import { viewOf } from "./views.js";
 
 // ---------- 查詢 ----------
 
+export interface ColorRule {
+  color: string;
+  filter: FilterNode;
+}
+
+/** 檢視設定裡的列色彩規則：只留格式正確的（顏色在色票內、篩選是群組），最多 10 條，其餘忽略。 */
+export function cleanColorRules(raw: unknown): ColorRule[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ColorRule[] = [];
+  for (const r of raw.slice(0, 10)) {
+    const rule = r as { color?: unknown; filter?: { op?: unknown; children?: unknown } };
+    if (typeof rule?.color !== "string" || rule.color === "default" || !(OPTION_COLORS as readonly string[]).includes(rule.color)) continue;
+    if (!rule.filter || (rule.filter.op !== "and" && rule.filter.op !== "or") || !Array.isArray(rule.filter.children) || rule.filter.children.length === 0) continue;
+    out.push({ color: rule.color, filter: rule.filter as unknown as FilterNode });
+  }
+  return out;
+}
+
 export interface QueryInput {
   viewId?: string;
   filter?: FilterNode;
   sorts?: SortSpec[];
   search?: string;
+  /** 上一次回應的 revision：沒變就只回 `{ unchanged: true }`，不重算公式與彙整、不傳整包資料（每 5 秒輪詢，KB-30）。 */
+  revision?: string;
+}
+
+/**
+ * 查詢結果的「版本戳記」：用幾個很小的彙總查詢（列數、最後更新、位置雜湊、屬性設定雜湊、成員數、檢視設定）
+ * 算出，不讀每一列的儲存格也不算公式。涵蓋這個資料庫與它的關聯目標（最多三層）。
+ * 納入「分鐘」：公式的 now()／today 與權限變動最多延遲一分鐘就會重算，所以不會永遠看到舊資料。
+ * 先算版本、後讀資料：讀資料期間若有人修改，回傳的資料可能比版本新，下一次輪詢會再抓一次（安全的方向）。
+ */
+async function revisionOf(db: Db, actor: KbActor, rootId: string, input: QueryInput, timezone: string): Promise<string> {
+  const ids = new Set<string>([rootId]);
+  let frontier = [rootId];
+  for (let depth = 0; depth < 3 && frontier.length; depth++) {
+    const next: string[] = [];
+    for (const id of frontier) for (const p of await loadProps(db, id)) if (p.type === "relation" && typeof p.config.targetDatabaseId === "string" && !ids.has(p.config.targetDatabaseId)) { ids.add(p.config.targetDatabaseId); next.push(p.config.targetDatabaseId); }
+    frontier = next;
+  }
+  const list = sql.join([...ids].map((i) => sql`${i}`), sql`, `);
+  const [rows, props, views, people] = await Promise.all([
+    db.execute(sql`select parent_id, count(*) filter (where deleted_at is null)::int as c, max(updated_at) as u, max(deleted_at) as d, coalesce(sum(position::bigint * (hashtext(id::text)::bigint % 1000003)), 0)::text as p from kb_pages where parent_id in (${list}) and kind = ${"row"} group by parent_id order by parent_id`),
+    db.execute(sql`select database_id, md5(string_agg(id::text || name || type || position::text || config::text, ',' order by id)) as h from kb_db_properties where database_id in (${list}) group by database_id order by database_id`),
+    input.viewId ? db.execute(sql`select md5(name || type || position::text || config::text) as h from kb_db_views where id = ${input.viewId}`) : Promise.resolve({ rows: [] }),
+    db.execute(sql`select count(*)::int as c, max(updated_at) as u from users where is_active`),
+  ]);
+  const params = JSON.stringify([input.viewId, input.filter, input.sorts, input.search]);
+  return createHash("sha1").update(JSON.stringify([rows.rows, props.rows, views.rows, people.rows, params, actor.id, timezone, Math.floor(Date.now() / 60_000)])).digest("hex");
 }
 
 /** 載入資料庫與其關聯目標（最多三層），只含使用者有權限看的。 */
@@ -58,6 +103,12 @@ function rowIndex() {
 }
 
 export async function queryDatabase(db: Db, actor: KbActor, database: PageRow, input: QueryInput, timezone: string) {
+  const revision = await revisionOf(db, actor, database.id, input, timezone);
+  if (input.revision && input.revision === revision) return { unchanged: true as const, revision };
+  return { unchanged: false as const, revision, ...(await runQuery(db, actor, database, input, timezone)) };
+}
+
+async function runQuery(db: Db, actor: KbActor, database: PageRow, input: QueryInput, timezone: string) {
   // 資料庫內容與成員名單互不相依，同時查詢。
   const [loaded, userRows] = await Promise.all([
     preload(db, actor, database.id),
@@ -72,11 +123,13 @@ export async function queryDatabase(db: Db, actor: KbActor, database: PageRow, i
 
   let filter = input.filter;
   let sorts = input.sorts;
+  let colorRules: ColorRule[] = [];
   if (input.viewId) {
     const view = await viewOf(db, database, input.viewId);
-    const cfg = (view?.config ?? {}) as { filter?: FilterNode; sorts?: SortSpec[] };
+    const cfg = (view?.config ?? {}) as { filter?: FilterNode; sorts?: SortSpec[]; colorRules?: unknown };
     filter ??= cfg.filter;
     sorts ??= cfg.sorts;
+    colorRules = cleanColorRules(cfg.colorRules);
   }
 
   const search = input.search?.trim().toLowerCase();
@@ -128,7 +181,9 @@ export async function queryDatabase(db: Db, actor: KbActor, database: PageRow, i
         }
       }
     }
-    return { id: r.id, cells, position: r.position, createdAt: r.createdAt, updatedAt: r.updatedAt };
+    // 條件式列色彩（Notion 的 Conditional color）：第一條符合的規則決定顏色；用伺服器上既有的篩選引擎判斷，前端不必另寫一份。
+    const color = colorRules.find((rule) => matchFilter(rule.filter, propsById, get, { today, me: actor.id }))?.color;
+    return { id: r.id, cells, position: r.position, createdAt: r.createdAt, updatedAt: r.updatedAt, ...(color ? { color } : {}) };
   });
   const userRefs: Record<string, { name: string; image: string | null }> = {};
   for (const u of userRows) if (refUsers.has(u.id)) userRefs[u.id] = { name: u.name, image: u.image };
@@ -188,7 +243,7 @@ export async function listDatabases(db: Db, actor: KbActor) {
 
 /** 匯出為 CSV 用的純文字表格：標題列與每列的文字值。 */
 export async function exportTable(db: Db, actor: KbActor, database: PageRow, timezone: string) {
-  const result = await queryDatabase(db, actor, database, {}, timezone);
+  const result = await runQuery(db, actor, database, {}, timezone);
   const props = await loadProps(db, database.id);
   const header = props.map((p) => p.name);
   const display = (p: PropertyDef, v: unknown): string => {
@@ -230,9 +285,10 @@ export async function exportTable(db: Db, actor: KbActor, database: PageRow, tim
 }
 
 /** 匯入 CSV：第一欄為標題，其餘依表頭對應到名稱相同的屬性；找不到的欄位建立為文字屬性。 */
-export async function importTable(db: Db, actor: KbActor, database: PageRow, table: string[][]): Promise<Result<{ created: number }>> {
+export async function importTable(db: Db, actor: KbActor, database: PageRow, table: string[][], today?: string): Promise<Result<{ created: number; failed: number[] }>> {
   if (table.length < 2) return fail("invalid_input", { field: "file" });
-  if (table.length - 1 > MAX_ROWS) return fail("invalid_input", { field: "rows" });
+  // 上限是整個資料庫的列數，不是單一檔案的列數（原本只檢查檔案，匯入兩次就會超過）。
+  if ((await countRows(db, database.id)) + table.length - 1 > MAX_ROWS) return fail("invalid_input", { field: "rows" });
   const [header, ...body] = table as [string[], ...string[][]];
   let props = await loadProps(db, database.id);
   const colProps: (PropertyDef | null)[] = [];
@@ -273,7 +329,8 @@ export async function importTable(db: Db, actor: KbActor, database: PageRow, tab
     }
   }
   let created = 0;
-  for (const row of body) {
+  const failed: number[] = []; // 失敗的列在檔案裡的行號（含表頭，從 2 開始），讓使用者知道哪幾列沒進去
+  for (const [index, row] of body.entries()) {
     const cells: Record<string, unknown> = {};
     let title = "";
     colProps.forEach((prop, i) => {
@@ -286,10 +343,11 @@ export async function importTable(db: Db, actor: KbActor, database: PageRow, tab
         if (v !== undefined) cells[current.id] = v;
       }
     });
-    const res = await createRow(db, actor, database, { title, cells });
+    const res = await createRow(db, actor, database, { title, cells }, { props, today });
     if (res.ok) created++;
+    else failed.push(index + 2);
   }
-  return ok({ created });
+  return ok({ created, failed });
 }
 
 function csvValue(prop: PropertyDef, raw: string): unknown {

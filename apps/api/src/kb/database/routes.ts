@@ -92,6 +92,20 @@ const viewConfig = z.object({
   dependencyProperty: z.string().max(64).nullish(),
   timelineZoom: z.enum(["day", "week", "month", "quarter", "year"]).optional(),
   endProperty: z.string().max(64).nullish(),
+  // 條件式列色彩：由上而下第一條符合的規則決定顏色（最多 10 條）；顏色不含 default（沒有顏色就是沒有規則）。
+  colorRules: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        color: z.enum(["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"]),
+        filter: z.object({ op: z.enum(["and", "or"]), children: z.array(filterNode).min(1).max(50) }),
+      }),
+    )
+    .max(10)
+    .optional(),
+  subGroup: z.string().max(64).nullish(),
+  chartType: z.enum(["bar", "line", "pie"]).optional(),
+  chartValue: z.string().max(100).optional(),
 });
 
 const rowInput = z.object({ title: z.string().max(500).optional(), cells: z.record(z.string(), z.unknown()).optional(), icon: z.string().max(16).nullable().optional() });
@@ -172,7 +186,7 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     if (!found) return res;
     const input = await parseBody(
       c,
-      z.object({ viewId: z.uuid().optional(), filter: filterNode.optional(), sorts: z.array(sortSpec).max(10).optional(), search: z.string().max(200).optional() }),
+      z.object({ viewId: z.uuid().optional(), filter: filterNode.optional(), sorts: z.array(sortSpec).max(10).optional(), search: z.string().max(200).optional(), revision: z.string().max(100).optional() }),
     );
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return c.json(await queryDatabase(db, actor(c), found.page, input, timezone));
@@ -270,7 +284,7 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     if (!found) return res;
     const input = await parseBody(c, rowInput.omit({ icon: true }).extend({ templateId: z.uuid().optional() }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
-    return respond(c, await createRow(db, actor(c), found.page, input), 201);
+    return respond(c, await createRow(db, actor(c), found.page, input, { today: localDate(new Date(), timezone) }), 201);
   });
 
   app.post("/kb/databases/:databaseId/rows/bulk", async (c) => {
@@ -424,7 +438,7 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     if (!found) return res;
     const input = await parseBody(c, z.object({ table: z.array(z.array(z.string().max(20_000)).max(100)).max(5001) }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
-    return respond(c, await importTable(db, actor(c), found.page, input.table), 201);
+    return respond(c, await importTable(db, actor(c), found.page, input.table, localDate(new Date(), timezone)), 201);
   });
 
   app.get("/kb/database-meta", (c) => c.json({ rollupFunctions: ROLLUP_FUNCTIONS }));

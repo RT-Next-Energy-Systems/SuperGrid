@@ -40,7 +40,7 @@ export const COMPUTED_TYPES: ReadonlySet<PropertyType> = new Set([
   "last_edited_by",
 ]);
 
-export const VIEW_TYPES = ["table", "board", "list", "gallery", "calendar", "timeline", "form"] as const;
+export const VIEW_TYPES = ["table", "board", "list", "gallery", "calendar", "timeline", "form", "chart"] as const;
 export type ViewType = (typeof VIEW_TYPES)[number];
 
 export const OPTION_COLORS = ["default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;

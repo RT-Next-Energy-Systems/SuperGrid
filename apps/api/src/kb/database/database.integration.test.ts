@@ -1,5 +1,7 @@
 // KB-14：資料庫（屬性、列、檢視、查詢、關聯）在真資料庫上的行為。
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { kbPages } from "../../db/schema-kb.js";
 import { seedPermissions } from "../../permissions/seed.js";
 import { createTestDb, resetDatabase } from "../../test/db.js";
 import { createHarness } from "../../test/harness.js";
@@ -459,5 +461,194 @@ describe("databases (KB-14)", () => {
     const res = await call(user, "POST", `/kb/databases/${id}/views`, { name: "表單", type: "form", config: { formFields: ["a"], formRequired: ["a"], formDescription: "請填寫" } });
     expect(res.status).toBe(201);
     expect(res.json.config).toMatchObject({ formDescription: "請填寫" });
+  });
+});
+
+// 2026/11/30 盤點出的資料正確性問題（docs/database-audit.md）：每一項都有對應的回歸測試。
+describe("database correctness and limits (audit 2026-11-30)", () => {
+  const fill = (id: string, n: number) =>
+    db.insert(kbPages).values(Array.from({ length: n }, (_, i) => ({ spaceId, parentId: id, kind: "row" as const, title: `r${i}`, position: i })));
+
+  it("refuses the 5001st row instead of silently hiding it", async () => {
+    const { id } = await newDatabase();
+    await fill(id, 5000);
+    const res = await call(user, "POST", `/kb/databases/${id}/rows`, { title: "extra" });
+    expect(res.status).toBe(400);
+    expect(res.json.field).toBe("rows");
+  });
+
+  it("counts the rows already in the database when importing a CSV", async () => {
+    const { id } = await newDatabase();
+    await fill(id, 4999);
+    const res = await call(user, "POST", `/kb/databases/${id}/import`, { table: [["名稱"], ["a"], ["b"]] });
+    expect(res.status).toBe(400);
+    const ok = await call(user, "POST", `/kb/databases/${id}/import`, { table: [["名稱"], ["a"]] });
+    expect(ok.status).toBe(201);
+    expect(ok.json).toMatchObject({ created: 1, failed: [] });
+  });
+
+  it("keeps every reverse link when several rows are linked to the same row at once, and unlinks one at a time", async () => {
+    const projects = await newDatabase("專案");
+    const tasks = await newDatabase("任務");
+    const rel = await addProp(tasks.id, { name: "所屬專案", type: "relation", config: { targetDatabaseId: projects.id }, dual: true });
+    const reverseId = rel.config.reversePropertyId as string;
+    const p1 = (await call(user, "POST", `/kb/databases/${projects.id}/rows`, { title: "P1" })).json.id;
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) ids.push((await call(user, "POST", `/kb/databases/${tasks.id}/rows`, { title: `T${i}` })).json.id);
+    await Promise.all(ids.map((t) => call(user, "PATCH", `/kb/databases/${tasks.id}/rows/${t}`, { cells: { [rel.id]: [p1] } })));
+    const linked = (await query(projects.id)).json.rows[0].cells[reverseId] as string[];
+    expect([...linked].sort()).toEqual([...ids].sort());
+    // 重複連結同一列不會產生重複項目。
+    await call(user, "PATCH", `/kb/databases/${tasks.id}/rows/${ids[0]}`, { cells: { [rel.id]: [p1] } });
+    expect(((await query(projects.id)).json.rows[0].cells[reverseId] as string[]).length).toBe(6);
+    // 一個一個解除，剩下的不受影響；全部解除後欄位清空。
+    await call(user, "PATCH", `/kb/databases/${tasks.id}/rows/${ids[0]}`, { cells: { [rel.id]: [] } });
+    expect(((await query(projects.id)).json.rows[0].cells[reverseId] as string[]).sort()).toEqual(ids.slice(1).sort());
+    await Promise.all(ids.slice(1).map((t) => call(user, "PATCH", `/kb/databases/${tasks.id}/rows/${t}`, { cells: { [rel.id]: [] } })));
+    expect(((await query(projects.id)).json.rows[0].cells[reverseId] as string[] | null) ?? []).toHaveLength(0);
+  });
+
+  it("gives concurrently created rows distinct positions", async () => {
+    const { id } = await newDatabase();
+    await Promise.all(Array.from({ length: 8 }, (_, i) => call(user, "POST", `/kb/databases/${id}/rows`, { title: `c${i}` })));
+    const positions = (await query(id)).json.rows.map((r: any) => r.position);
+    expect(new Set(positions).size).toBe(8);
+  });
+
+  it("moves a row with one update, renumbers duplicate positions and keeps the order stable", async () => {
+    const { id } = await newDatabase();
+    const ids: string[] = [];
+    for (const t of ["a", "b", "c", "d"]) ids.push((await call(user, "POST", `/kb/databases/${id}/rows`, { title: t })).json.id);
+    // 模擬舊資料：位置全部相同。
+    await db.update(kbPages).set({ position: 0 }).where(eq(kbPages.parentId, id));
+    const res = await call(user, "POST", `/kb/databases/${id}/rows/${ids[3]}/move`, { targetId: ids[0] });
+    expect(res.status).toBe(200);
+    const rows = (await query(id)).json.rows as { id: string; position: number }[];
+    expect(rows.map((r) => r.position)).toEqual([0, 1, 2, 3]);
+    expect(rows[0]!.id).toBe(ids[3]);
+    // 移到最後。
+    await call(user, "POST", `/kb/databases/${id}/rows/${ids[3]}/move`, { targetId: null });
+    const after = (await query(id)).json.rows as { id: string }[];
+    expect(after[after.length - 1]!.id).toBe(ids[3]);
+  });
+  it("fills property default values on new rows, rejects bad defaults and drops stale ones", async () => {
+    const { id } = await newDatabase();
+    const note = await addProp(id, { name: "備註", type: "text", config: { default: "待補" } });
+    const qty = await addProp(id, { name: "數量", type: "number", config: { default: 3 } });
+    const done = await addProp(id, { name: "完成", type: "checkbox", config: { default: true } });
+    const kind = await addProp(id, { name: "種類", type: "select", config: { options: [{ id: "a1111111-1111-4111-8111-111111111111", name: "A", color: "blue" }], default: "a1111111-1111-4111-8111-111111111111" } });
+    // 預設值要通過屬性自己的驗證：選項不存在、型別不對都是 400。
+    const bad = await call(user, "POST", `/kb/databases/${id}/properties`, { name: "壞", type: "select", config: { options: [], default: "nope" } });
+    expect(bad.status).toBe(400);
+    expect(bad.json.field).toBe("default");
+    const wrong = await call(user, "POST", `/kb/databases/${id}/properties`, { name: "壞2", type: "number", config: { default: "abc" } });
+    expect(wrong.status).toBe(400);
+
+    const created = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "r1" })).json.id;
+    let row = (await query(id)).json.rows.find((r: any) => r.id === created);
+    expect(row.cells[note.id]).toBe("待補");
+    expect(row.cells[qty.id]).toBe(3);
+    expect(row.cells[done.id]).toBe(true);
+    expect(row.cells[kind.id]).toBe("a1111111-1111-4111-8111-111111111111");
+    // 明確給的值優先，包含明確清空以外的任何值。
+    const own = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "r2", cells: { [note.id]: "自己的", [qty.id]: 9 } })).json.id;
+    row = (await query(id)).json.rows.find((r: any) => r.id === own);
+    expect(row.cells[note.id]).toBe("自己的");
+    expect(row.cells[qty.id]).toBe(9);
+    // 刪掉預設的選項後，預設值失效但屬性仍可編輯，新列不會帶出已不存在的選項。
+    const upd = await call(user, "PATCH", `/kb/databases/${id}/properties/${kind.id}`, { config: { options: [] } });
+    expect(upd.status).toBe(200);
+    const after = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "r3" })).json.id;
+    row = (await query(id)).json.rows.find((r: any) => r.id === after);
+    expect(row.cells[kind.id] ?? null).toBeNull();
+    // 清除預設值。
+    await call(user, "PATCH", `/kb/databases/${id}/properties/${note.id}`, { config: { default: null } });
+    const last = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "r4" })).json.id;
+    row = (await query(id)).json.rows.find((r: any) => r.id === last);
+    expect(row.cells[note.id] ?? null).toBeNull();
+  });
+  it("answers unchanged when nothing changed, and recomputes after any change (incremental polling)", async () => {
+    const { id } = await newDatabase();
+    const first = (await query(id)).json;
+    expect(first.unchanged).toBe(false);
+    expect(typeof first.revision).toBe("string");
+    const same = (await query(id, { revision: first.revision })).json;
+    expect(same).toEqual({ unchanged: true, revision: first.revision });
+    // 新增、修改、排序、刪除、復原、屬性變更都會讓版本改變。
+    const a = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "a" })).json.id;
+    const b = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "b" })).json.id;
+    let rev = (await query(id, { revision: first.revision })).json;
+    expect(rev.unchanged).toBe(false);
+    const step = async (name: string, act: () => Promise<unknown>) => {
+      const before = (await query(id)).json.revision;
+      await act();
+      const after = (await query(id, { revision: before })).json;
+      expect(after.unchanged, name).toBe(false);
+      return after.revision as string;
+    };
+    await step("edit", () => call(user, "PATCH", `/kb/databases/${id}/rows/${a}`, { title: "a2" }));
+    await step("move", () => call(user, "POST", `/kb/databases/${id}/rows/${b}/move`, { targetId: a }));
+    await step("delete", () => call(user, "DELETE", `/kb/databases/${id}/rows/${b}`));
+    await step("restore", () => call(user, "POST", `/kb/databases/${id}/rows/${b}/restore`));
+    await step("property", () => addProp(id, { name: "數量", type: "number" }));
+    // 不同的篩選視為不同的查詢：舊版本不能用在新條件上。
+    const cur = (await query(id)).json.revision;
+    const other = (await query(id, { revision: cur, search: "a2" })).json;
+    expect(other.unchanged).toBe(false);
+  });
+
+  it("colors rows with the first matching rule of the view (conditional color)", async () => {
+    const { id, meta } = await newDatabase();
+    const qty = await addProp(id, { name: "數量", type: "number" });
+    const view = meta.views[0];
+    const rule = (color: string, gt: number) => ({ id: crypto.randomUUID(), color, filter: { op: "and", children: [{ propertyId: qty.id, op: "gt", value: gt }] } });
+    await call(user, "PATCH", `/kb/databases/${id}/views/${view.id}`, { config: { colorRules: [rule("red", 10), rule("green", 0)] } });
+    // 無效的顏色在儲存時就被拒絕，不會悄悄存進去。
+    const badColor = await call(user, "PATCH", `/kb/databases/${id}/views/${view.id}`, { config: { colorRules: [{ id: "x", color: "nope", filter: { op: "and", children: [{ propertyId: qty.id, op: "gt", value: 1 }] } }] } });
+    expect(badColor.status).toBe(400);
+    const big = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "big", cells: { [qty.id]: 20 } })).json.id;
+    const small = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "small", cells: { [qty.id]: 5 } })).json.id;
+    const none = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "none" })).json.id;
+    const rows = (await query(id, { viewId: view.id })).json.rows as { id: string; color?: string }[];
+    expect(rows.find((r) => r.id === big)!.color).toBe("red");
+    expect(rows.find((r) => r.id === small)!.color).toBe("green");
+    expect(rows.find((r) => r.id === none)!.color).toBeUndefined();
+    // 沒指定檢視就沒有顏色。
+    expect(((await query(id)).json.rows as { color?: string }[]).every((r) => r.color === undefined)).toBe(true);
+  });
+
+  it("defaults a date property to today in the app time zone and only accepts that sentinel", async () => {
+    const { id } = await newDatabase();
+    const due = await addProp(id, { name: "日期", type: "date", config: { default: "__today" } });
+    const bad = await call(user, "POST", `/kb/databases/${id}/properties`, { name: "壞", type: "date", config: { default: "2020-01-01" } });
+    expect(bad.status).toBe(400);
+    const r = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "x" })).json.id;
+    const cell = ((await query(id)).json.rows.find((x: any) => x.id === r).cells[due.id]) as { start: string };
+    expect(cell.start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // 複製列時不會替空的日期補上今天。
+    const keep = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "y", cells: { [due.id]: { start: "2020-02-02" } } })).json.id;
+    await call(user, "PATCH", `/kb/databases/${id}/rows/${keep}`, { cells: { [due.id]: null } });
+    const dup = (await call(user, "POST", `/kb/databases/${id}/rows/${keep}/duplicate`)).json.id;
+    expect(((await query(id)).json.rows.find((x: any) => x.id === dup).cells[due.id] ?? null)).toBeNull();
+  });
+
+  it("accepts a chart view with its settings", async () => {
+    const { id } = await newDatabase();
+    const res = await call(user, "POST", `/kb/databases/${id}/views`, { name: "圖表", type: "chart", config: { chartType: "pie", chartValue: "count" } });
+    expect(res.status).toBe(201);
+    expect(res.json.type).toBe("chart");
+  });
+  it("keeps a number property's show-as settings and drops anything unknown", async () => {
+    const { id } = await newDatabase();
+    const bar = await addProp(id, { name: "進度", type: "number", config: { showAs: "bar", max: 50, junk: 1 } });
+    expect(bar.config).toMatchObject({ showAs: "bar", max: 50 });
+    expect(bar.config.junk).toBeUndefined();
+    const weird = await addProp(id, { name: "怪", type: "number", config: { showAs: "weird", max: 50 } });
+    expect(weird.config.showAs).toBeUndefined();
+    expect(weird.config.max).toBeUndefined();
+    const ring = await call(user, "PATCH", `/kb/databases/${id}/properties/${bar.id}`, { config: { showAs: "ring", max: -3 } });
+    expect(ring.status).toBe(200);
+    expect(ring.json.config).toMatchObject({ showAs: "ring" });
+    expect(ring.json.config.max).toBeUndefined();
   });
 });
