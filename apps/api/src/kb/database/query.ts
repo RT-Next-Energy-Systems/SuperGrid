@@ -131,6 +131,7 @@ export class Computer {
         return r.value as FormulaValue;
       }
       case "number":
+      case "rating":
       case "unique_id":
       case "checkbox":
         return (v as FormulaValue) ?? null;
@@ -387,6 +388,7 @@ function plain(prop: PropertyDef, cell: Cell): { kind: "text" | "number" | "bool
   let kind: "text" | "number" | "bool" | "date" | "list";
   switch (prop.type) {
     case "number":
+    case "rating":
     case "unique_id":
       kind = "number";
       break;

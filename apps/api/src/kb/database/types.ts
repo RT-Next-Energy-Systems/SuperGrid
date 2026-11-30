@@ -5,6 +5,7 @@ export const PROPERTY_TYPES = [
   "title",
   "text",
   "number",
+  "rating",
   "select",
   "multi_select",
   "status",
@@ -120,6 +121,8 @@ export function defaultConfig(type: PropertyType): Record<string, any> {
       return { options: DEFAULT_STATUS_OPTIONS.map((o) => ({ ...o })) };
     case "number":
       return { format: "number" };
+    case "rating":
+      return { max: 5 };
     case "date":
       return { includeTime: false };
     case "formula":
@@ -151,6 +154,11 @@ export function normalizeCell(prop: PropertyDef, value: unknown): unknown | unde
       return typeof value === "string" && value.length <= MAX_TEXT ? (value === "" ? null : value) : undefined;
     case "number":
       return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+    case "rating": {
+      const max = Number(prop.config.max) || 5;
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > max) return undefined;
+      return value === 0 ? null : value;
+    }
     case "checkbox":
       return typeof value === "boolean" ? value : undefined;
     case "select":

@@ -124,6 +124,13 @@ function ConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta; dr
   switch (type) {
     case "select": case "multi_select": case "status":
       return <OptionsEditor status={type === "status"} value={optionsOf({ config } as Property)} onChange={(options) => setConfig({ options })} />;
+    case "rating":
+      return (
+        <label className="flex w-28 flex-col gap-1 text-xs text-muted-foreground">
+          {t("db.rating.max")}
+          <Input type="number" min={1} max={10} className="h-8" value={config.max ?? 5} onChange={(e) => setConfig({ max: Math.min(10, Math.max(1, Number(e.target.value) || 5)) })} />
+        </label>
+      );
     case "number":
       return (
         <div className="flex gap-2">

@@ -12,6 +12,7 @@ const ICONS: Record<PropertyType, typeof G.text> = {
   title: G.text,
   text: G.text,
   number: G.number,
+  rating: G.rating,
   select: G.status,
   multi_select: G.multiSelect,
   status: G.status,

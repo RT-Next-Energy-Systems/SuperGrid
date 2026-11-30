@@ -64,6 +64,10 @@ async function validateConfig(
       if (format === "currency") out.currency = typeof raw.currency === "string" && /^[A-Z]{3}$/.test(raw.currency) ? raw.currency : "TWD";
       return ok(out);
     }
+    case "rating": {
+      const max = Number.isInteger(raw.max) && raw.max >= 1 && raw.max <= 10 ? raw.max : 5;
+      return ok({ max });
+    }
     case "date":
       return ok({ includeTime: raw.includeTime === true });
     case "button": {
@@ -176,6 +180,7 @@ function convertCell(from: PropertyDef, to: PropertyType, value: unknown, toOpti
       case "phone":
         return String(value);
       case "number":
+      case "rating":
         return String(value);
       case "select":
       case "status":
@@ -210,6 +215,10 @@ function convertCell(from: PropertyDef, to: PropertyType, value: unknown, toOpti
       if (!cleaned) return null;
       const n = Number(cleaned);
       return Number.isFinite(n) ? n : null;
+    }
+    case "rating": {
+      const n = Number(from.type === "number" || from.type === "rating" ? value : String(textOf() ?? "").replace(/[,\s]/g, ""));
+      return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
     }
     case "checkbox":
       return from.type === "checkbox" ? value : null;

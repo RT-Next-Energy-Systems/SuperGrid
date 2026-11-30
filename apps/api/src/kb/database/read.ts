@@ -298,6 +298,11 @@ function csvValue(prop: PropertyDef, raw: string): unknown {
       const n = Number(raw.replace(/[,\s]/g, ""));
       return Number.isFinite(n) ? n : undefined;
     }
+    case "rating": {
+      const t = raw.trim();
+      const n = /^★+$/.test(t) ? t.length : Number(t);
+      return Number.isInteger(n) && n >= 0 && n <= (Number(prop.config.max) || 5) ? n : undefined;
+    }
     case "checkbox":
       return /^(true|yes|1|是|v|✓|x)$/i.test(raw);
     case "select":

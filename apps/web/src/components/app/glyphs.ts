@@ -267,6 +267,7 @@ export const G = {
   calendar: CalendarIcon,
   time: ClockCircleIcon,
   number: HashtagIcon,
+  rating: StarIcon,
   checkbox: CheckSquareIcon,
   multiSelect: ChecklistMinimalisticIcon,
   status: RecordCircleIcon,

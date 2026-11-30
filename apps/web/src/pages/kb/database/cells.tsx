@@ -73,8 +73,32 @@ function ButtonCell({ prop, rowId }: { prop: Property; rowId?: string }) {
   );
 }
 
+/** 評分：點星星直接設定（再點同一顆清除），唯讀時只顯示。 */
+function RatingCell({ prop, value, rowId }: { prop: Property; value: number | null; rowId?: string }) {
+  const { setCells, canEdit } = useDb();
+  const max = Number(prop.config.max) || 5;
+  const current = typeof value === "number" ? value : 0;
+  return (
+    <span role="img" aria-label={`${prop.name} ${current}/${max}`} className="inline-flex items-center gap-0.5">
+      {Array.from({ length: max }, (_, i) => {
+        const n = i + 1;
+        const filled = n <= current;
+        const Star = filled ? G.unfavorite : G.favorite;
+        const icon = <Star size={16} aria-hidden className={filled ? "text-warn" : "text-muted-foreground"} />;
+        if (!canEdit || !rowId) return <span key={n}>{icon}</span>;
+        return (
+          <button key={n} type="button" aria-label={`${n}`} onClick={(e) => { e.stopPropagation(); void setCells(rowId, { [prop.id]: current === n ? null : n }); }} onKeyDown={(e) => e.stopPropagation()} className="inline-flex rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {icon}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
 export function CellView({ prop, value, refs, wrap = false, rowId }: { prop: Property; value: any; refs: Refs; wrap?: boolean; rowId?: string }) {
   if (prop.type === "button") return <ButtonCell prop={prop} rowId={rowId} />;
+  if (prop.type === "rating") return <RatingCell prop={prop} value={value} rowId={rowId} />;
   if (value === null || value === undefined || value === "") {
     if (prop.type === "title") return <span className="text-muted-foreground">{t("kb.untitled")}</span>;
     if (prop.type !== "formula" && prop.type !== "rollup") return null;

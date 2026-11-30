@@ -5,6 +5,7 @@ export type PropertyType =
   | "title"
   | "text"
   | "number"
+  | "rating"
   | "select"
   | "multi_select"
   | "status"
@@ -116,7 +117,7 @@ export interface FormulaResult { type: "number" | "string" | "boolean" | "date" 
 export const COMPUTED: ReadonlySet<PropertyType> = new Set(["unique_id", "button", "rollup", "formula", "created_time", "last_edited_time", "created_by", "last_edited_by"]);
 
 export const PROPERTY_TYPES: PropertyType[] = [
-  "text", "number", "select", "multi_select", "status", "date", "person", "checkbox", "url", "email", "phone", "files", "unique_id", "button",
+  "text", "number", "rating", "select", "multi_select", "status", "date", "person", "checkbox", "url", "email", "phone", "files", "unique_id", "button",
   "relation", "rollup", "formula", "created_time", "last_edited_time", "created_by", "last_edited_by",
 ];
 export const VIEW_TYPES: ViewType[] = ["table", "board", "list", "gallery", "calendar", "timeline", "form"];
@@ -133,7 +134,7 @@ type OpKind = "text" | "number" | "select" | "list" | "checkbox" | "date" | "fil
 
 export function opKind(type: PropertyType, prop?: Property): OpKind {
   switch (type) {
-    case "number": case "unique_id": return "number";
+    case "number": case "rating": case "unique_id": return "number";
     case "files": return "files";
     case "button": return "none";
     case "select": case "status": case "created_by": case "last_edited_by": return "select";

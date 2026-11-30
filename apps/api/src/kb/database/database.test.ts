@@ -286,3 +286,15 @@ describe("relative date filters", () => {
     expect(resolveDateFilter({ mode: "relative", preset: "oneMonthAgo" }, "2026-05-31").exact).toBe("2026-04-30");
   });
 });
+
+describe("評分屬性（對齊 NocoDB／Notion 的 rating）", () => {
+  const rating: PropertyDef = { id: "r", name: "評分", type: "rating", config: { max: 5 }, position: 0 };
+  it("只接受 0 到 max 的整數；0 視為清空", () => {
+    expect(normalizeCell(rating, 3)).toBe(3);
+    expect(normalizeCell(rating, 0)).toBeNull();
+    expect(normalizeCell(rating, 6)).toBeUndefined();
+    expect(normalizeCell(rating, 2.5)).toBeUndefined();
+    expect(normalizeCell(rating, "3")).toBeUndefined();
+    expect(normalizeCell({ ...rating, config: { max: 10 } }, 9)).toBe(9);
+  });
+});

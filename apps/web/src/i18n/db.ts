@@ -122,6 +122,8 @@ export const dbMessages = {
   "db.type.title": "標題",
   "db.type.text": "文字",
   "db.type.number": "數字",
+  "db.type.rating": "評分",
+  "db.rating.max": "星數",
   "db.type.select": "選擇",
   "db.type.multi_select": "多選",
   "db.type.status": "狀態",
