@@ -110,7 +110,7 @@ export function KicanvasEmbed({ files, className = "h-[min(70dvh,640px)]", contr
   if (failed) return <ErrorText error={{ error: "network" }} />;
   // 展開、收合只換容器的 class，host 元素不變，KiCanvas 不會重新載入檔案。
   const label = title ?? files.map((f) => f.name.split("/").pop() ?? f.name).join("、");
-  return <ExpandPanel title={label}>{(expanded) => <div ref={host} className={`${expanded ? "h-full" : className} w-full overflow-hidden rounded-md border border-border bg-card`} />}</ExpandPanel>;
+  return <ExpandPanel title={label}>{(expanded) => <div ref={host} className={`${expanded ? "h-full" : className} w-full overflow-hidden rounded-card border border-border bg-card`} />}</ExpandPanel>;
 }
 
 function Viewer({ sources, view, sha }: { sources: Source[]; view: "schematic" | "board"; sha: string }) {
@@ -151,7 +151,7 @@ function ReportView({ kind, report }: { kind: "erc" | "drc"; report: Report | un
       {[...groups].map(([section, items]) => (
         <section key={section} className="flex flex-col gap-1">
           {section && <h3 className="text-xs font-medium text-muted-foreground">{section}</h3>}
-          <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+          <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-card">
             {items.map((item, i) => {
               const Icon = item.severity === "error" ? G.fail : G.warning;
               return (

@@ -39,7 +39,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
   return (
     <Link
       href={`/projects/${project.id}`}
-      className="flex flex-col gap-3 rounded-md border border-border bg-card p-4 transition-colors duration-120 ease-out hover:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 transition-colors duration-120 ease-out hover:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <div className="flex items-start gap-2">
         <h2 className="min-w-0 flex-1 truncate text-base font-medium">{project.name}</h2>
@@ -267,7 +267,7 @@ export function ProjectsPage({ me }: { me: Me }) {
             {hasFilters ? t("kb.noMatch") : t("overview.noProjects")}
           </EmptyState>
         ) : layout === "list" ? (
-          <div className="overflow-hidden rounded-md border border-border bg-card">
+          <div className="overflow-hidden rounded-card border border-border bg-card">
             {state.data.projects.slice(pg.from, pg.to).map((p) => (
               <ProjectRow key={p.id} project={p} />
             ))}

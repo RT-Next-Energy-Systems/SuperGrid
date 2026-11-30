@@ -81,7 +81,7 @@ export function AiAccessPage({ me }: { me: Me }) {
 
       <Link
         href="/settings/ai/activity"
-        className="flex min-h-11 items-center gap-2 rounded-md border bg-card px-4 py-2 transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex min-h-11 items-center gap-2 rounded-card border bg-card px-4 py-2 transition-colors duration-120 ease-out hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <G.history size={16} aria-hidden className="shrink-0 text-muted-foreground" />
         <span className="text-base font-medium">{t("ai.actions")}</span>

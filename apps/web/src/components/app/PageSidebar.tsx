@@ -89,8 +89,8 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
 
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="flex items-center">
-        <Link href="/kb" aria-current={path === "/kb" ? "page" : undefined} onClick={() => { if (path === "/kb") onRepeat?.(); }} className={`${rowBtn} flex-1 ${path === "/kb" ? "nav-active" : ""}`}>
+      <div className="relative flex items-center">
+        <Link href="/kb" aria-current={path === "/kb" ? "page" : undefined} onClick={() => { if (path === "/kb") onRepeat?.(); }} className={`${rowBtn} flex-1 pr-10 ${path === "/kb" ? "nav-active" : ""}`}>
           <G.kb size={16} aria-hidden className="shrink-0" />
           {t("nav.kb")}
         </Link>
@@ -99,7 +99,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
           onClick={toggleKb}
           aria-expanded={kbOpen}
           aria-label={kbOpen ? t("nav.collapse") : t("nav.expand")}
-          className={`ml-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focusRing}`}
+          className={`absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focusRing}`}
         >
           <ExpandChevron open={kbOpen} />
         </button>

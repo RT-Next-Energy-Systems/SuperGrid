@@ -223,3 +223,72 @@ export function SheetGrabber({ onDismiss }: { onDismiss: () => void }) {
     </button>
   );
 }
+
+/** 往右拖曳超過這個距離（或夠快）就關閉右側抽屜。 */
+export const DRAWER_DISMISS_DISTANCE = 96;
+
+/** 判斷右側抽屜的橫向拖曳結束時是否關閉：向右位移夠遠或夠快。 */
+export function shouldDismissDrawer(dx: number, velocity: number): boolean {
+  return dx > DRAWER_DISMISS_DISTANCE || velocity > SHEET_DISMISS_VELOCITY;
+}
+
+function inHorizontalScroller(target: EventTarget | null, root: HTMLElement): boolean {
+  let el = target instanceof HTMLElement ? target : null;
+  while (el && el !== root) {
+    if (el.scrollWidth > el.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return true;
+    el = el.parentElement;
+  }
+  return false;
+}
+
+/**
+ * 右側抽屜的「向右滑動關閉」手勢（手機與平板，docs/display-modes.md M13）：
+ * 面板 1:1 跟著手指往右移，放開時超過 96px 或夠快就關閉，否則彈回；垂直捲動、輸入框與橫向捲動區不受影響。
+ * 手勢只是捷徑，標題列的關閉鈕仍在。
+ */
+export function useDrawerSwipe(onDismiss: () => void) {
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+  const state = useRef<{ x: number; y: number; t: number; lastX: number; lastT: number; dragging: boolean } | null>(null);
+  return {
+    onTouchStart(e: React.TouchEvent<HTMLElement>) {
+      if (e.touches.length !== 1 || isInteractiveInput(e.target) || inHorizontalScroller(e.target, e.currentTarget)) {
+        state.current = null;
+        return;
+      }
+      const p = e.touches[0]!;
+      state.current = { x: p.clientX, y: p.clientY, t: e.timeStamp, lastX: p.clientX, lastT: e.timeStamp, dragging: false };
+    },
+    onTouchMove(e: React.TouchEvent<HTMLElement>) {
+      const s = state.current;
+      if (!s) return;
+      const p = e.touches[0]!;
+      const dx = p.clientX - s.x;
+      const dy = p.clientY - s.y;
+      if (!s.dragging) {
+        if (Math.abs(dy) > MOVE_SLOP && Math.abs(dy) > Math.abs(dx)) {
+          state.current = null;
+          return;
+        }
+        if (dx > MOVE_SLOP && dx > Math.abs(dy)) s.dragging = true;
+        else return;
+      }
+      s.lastX = p.clientX;
+      s.lastT = e.timeStamp;
+      e.currentTarget.style.transform = `translateX(${Math.max(0, dx)}px)`;
+    },
+    onTouchEnd(e: React.TouchEvent<HTMLElement>) {
+      const s = state.current;
+      state.current = null;
+      if (!s?.dragging) return;
+      const dx = Math.max(0, s.lastX - s.x);
+      const velocity = dx / Math.max(1, s.lastT - s.t);
+      if (shouldDismissDrawer(dx, velocity)) dismissRef.current();
+      else e.currentTarget.style.transform = "";
+    },
+    onTouchCancel(e: React.TouchEvent<HTMLElement>) {
+      state.current = null;
+      e.currentTarget.style.transform = "";
+    },
+  };
+}

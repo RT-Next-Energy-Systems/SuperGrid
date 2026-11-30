@@ -6,6 +6,7 @@ import { EmptyState } from "../../components/app/StateView";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { deviceGlyph, G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
+import { Select } from "../../components/app/Select";
 import { button } from "../../components/app/styles";
 import { Drawer, ErrorText, Field, SectionCard, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
@@ -16,7 +17,9 @@ import { formatFullDate, formatRelative } from "../../lib/format";
 import { clearAppData, promptInstall, usePwa } from "../../lib/pwa";
 import { useSearch } from "../../lib/router";
 import { type Theme, useTheme } from "../../lib/theme";
+import { DEFAULT_PREFS, type StartPage, type TextSize, setPref, usePrefs } from "../../lib/prefs";
 import { useApi } from "../../lib/use-api";
+import { SettingRow, Switch } from "../../components/app/Switch";
 import { SettingsPage } from "./SettingsNav";
 
 interface DeviceInfo {
@@ -263,6 +266,55 @@ function GoogleCalendar() {
   );
 }
 
+function Preferences() {
+  const prefs = usePrefs();
+  const startPages: { value: StartPage; label: string }[] = [
+    { value: "/", label: t("nav.home") },
+    { value: "/projects", label: t("nav.projects") },
+    { value: "/kb", label: t("nav.kb") },
+    { value: "/calendar", label: t("nav.calendar") },
+    { value: "/inbox", label: t("nav.inbox") },
+  ];
+  return (
+    <SectionCard
+      title={t("account.prefs")}
+      actions={
+        <button type="button" className={button.sm.secondary} onClick={() => (Object.keys(DEFAULT_PREFS) as (keyof typeof DEFAULT_PREFS)[]).forEach((k) => setPref(k, DEFAULT_PREFS[k] as never))}>
+          {t("account.prefs.reset")}
+        </button>
+      }
+    >
+      <SettingRow label={t("account.prefs.rememberFilters")} hint={t("account.prefs.rememberFilters.hint")}>
+        <Switch checked={prefs.rememberFilters} onChange={(v) => setPref("rememberFilters", v)} label={t("account.prefs.rememberFilters")} />
+      </SettingRow>
+      <SettingRow label={t("account.prefs.sidebarProjectsOpen")} hint={t("account.prefs.sidebarProjectsOpen.hint")}>
+        <Switch checked={prefs.sidebarProjectsOpen} onChange={(v) => setPref("sidebarProjectsOpen", v)} label={t("account.prefs.sidebarProjectsOpen")} />
+      </SettingRow>
+      <SettingRow label={t("account.prefs.startPage")} hint={t("account.prefs.startPage.hint")}>
+        <Select value={prefs.startPage} onChange={(e) => setPref("startPage", e.target.value as StartPage)} aria-label={t("account.prefs.startPage")} className="w-40">
+          {startPages.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </SettingRow>
+      <SettingRow label={t("account.prefs.textSize")}>
+        <Segmented
+          label={t("account.prefs.textSize")}
+          value={prefs.textSize}
+          onChange={(v: TextSize) => setPref("textSize", v)}
+          options={[
+            { value: "small", label: t("account.prefs.textSize.small") },
+            { value: "default", label: t("account.prefs.textSize.default") },
+            { value: "large", label: t("account.prefs.textSize.large") },
+          ]}
+        />
+      </SettingRow>
+    </SectionCard>
+  );
+}
+
 export function AccountPage({ me }: { me: Me }) {
   const { state, reload } = useApi<{ githubLogin: string | null; githubAvailable: boolean }>("/me/github");
   const search = useSearch();
@@ -335,6 +387,7 @@ export function AccountPage({ me }: { me: Me }) {
           ]}
         />
       </SectionCard>
+      <Preferences />
       <SectionCard title={me.name}>
         <div>
           <button

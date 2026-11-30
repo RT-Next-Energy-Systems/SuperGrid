@@ -347,6 +347,19 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  /** 匯出為 NocoDB「從 JSON 匯入」可直接讀的格式：物件陣列，欄名就是屬性名稱（#23）。 */
+  async function exportNocoDb() {
+    const res = await api<{ header: string[]; lines: string[][] }>("GET", `/kb/databases/${databaseId}/export`);
+    if (!res.ok) return report(res.error);
+    const rows = res.data.lines.map((line) => Object.fromEntries(res.data.header.map((h, i) => [h, line[i] ?? ""])));
+    const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${meta?.title || "database"}.nocodb.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   async function importCsv(file: File) {
     const table = parseCsv(await file.text());
     const res = await api<{ created: number }>("POST", `/kb/databases/${databaseId}/import`, { table });
@@ -487,6 +500,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {panel === "more" && (
             <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={220} label={t("db.more")}>
               <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportCsv(); }}>{t("db.export")}</MenuItem>
+              <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportNocoDb(); }}>{t("db.exportNocoDb")}</MenuItem>
               {canEdit && <MenuItem icon={<G.upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
             </Popover>
           )}

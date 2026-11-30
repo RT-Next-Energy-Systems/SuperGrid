@@ -4,9 +4,13 @@ import { App } from "./App";
 import "./index.css";
 import { initDevice } from "./lib/device";
 import { initPwa } from "./lib/pwa";
+import { initPrefs } from "./lib/prefs";
+import { restoreFiltersOnLoad } from "./lib/router";
 import { applyTheme, readTheme } from "./lib/theme";
 
 applyTheme(readTheme());
+initPrefs();
+restoreFiltersOnLoad();
 initDevice();
 initPwa();
 

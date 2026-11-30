@@ -62,6 +62,24 @@
 
 觸控值同時寫在兩處（`@media (pointer: coarse)` 與 `html:not([data-device="desktop"])`）：真實觸控裝置與「用滑鼠縮成手機／平板」都生效。
 
+### 4.1 圓角與卡片階層（#32、#34）
+
+參考 shadcn/ui（`--radius` 推導的 sm／md／lg／xl 階梯）、Radix Themes（radius 1–6，同一階層共用）與 Material 3（shape scale：小控制項 8、卡片 12、對話框 28 → 本專案取 16）：**圓角依「元件階層」決定，不依個別頁面喜好。**
+
+| 階層 | 圓角 | Tailwind | 用在 |
+|---|---|---|---|
+| 小控制項（S、XS 內層項目） | 6px | `rounded-sm` | 切換器項目、標籤、勾選框 |
+| 控制項（M、L） | 8px | `rounded-md` | 按鈕、輸入框、下拉、選單項目 |
+| **卡片** | **12px** | `rounded-card` | `SectionCard`、`CollapsibleCard`、錯誤與空白提示框、任何 `border + bg-card` 的容器 |
+| 浮層（Popover、Dialog） | 10–14px | `rounded-lg`／`rounded-xl` | shadcn 預設，不另調 |
+| 底部面板頂角 | 16px | `rounded-t-sheet` | 手機與平板的底部面板 |
+| 圓形 | 全圓 | `rounded-full` | 頭像、狀態點、膠囊導覽 |
+
+- 卡片的內距：桌面 16（`p-4`）、手機 12–16；卡片之間間距 12（`gap-3`）；卡片內的控制項維持各自階層高度，不因卡片縮放。
+- 切換器（`Segmented`）外框 `rounded-md`、內層項目 `rounded-sm`，內外相差 2px 內距，圓角相差 2px，視覺同心。
+- 巢狀圓角：外層圓角 = 內層圓角 + 內距，所以卡片（12）裡的控制項用 8、緊貼邊緣的內層用 6–8。
+- 新增 token：`--radius-card`、`--radius-sheet`（`index.css`）。不要寫 `rounded-[…]` 任意值（ui-guard、design-token-guard 會擋）。
+
 ## 5. 怎麼用（對照元件）
 
 | 元件 | 階層 | 做法 |

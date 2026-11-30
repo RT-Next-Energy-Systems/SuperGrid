@@ -140,7 +140,7 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
         />
       )}
 
-      <ul className="rounded-md border border-border bg-card">
+      <ul className="rounded-card border border-border bg-card">
         {data.roles.map((role) => (
           <li key={role.id} className="border-b border-border last:border-b-0">
             <button
@@ -223,7 +223,7 @@ function RoleEditor({
 
   return (
     <form
-      className="flex flex-col gap-4 rounded-md border border-border bg-card p-4"
+      className="flex flex-col gap-4 rounded-card border border-border bg-card p-4"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -349,7 +349,7 @@ function MembersSection({
         {t("settings.members")}
       </h2>
       {members.length > PAGE_SIZE && <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className={`max-w-xs`} value={q} onChange={(e) => setQuery(e.target.value)} />}
-      <ul className="rounded-md border border-border bg-card">
+      <ul className="rounded-card border border-border bg-card">
         {shown.slice(pg.from, pg.to).map((member) => (
           <MemberRow
             key={member.id}

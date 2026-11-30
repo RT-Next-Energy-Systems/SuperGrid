@@ -2,7 +2,7 @@
 // 1. 讓應用程式的外殼（HTML、帶雜湊的 JS／CSS／字型；圖示檔名不帶雜湊，改版時換 ?v= 並讓瀏覽器自己重驗）離線也能開啟；
 // 2. 絕不快取 API、協作連線、上傳的檔案，資料一律走網路，避免看到過期內容。
 // 版本號變動時，舊快取會在 activate 清掉。
-const VERSION = "v3";
+const VERSION = "v4";
 const SHELL = `sg-shell-${VERSION}`;
 const ASSETS = `sg-assets-${VERSION}`;
 

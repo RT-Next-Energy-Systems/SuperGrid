@@ -95,7 +95,7 @@ export function AiActivityPage({ me }: { me: Me }) {
         </div>
       </div>
 
-      <div className="rounded-md border bg-card px-4 py-2">
+      <div className="rounded-card border bg-card px-4 py-2">
         {error && <LoadError error={error} />}
         {!error && loading && rows.length === 0 && <Skeleton rows={5} />}
         {!error && !loading && rows.length === 0 && <EmptyState>{t("ai.actions.empty")}</EmptyState>}

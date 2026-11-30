@@ -25,7 +25,7 @@ export function CollapsibleCard({
   const panel = useId();
   const inline = variant === "inline";
   return (
-    <section id={id} className={`flex flex-col rounded-md border ${inline ? "text-sm" : "scroll-mt-[calc(var(--pagebar-h,44px)+48px)] bg-card"}`}>
+    <section id={id} className={`flex flex-col rounded-card border ${inline ? "text-sm" : "scroll-mt-[calc(var(--pagebar-h,44px)+48px)] bg-card"}`}>
       <button
         type="button"
         aria-expanded={open}

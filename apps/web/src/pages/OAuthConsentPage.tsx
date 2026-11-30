@@ -73,7 +73,7 @@ export function OAuthConsentPage({ me }: { me: Me }) {
         ) : !info ? (
           <Skeleton rows={4} />
         ) : (
-          <section className="flex flex-col gap-4 rounded-md border bg-card p-5">
+          <section className="flex flex-col gap-4 rounded-card border bg-card p-5">
             <div className="flex flex-col gap-1">
               <h1 className="text-lg font-semibold">{t("oauth.title", { client: info.client.name })}</h1>
               <p className="text-sm text-muted-foreground">{t("oauth.from", { host: info.client.host })}</p>

@@ -1,7 +1,6 @@
-// PWA：註冊 service worker、安裝提示、視窗控制列覆蓋（Window Controls Overlay，WCO）。
-// 安裝成桌面 App 後，manifest 的 display_override 讓瀏覽器預設就用 WCO：標題列的空間交給 App 使用，
-// 視窗按鈕（最小化、最大化、關閉）疊在右上角。瀏覽器不允許網頁在未安裝時強制啟用，所以「強制」是在 manifest 把它排第一，
-// 並在 App 內依 `navigator.windowControlsOverlay.visible` 即時調整版面。
+// PWA：註冊 service worker、安裝提示、視窗控制列覆蓋（Window Controls Overlay，WCO）安全退讓。
+// 桌面安裝版採用標準 standalone 視窗模式，由系統標題列與右上角視窗按鈕控制視窗，不在頁面頂端額外加一條自訂標題列；
+// 若舊版安裝快取或瀏覽器仍啟用 WCO，仍依 `navigator.windowControlsOverlay.visible` 讓出空間避免按鈕重疊。
 import { useSyncExternalStore } from "react";
 import { t } from "../i18n";
 import { showToast } from "./toast";

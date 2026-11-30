@@ -270,6 +270,7 @@ export const r3Messages = {
   "md.placeholder": "支援 Markdown；輸入 @ 提及成員。",
   "md.mention": "提及成員",
   "md.uploading": "圖片上傳中…",
+  "md.addImage": "加入圖片",
   "task.image.unsupported": "電路與程式的 Issue 內文由 GitHub 管理，不支援貼上圖片。",
   "task.image.failed": "圖片上傳失敗，請再試一次。",
   "copy.failed": "無法自動複製，請手動複製：{text}",

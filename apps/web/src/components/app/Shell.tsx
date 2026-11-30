@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useDevice, useMinWidth } from "../../lib/device";
+import { getPrefs } from "../../lib/prefs";
 import { usePwa } from "../../lib/pwa";
 import { useUnread } from "../../lib/inbox";
 import { useApi } from "../../lib/use-api";
@@ -48,7 +49,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const sidebarScrim = usePresence(!collapsed, "scrim");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [toolboxOpen, setToolboxOpen] = useState(false);
-  const [projectsOpen, setProjectsOpen] = useState(true);
+  const [projectsOpen, setProjectsOpen] = useState(() => getPrefs().sidebarProjectsOpen);
   const { isPhone, isTablet, isTabletLandscape, touch, spanned: dual } = useDevice();
   // 平板直式與橫式：與 CSS data-tablet-layout 單一真相同步（display-modes.md D2）。
   const landscape = isTabletLandscape;
@@ -157,6 +158,11 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { key: "toolbox", href: null, label: t("nav.toolbox"), icon: G.toolbox, real: toolboxOpen },
     { key: "me", href: "/settings/account", label: t("nav.me"), icon: null, real: !toolboxOpen && settingsActive },
   ];
+  // 不在底部列任何一格的頁面（例如手機上的日曆、收件匣），視為「工具箱」的內容：工具箱那格亮起。
+  if (!navItems.some((n) => n.real)) {
+    const box = navItems.find((n) => n.key === "toolbox");
+    if (box) box.real = true;
+  }
   // 底部膠囊：目前項目的底色藥丸滑到新項目（切換條指示器，docs/motion.md 3.4：180ms、不回彈）。
   const navTab = navItems.find((n) => n.real)?.key ?? "";
   // 橫向滑動底部列：藥丸跟著手指，放開才切換；落在「工具箱」就打開工具箱。
@@ -169,7 +175,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   // 拖曳中：版面（誰展開）維持在「真正的目前項目」不動，只有藥丸 1:1 跟著手指、縮成一格寬；
   // 手指下的那一格字色換成選取字色。放開才切換，藥丸從手指位置滑到新位置（useIndicator 的 follow）。
   const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navTab, { className: "rounded-full bg-selected", follow: navX, followWidth: 48 });
-  const projectList = projects.status === "ready" ? projects.data.projects.slice(0, 8) : [];
+  const projectList = projects.status === "ready" ? projects.data.projects.filter((p) => p.status === "active" && !p.archivedAt).slice(0, 8) : [];
 
   const pinButton = (
     <button type="button" className={sideIcon} aria-pressed={docked} aria-label={docked ? t("nav.unpin") : t("nav.pin")} title={docked ? t("nav.unpin") : t("nav.pin")} onClick={togglePin}>
@@ -248,13 +254,13 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             <G.overview size={16} aria-hidden className="shrink-0" />
             {label(t("nav.home"))}
           </Link>
-          <div className="flex items-center">
+          <div className="relative flex items-center">
             <Link
               href="/projects"
               aria-current={path === "/projects" ? "page" : undefined}
               title={rail ? t("nav.projects") : undefined}
               onClick={again(projectsActive)}
-              className={`${item(path === "/projects")} flex-1`}
+              className={`${item(path === "/projects")} flex-1 ${!rail && projectList.length > 0 ? "pr-10" : ""}`}
             >
               <G.project size={16} aria-hidden className="shrink-0" />
               {label(t("nav.projects"))}
@@ -265,7 +271,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 onClick={() => setProjectsOpen((v) => !v)}
                 aria-expanded={projectsOpen}
                 aria-label={projectsOpen ? t("nav.collapseProjects") : t("nav.expandProjects")}
-                className={`ml-0.5 ${sideIcon}`}
+                className={`${sideIcon} absolute right-1 top-1/2 -translate-y-1/2`}
               >
                 <ExpandChevron open={projectsOpen} />
               </button>
@@ -484,7 +490,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           onClose={() => setToolboxOpen(false)}
           onSearch={() => setPaletteOpen(true)}
           unread={unread}
-          projects={projects.status === "ready" ? projects.data.projects.slice(0, 12) : []}
+          projects={projects.status === "ready" ? projects.data.projects.filter((p) => p.status === "active" && !p.archivedAt).slice(0, 12) : []}
         />
       )}
     </div>

@@ -30,7 +30,7 @@ function GeneralTab({ project }: { project: ProjectDetail }) {
         <h2 className="text-lg font-medium">{t("overview.activity")}</h2>
         {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
         {state.status === "ready" && state.data.activity.length > 0 && (
-          <div className="rounded-md border border-border bg-card">
+          <div className="rounded-card border border-border bg-card">
             <ActivityList items={state.data.activity.slice(0, 15)} />
           </div>
         )}

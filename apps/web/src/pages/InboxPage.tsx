@@ -102,7 +102,7 @@ function TaskTargetPreview({ projectId, tab, itemId }: { projectId: string; tab:
           options={statusOptions}
           onSelect={(v) => void quickPatch({ status: v })}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs font-medium">
+          <span className="inline-flex items-center gap-1.5 rounded-card border bg-card px-2 py-1 text-xs font-medium">
             <StatusIcon status={item.status} />
             {t(`task.status.${item.status}`)}
           </span>
@@ -114,7 +114,7 @@ function TaskTargetPreview({ projectId, tab, itemId }: { projectId: string; tab:
           options={priorityOptions}
           onSelect={(v) => void quickPatch({ priority: v === "none" ? null : v })}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs font-medium">
+          <span className="inline-flex items-center gap-1.5 rounded-card border bg-card px-2 py-1 text-xs font-medium">
             <PriorityIcon priority={item.priority} />
             {t(`task.priority.${item.priority ?? "none"}`)}
           </span>
@@ -337,7 +337,7 @@ export function InboxPage() {
       {data && data.items.length > 0 && (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="flex w-full shrink-0 flex-col gap-3 lg:w-96">
-            <ul className="overflow-hidden rounded-md border bg-card">
+            <ul className="overflow-hidden rounded-card border bg-card">
               {visibleItems.map((n) => {
                 const isSelected = selected?.id === n.id;
                 return (
@@ -367,7 +367,7 @@ export function InboxPage() {
             <Pager {...pg} total={data.items.length} />
           </div>
 
-          <section aria-label={t("inbox.title")} className="hidden min-w-0 flex-1 rounded-md border bg-card p-5 lg:block">
+          <section aria-label={t("inbox.title")} className="hidden min-w-0 flex-1 rounded-card border bg-card p-5 lg:block">
             {selected ? (
               <NotificationDetail
                 n={selected}

@@ -52,7 +52,7 @@ function Pulls({ base }: { base: string }) {
       {state.status === "loading" && <Skeleton rows={5} height="h-12" />}
       {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />}
       {state.status === "ready" && state.data.pulls.length > 0 && (
-        <ul className="rounded-md border border-border bg-card">
+        <ul className="rounded-card border border-border bg-card">
           {state.data.pulls.map((pr) => (
             <li key={pr.number} className="border-b border-border last:border-b-0">
               <a href={pr.url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
@@ -96,7 +96,7 @@ function Ci({ base }: { base: string }) {
   if (!latest) return <EmptyState>{t("ci.none")}</EmptyState>;
   return (
     <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
+      <section className="flex flex-col gap-2 rounded-card border border-border bg-card p-4">
         <h3 className="text-base font-medium">{t("ci.latest")}</h3>
         <a href={latest.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm hover:underline">
           <CiIcon status={latest.status} conclusion={latest.conclusion} />
@@ -117,7 +117,7 @@ function Ci({ base }: { base: string }) {
           </div>
         )}
       </section>
-      <ul className="rounded-md border border-border bg-card">
+      <ul className="rounded-card border border-border bg-card">
         {runs.map((r) => (
           <li key={r.runId} className="border-b border-border last:border-b-0">
             <a href={r.url} target="_blank" rel="noreferrer" className="flex min-h-9 items-center gap-3 px-4 py-1 hover:bg-muted pointer-coarse:min-h-11">
@@ -141,7 +141,7 @@ function Releases({ base }: { base: string }) {
   if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />;
   return (
     <div className="grid gap-4 @3xl:grid-cols-2">
-      <ul className="rounded-md border border-border bg-card">
+      <ul className="rounded-card border border-border bg-card">
         {state.data.releases.map((r) => (
           <li key={r.tag} className="border-b border-border last:border-b-0">
             <a href={r.url} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-3 px-4 hover:bg-muted">
@@ -155,7 +155,7 @@ function Releases({ base }: { base: string }) {
       </ul>
       <section className="flex flex-col gap-2">
         <h3 className="text-base font-medium">{t("release.tags")}</h3>
-        <ul className="rounded-md border border-border bg-card">
+        <ul className="rounded-card border border-border bg-card">
           {state.data.tags.map((tag) => (
             <li key={tag.name} className="flex h-9 items-center gap-3 border-b border-border px-4 last:border-b-0">
               <span className="font-mono text-sm">{tag.name}</span>

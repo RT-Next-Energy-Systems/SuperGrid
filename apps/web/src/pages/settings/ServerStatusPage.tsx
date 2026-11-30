@@ -214,7 +214,7 @@ export function ServerStatusPage({ me }: { me: Me }) {
 function Body({ s, tab, history }: { s: Status; tab: Tab; history: Sample[] }) {
   return (
     <>
-      {!s.configured && <p className="rounded-md border border-border bg-card p-3 text-sm text-muted-foreground">{t("server.notConfigured")}</p>}
+      {!s.configured && <p className="rounded-card border border-border bg-card p-3 text-sm text-muted-foreground">{t("server.notConfigured")}</p>}
       {s.configured && !s.sources.glances && (
         <p role="alert" className="rounded-md border border-border bg-warn-soft p-3 text-sm text-warn">
           {t("server.glancesDown")}
@@ -245,7 +245,7 @@ function Overview({ s, history }: { s: Status; history: Sample[] }) {
   const anyFlag = s.throttle && Object.values(s.throttle).some(Boolean);
   return (
     <>
-      <section className="flex flex-col gap-3 rounded-md border bg-card p-4">
+      <section className="flex flex-col gap-3 rounded-card border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-medium">{s.system.model ?? s.system.hostname ?? "—"}</h2>

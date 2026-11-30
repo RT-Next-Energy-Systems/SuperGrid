@@ -178,7 +178,7 @@ export function DepartmentsPage({ me }: { me: Me }) {
       {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
       {state.status === "ready" && departments.length === 0 && <EmptyState>{t("dept.empty")}</EmptyState>}
       {departments.length > 0 && (
-        <ul className="overflow-hidden rounded-md border bg-card">
+        <ul className="overflow-hidden rounded-card border bg-card">
           {departments.map((d, i) => (
             <li key={d.id} className="flex min-h-14 items-center gap-2 border-b px-3 py-2 last:border-b-0" data-testid={`dept-${d.name}`}>
               <G.department size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />

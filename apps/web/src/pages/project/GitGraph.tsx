@@ -179,7 +179,7 @@ export function GitGraph({
             }
           }}
           style={{ height }}
-          className="relative overflow-y-auto rounded-md border border-border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="relative overflow-y-auto rounded-card border border-border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <div style={{ height: rows.length * ROW }} className="relative">
             {rows.slice(first, last).map((row, i) => {

@@ -47,7 +47,7 @@ export function TaskPages({ projectId, itemId, editable }: { projectId: string; 
       {state.status === "ready" && pages.length === 0 && <EmptyState compact>{t("task.pages.empty")}</EmptyState>}
       <ul className="flex flex-col gap-1">
         {pages.map((p) => (
-          <li key={p.id} className="flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 text-sm">
+          <li key={p.id} className="flex items-center gap-2 rounded-card border border-border bg-card px-2 py-1.5 text-sm">
             <G.page size={14} aria-hidden className="shrink-0 text-muted-foreground" />
             <Link href={`/kb/${p.id}`} className="min-w-0 flex-1 truncate hover:underline">
               {p.icon ? `${p.icon} ` : ""}

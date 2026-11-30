@@ -239,6 +239,9 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* 語意圓角（docs/component-sizing.md 第 4.1 節）：控制項 md 8、小控制項 sm 6、卡片 12、底部面板頂角 16。 */
+  --radius-card: 0.75rem;
+  --radius-sheet: 1rem;
 
   --font-sans: "Geist Variable", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
@@ -909,6 +912,11 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
   border-radius: 2px;
   background-color: var(--primary);
 }
+
+/* 手機字級下限（#27、display-modes.md 3.4）：內文與次要文字不小於 13px、角標不小於 12px，避免在手機上看不清楚；
+   平板與電腦維持原本字級。 */
+html[data-device="phone"] .text-xs { font-size: 0.8125rem; line-height: 1.25rem; }
+html[data-device="phone"] .text-2xs { font-size: 0.75rem; line-height: 1rem; }
 
 /* 手機模式（html[data-device="phone"]）將 PageBar 按鈕文字摺疊為圖示（保留螢幕閱讀器文字），平板與電腦完整顯示文字（display-modes.md 2.2）。 */
 html[data-device="phone"] .phone-sr-only {

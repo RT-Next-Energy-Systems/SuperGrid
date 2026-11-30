@@ -116,7 +116,7 @@ export function DrawingViewer({ src, alt, download, dark = false, className = "h
   return (
     <div
       ref={box}
-      className={`${className} relative w-full touch-none select-none overflow-hidden rounded-md border border-border ${dark ? "bg-drawing-dark" : "bg-card"} cursor-grab active:cursor-grabbing`}
+      className={`${className} relative w-full touch-none select-none overflow-hidden rounded-card border border-border ${dark ? "bg-drawing-dark" : "bg-card"} cursor-grab active:cursor-grabbing`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -144,7 +144,7 @@ export function DrawingViewer({ src, alt, download, dark = false, className = "h
           style={natural ? { left: view.x, top: view.y, width: natural.w * view.scale, height: natural.h * view.scale } : { visibility: "hidden" }}
         />
       )}
-      <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md border border-border bg-card/90 p-0.5 shadow-xs">
+      <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-card border border-border bg-card/90 p-0.5 shadow-xs">
         <button type="button" className={tool} aria-label={t("drawing.zoomOut")} title={t("drawing.zoomOut")} onClick={() => zoomCenter(1 / 1.4)}>
           <G.zoomOut size={16} strokeWidth={1.5} aria-hidden />
         </button>

@@ -141,7 +141,7 @@ export function Panel({
 }) {
   const warn = tone === "warn";
   return (
-    <section aria-labelledby={id} className={`flex min-w-0 flex-col overflow-clip rounded-md border bg-card [&_li:last-child]:rounded-b-md ${warn ? "border-warn/40" : ""}`}>
+    <section aria-labelledby={id} className={`flex min-w-0 flex-col overflow-clip rounded-card border bg-card [&_li:last-child]:rounded-b-md ${warn ? "border-warn/40" : ""}`}>
       <div className={`flex min-h-11 flex-wrap items-center justify-between gap-2 border-b px-4 py-2 ${warn ? "border-warn/30 bg-warn-soft/40" : ""}`}>
         <div className="flex min-w-0 items-center gap-2">
           {icon && <span className={`shrink-0 ${warn ? "text-warn" : "text-muted-foreground"}`}>{icon}</span>}

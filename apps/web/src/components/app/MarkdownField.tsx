@@ -5,7 +5,9 @@ import { useMemo, useRef, useState } from "react";
 import { t } from "../../i18n";
 import { renderMarkdown } from "../../lib/markdown";
 import { showToast } from "../../lib/toast";
+import { G } from "./glyphs";
 import { MenuItem, Popover } from "./Popover";
+import { button } from "./styles";
 import { Segmented } from "./Segmented";
 import { EmptyState } from "./StateView";
 
@@ -47,6 +49,7 @@ export function MarkdownField({
   const [query, setQuery] = useState<{ start: number; text: string } | null>(null);
   const [active, setActive] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const matches = useMemo(() => {
     if (!query) return [];
@@ -162,7 +165,29 @@ export function MarkdownField({
             }}
             className={`min-h-32 w-full resize-y`}
           />
-          {uploading && <p className="mt-1 text-xs text-muted-foreground">{t("md.uploading")}</p>}
+          <div className="mt-1 flex items-center gap-2">
+            {(onUploadImage || imageUnsupportedHint) && (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    if (files.length > 0) void addImages(files);
+                  }}
+                />
+                <button type="button" disabled={disabled || uploading} onClick={() => (onUploadImage ? fileInput.current?.click() : showToast({ message: t("task.image.unsupported") }))} className={button.sm.ghost}>
+                  <G.image size={16} aria-hidden />
+                  {t("md.addImage")}
+                </button>
+              </>
+            )}
+            {uploading && <span className="text-xs text-muted-foreground">{t("md.uploading")}</span>}
+          </div>
           {query && matches.length > 0 && (
             <Popover anchor={anchor} open onClose={() => setQuery(null)} onOpenAutoFocus={(e) => e.preventDefault()} width={240} label={t("md.mention")}>
               {matches.map((m, i) => (

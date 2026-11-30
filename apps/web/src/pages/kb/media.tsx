@@ -35,7 +35,7 @@ function UrlInput({ placeholder, label, onSubmit, busy = false }: { placeholder:
   const [url, setUrl] = useState("");
   return (
     <form
-      className="flex items-center gap-2 rounded-md border border-border bg-card p-2"
+      className="flex items-center gap-2 rounded-card border border-border bg-card p-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (url.trim()) onSubmit(url.trim());
@@ -55,7 +55,7 @@ function FileView({ node }: ReactNodeViewProps) {
   const { id, name, size } = node.attrs as { id: string; name: string; size: number };
   return (
     <NodeViewWrapper className="file-block" data-drag-handle>
-      <a href={`/api/kb/attachments/${id}`} download={name} className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2 text-sm no-underline hover:bg-accent/50" contentEditable={false}>
+      <a href={`/api/kb/attachments/${id}`} download={name} className="flex items-center gap-3 rounded-card border border-border bg-card px-3 py-2 text-sm no-underline hover:bg-accent/50" contentEditable={false}>
         <G.page size={18} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{name}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(Number(size) || 0)}</span>
@@ -124,7 +124,7 @@ function BookmarkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const safe = /^https?:\/\//i.test(a.url);
   return (
     <NodeViewWrapper className="bookmark-block" data-drag-handle>
-      <a href={safe ? a.url : undefined} target="_blank" rel="noopener noreferrer nofollow" contentEditable={false} className="flex flex-col gap-1 rounded-md border border-border bg-card px-3 py-2 no-underline hover:bg-accent/50">
+      <a href={safe ? a.url : undefined} target="_blank" rel="noopener noreferrer nofollow" contentEditable={false} className="flex flex-col gap-1 rounded-card border border-border bg-card px-3 py-2 no-underline hover:bg-accent/50">
         <span className="flex items-center gap-2 text-sm font-medium">
           <G.link size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
           <span className="min-w-0 truncate">{a.title || a.host}</span>
@@ -182,7 +182,7 @@ function EmbedView({ node, updateAttributes, editor }: ReactNodeViewProps) {
             <iframe src={src} title={t("kb.embed")} loading="lazy" referrerPolicy="no-referrer" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" className="size-full" />
           </div>
         ) : (
-          <p role="alert" className="rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+          <p role="alert" className="rounded-card border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
             {t("kb.embed.blocked")}{" "}
             {safeLink && (
               <a href={safeLink} target="_blank" rel="noopener noreferrer nofollow" className="underline">

@@ -131,7 +131,7 @@ export default function Model3D({ url, ext, fill = false }: { url: string; ext: 
   }, [url, ext]);
 
   return (
-    <div className={`relative ${fill ? "h-full" : "h-[min(70dvh,640px)]"} w-full overflow-hidden rounded-md border border-border bg-card`}>
+    <div className={`relative ${fill ? "h-full" : "h-[min(70dvh,640px)]"} w-full overflow-hidden rounded-card border border-border bg-card`}>
       <div ref={host} className="absolute inset-0" />
       {state === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("kicad.loading3d")}</p>}
       {state === "failed" && (

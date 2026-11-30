@@ -220,20 +220,16 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 項目 | 規則 |
 |---|---|
 | 安裝條件 | 需要 HTTPS 或 `localhost`。用區網 IP 的 `http://` 連線不能安裝，也不會註冊 service worker；正式環境（Cloudflare Tunnel 的 HTTPS 網址）沒有這個限制 |
-| manifest | `display_override` 把 `window-controls-overlay` 排在 `standalone` 前面，瀏覽器不支援時自動退回 `standalone`。`id`、`scope`、`start_url` 都是 `/`；圖示有 192、512、maskable 512 與 SVG |
+| manifest | 採用 `display: "standalone"`（不使用 `window-controls-overlay`），桌面 PWA 使用瀏覽器原生的精簡視窗標題列與右上角視窗按鈕，不在畫面頂端另畫自訂標題列。`id`、`scope`、`start_url` 都是 `/`；圖示有 192、512、maskable 512 與 SVG |
 | service worker | 只快取應用程式外殼（HTML、帶雜湊的 JS、CSS、字型、圖示），離線可開啟畫面；`/api/*`、`/collab` 一律不快取，資料永遠走網路。更新時改 `sw.js` 的 `VERSION`，舊快取會在 activate 清掉。`sw.js`、manifest 與 `index.html`（`/` 和所有前端路由）回應 `no-cache`；`index.html` 沒帶快取標頭時，瀏覽器會依 Last-Modified 猜測可快取多久，重新整理仍看到舊版（2026/11/15 實際發生）。頁面導覽的 fetch 也明確用 `cache: "no-cache"` |
 | 新版本提示 | 頁面導覽雖是網路優先，但已開著的視窗不會自己換新。`lib/pwa.ts` 在視窗回到前景或每 5 分鐘（至少間隔 1 分鐘）重抓 `/`，比對主程式檔名（`assets/index-<雜湊>.js`）；不同就顯示不會自動消失的提示「有新版本」與「重新載入」按鈕。不依賴 `sw.js` 變動，只在正式建置執行 |
 | 安裝入口 | 個人設定的「安裝為應用程式」卡片：**未安裝**時，瀏覽器提供安裝事件（`canInstall`）有安裝按鈕，否則顯示各裝置（電腦 Chrome／Edge、iOS Safari、Android Chrome）的安裝說明；**已安裝**時只留「已安裝」狀態與「解除安裝」按鈕，不放說明文字。網頁沒有解除安裝應用程式的 API：按鈕會清掉這個網站的離線快取與 service worker，並提示最後一步由瀏覽器的選單（⋮ › 解除安裝）或手機長按圖示完成 |
 
 **視窗控制列覆蓋（Window Controls Overlay，WCO）：**
 
-- 瀏覽器不允許網頁在未安裝時強制啟用 WCO；能做的是在 manifest 把它排第一。電腦版 Chrome、Edge 安裝後會預設啟用，使用者也可以按標題列右上角的按鈕切換。
-- 啟用時（`navigator.windowControlsOverlay.visible`），`Shell` 畫一條自己的標題列：高度 `max(40px, env(titlebar-area-height))`，左邊是側邊欄的展開／收合鈕和品牌「SUPERGRID」，右邊用 `env(titlebar-area-x / width)` 留給視窗按鈕。搜尋只保留一個入口（側邊欄底部），標題列不再放搜尋。整條標題列是拖曳區（`.wco-drag`），裡面可以點的元素要加 `.wco-nodrag`，否則點不到。
-- 啟用時側邊欄不再有自己的頂端列（品牌與收合鈕都移到標題列），導覽從最上方開始，不留空白；頁面頂列（PageBar）在標題列下方，不受影響。
-- 瀏覽器自己畫的標題列、分頁樣式的 App 名稱、擴充功能與「⋮」按鈕，網站無法隱藏；啟用 WCO 是能做到的上限。
-- 視窗按鈕是疊在畫面右上角的，**最上層的元素會蓋過 Shell 的標題列**：Radix 的 Dialog／Sheet（抽屜）若貼著視窗頂端，標題與關閉鈕就會被視窗按鈕壓住（2026/11/15 實際發生）。規則：貼著視窗頂端的最上層元素，頂端一律讓出 `var(--titlebar-h)`（`index.css` 定義；啟用 WCO 時為 `max(40px, env(titlebar-area-height))`，否則 0）；用 JS 定位的浮層用 `lib/pwa.ts` 的 `titlebarHeight()`。`Drawer`、`Popover` 已處理；新增貼頂的對話框或浮層照做，`src/overlay-guard.test.ts` 會在漏掉時失敗。
-- 手機不使用 WCO。新增放在標題列的元件，都要考慮不啟用 WCO 時的樣子。
-- 不啟用 WCO 的一般瀏覽器與手機，版面與原本相同。
+- 桌面安裝版預設採用 `standalone` 模式，保留系統視窗標題列與右上角按鈕，不在頁面內額外渲染一條頂端標題列，讓側邊欄與頁面頂列（`PageBar`）直接從視窗頂部開始。
+- 若舊版安裝快取或瀏覽器環境仍啟用 WCO（`navigator.windowControlsOverlay.visible`），`Shell` 與 `--titlebar-h` 仍作為安全備援：`Shell` 畫出可拖曳標題列，貼頂的 Radix Dialog／Sheet（抽屜）與浮層頂端讓出 `var(--titlebar-h)`（`Drawer`、`Popover`、`CommandPalette`、`ExpandPanel` 已處理，`src/overlay-guard.test.ts` 持續檢查）。
+- 不啟用 WCO 的一般瀏覽器、桌面 `standalone` PWA 與手機，版面一致且 `--titlebar-h` 為 `0px`。
 
 ### 6.4 不變條件
 
@@ -275,13 +271,13 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 指令面板 | `Ctrl/Cmd+K`，用 cmdk 與 shadcn `command`。可跳轉專案、頁面、任務，並執行常用動作（新增任務、改狀態、改指派） | `components/ui/command.tsx`、`components/layout/command-palette.tsx`（只參考功能分組，內容自寫） |
 | 主題切換 | 淺色、深色、跟隨系統三選項的下拉選單；不含 Circle 的主題變體與自訂主題 | `components/layout/theme-toggle.tsx` |
 | 提示（Toast） | 右下角（sonner；手機停在底部分頁列上方），只用於失敗與可復原的操作（例如已刪除加「復原」）。成功不顯示提示。失敗類提示不自動消失，直到使用者關閉 | `components/ui/sonner.tsx` |
-| 圖示 | lucide-react（Circle 的主要圖示庫），使用預設線寬；行內 16px、導覽 20px。圖示必須搭配文字，或有 `aria-label`。不引入 `@remixicon/react`。**所有圖示一律從 `components/app/glyphs.ts` 以語意名稱取用（`G.add`、`G.delete`…），元件內不得直接 `import ... from "lucide-react"`，也不得用 `＋`、`⋯`、`×` 這類文字符號當圖示**。對照表見 7.1 | — |
+| 圖示 | **Solar Icons**（`@solar-icons/react`，MIT，Linear 風格；ADR 0051 取代先前的 Carbon），使用預設線寬 1.5；行內 16px、導覽 20px。圖示必須搭配文字，或有 `aria-label`。不引入 `@remixicon/react`。**所有圖示一律從 `components/app/glyphs.ts` 以語意名稱取用（`G.add`、`G.delete`…），元件內不得直接 `import ... from "@solar-icons/react"`，也不得用 `＋`、`⋯`、`×` 這類文字符號當圖示**。對照表見 7.1 | — |
 
 ### 7.1 語意 → 圖示對照表
 
 同一個語意在全站只用一個圖示，圖文並用時也不換圖示。新增語意時先加到 `glyphs.ts` 與本表，再使用。
 
-| 語意 | 圖示（lucide） | 語意 | 圖示（lucide） |
+| 語意 | 圖示（語意名稱見 glyphs.ts；Solar 沒有的才沿用相近風格的圖示） | 語意 | 圖示（語意名稱見 glyphs.ts；Solar 沒有的才沿用相近風格的圖示） |
 |---|---|---|---|
 | 新增（頁面、任務、項目） | `Plus` | 刪除、移至垃圾桶 | `Trash2` |
 | 編輯、改名 | `Pencil` | 復原、還原 | `Undo2` |
@@ -435,6 +431,8 @@ Circle 沒有「具有型別化屬性的資料表」這類版型（它的列表�
 - 系統資訊：主機資訊，加「SuperGrid 版本」卡：運行版號、Commit、建置時間；Docker 建置狀態與是否最新；自動更新狀態。查不到的資料寫明原因，不顯示空白。
 
 ### 8.9 日曆同步狀態
+
+- **同步中一律用「右側更新圖示」（`G.sync`，旋轉，`prefers-reduced-motion` 時靜止）表示**，放在列尾資訊群的最前面，附 `aria-label`；不在列內多加一行文字，不讓卡片或列被撐高（#24）。其他「處理中、同步中、儲存中」的行內狀態比照辦理。
 
 - 有到期日的任務，列尾顯示日曆狀態燈：同步中、同步失敗。狀態只反映「我的日曆」（個人日曆，CAL-2）。
 - 沒有到期日的任務，到期日欄位留空。

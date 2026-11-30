@@ -14,6 +14,15 @@ function files(dir: string): string[] {
 }
 
 describe("視窗控制列覆蓋（WCO）", () => {
+  it("manifest.webmanifest 預設使用 standalone，不主動啟用 window-controls-overlay", () => {
+    const manifest = JSON.parse(readFileSync(join(SRC, "../public/manifest.webmanifest"), "utf8")) as {
+      display?: string;
+      display_override?: string[];
+    };
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.display_override ?? []).not.toContain("window-controls-overlay");
+  });
+
   it("index.css 定義 --titlebar-h，並只在 data-wco=on 時有值", () => {
     const css = readFileSync(join(SRC, "index.css"), "utf8");
     expect(css).toMatch(/:root\s*\{[^}]*--titlebar-h:\s*0px/);

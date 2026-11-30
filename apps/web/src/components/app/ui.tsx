@@ -12,6 +12,7 @@ import { Progress as ShadProgress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton as ShadSkeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { useDrawerSwipe } from "./SheetGrabber";
 import { button } from "./styles";
 
 export function Link({ href, className, children, onClick, ...rest }: { href: string; className?: string; children: ReactNode } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
@@ -99,7 +100,7 @@ export function ErrorText({ error }: { error: ApiError | null | undefined }) {
 /** 載入失敗的狀態：原因一句，加「重試」。有 onRetry 就只重載這份資料；沒有就重新載入頁面。找不到（404）重試沒有用，不顯示。 */
 export function LoadError({ error, httpStatus, onRetry }: { error: ApiError; httpStatus?: number; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-card p-4 text-sm text-muted-foreground">
       <span className="min-w-0 flex-1">{httpStatus === 404 ? t("error.not_found") : errorMessage(error)}</span>
       {httpStatus !== 404 && (
         <button type="button" className={button.sm.secondary} onClick={onRetry ?? (() => window.location.reload())}>
@@ -122,6 +123,7 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
     return onVisibleAreaChange(sync);
   }, [open]);
   const requestClose = () => (dirty ? setAsking(true) : onClose());
+  const swipe = useDrawerSwipe(requestClose);
   const widthCls = isPhone ? "max-w-none border-l-0 pl-[env(safe-area-inset-left)]" : isTablet ? "max-w-130 border-l sm:max-w-130" : "max-w-140 border-l sm:max-w-140";
   return (
     <>
@@ -130,6 +132,8 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
           side="right"
           showCloseButton={false}
           aria-describedby={undefined}
+          {...(isPhone || isTablet ? swipe : {})}
+          style={isPhone || isTablet ? { touchAction: "pan-y" } : undefined}
           className={`h-dvh w-full gap-0 border-border bg-card p-0 pt-[calc(env(safe-area-inset-top)+var(--titlebar-h))] pr-[env(safe-area-inset-right)] text-foreground ${widthCls}`}
         >
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
@@ -176,7 +180,7 @@ export function Field({ label, children, hint, htmlFor, required = false }: { la
 
 export function SectionCard({ id, title, children, actions }: { id?: string; title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <section id={id} className="flex scroll-mt-[calc(var(--pagebar-h,44px)+48px)] flex-col gap-3 rounded-md border bg-card p-4">
+    <section id={id} className="flex scroll-mt-[calc(var(--pagebar-h,44px)+48px)] flex-col gap-3 rounded-card border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-medium">{title}</h2>
         {actions}

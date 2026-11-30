@@ -62,7 +62,7 @@ function useTask(id: string) {
 function TaskChipView({ node }: ReactNodeViewProps) {
   const id = String(node.attrs.workItemId ?? "");
   const task = useTask(id);
-  const chip = "mx-0.5 inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 align-baseline text-sm";
+  const chip = "mx-0.5 inline-flex max-w-full items-center gap-1 rounded-card border border-border bg-card px-1.5 py-0.5 align-baseline text-sm";
   if (!task) return <NodeViewWrapper as="span" className={`${chip} text-muted-foreground`}>…</NodeViewWrapper>;
   if (task.status === "forbidden")
     return (

@@ -320,11 +320,6 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
       {!isNative && repos.length > 1 && (
         <RepoSelect repos={repos} value={quickRepo} onChange={setQuickRepo} />
       )}
-      {!isPhone && (
-        <button type="button" onClick={() => setCreating(true)} className={button.sm.secondary}>
-          {t("task.fullForm")}
-        </button>
-      )}
       {quickTitle.trim() && (
         <button type="submit" disabled={quickBusy} className={button.sm.primary}>
           {t("task.create")}
@@ -660,7 +655,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
       {list.status === "error" && <LoadError error={list.error} onRetry={() => void reload()} />}
       {list.status === "ready" && view === "board" && (
         <>
-          {quickAddForm && <div className="rounded-md border bg-card">{quickAddForm}</div>}
+          {quickAddForm && <div className="rounded-card border bg-card">{quickAddForm}</div>}
           <TaskBoard
             items={items}
             native={isNative}
@@ -730,7 +725,6 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                 className="ml-1 min-w-0 flex-1 rounded-md py-2 text-left text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className={`${isPhone ? "line-clamp-2" : "block truncate"} ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
-                {item.pending && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{t("task.pending")}</span>}
                 {isPhone && (item.priority || item.repo || item.dueDate) && (
                   <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs font-normal text-muted-foreground">
                     {item.priority && (
@@ -753,6 +747,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                 )}
               </button>
               <span className="flex shrink-0 items-center gap-2">
+                {item.pending && <G.sync size={16} strokeWidth={1.5} role="img" aria-label={t("task.pending")} className="text-muted-foreground motion-safe:animate-spin" />}
                 {item.repo && (
                   <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
                     {item.repo.displayName}
@@ -786,11 +781,11 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         if (groupedList) {
           return (
             <div className="flex flex-col gap-3">
-              {canQuickAdd && <div className="rounded-md border bg-card">{quickAddForm}</div>}
+              {canQuickAdd && <div className="rounded-card border bg-card">{quickAddForm}</div>}
               {groupedList.map((g) => {
                 const isOpen = !collapsedGroups.has(g.key);
                 return (
-                  <section key={g.key} className="rounded-md border bg-card">
+                  <section key={g.key} className="rounded-card border bg-card">
                     <button
                       type="button"
                       aria-expanded={isOpen}
@@ -820,7 +815,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
         }
 
         return (
-          <ul className="rounded-md border bg-card [&>li:first-child]:rounded-t-md [&>li:last-child]:rounded-b-md">
+          <ul className="rounded-card border bg-card [&>li:first-child]:rounded-t-md [&>li:last-child]:rounded-b-md">
             {canQuickAdd && (
               <li className="border-b last:border-b-0">{quickAddForm}</li>
             )}

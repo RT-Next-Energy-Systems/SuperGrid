@@ -21,6 +21,7 @@ export const dbMessages = {
   "db.search": "搜尋",
   "db.more": "更多",
   "db.export": "匯出 CSV",
+  "db.exportNocoDb": "匯出 NocoDB（JSON）",
   "db.import": "匯入 CSV",
   "db.imported": "已匯入 {n} 列",
   "db.newRow": "新增",

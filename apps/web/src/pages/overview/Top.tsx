@@ -124,7 +124,7 @@ export function Noticeboard({ notices, pages, canManage, reload }: { notices: No
   return (
     <>
       {notices.length === 0 ? (
-        <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-md border border-dashed border-border bg-card px-4 py-1.5">
+        <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-card border border-dashed border-border bg-card px-4 py-1.5">
           <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <G.pin size={14} aria-hidden className="shrink-0" />
             <span className="truncate">{t("overview.notice.empty")}</span>
@@ -136,7 +136,7 @@ export function Noticeboard({ notices, pages, canManage, reload }: { notices: No
         </div>
       ) : isPhone ? (
         // 手機：精簡為單列摘要橫幅，點一下原地展開完整公告清單，避免把統計卡與任務推出首屏。
-        <section aria-labelledby="notices" className="flex min-w-0 flex-col overflow-clip rounded-md border bg-card">
+        <section aria-labelledby="notices" className="flex min-w-0 flex-col overflow-clip rounded-card border bg-card">
           <div className="flex min-h-11 items-center gap-1 pr-1.5">
             <button
               type="button"
@@ -332,7 +332,7 @@ export function ActionRequired({ queue, reload }: { queue: ActionQueue; reload: 
   // 手機且沒有立即需要核准按鈕的 AI 項目時，收斂成一列高辨識警示橫幅，點按原地展開所有項目。
   if (isPhone && queue.pendingApprovals.length === 0) {
     return (
-      <section aria-labelledby="actions" className="flex min-w-0 flex-col overflow-clip rounded-md border border-warn/40 bg-card">
+      <section aria-labelledby="actions" className="flex min-w-0 flex-col overflow-clip rounded-card border border-warn/40 bg-card">
         <button
           type="button"
           aria-expanded={expanded}
