@@ -29,6 +29,8 @@ export const EVENT_TYPES = [
   "work_item.deleted",
   "kb.page_created",
   "kb.page_updated",
+  // 資料庫自動化的「通知」動作（kb/database/automations.ts）
+  "kb.automation_notice",
   // CAL-4 的「重試」
   "calendar.resync",
   // 日曆頁的事件（CAL-6）：建立、修改、刪除、復原都送同一種，adapter 依資料庫現況決定 Google 上要有什麼

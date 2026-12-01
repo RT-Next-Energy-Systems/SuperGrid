@@ -66,6 +66,7 @@
 
 | 模組 | 工具 | 級別 | 權限檢查 | 狀態 |
 |---|---|---|---|---|
+| 資料庫自動化與週期性範本（Issue #38） | — | — | `/kb/databases/:id/automations`、`/templates/:id/recurrence` 需要資料庫編輯權限 | 不提供：自動化會在使用者不在場時代為寫入與通知，屬於持續生效的設定，AI 不改（需人工在介面設定） |
 | 身分 | `whoami` | L1 | token | 已實作 |
 | 專案（PRJ） | `list_projects`、`get_project_details` | L1 | `GET /projects`、`GET /projects/:id`，再依 token 範圍過濾 | 已實作 |
 | 專案（PRJ） | 改名、刪除、成員、repo 管理、群組、轉換 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |

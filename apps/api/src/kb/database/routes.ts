@@ -9,6 +9,7 @@ import { localDate } from "../../dates.js";
 import { parseBody, respond, uuidParam } from "../../http.js";
 import { createAttachmentStore, isFileUpload } from "../../storage.js";
 import { pageWithAccess, spaceAccess } from "../service.js";
+import { createAutomation, deleteAutomation, listAutomations, setAutomationEnabled, setTemplateRecurrence } from "./automations.js";
 import type { FilterNode } from "./query.js";
 import {
   addFileToRow,
@@ -423,6 +424,56 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     if (!row || !pid.success) return notFound(c);
     const today = localDate(new Date(), timezone);
     return respond(c, await runButton(db, actor(c), found.page, row.row, pid.data, today));
+  });
+
+  // ----- 自動化與週期性範本（automations.ts） -----
+  app.get("/kb/databases/:databaseId/automations", async (c) => {
+    const { found, res } = await load(c, false);
+    if (!found) return res;
+    return c.json({ automations: (await listAutomations(db, found.page.id)).map((a) => ({ id: a.id, name: a.name, enabled: a.enabled, trigger: a.trigger, actions: a.actions })) });
+  });
+
+  const automationInput = z.object({
+    name: z.string().trim().min(1).max(100),
+    trigger: z.object({ type: z.enum(["row_created", "property_changed"]), propertyId: z.string().max(64).optional(), to: z.union([z.string().max(200), z.number(), z.boolean()]).optional() }),
+    actions: z
+      .array(z.discriminatedUnion("type", [z.object({ type: z.literal("set"), propertyId: z.string().max(64), value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(64)).max(50), z.null()]) }), z.object({ type: z.literal("notify"), userId: z.union([z.literal("actor"), z.uuid()]) })]))
+      .min(1)
+      .max(5),
+  });
+
+  app.post("/kb/databases/:databaseId/automations", async (c) => {
+    const { found, res } = await load(c, true);
+    if (!found) return res;
+    const input = await parseBody(c, automationInput);
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    return respond(c, await createAutomation(db, actor(c), found.page, input), 201);
+  });
+
+  app.patch("/kb/databases/:databaseId/automations/:automationId", async (c) => {
+    const { found, res } = await load(c, true);
+    if (!found) return res;
+    const aid = uuidParam.safeParse(c.req.param("automationId"));
+    const input = await parseBody(c, z.object({ enabled: z.boolean() }));
+    if (!aid.success || !input) return c.json({ error: "invalid_input" }, 400);
+    return (await setAutomationEnabled(db, found.page, aid.data, input.enabled)) ? c.json({ ok: true }) : notFound(c);
+  });
+
+  app.delete("/kb/databases/:databaseId/automations/:automationId", async (c) => {
+    const { found, res } = await load(c, true);
+    if (!found) return res;
+    const aid = uuidParam.safeParse(c.req.param("automationId"));
+    if (!aid.success || !(await deleteAutomation(db, found.page, aid.data))) return notFound(c);
+    return c.json({ ok: true });
+  });
+
+  app.put("/kb/databases/:databaseId/templates/:templateId/recurrence", async (c) => {
+    const { found, res } = await load(c, true);
+    if (!found) return res;
+    const tid = uuidParam.safeParse(c.req.param("templateId"));
+    const input = await parseBody(c, z.object({ recurrence: z.object({ every: z.enum(["day", "week", "month"]), weekday: z.number().int().min(0).max(6).optional() }).nullable() }));
+    if (!tid.success || !input) return c.json({ error: "invalid_input" }, 400);
+    return (await setTemplateRecurrence(db, found.page, tid.data, input.recurrence)) ? c.json({ ok: true }) : notFound(c);
   });
 
   // ----- 範本 -----

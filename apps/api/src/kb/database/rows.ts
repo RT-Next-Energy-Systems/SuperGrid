@@ -9,6 +9,7 @@ import { type KbActor } from "../service.js";
 import { type FileRef, COMPUTED_TYPES, isEmptyValue, normalizeCell, options, type PropertyDef } from "./types.js";
 import { MAX_ROWS, type PageRow, countRows, loadProps, lockDatabase } from "./core.js";
 import { createProperty, updateProperty } from "./properties.js";
+import { runAutomations } from "./automations.js";
 
 // ---------- 列 ----------
 
@@ -210,6 +211,8 @@ export async function createRow(
   });
   if (violation) return fail("invalid_input", violation);
   if (!id) return fail("invalid_input", { field: "rows" });
+  const [made] = await db.select({ cells: kbPages.cells }).from(kbPages).where(eq(kbPages.id, id));
+  if (made) await runAutomations(db, actor, database, id, null, made.cells ?? {}).catch((e) => console.error("[automation]", e));
   return ok({ id });
 }
 
@@ -250,6 +253,9 @@ export async function updateRow(
   });
   if (violated) return fail("invalid_input", violated);
   await removeAttachments(db, removedFiles);
+  // 自動化（kb/database/automations.ts）：以更新前後的儲存格比對觸發條件；失敗不影響這次寫入。
+  const [after] = await db.select({ cells: kbPages.cells }).from(kbPages).where(eq(kbPages.id, row.id));
+  if (after) await runAutomations(db, actor, database, row.id, row.cells ?? {}, after.cells ?? {}).catch((e) => console.error("[automation]", e));
   return ok(undefined);
 }
 
@@ -373,7 +379,7 @@ export async function enableSubItems(db: Db, actor: KbActor, database: PageRow):
 
 export function listTemplates(db: Db, databaseId: string) {
   return db
-    .select({ id: kbDbTemplates.id, name: kbDbTemplates.name })
+    .select({ id: kbDbTemplates.id, name: kbDbTemplates.name, recurrence: kbDbTemplates.recurrence })
     .from(kbDbTemplates)
     .where(eq(kbDbTemplates.databaseId, databaseId))
     .orderBy(asc(kbDbTemplates.position), asc(kbDbTemplates.createdAt));

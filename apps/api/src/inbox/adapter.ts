@@ -19,6 +19,7 @@ const INBOX_EVENTS = new Set([
   "project.member_added",
   "pr.review_requested",
   "external.event_received",
+  "kb.automation_notice",
 ]);
 
 const isString = (v: unknown): v is string => typeof v === "string" && v.length > 0;
@@ -31,6 +32,7 @@ export async function inboxRecipients(db: Db, event: EventRow): Promise<string[]
   switch (event.type) {
     case "task.assigned":
     case "member.mentioned":
+    case "kb.automation_notice":
     case "pr.review_requested":
       ids = [payload.userId].filter(isString);
       break;

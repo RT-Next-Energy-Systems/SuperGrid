@@ -30,12 +30,9 @@ Notion 資料庫「基本功能」已對齊（見 database-parity.md）。本檔
 | 項目 | 來源 | 做法／判斷 |
 |---|---|---|
 | 資料庫鎖定 | Notion、NocoDB | 與 `page-access.ts` 的鎖定一致（檢視鎖定、個人檢視已完成） |
-| 資料庫自動化（觸發條件 → 動作，例如狀態變為完成時通知、建立另一個資料庫的列） | Notion、NocoDB | 已有按鈕屬性與通知／事件系統（`events`、`notifications`）；可以把「列變更」發成事件，再用 worker 執行規則。要先設計權限與迴圈防護，**L3**（AI 工具需核准） |
-| Webhook | NocoDB | 與自動化合併；已有外部 API／token（ADR 0051） |
 | 公式 2.0（`let`／`lets`、更多日期與正規表達式函式、公式編輯器自動完成與行內錯誤） | Notion | 現有自寫引擎在 `formula.ts`（有長度、節點、深度上限）；先對照 Notion 函式清單補缺口；自動完成屬於前端 |
 | 彙整的彙整、關聯的「限制一筆」、依關聯篩選 | Notion | `rollup` 目前只支援單層；先做「依關聯屬性篩選」與「限制一筆」 |
 | 群組內彙總與樞紐（Pivot） | Notion、NocoDB | 與圖表進階共用伺服器端彙整 |
-| 週期性範本、每個檢視的預設範本 | Notion | `kb_db_templates` 加 `viewId`；週期性要 worker |
 | 時長、JSON、條碼／QR、地圖座標欄位 | NocoDB | 低優先；時長可先用數字加「顯示為」 |
 | 同步資料庫、外部資料來源 | Notion 付費版、NocoDB | **不做**（單機資源與權限模型；database-parity.md 已寫明外部資料庫連接） |
 | 列留言 | Notion、NocoDB | **不做**（requirements 2.2 明確排除） |

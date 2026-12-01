@@ -23,6 +23,7 @@ const strings: Record<string, (p: { actor: string; subject: string; title: strin
   "task.due_soon": ({ title, extra }) => `「${title}」明天到期（${extra}）`,
   "task.overdue": ({ title, extra }) => `「${title}」已逾期（到期日 ${extra}）`,
   "task.status_changed": ({ actor, title, extra }) => `${actor} 將「${title}」改為${extra}`,
+  "kb.automation_notice": ({ title, extra }) => `自動化「${extra}」：${title || "未命名"}`,
   "member.mentioned": ({ actor, subject, title }) => `${actor} 在「${title}」提及 ${subject}`,
   "project.member_added": ({ actor, subject }) => `${actor} 將 ${subject} 加入專案`,
   "pr.review_requested": ({ subject, title, extra }) => `${extra} 要求 ${subject} 審查「${title}」`,
@@ -53,6 +54,8 @@ export async function buildMessage(db: Db, event: EventRow, appUrl: string): Pro
   const extra =
     event.type === "task.status_changed"
       ? `「${STATUS_LABEL[String(payload.to)] ?? payload.to}」`
+      : event.type === "kb.automation_notice"
+        ? String(payload.name ?? "")
       : event.type === "pr.review_requested"
         ? String(payload.requester ?? "")
         : event.type === "external.event_received"

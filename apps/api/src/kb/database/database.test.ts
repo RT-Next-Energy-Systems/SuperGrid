@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { checkExpression, evaluate, FormulaError, parse, run, toResult } from "./formula.js";
 import { addMonths, Computer, type DbData, type FilterNode, compareRows, matchFilter, resolveDateFilter, type RowData } from "./query.js";
+import { isDue } from "./automations.js";
 import { normalizeCell, type PropertyDef } from "./types.js";
 
 const NOW = new Date("2026-11-13T04:00:00Z");
@@ -241,6 +242,17 @@ describe("cell validation", () => {
 });
 
 // NFR-6：剖析結果依原始碼快取後，結果必須與每次重新剖析相同。
+describe("recurring templates", () => {
+  it("is due once per day on the matching day", () => {
+    expect(isDue({ every: "day" }, "2026-11-13", null)).toBe(true);
+    expect(isDue({ every: "day" }, "2026-11-13", "2026-11-13")).toBe(false);
+    expect(isDue({ every: "week", weekday: 5 }, "2026-11-13", null)).toBe(true); // 2026-11-13 是週五
+    expect(isDue({ every: "week", weekday: 1 }, "2026-11-13", null)).toBe(false);
+    expect(isDue({ every: "month" }, "2026-12-01", "2026-11-01")).toBe(true);
+    expect(isDue({ every: "month" }, "2026-12-02", null)).toBe(false);
+  });
+});
+
 describe("formula parse cache", () => {
   const formulas = [
     `prop("n") * 2 + 1`,

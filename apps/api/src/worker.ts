@@ -13,6 +13,8 @@ import { purgeExpiredIdempotency } from "./external/middleware.js";
 import { createGitHubService } from "./github/service.js";
 import { startMemoryGuard } from "./maintenance/memory.js";
 import { runRetention, summarize } from "./maintenance/retention.js";
+import { runRecurringTemplates } from "./kb/database/automations.js";
+import { createRow } from "./kb/database/rows.js";
 
 const config = loadConfig();
 const { db, pool } = createDb(config.DATABASE_URL);
@@ -72,6 +74,8 @@ await Promise.all([
   every("github-sync", 10 * 60_000, () => github.syncAll()),
   every("purge", 6 * 60 * 60_000, () => purgeOldEvents(db, new Date())),
   every("external-idempotency-purge", 6 * 60 * 60_000, () => purgeExpiredIdempotency(db, new Date())),
+  // 週期性範本（kb/database/automations.ts）：每小時檢查，到期的範本各新增一列。
+  every("recurring-templates", 60 * 60_000, () => runRecurringTemplates(db, new Date(), config.APP_TIMEZONE, (database, templateId, actor, today) => createRow(db, actor, database, { templateId }, { today }))),
   every("calendar-purge", 24 * 60 * 60_000, () => purgeDeletedCalendarEvents(db, new Date())),
   // 資料保留與壓縮（ADR 0053）：過期資料、垃圾桶、版本快照；啟動後先等 5 分鐘，避開重啟時的同步高峰。
   (async () => {

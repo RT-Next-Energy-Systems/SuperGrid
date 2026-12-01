@@ -170,9 +170,31 @@ export const kbDbTemplates = pgTable(
     cells: jsonb("cells").$type<Record<string, unknown>>().notNull().default({}),
     ydoc: bytea("ydoc"),
     position: integer("position").notNull().default(0),
+    /** 週期性範本：每天／每週／每月由 worker 新增一列（kb/database/automations.ts）。 */
+    recurrence: jsonb("recurrence").$type<{ every: "day" | "week" | "month"; weekday?: number }>(),
+    /** 最後一次自動新增列的日期（YYYY-MM-DD，依 APP_TIMEZONE），同一天只跑一次。 */
+    lastRunOn: text("last_run_on"),
     ...timestamps,
   },
   (t) => [index("kb_db_templates_db_idx").on(t.databaseId, t.position)],
+);
+
+// 資料庫自動化：列新增或屬性變更時執行動作（kb/database/automations.ts）。
+export const kbDbAutomations = pgTable(
+  "kb_db_automations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    databaseId: uuid("database_id")
+      .notNull()
+      .references(() => kbPages.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    trigger: jsonb("trigger").$type<Record<string, unknown>>().notNull(),
+    actions: jsonb("actions").$type<Record<string, unknown>[]>().notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("kb_db_automations_db_idx").on(t.databaseId)],
 );
 
 // 我的最愛（側邊欄的「我的最愛」區塊）：每個使用者各自的頁面清單。

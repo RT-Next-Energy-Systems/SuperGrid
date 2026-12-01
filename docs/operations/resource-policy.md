@@ -48,6 +48,10 @@
 
 worker 啟動後 5 分鐘開始，之後每 6 小時執行一次 `runRetention`（`maintenance/retention.ts`），日誌一行摘要（`[worker] maintenance: sessions=3 trash=1 snapshotSaved=420KB`）。單項失敗只記錄、不影響其他項（失敗的項目在報告中為 -1）。
 
+### 3.0 週期性範本（Issue #38）
+
+worker 每小時執行 `runRecurringTemplates`（`kb/database/automations.ts`）：到期的週期性範本各新增一列，`kb_db_templates.last_run_on` 保證同一天只跑一次。`kb_db_automations` 每個資料庫上限 20 條，不會持續成長，不需保留政策。
+
 ### 3.1 清理（刪除）
 
 | 項目（程式內名稱） | 資料表 | 保留 | 理由 |

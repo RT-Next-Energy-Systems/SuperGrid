@@ -617,6 +617,31 @@ describe("database correctness and limits (audit 2026-11-30)", () => {
     expect(((await query(id)).json.rows as { color?: string }[]).every((r) => r.color === undefined)).toBe(true);
   });
 
+  it("runs automations on row creation and property changes without looping, and applies pushdown filters", async () => {
+    const { id } = await newDatabase();
+    const status = await addProp(id, { name: "狀態", type: "select", config: { options: [{ id: "a", name: "進行", color: "blue" }, { id: "b", name: "完成", color: "green" }] } });
+    const flag = await addProp(id, { name: "已結案", type: "checkbox" });
+    const auto = await call(user, "POST", `/kb/databases/${id}/automations`, { name: "完成就結案", trigger: { type: "property_changed", propertyId: status.id, to: "b" }, actions: [{ type: "set", propertyId: flag.id, value: true }] });
+    expect(auto.status).toBe(201);
+    const bad = await call(user, "POST", `/kb/databases/${id}/automations`, { name: "壞", trigger: { type: "property_changed", propertyId: "nope" }, actions: [{ type: "notify", userId: "actor" }] });
+    expect(bad.status).toBe(400);
+    const r1 = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "r1", cells: { [status.id]: "a" } })).json.id;
+    await call(user, "POST", `/kb/databases/${id}/rows`, { title: "r2", cells: { [status.id]: "a" } });
+    await call(user, "PATCH", `/kb/databases/${id}/rows/${r1}`, { cells: { [status.id]: "b" } });
+    const all = (await query(id)).json;
+    expect(all.rows.find((r: any) => r.id === r1).cells[flag.id]).toBe(true);
+    expect(all.rows.find((r: any) => r.title === "r2" || r.cells[status.id] === "a").cells[flag.id] ?? false).toBe(false);
+    // 篩選下推：結果與總列數與不下推相同。
+    const filtered = (await query(id, { filter: { op: "and", children: [{ propertyId: status.id, op: "eq", value: "b" }] } })).json;
+    expect(filtered.matched).toBe(1);
+    expect(filtered.total).toBe(2);
+    // 停用後不再觸發。
+    await call(user, "PATCH", `/kb/databases/${id}/automations/${auto.json.id}`, { enabled: false });
+    const r3 = (await call(user, "POST", `/kb/databases/${id}/rows`, { title: "r3", cells: { [status.id]: "a" } })).json.id;
+    await call(user, "PATCH", `/kb/databases/${id}/rows/${r3}`, { cells: { [status.id]: "b" } });
+    expect(((await query(id)).json.rows as any[]).find((r) => r.id === r3).cells[flag.id] ?? false).toBe(false);
+  });
+
   it("defaults a date property to today in the app time zone and only accepts that sentinel", async () => {
     const { id } = await newDatabase();
     const due = await addProp(id, { name: "日期", type: "date", config: { default: "__today" } });

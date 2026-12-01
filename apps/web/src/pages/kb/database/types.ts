@@ -109,7 +109,7 @@ export interface DbMeta {
   canEdit: boolean;
   properties: Property[];
   views: View[];
-  templates: { id: string; name: string }[];
+  templates: { id: string; name: string; recurrence?: { every: "day" | "week" | "month"; weekday?: number } | null }[];
   subItems: { parentPropertyId: string; childPropertyId: string } | null;
 }
 

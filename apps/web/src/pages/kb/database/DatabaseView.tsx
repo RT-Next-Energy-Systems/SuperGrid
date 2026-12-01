@@ -22,6 +22,7 @@ import { KbEditor } from "../Editor";
 import { BoardView, CalendarView, GalleryView, ListView } from "./OtherViews";
 import { DbContext, type DbContextValue, type PersonInfo } from "./context";
 import { ChartView } from "./ChartView";
+import { AutomationsMenu } from "./Automations";
 import { ColorRulesMenu, FilterMenu, GroupMenu, LayoutMenu, PropertiesMenu, SortMenu, countConditions } from "./menus";
 import { makeOps } from "./ops";
 import { RowProperties } from "./RowPanel";
@@ -68,7 +69,7 @@ function ToolbarButton({ label, active = false, count, icon: Icon, onClick, inne
   );
 }
 
-type PanelName = "filter" | "sort" | "group" | "props" | "layout" | "more" | "colors" | "newView" | "viewMenu" | "template" | null;
+type PanelName = "filter" | "sort" | "group" | "props" | "layout" | "more" | "colors" | "automations" | "newView" | "viewMenu" | "template" | null;
 
 export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded = false, initialViewId = null, onViewChange }: { databaseId: string; me: Pick<Me, "id" | "name">; hrefFor: (id: string) => string; onTreeChanged?: () => void; /** 嵌在頁面裡：檢視由頁面節點記住，不寫 sessionStorage。 */ embedded?: boolean; initialViewId?: string | null; onViewChange?: (viewId: string) => void }) {
   const metaState = useApi<DbMeta>(`/kb/databases/${databaseId}`);
@@ -547,11 +548,20 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               {meta.templates.map((tpl) => (
                 <div key={tpl.id} className="group/tpl flex items-center rounded-md hover:bg-accent">
                   <button type="button" className="h-8 min-w-0 flex-1 truncate px-2 text-left text-sm" onClick={() => { setPanel(null); void addFromTemplate(tpl.id); }}>{tpl.name}</button>
+                  {canEdit && (
+                    <Select size="sm" className="w-24" aria-label={t("db.template.repeat", { name: tpl.name })} value={tpl.recurrence?.every ?? ""} onChange={async (e) => { const every = e.target.value; await api("PUT", `/kb/databases/${databaseId}/templates/${tpl.id}/recurrence`, { recurrence: every ? { every, ...(every === "week" ? { weekday: 1 } : {}) } : null }); await metaState.reload(); }}>
+                      <option value="">{t("db.template.repeat.none")}</option>
+                      <option value="day">{t("db.template.repeat.day")}</option>
+                      <option value="week">{t("db.template.repeat.week")}</option>
+                      <option value="month">{t("db.template.repeat.month")}</option>
+                    </Select>
+                  )}
                   <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => void deleteTemplate(tpl.id)} className="hit-ext mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><G.remove size={14} aria-hidden /></button>
                 </div>
               ))}
             </Popover>
           )}
+          {panel === "automations" && <AutomationsMenu anchor={anchors.current.more ?? null} databaseId={databaseId} props={props} onClose={() => setPanel(null)} />}
           {panel === "colors" && <ColorRulesMenu anchor={anchors.current.more ?? null} props={props} value={config.colorRules ?? []} onChange={(colorRules) => void updateConfig({ colorRules })} onClose={() => setPanel(null)} />}
           {panel === "more" && (
             <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={220} label={t("db.more")}>
@@ -559,6 +569,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportNocoDb(); }}>{t("db.exportNocoDb")}</MenuItem>
               {canEdit && <MenuItem icon={<G.upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
               {canEdit && <MenuItem icon={<G.palette size={16} />} onClick={() => setPanel("colors")}>{t("db.colorRules")}</MenuItem>}
+              {canEdit && <MenuItem icon={<G.button size={16} />} onClick={() => setPanel("automations")}>{t("db.auto")}</MenuItem>}
               {canEdit && <MenuItem icon={<G.lock size={16} />} onClick={() => { setPanel(null); void updateConfig({ locked: !config.locked }); }}>{config.locked ? t("db.view.unlock") : t("db.view.lock")}</MenuItem>}
             </Popover>
           )}
