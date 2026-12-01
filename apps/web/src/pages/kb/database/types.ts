@@ -65,6 +65,8 @@ export interface ViewConfig {
   rowHeight?: "compact" | "normal" | "tall";
   /** 開啟列的方式（Notion 的 Open pages in）：側邊預覽（預設）或整頁。 */
   openAs?: "side" | "page";
+  /** 檢視鎖定：鎖定後的篩選、排序等變更只在本機畫面暫時生效。 */
+  locked?: boolean;
   /** 圖表檢視：圖形（長條／折線／圓餅）與 Y 軸（count、sum:屬性id、avg:屬性id）；X 軸用「分組」設定。 */
   chartType?: "bar" | "line" | "pie";
   chartValue?: string;

@@ -175,7 +175,8 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     if (!view || !meta) return;
     const next = { ...view.config, ...draft, ...patch } as ViewConfig;
     for (const k of Object.keys(next) as (keyof ViewConfig)[]) if (next[k] === undefined) delete next[k];
-    if (!canEdit) { setDraft((d) => ({ ...d, ...patch })); return; }
+    // 檢視鎖定（Notion 的 Lock view）：鎖定後篩選、排序等變更只在自己的畫面暫時生效，不寫回檢視。
+    if (!canEdit || (view.config.locked && !("locked" in patch))) { setDraft((d) => ({ ...d, ...patch })); return; }
     metaState.setState({ status: "ready", data: { ...meta, views: meta.views.map((v) => (v.id === view.id ? { ...v, config: next } : v)) } });
     setDraft({});
     // 畫面立即更新；寫入伺服器依檢視各自合併成最後一次，避免切檢視時取消前一個檢視的儲存。
@@ -555,6 +556,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportNocoDb(); }}>{t("db.exportNocoDb")}</MenuItem>
               {canEdit && <MenuItem icon={<G.upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
               {canEdit && <MenuItem icon={<G.palette size={16} />} onClick={() => setPanel("colors")}>{t("db.colorRules")}</MenuItem>}
+              {canEdit && <MenuItem icon={<G.lock size={16} />} onClick={() => { setPanel(null); void updateConfig({ locked: !config.locked }); }}>{config.locked ? t("db.view.unlock") : t("db.view.lock")}</MenuItem>}
             </Popover>
           )}
           {panel === "newView" && (

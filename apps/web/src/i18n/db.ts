@@ -17,6 +17,8 @@ export const dbMessages = {
   "db.filter": "篩選",
   "db.sort": "排序",
   "db.undone": "已還原",
+  "db.view.lock": "鎖定檢視",
+  "db.view.unlock": "解除鎖定檢視",
   "db.colorRules.cellColor": "儲存格色彩",
   "db.colorRules.scope": "套用範圍",
   "db.board.moveColumn": "拖曳調整欄位順序",
