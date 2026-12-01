@@ -156,7 +156,7 @@ export function createCollab(db: Db, auth: AuthService, appUrl = "") {
         return;
       }
       const pageId = pageIdOf(data.documentName);
-      if (pageId) await storeDocument(db, pageId, data.document, data.lastContext?.userId ?? null, appUrl);
+      if (pageId) await storeDocument(db, pageId, data.document, data.lastContext?.userId ?? lastEditor.get(pageId) ?? null, appUrl);
     },
   });
 

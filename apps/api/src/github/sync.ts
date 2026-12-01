@@ -12,6 +12,8 @@ export interface GhIssue {
   title: string;
   body: string | null;
   state: "open" | "closed";
+  user?: { login: string } | null;
+  closed_by?: { login: string } | null;
   assignees?: { login: string }[] | null;
   labels?: ({ name: string; color?: string | null } | string)[];
   updated_at: string;
@@ -73,7 +75,13 @@ async function usersByLogin(db: Db, logins: string[]) {
  * Issue → work_items。較舊的資料不覆蓋較新的（webhook 重送或順序錯亂時）。
  * SuperGrid 建立、尚未拿到編號的 Issue 以 pendingItemId 對應。
  */
-export async function upsertIssue(db: Db, repo: RepoRow, issue: GhIssue, pendingItemId?: string) {
+export async function upsertIssue(
+  db: Db,
+  repo: RepoRow,
+  issue: GhIssue,
+  pendingItemId?: string,
+  actor?: { userId?: string | null; githubLogin?: string | null },
+) {
   if (issue.pull_request) return null;
   const updatedAt = new Date(issue.updated_at);
 
@@ -145,13 +153,18 @@ export async function upsertIssue(db: Db, repo: RepoRow, issue: GhIssue, pending
         .onConflictDoNothing();
     }
 
-    const base = { projectId: repo.projectId, subjectType: "work_item", subjectId: itemId };
+    const actorLogin = actor?.githubLogin ?? null;
+    const resolvedActorId =
+      actor?.userId ??
+      (actorLogin ? (await usersByLogin(tx as unknown as Db, [actorLogin])).get(actorLogin.toLowerCase()) ?? null : null);
+    const actorPayload = actorLogin ? { actorLogin } : {};
+    const base = { projectId: repo.projectId, actorId: resolvedActorId, subjectType: "work_item", subjectId: itemId };
     const newlyAssigned = [...byLogin.values()].filter((id) => !beforeIds.has(id));
     await emit(tx, [
-      { ...base, type: existing ? "work_item.updated" : "work_item.created", payload: { source: "github", fromGitHub: true, changed: ["status", "title"] } },
-      ...newlyAssigned.map((userId) => ({ ...base, type: "task.assigned" as const, payload: { userId, title: issue.title } })),
+      { ...base, type: existing ? "work_item.updated" : "work_item.created", payload: { source: "github", fromGitHub: true, changed: ["status", "title"], ...actorPayload } },
+      ...newlyAssigned.map((userId) => ({ ...base, type: "task.assigned" as const, payload: { userId, title: issue.title, fromGitHub: true, ...actorPayload } })),
       ...(previousStatus && previousStatus !== status
-        ? [{ ...base, type: "task.status_changed" as const, payload: { from: previousStatus, to: status, title: issue.title } }]
+        ? [{ ...base, type: "task.status_changed" as const, payload: { from: previousStatus, to: status, title: issue.title, fromGitHub: true, ...actorPayload } }]
         : []),
     ]);
     return itemId;
@@ -253,13 +266,15 @@ export async function setRef(db: Db, repo: RepoRow, kind: "branch" | "tag", name
 
 /** PR 要求審查（NTF-4）：被要求者有綁定 GitHub 帳號時產生事件。 */
 export async function emitReviewRequested(db: Db, repo: RepoRow, pr: GhPull, reviewerLogin: string, requester: string | null) {
-  const byLogin = await usersByLogin(db, [reviewerLogin]);
+  const byLogin = await usersByLogin(db, [reviewerLogin, ...(requester ? [requester] : [])]);
   const userId = byLogin.get(reviewerLogin.toLowerCase());
+  const actorId = requester ? (byLogin.get(requester.toLowerCase()) ?? null) : null;
   await emit(db, {
     type: "pr.review_requested",
     projectId: repo.projectId,
+    actorId,
     subjectType: "pull_request",
     subjectId: `${repo.id}#${pr.number}`,
-    payload: { userId: userId ?? null, login: reviewerLogin, title: pr.title, url: pr.html_url, requester },
+    payload: { userId: userId ?? null, login: reviewerLogin, title: pr.title, url: pr.html_url, requester, fromGitHub: true },
   });
 }

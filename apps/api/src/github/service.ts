@@ -121,7 +121,10 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     const inst = repo.installationId;
 
     const issues = await gh().paginate<GhIssue>(inst, path(repo, "/issues?state=all&sort=updated&direction=desc"), { maxPages: 20 });
-    for (const issue of issues) await upsertIssue(db, repo, issue);
+    for (const issue of issues) {
+      const githubLogin = (issue.state === "closed" ? issue.closed_by?.login : null) ?? issue.user?.login ?? null;
+      await upsertIssue(db, repo, issue, undefined, { githubLogin });
+    }
 
     const branches = (await gh().paginate<{ name: string; commit: { sha: string } }>(inst, path(repo, "/branches"))).map((b) => ({
       name: b.name,
@@ -200,7 +203,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
         if (payload.action === "deleted") {
           await db.delete(workItems).where(and(eq(workItems.repoId, repo.id), eq(workItems.githubIssueNumber, payload.issue.number)));
         } else {
-          await upsertIssue(db, repo, payload.issue);
+          await upsertIssue(db, repo, payload.issue, undefined, { githubLogin: payload.sender?.login ?? null });
         }
         break;
       case "pull_request":
@@ -277,7 +280,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     if (row.item.status === "closed") {
       issue = await gh().request<GhIssue>(inst, "PATCH", `/repos/${row.repo.owner}/${row.repo.name}/issues/${issue.number}`, { state: "closed" });
     }
-    await upsertIssue(db, row.repo, issue, itemId);
+    await upsertIssue(db, row.repo, issue, itemId, { userId: row.item.createdBy });
   }
 
   /** 把 SuperGrid 上的修改送到 GitHub（標題、內文、狀態、負責人、標籤）。 */
