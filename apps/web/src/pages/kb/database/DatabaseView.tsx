@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
 import { useIndicator } from "../../../components/app/useIndicator";
 import { InlineRename } from "../../../components/app/InlineRename";
@@ -564,7 +565,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {panel === "newView" && (
             <Popover anchor={anchors.current.newView ?? null} open onClose={() => setPanel(null)} width={200} label={t("db.newView")}>
               {VIEW_TYPES.map((v) => { const Icon = VIEW_ICONS[v]; return <MenuItem key={v} icon={<Icon size={16} />} onClick={() => void createView(v)}>{t(`db.view.${v}` as any)}</MenuItem>; })}
-              <label className="mt-1 flex h-8 items-center gap-2 border-t border-border px-2 pt-1 text-sm"><input type="checkbox" className="size-4" checked={personalNew} onChange={(e) => setPersonalNew(e.target.checked)} />{t("db.view.personal")}</label>
+              <label className="mt-1 flex h-8 items-center gap-2 border-t border-border px-2 pt-1 text-sm"><Checkbox className="size-4" checked={personalNew} onCheckedChange={(c) => setPersonalNew(c === true)} />{t("db.view.personal")}</label>
             </Popover>
           )}
           {panel === "viewMenu" && canEdit && (
