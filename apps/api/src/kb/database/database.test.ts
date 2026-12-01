@@ -30,6 +30,16 @@ describe("formula", () => {
     expect(val('ifs(prop("n") > 10, "a", prop("n") > 3, "b", "c")', { n: 5 })).toEqual({ type: "string", value: "b" });
   });
 
+  it("has the formula 2.0 string, statistics and date functions", () => {
+    expect(val('split("a,b,c", ",")')).toEqual(val('["a","b","c"]'));
+    expect(val('startsWith("hello", "he")')).toEqual({ type: "boolean", value: true });
+    expect(val('padStart("7", 3, "0")')).toEqual({ type: "string", value: "007" });
+    expect(val("median(1, 9, 3, 7)")).toEqual({ type: "number", value: 5 });
+    expect(val("average(2, 4, 6)")).toEqual({ type: "number", value: 4 });
+    expect(val('formatDate(dateStart(today(), "month"), "YYYY-MM-DD")')).toEqual({ type: "string", value: "2026-11-01" });
+    expect(val('formatDate(dateEnd(today(), "month"), "YYYY-MM-DD")')).toEqual({ type: "string", value: "2026-11-30" });
+  });
+
   it("has date functions", () => {
     expect(val('dateBetween(prop("d"), today(), "days")', { d: new Date("2026-11-20T00:00:00Z") })).toEqual({ type: "number", value: 7 });
     expect(val('formatDate(dateAdd(today(), 1, "days"), "YYYY/MM/DD")')).toEqual({ type: "string", value: "2026/11/14" });

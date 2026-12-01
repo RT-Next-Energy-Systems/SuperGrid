@@ -31,6 +31,8 @@ export function BoardView(p: ViewProps) {
   const [drag, setDrag] = useState<{ id: string; from: string; lane: string | null } | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [colDrag, setColDrag] = useState<string | null>(null);
+  // 看板每欄先畫 20 張卡片，「顯示更多」再加 20（欄位很長時不一次畫出全部）。
+  const [shownBy, setShownBy] = useState<Record<string, number>>({});
   const { meta } = useDb();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -126,10 +128,13 @@ export function BoardView(p: ViewProps) {
             </span>
           </header>
           <div className="flex flex-col gap-2">
-            {g.rows.map((row) => (
+            {g.rows.slice(0, shownBy[ck(g, lane)] ?? 20).map((row) => (
               <RowCard key={row.id} row={row} props={props} config={{ ...config, hidden: [...(config.hidden ?? []), groupProp.id, ...(subProp ? [subProp.id] : [])] }} refs={refs} draggable={canEdit} dragging={drag?.id === row.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ id: row.id, from: g.key, lane: lane?.key ?? null }); }} onDragEnd={() => { setDrag(null); setOver(null); }} />
             ))}
           </div>
+          {g.rows.length > (shownBy[ck(g, lane)] ?? 20) && (
+            <button type="button" onClick={() => setShownBy((m) => ({ ...m, [ck(g, lane)]: (m[ck(g, lane)] ?? 20) + 20 }))} className="ctl h-8 rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-foreground">{t("db.board.showMore", { n: g.rows.length - (shownBy[ck(g, lane)] ?? 20) })}</button>
+          )}
           {canEdit && <AddRowButton onClick={() => void p.addRow({ ...groupPrefill(groupProp, g), ...(subProp && lane ? groupPrefill(subProp, lane) : {}) })} className="w-full justify-start" />}
         </section>
   ));

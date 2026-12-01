@@ -2,7 +2,7 @@
 import { viewableIds } from "../page-access.js";
 import { localDate } from "../../dates.js";
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { type SQL, and, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { kbPages, kbSpaces } from "../../db/schema-kb.js";
 import { users } from "../../db/schema.js";
@@ -14,6 +14,7 @@ import { MAX_ROWS, type PageRow, countRows, loadProps, loadRows } from "./core.j
 import { createProperty, updateProperty } from "./properties.js";
 import { createRow } from "./rows.js";
 import { viewOf } from "./views.js";
+import { pushdownWhere } from "./pushdown.js";
 
 // ---------- 查詢 ----------
 
@@ -75,7 +76,7 @@ async function revisionOf(db: Db, actor: KbActor, rootId: string, input: QueryIn
 }
 
 /** 載入資料庫與其關聯目標（最多三層），只含使用者有權限看的。 */
-async function preload(db: Db, actor: KbActor, rootId: string) {
+async function preload(db: Db, actor: KbActor, rootId: string, rootWhere?: SQL) {
   const loaded = new Map<string, DbData>();
   let frontier = [rootId];
   for (let depth = 0; depth < 3 && frontier.length; depth++) {
@@ -88,7 +89,7 @@ async function preload(db: Db, actor: KbActor, rootId: string) {
         if (!p || p.kind !== "database" || !p.access.canView) continue;
       }
       // 屬性與列互不相依，同時查詢（表格每 5 秒輪詢一次，KB-30）。
-      const [props, rows] = await Promise.all([loadProps(db, id), loadRows(db, id)]);
+      const [props, rows] = await Promise.all([loadProps(db, id), loadRows(db, id, id === rootId ? rootWhere : undefined)]);
       loaded.set(id, { id, props, rows });
       for (const p of props) if (p.type === "relation" && typeof p.config.targetDatabaseId === "string") nextFrontier.push(p.config.targetDatabaseId);
     }
@@ -114,18 +115,7 @@ export async function queryDatabase(db: Db, actor: KbActor, database: PageRow, i
 }
 
 async function runQuery(db: Db, actor: KbActor, database: PageRow, input: QueryInput, timezone: string) {
-  // 資料庫內容與成員名單互不相依，同時查詢。
-  const [loaded, userRows] = await Promise.all([
-    preload(db, actor, database.id),
-    db.select({ id: users.id, name: users.name, image: users.image }).from(users).where(eq(users.isActive, true)),
-  ]);
-  const data = loaded.get(database.id)!;
-  const names = new Map(userRows.map((u) => [u.id, u.name]));
-  const now = new Date();
-  const today = localDate(now, timezone);
-  const computer = new Computer({ loadDb: (id) => loaded.get(id), userName: (id) => names.get(id) ?? null, now, today });
-  const propsById = new Map(data.props.map((p) => [p.id, p]));
-
+  // 檢視的篩選要先知道，才能把條件下推到 SQL（pushdown.ts）。
   let filter = input.filter;
   let sorts = input.sorts;
   let colorRules: ColorRule[] = [];
@@ -136,6 +126,18 @@ async function runQuery(db: Db, actor: KbActor, database: PageRow, input: QueryI
     sorts ??= cfg.sorts;
     colorRules = cleanColorRules(cfg.colorRules);
   }
+  const where = pushdownWhere(await loadProps(db, database.id), filter);
+  // 資料庫內容與成員名單互不相依，同時查詢。
+  const [loaded, userRows] = await Promise.all([
+    preload(db, actor, database.id, where),
+    db.select({ id: users.id, name: users.name, image: users.image }).from(users).where(eq(users.isActive, true)),
+  ]);
+  const data = loaded.get(database.id)!;
+  const names = new Map(userRows.map((u) => [u.id, u.name]));
+  const now = new Date();
+  const today = localDate(now, timezone);
+  const computer = new Computer({ loadDb: (id) => loaded.get(id), userName: (id) => names.get(id) ?? null, now, today });
+  const propsById = new Map(data.props.map((p) => [p.id, p]));
 
   const search = input.search?.trim().toLowerCase();
   const cellCache = new Map<string, Map<string, unknown>>();
@@ -202,7 +204,9 @@ async function runQuery(db: Db, actor: KbActor, database: PageRow, input: QueryI
   });
   const userRefs: Record<string, { name: string; image: string | null }> = {};
   for (const u of userRows) if (refUsers.has(u.id)) userRefs[u.id] = { name: u.name, image: u.image };
-  return { rows: out, total: data.rows.length, matched: rows.length, truncated: data.rows.length >= MAX_ROWS, refs: { users: userRefs, rows: Object.fromEntries(refRows) } };
+  // 下推後 data.rows 只剩候選列：總列數另外算（全部、未刪除的列）。
+  const total = where ? await countRows(db, database.id) : data.rows.length;
+  return { rows: out, total, matched: rows.length, truncated: total >= MAX_ROWS, refs: { users: userRefs, rows: Object.fromEntries(refRows) } };
 }
 
 /** 單列的屬性值（給列頁面頂部的屬性面板）。 */

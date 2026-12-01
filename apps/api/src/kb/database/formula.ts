@@ -480,6 +480,46 @@ const FUNCTIONS: Record<string, Fn> = {
   sort: (a) => (Array.isArray(a[0]) ? [...a[0]].sort(compare) : (a[0] ?? null)),
   reverse: (a) => (Array.isArray(a[0]) ? [...a[0]].reverse() : (a[0] ?? null)),
   unique: (a) => (Array.isArray(a[0]) ? a[0].filter((x, i, all) => all.findIndex((y) => equals(x, y)) === i) : (a[0] ?? null)),
+  // 公式 2.0 追加的函式（Notion 公式的字串、統計與日期函式）。
+  split: (a) => (toText(a[1] ?? null) === "" ? [...toText(a[0] ?? null)] : toText(a[0] ?? null).split(toText(a[1] ?? null))).slice(0, 10_000),
+  startsWith: (a) => toText(a[0] ?? null).startsWith(toText(a[1] ?? null)),
+  endsWith: (a) => toText(a[0] ?? null).endsWith(toText(a[1] ?? null)),
+  repeat: (a) => toText(a[0] ?? null).repeat(Math.max(0, Math.min(1000, Math.floor(toNumber(a[1] ?? 1))))),
+  padStart: (a) => toText(a[0] ?? null).padStart(Math.min(1000, toNumber(a[1] ?? null)), toText(a[2] ?? " ")),
+  padEnd: (a) => toText(a[0] ?? null).padEnd(Math.min(1000, toNumber(a[1] ?? null)), toText(a[2] ?? " ")),
+  average: (a) => {
+    const n = flat(a).map(toNumber);
+    return n.length ? n.reduce((x, y) => x + y, 0) / n.length : null;
+  },
+  median: (a) => {
+    const n = flat(a).map(toNumber).sort((x, y) => x - y);
+    if (!n.length) return null;
+    const m = n.length >> 1;
+    return n.length % 2 ? n[m]! : (n[m - 1]! + n[m]!) / 2;
+  },
+  count: (a) => flat(a).filter((v) => !isEmpty(v ?? null)).length,
+  trunc: num1(Math.trunc),
+  week: (a) => {
+    const d = toDate(a[0] ?? null);
+    const start = Date.UTC(d.getUTCFullYear(), 0, 1);
+    return Math.floor((d.getTime() - start) / 86_400_000 / 7) + 1;
+  },
+  dateStart: (a) => {
+    const d = toDate(a[0] ?? null);
+    const unit = toText(a[1] ?? "day");
+    if (unit === "month") return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    if (unit === "year") return new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    if (unit === "week") return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7)));
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  },
+  dateEnd: (a) => {
+    const d = toDate(a[0] ?? null);
+    const unit = toText(a[1] ?? "day");
+    if (unit === "month") return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
+    if (unit === "year") return new Date(Date.UTC(d.getUTCFullYear(), 11, 31));
+    if (unit === "week") return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 6));
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  },
 };
 
 // if / ifs / and / or 需要惰性求值，在 evaluate 內處理。

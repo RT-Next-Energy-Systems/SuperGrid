@@ -1,5 +1,5 @@
 // 資料庫服務的共用底層：常數、列與屬性的讀取、權限檢查、建立資料庫（KB-14、ADR 0015）。
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.js";
 import { kbDbProperties, kbDbViews, kbPages, kbSpaces } from "../../db/schema-kb.js";
 import { fail, ok, type Result } from "../../http.js";
@@ -32,7 +32,7 @@ export async function loadProps(db: Db, databaseId: string): Promise<PropertyDef
   return rows.map(toDef);
 }
 
-export async function loadRows(db: Db, databaseId: string): Promise<RowData[]> {
+export async function loadRows(db: Db, databaseId: string, extraWhere?: SQL): Promise<RowData[]> {
   // 表格每 5 秒輪詢一次（KB-30）：只取列需要的欄位，不讀每一列的 ydoc、text_content、search_vector。
   const rows = await db
     .select({
@@ -46,7 +46,7 @@ export async function loadRows(db: Db, databaseId: string): Promise<RowData[]> {
       lastEditedBy: kbPages.lastEditedBy,
     })
     .from(kbPages)
-    .where(and(eq(kbPages.parentId, databaseId), eq(kbPages.kind, "row"), isNull(kbPages.deletedAt)))
+    .where(and(eq(kbPages.parentId, databaseId), eq(kbPages.kind, "row"), isNull(kbPages.deletedAt), extraWhere))
     .orderBy(asc(kbPages.position), asc(kbPages.createdAt))
     .limit(MAX_ROWS);
   return rows.map(toRow);
