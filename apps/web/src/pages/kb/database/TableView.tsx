@@ -4,6 +4,7 @@ import { G } from "../../../components/app/glyphs";
 import { ExpandChevron } from "../../../components/app/Reveal";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
+import { showToast } from "../../../lib/toast";
 import { CellView, InlineInput, PropertyEditorPopover, editMode } from "./cells";
 import { AddRowButton, RowMenuButton, type ViewProps, TypeIcon } from "./common";
 import { useDb } from "./context";
@@ -83,6 +84,49 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
     if (prop.type === "title") {
       if (String(value ?? "") !== String(row.cells[prop.id] ?? "")) await setTitle(row.id, String(value ?? ""));
     } else if (JSON.stringify(value) !== JSON.stringify(row.cells[prop.id] ?? null)) await setCells(row.id, { [prop.id]: value });
+  }
+
+  // 試算表式貼上（Notion／Excel）：從焦點儲存格開始，依行列貼入 Tab／換行分隔的文字；超出的列自動新增。
+  function parseCell(c: Property, raw: string): unknown | undefined {
+    const v = raw.trim();
+    switch (c.type) {
+      case "text": case "url": case "email": case "phone": return v || null;
+      case "number": case "rating": { if (!v) return null; const n = Number(v.replace(/,/g, "")); return Number.isFinite(n) ? n : undefined; }
+      case "checkbox": return /^(true|yes|1|v|✓|是|勾)$/i.test(v);
+      case "date": return v ? (/^\d{4}-\d{2}-\d{2}/.test(v) ? { start: v.slice(0, 10) } : undefined) : null;
+      case "select": case "status": { if (!v) return null; const o = (c.config.options ?? []).find((x: { id: string; name: string }) => x.name === v); return o ? o.id : undefined; }
+      case "multi_select": { if (!v) return []; const names = v.split(/[,，、]/).map((x) => x.trim()).filter(Boolean); const ids = names.map((n) => (c.config.options ?? []).find((x: { id: string; name: string }) => x.name === n)?.id); return ids.every(Boolean) ? ids : undefined; }
+      default: return undefined;
+    }
+  }
+
+  async function pasteGrid(text: string, r0: number, c0: number) {
+    const matrix = text.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
+    if (matrix.length === 1 && matrix[0]!.length === 1) return false;
+    const flat = displayRows.map(([r]) => r);
+    let done = 0;
+    for (let i = 0; i < matrix.length; i++) {
+      let row = flat[r0 + i];
+      if (!row) {
+        const id = await p.addRow();
+        if (!id) break;
+        row = { id, cells: {} } as unknown as Row;
+      }
+      const cells: Record<string, unknown> = {};
+      let title: string | null = null;
+      matrix[i]!.forEach((raw, j) => {
+        const c = cols[c0 + j];
+        if (!c) return;
+        if (c.type === "title") { title = raw.trim(); return; }
+        const v = parseCell(c, raw);
+        if (v !== undefined) cells[c.id] = v;
+      });
+      if (title !== null) await setTitle(row.id, title);
+      if (Object.keys(cells).length > 0) await setCells(row.id, cells, false);
+      done++;
+    }
+    if (done > 0) showToast({ message: t("db.pasted", { n: done }) });
+    return true;
   }
 
   const resizeCleanup = useRef<(() => void) | null>(null);
@@ -185,6 +229,13 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                 if (isEditing) return;
                 if (mode === "toggle") return void commit(row, c, !value);
                 if (mode === "inline" || mode === "popover") setEditing({ rowId: row.id, propId: c.id, el: e.currentTarget });
+              }}
+              onPaste={(e) => {
+                if (isEditing || !editable || e.clipboardData.types.includes("Files")) return;
+                const text = e.clipboardData.getData("text/plain");
+                if (!text.includes("\t") && !text.includes("\n")) return;
+                e.preventDefault();
+                void pasteGrid(text, r, ci);
               }}
               onKeyDown={(e) => {
                 if (isEditing) return;

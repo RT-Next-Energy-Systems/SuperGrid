@@ -321,7 +321,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
       setCells,
       setTitle,
       ...makeOps(meta, () => void metaState.reload(), report),
-      openRow: (id: string) => setPeek(id),
+      openRow: (id: string) => (view?.config.openAs === "page" ? navigate(hrefFor(id)) : setPeek(id)),
       reportError: report,
       refresh: reloadRows,
       async runButton(rowId: string, propertyId: string) {

@@ -355,6 +355,13 @@ export function LayoutMenu({ anchor, props, view, onChange, onClose, hasSubItems
               <Switch checked={Boolean(cfg.showRowNumbers)} onChange={(showRowNumbers) => onChange({ showRowNumbers })} label={t("db.rowNumbers")} />
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {t("db.openAs")}
+              <Select size="sm" value={cfg.openAs ?? "side"} onChange={(e) => onChange({ openAs: e.target.value as ViewConfig["openAs"] })}>
+                <option value="side">{t("db.openAs.side")}</option>
+                <option value="page">{t("db.openAs.page")}</option>
+              </Select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               {t("db.rowHeight")}
               <Select size="sm" value={cfg.rowHeight ?? "normal"} onChange={(e) => onChange({ rowHeight: e.target.value as ViewConfig["rowHeight"] })}>
                 <option value="compact">{t("db.rowHeight.compact")}</option>

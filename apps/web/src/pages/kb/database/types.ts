@@ -63,6 +63,8 @@ export interface ViewConfig {
   colorRules?: ColorRule[];
   /** 表格的列高（NocoDB 的 Row height）：精簡／標準／寬鬆。 */
   rowHeight?: "compact" | "normal" | "tall";
+  /** 開啟列的方式（Notion 的 Open pages in）：側邊預覽（預設）或整頁。 */
+  openAs?: "side" | "page";
   /** 圖表檢視：圖形（長條／折線／圓餅）與 Y 軸（count、sum:屬性id、avg:屬性id）；X 軸用「分組」設定。 */
   chartType?: "bar" | "line" | "pie";
   chartValue?: string;

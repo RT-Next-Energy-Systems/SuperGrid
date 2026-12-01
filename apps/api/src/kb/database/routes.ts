@@ -107,6 +107,7 @@ const viewConfig = z.object({
   chartType: z.enum(["bar", "line", "pie"]).optional(),
   chartValue: z.string().max(100).optional(),
   rowHeight: z.enum(["compact", "normal", "tall"]).optional(),
+  openAs: z.enum(["side", "page"]).optional(),
 });
 
 const rowInput = z.object({ title: z.string().max(500).optional(), cells: z.record(z.string(), z.unknown()).optional(), icon: z.string().max(16).nullable().optional() });

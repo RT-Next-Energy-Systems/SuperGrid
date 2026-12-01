@@ -11,7 +11,7 @@ export interface DbContextValue {
   refs: Refs;
   people: PersonInfo[];
   /** 寫入一列的屬性值（樂觀更新後送出，失敗時還原並顯示錯誤）。 */
-  setCells(rowId: string, cells: Record<string, unknown>): Promise<boolean>;
+  setCells(rowId: string, cells: Record<string, unknown>, record?: boolean): Promise<boolean>;
   setTitle(rowId: string, title: string): Promise<boolean>;
   /** 在選項型屬性中新增選項，回傳新選項。 */
   createOption(prop: Property, name: string): Promise<Option | null>;
