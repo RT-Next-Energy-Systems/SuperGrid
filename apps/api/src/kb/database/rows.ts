@@ -171,6 +171,10 @@ export async function createRow(
       if (opts.today) cells[p.id] = { start: opts.today };
       continue;
     }
+    if (p.type === "person" && p.config.default === "__me") {
+      cells[p.id] = [actor.id];
+      continue;
+    }
     const v = normalizeCell(p, p.config.default);
     if (v !== undefined && v !== null) cells[p.id] = v;
   }

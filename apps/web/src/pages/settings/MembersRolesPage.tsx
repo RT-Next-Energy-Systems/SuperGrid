@@ -1,15 +1,19 @@
 // 系統設定：成員與角色（AUTH-2、AUTH-6、SYS-1）。授權在後端；這裡只依 /api/me 的權限決定要顯示哪些區塊。
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Forbidden } from "../../components/app/StateView";
 import { Reveal } from "../../components/app/Reveal";
 import { Avatar } from "../../components/app/Avatar";
-import { PAGE_SIZE, Pager, usePage } from "../../components/app/Pager";
+import { Pager, usePage } from "../../components/app/Pager";
+import { Select } from "../../components/app/Select";
+import { TypeIcon } from "../kb/database/common";
+import { OPTION_COLORS } from "../kb/database/types";
+import { useDevice } from "../../lib/device";
 import { Segmented } from "../../components/app/Segmented";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button, errorText } from "../../components/app/styles";
-import { LoadError, Skeleton, StatusDot } from "../../components/app/ui";
+import { LoadError, Skeleton } from "../../components/app/ui";
 import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
@@ -330,40 +334,121 @@ function MembersSection({
   onChanged: () => Promise<void>;
 }) {
   const roleName = new Map(roles?.map((r) => [r.id, r.name]));
-  // 搜尋關鍵字放在網址（q），重新整理與分享連結都會保留；超過一頁才分頁。
+  const { isPhone } = useDevice();
+  // 資料庫表格的呈現（Issue #35）：欄位標題帶屬性圖示、點標題排序、搜尋與篩選放網址（q、role、status、sort）。
   const search = useSearch();
   const q = search.get("q") ?? "";
-  const shown = q ? members.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase())) : members;
+  const roleFilter = search.get("role") ?? "";
+  const statusFilter = search.get("status") === "inactive" ? "inactive" : search.get("status") === "active" ? "active" : "";
+  const sortParam = search.get("sort") ?? "";
+  const [sortKey, sortDir] = sortParam.split(":") as [string, string | undefined];
+  const colorOf = new Map((roles ?? []).map((r, i) => [r.id, OPTION_COLORS[(i % (OPTION_COLORS.length - 1)) + 1]!]));
+
+  const shown = useMemo(() => {
+    const needle = q.toLowerCase();
+    const list = members.filter(
+      (m) =>
+        (!needle || `${m.name} ${m.email}`.toLowerCase().includes(needle)) &&
+        (!roleFilter || m.roleIds.includes(roleFilter)) &&
+        (!statusFilter || (statusFilter === "active") === m.isActive),
+    );
+    const dir = sortDir === "desc" ? -1 : 1;
+    const key: Record<string, (m: Member) => string | number> = {
+      name: (m) => m.name.toLowerCase(),
+      email: (m) => m.email.toLowerCase(),
+      level: (m) => m.level,
+      status: (m) => Number(m.isActive),
+      roles: (m) => m.roleIds.length,
+    };
+    const get = key[sortKey ?? ""];
+    return get ? [...list].sort((a, b) => (get(a) < get(b) ? -dir : get(a) > get(b) ? dir : 0)) : list;
+  }, [members, q, roleFilter, statusFilter, sortKey, sortDir]);
   const pg = usePage(shown.length);
-  function setQuery(value: string) {
+
+  function setParams(changes: Record<string, string | null>) {
     const next = new URLSearchParams(window.location.search);
-    if (value) next.set("q", value);
-    else next.delete("q");
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
     next.delete("page");
     navigate(`${window.location.pathname}${next.toString() ? `?${next}` : ""}`, { replace: true });
   }
+  const setQuery = (value: string) => setParams({ q: value || null });
+  function sortBy(k: string) {
+    setParams({ sort: sortKey !== k ? `${k}:asc` : sortDir === "asc" ? `${k}:desc` : null });
+  }
+
+  const columns: { key: string; label: string; type: "person" | "email" | "multi_select" | "number" | "select" }[] = [
+    { key: "name", label: t("member.col.name"), type: "person" },
+    { key: "email", label: t("member.col.email"), type: "email" },
+    ...(roles ? [{ key: "roles", label: t("member.col.roles"), type: "multi_select" as const }] : []),
+    { key: "level", label: t("member.col.level"), type: "number" },
+    { key: "status", label: t("member.col.status"), type: "select" },
+  ];
+  const template = `minmax(11rem,1.4fr) minmax(12rem,1.6fr) ${roles ? "minmax(12rem,2fr) " : ""}5rem 6rem 11rem`;
 
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
-      <h2 id="members-heading" className="text-base font-medium">
-        {t("settings.members")}
-      </h2>
-      {members.length > PAGE_SIZE && <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className={`max-w-xs`} value={q} onChange={(e) => setQuery(e.target.value)} />}
-      <ul className="rounded-card border border-border bg-card">
-        {shown.slice(pg.from, pg.to).map((member) => (
-          <MemberRow
-            key={member.id}
-            member={member}
-            isMe={member.id === me.id}
-            roles={roles}
-            roleName={roleName}
-            manageable={canManageLevel(me.level, member.level)}
-            canManageRoles={canManageRoles}
-            canManageMembers={canManageMembers}
-            onChanged={onChanged}
-          />
-        ))}
-      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="members-heading" className="mr-auto text-base font-medium">
+          {t("settings.members")}
+          <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">{t("member.count", { count: shown.length })}</span>
+        </h2>
+        <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className="w-44" value={q} onChange={(e) => setQuery(e.target.value)} />
+        {roles && (
+          <Select size="sm" aria-label={t("member.col.roles")} value={roleFilter} onChange={(e) => setParams({ role: e.target.value || null })}>
+            <option value="">{t("member.filter.allRoles")}</option>
+            {roles.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </Select>
+        )}
+        <Select size="sm" aria-label={t("member.col.status")} value={statusFilter} onChange={(e) => setParams({ status: e.target.value || null })}>
+          <option value="">{t("member.filter.allStatus")}</option>
+          <option value="active">{t("member.active")}</option>
+          <option value="inactive">{t("member.inactive")}</option>
+        </Select>
+      </div>
+      <div role="table" aria-label={t("settings.members")} className="rounded-card border border-border bg-card @container">
+        {!isPhone && (
+          <div role="row" style={{ gridTemplateColumns: template }} className="hidden border-b border-border text-xs text-muted-foreground @3xl:grid">
+            {columns.map((c) => {
+              const dir = sortKey === c.key ? sortDir : undefined;
+              return (
+                <div key={c.key} role="columnheader" aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"} className="border-r border-border last:border-r-0">
+                  <button type="button" onClick={() => sortBy(c.key)} className="flex h-9 w-full items-center gap-1.5 px-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none">
+                    <TypeIcon type={c.type} />
+                    <span className="truncate">{c.label}</span>
+                    {dir && <span className="text-foreground">{dir === "asc" ? "↑" : "↓"}</span>}
+                  </button>
+                </div>
+              );
+            })}
+            <div role="columnheader" className="h-9" />
+          </div>
+        )}
+        <ul role="rowgroup">
+          {shown.slice(pg.from, pg.to).map((member) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              isMe={member.id === me.id}
+              roles={roles}
+              roleName={roleName}
+              roleColor={colorOf}
+              template={template}
+              manageable={canManageLevel(me.level, member.level)}
+              canManageRoles={canManageRoles}
+              canManageMembers={canManageMembers}
+              onChanged={onChanged}
+            />
+          ))}
+        </ul>
+        {shown.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t("member.empty")}</p>}
+      </div>
       <Pager {...pg} total={shown.length} />
     </section>
   );
@@ -374,12 +459,16 @@ function MemberRow({
   isMe,
   roles,
   roleName,
+  roleColor,
+  template,
   manageable,
   canManageRoles,
   canManageMembers,
   onChanged,
 }: {
   member: Member;
+  roleColor: Map<string, string>;
+  template: string;
   isMe: boolean;
   roles: Role[] | null;
   roleName: Map<string, string>;
@@ -411,49 +500,49 @@ function MemberRow({
   }
 
   return (
-    <li className="border-b border-border px-4 py-2 last:border-b-0">
-      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1">
-        <Avatar name={member.name} src={member.avatarUrl} />
-        {/* 名字與信箱至少留 10rem，不被身分組或按鈕擠到只剩幾個字；放不下的往下一行換。 */}
-        <div className="flex min-w-0 flex-1 basis-40 flex-col">
+    <li role="row" className="border-b border-border last:border-b-0">
+      <div style={{ "--cols": template } as React.CSSProperties} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 @3xl:grid @3xl:grid-cols-(--cols) @3xl:gap-0 @3xl:p-0">
+        <div role="cell" className="flex min-w-0 flex-1 basis-40 items-center gap-2 @3xl:flex-none @3xl:basis-auto @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
+          <Avatar name={member.name} src={member.avatarUrl} />
           <span className="truncate text-sm">{member.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{member.email}</span>
+          <span className="truncate text-xs text-muted-foreground @3xl:hidden">{member.email}</span>
         </div>
-        {!member.isActive && <StatusDot tone="idle">{t("member.inactive")}</StatusDot>}
-        {/* 身分組可能有很多個：手機放到自己的一行（在頭像與名字下方、全寬換行），寬螢幕才與名字同一行並限制寬度。 */}
+        <div role="cell" className="hidden min-w-0 items-center truncate px-3 text-sm text-muted-foreground @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">{member.email}</div>
         {roles && (
-          <span className="order-last flex min-w-0 basis-full flex-wrap items-center gap-1 sm:order-none sm:max-w-[45%] sm:basis-auto sm:justify-end">
+          <div role="cell" className="order-last flex min-w-0 basis-full flex-wrap items-center gap-1 @3xl:order-none @3xl:basis-auto @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3 @3xl:py-1.5">
             {roleList.length === 0 ? (
               <span className="text-xs text-muted-foreground">{t("member.noRoles")}</span>
             ) : (
-              roleList.map((name) => (
-                <span key={name} className="max-w-full truncate rounded-full border bg-background px-2 py-0.5 text-xs text-muted-foreground">
-                  {name}
-                </span>
-              ))
+              member.roleIds.map((id) => (roleName.get(id) ? <span key={id} className={`opt opt-${roleColor.get(id) ?? "gray"}`}>{roleName.get(id)}</span> : null))
             )}
-          </span>
+          </div>
         )}
-        {manageable && canManageRoles && (
-          <button
-            type="button"
-            className={`${button.sm.ghost} shrink-0`}
-            aria-expanded={editing}
-            onClick={() => {
-              setEditing((v) => {
-                if (!v) setSelected(member.roleIds);
-                return !v;
-              });
-            }}
-          >
-            {t("member.editRoles")}
-          </button>
-        )}
-        {manageable && canManageMembers && !isMe && (
-          <button type="button" className={member.isActive ? `${button.sm.ghost} shrink-0 text-danger hover:bg-danger-soft hover:text-danger` : button.sm.secondary} onClick={() => (member.isActive ? setConfirmDeactivate(true) : void toggleActive())}>
-            {member.isActive ? t("member.deactivate") : t("member.activate")}
-          </button>
-        )}
+        <div role="cell" className="hidden items-center px-3 text-sm tabular-nums @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">{member.level}</div>
+        <div role="cell" className="flex items-center @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
+          <span className={`opt ${member.isActive ? "opt-green" : "opt-gray"}`}>{member.isActive ? t("member.active") : t("member.inactive")}</span>
+        </div>
+        <div role="cell" className="flex shrink-0 items-center justify-end gap-1 @3xl:px-2">
+          {manageable && canManageRoles && (
+            <button
+              type="button"
+              className={`${button.sm.ghost} shrink-0`}
+              aria-expanded={editing}
+              onClick={() => {
+                setEditing((v) => {
+                  if (!v) setSelected(member.roleIds);
+                  return !v;
+                });
+              }}
+            >
+              {t("member.editRoles")}
+            </button>
+          )}
+          {manageable && canManageMembers && !isMe && (
+            <button type="button" className={member.isActive ? `${button.sm.ghost} shrink-0 text-danger hover:bg-danger-soft hover:text-danger` : button.sm.secondary} onClick={() => (member.isActive ? setConfirmDeactivate(true) : void toggleActive())}>
+              {member.isActive ? t("member.deactivate") : t("member.activate")}
+            </button>
+          )}
+        </div>
       </div>
 
       <Reveal open={editing && !!roles}>

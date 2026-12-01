@@ -115,7 +115,7 @@ function ButtonConfig({ meta, config, selfId, onChange }: { meta: DbMeta; config
 interface Draft { name: string; type: PropertyType; config: Record<string, any>; dual: boolean }
 
 /** 型別設定加上預設值（Notion 的 Default value）；只有能驗證成單一值的型別才有。 */
-const DEFAULT_VALUE_TYPES = new Set<PropertyType>(["text", "url", "email", "phone", "number", "rating", "checkbox", "select", "multi_select", "status", "date"]);
+const DEFAULT_VALUE_TYPES = new Set<PropertyType>(["text", "url", "email", "phone", "number", "rating", "checkbox", "select", "multi_select", "status", "date", "person"]);
 
 function DefaultValue({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
   const { type, config } = draft;
@@ -137,6 +137,13 @@ function DefaultValue({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) =
       <label className="flex items-center gap-2 text-sm">
         <Checkbox className="size-4" checked={value === "__today"} onCheckedChange={(checked) => setDefault(checked === true ? "__today" : null)} />
         {t("db.default.today")}
+      </label>
+    );
+  } else if (type === "person") {
+    control = (
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox className="size-4" checked={value === "__me"} onCheckedChange={(checked) => setDefault(checked === true ? "__me" : null)} />
+        {t("db.default.me")}
       </label>
     );
   } else if (type === "checkbox") {

@@ -195,15 +195,49 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   // ----- 列的操作 -----
   const title = meta ? titleProp(meta.properties) : null;
 
-  const setCells = useCallback(async (rowId: string, cells: Record<string, unknown>) => {
+  // 還原／重做（Ctrl/Cmd+Z、Shift+Ctrl/Cmd+Z、Ctrl+Y）：只記儲存格編輯，各存最近 50 筆。
+  const history = useRef<{ undo: { rowId: string; before: Record<string, unknown>; after: Record<string, unknown> }[]; redo: { rowId: string; before: Record<string, unknown>; after: Record<string, unknown> }[] }>({ undo: [], redo: [] });
+  const rowsRef = useRef(rowsById);
+  rowsRef.current = rowsById;
+
+  const setCells = useCallback(async (rowId: string, cells: Record<string, unknown>, record = true) => {
     if (!meta) return false;
+    const prev = rowsRef.current.get(rowId);
+    const before = Object.fromEntries(Object.keys(cells).map((k) => [k, prev?.cells[k] ?? null]));
     // 樂觀更新：先改畫面，失敗再還原。計算型屬性等伺服器回傳。
     setResult((r) => r && { ...r, rows: r.rows.map((x) => (x.id === rowId ? { ...x, cells: { ...x.cells, ...cells } } : x)) });
     const res = await api("PATCH", `/kb/databases/${databaseId}/rows/${rowId}`, { cells });
     if (!res.ok) { report(res.error); await reloadRows(); return false; }
+    if (record && prev && !sameJson(before, Object.fromEntries(Object.keys(cells).map((k) => [k, cells[k] ?? null])))) {
+      history.current.undo = [...history.current.undo.slice(-49), { rowId, before, after: cells }];
+      history.current.redo = [];
+    }
     await reloadRows();
     return true;
   }, [meta, databaseId, report, reloadRows]);
+
+  useEffect(() => {
+    if (!canEdit) return;
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const el = document.activeElement as HTMLElement | null;
+      // 只在表格的儲存格上作用；文字輸入中交給瀏覽器自己的還原。
+      if (!el || !el.closest('[role="grid"]') || el.matches("input, textarea, [contenteditable='true']")) return;
+      if (!el.closest(`[data-db-id="${databaseId}"]`) && !document.querySelector(`[role="grid"]`)) return;
+      const redo = key === "y" || e.shiftKey;
+      const stack = redo ? history.current.redo : history.current.undo;
+      const step = stack.pop();
+      if (!step) return;
+      e.preventDefault();
+      if (redo) history.current.undo.push(step);
+      else history.current.redo.push(step);
+      void setCells(step.rowId, redo ? step.after : step.before, false).then((ok) => ok && showToast({ message: t(redo ? "db.redone" : "db.undone") }));
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canEdit, databaseId, setCells]);
 
   const setTitle = useCallback(async (rowId: string, text: string) => {
     if (!title) return false;

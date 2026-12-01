@@ -40,7 +40,7 @@ function cleanOptions(raw: unknown, status: boolean): SelectOption[] | null {
 }
 
 /** 可以設定預設值的屬性型別（Notion 的 Default value）。 */
-export const DEFAULT_VALUE_TYPES: ReadonlySet<PropertyType> = new Set(["text", "url", "email", "phone", "number", "rating", "checkbox", "select", "multi_select", "status", "date"]);
+export const DEFAULT_VALUE_TYPES: ReadonlySet<PropertyType> = new Set(["text", "url", "email", "phone", "number", "rating", "checkbox", "select", "multi_select", "status", "date", "person"]);
 
 /** 可以設為「必填」與「不可重複」的屬性型別（NocoDB 的 Required／Unique；計算型、核取方塊、檔案、關聯不適用）。 */
 export const REQUIRED_TYPES: ReadonlySet<PropertyType> = new Set(["text", "number", "url", "email", "phone", "select", "multi_select", "status", "date", "person", "rating"]);
@@ -67,6 +67,7 @@ async function validateWithDefault(db: Db, actor: KbActor, databaseId: string, p
   const cleaned = await validateTypeConfig(db, actor, databaseId, props, type, raw, selfId);
   if (!cleaned.ok || !DEFAULT_VALUE_TYPES.has(type) || raw.default === undefined || raw.default === null) return cleaned;
   // 日期的預設值只有「今天」（__today，建立列時依時區換成當天日期）。
+  if (type === "person") return raw.default === "__me" ? ok({ ...cleaned.value, default: "__me" }) : strictDefault ? fail<Record<string, any>>("invalid_input", { field: "default" }) : cleaned;
   if (type === "date") return raw.default === "__today" ? ok({ ...cleaned.value, default: "__today" }) : strictDefault ? fail<Record<string, any>>("invalid_input", { field: "default" }) : cleaned;
   // 預設值要能通過該屬性本身的驗證（選項要存在、數字要有限、評分不得超過上限…），不合格就拒絕，不靜默丟掉。
   const value = normalizeCell({ id: "", name: "", type, config: cleaned.value, position: 0 }, raw.default);
