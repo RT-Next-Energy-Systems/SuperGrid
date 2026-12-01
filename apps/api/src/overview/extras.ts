@@ -1,15 +1,14 @@
-// 總覽與專案列表共用的小查詢（OVR-8 至 OVR-10，ADR 0049）：釘選、最新近況、逾期數、下一個里程碑、CI 燈號。
+// 總覽與專案列表共用的小查詢（OVR-8 至 OVR-10，ADR 0049）：最新近況（釘選改存各裝置的 localStorage，Issue #37）、逾期數、下一個里程碑、CI 燈號。
 // 只做本地資料庫查詢，不呼叫 GitHub 或任何外部服務。
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { ciRuns } from "../db/schema-integrations.js";
-import { projectMilestones, projectPins, projectUpdates } from "../db/schema-overview.js";
+import { projectMilestones, projectUpdates } from "../db/schema-overview.js";
 import { repos, users, workItems } from "../db/schema.js";
 
 export type CiState = "success" | "failure" | "running" | null;
 
 export interface ProjectExtras {
-  pinned: boolean;
   latestUpdate: { id: string; health: "on_track" | "at_risk" | "off_track"; summary: string; createdAt: string; authorName: string | null } | null;
   overdueCount: number;
   nextMilestone: { id: string; title: string; dueDate: string } | null;
@@ -48,8 +47,7 @@ export function ciStateOf(status: string | null, conclusion: string | null): CiS
 export async function projectExtras(db: Db, userId: string, projectIds: string[], today: string): Promise<Map<string, ProjectExtras>> {
   const out = new Map<string, ProjectExtras>();
   if (projectIds.length === 0) return out;
-  const [pins, updates, overdue, milestones, ci] = await Promise.all([
-    db.select({ projectId: projectPins.projectId }).from(projectPins).where(and(eq(projectPins.userId, userId), inArray(projectPins.projectId, projectIds))),
+  const [updates, overdue, milestones, ci] = await Promise.all([
     db
       .selectDistinctOn([projectUpdates.projectId], {
         id: projectUpdates.id,
@@ -75,7 +73,6 @@ export async function projectExtras(db: Db, userId: string, projectIds: string[]
       .orderBy(projectMilestones.projectId, projectMilestones.dueDate),
     latestDefaultBranchRuns(db, projectIds),
   ]);
-  const pinned = new Set(pins.map((p) => p.projectId));
   const updateOf = new Map(updates.map((u) => [u.projectId, u]));
   const overdueOf = new Map(overdue.map((o) => [o.projectId, Number(o.n)]));
   const milestoneOf = new Map(milestones.map((m) => [m.projectId, m]));
@@ -89,7 +86,6 @@ export async function projectExtras(db: Db, userId: string, projectIds: string[]
     const u = updateOf.get(id);
     const m = milestoneOf.get(id);
     out.set(id, {
-      pinned: pinned.has(id),
       latestUpdate: u ? { id: u.id, health: u.health, summary: u.summary, createdAt: u.createdAt.toISOString(), authorName: u.authorName ?? null } : null,
       overdueCount: overdueOf.get(id) ?? 0,
       nextMilestone: m ? { id: m.id, title: m.title, dueDate: m.dueDate } : null,

@@ -111,7 +111,7 @@ async function progressByProject(db: Db, projectIds: string[]) {
 
 // ---------- 讀取 ----------
 
-const EMPTY_EXTRAS = { pinned: false, latestUpdate: null, overdueCount: 0, nextMilestone: null, ciStatus: null };
+const EMPTY_EXTRAS = { latestUpdate: null, overdueCount: 0, nextMilestone: null, ciStatus: null };
 
 /** today：依 APP_TIMEZONE 的今天；附帶釘選、最新近況、逾期數、下一個里程碑與 CI 燈號（OVR-8 至 OVR-10）。 */
 export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof listProjectsQuery>, today = localDate(new Date(), "Asia/Taipei")) {

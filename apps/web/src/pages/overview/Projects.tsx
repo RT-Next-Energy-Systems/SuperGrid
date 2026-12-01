@@ -1,15 +1,13 @@
 // 專案進度與健康度卡（OVR-8、OVR-9、OVR-10）：已釘選的專案排在最前面；每列兩行。
-import { useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
 import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
 import { Pager, usePage } from "../../components/app/Pager";
 import { Link, PROJECT_STATUS_TONE, StatusDot } from "../../components/app/ui";
-import { type ApiError, api } from "../../lib/api";
-import { errorMessage, t } from "../../i18n";
+import { t } from "../../i18n";
+import { togglePin, usePinnedProjects } from "../../lib/pins";
 import { useDevice } from "../../lib/device";
 import { formatDate, formatRelative } from "../../lib/format";
-import { showToast } from "../../lib/toast";
 import type { ProjectSummary } from "../project/types";
 import { HealthDot, Panel, ViewAll } from "./shared";
 
@@ -70,29 +68,14 @@ function ProjectRow({ p, today, pinned, onTogglePin }: { p: ProjectSummary; toda
   );
 }
 
-export function ProjectsCard({ projects, today, reload }: { projects: ProjectSummary[]; today: string; reload: () => Promise<void> }) {
-  // 釘選用樂觀更新：先翻轉畫面，失敗回滾。
-  const [local, setLocal] = useState<Record<string, boolean>>({});
-  const isPinned = (p: ProjectSummary) => local[p.id] ?? p.pinned;
+export function ProjectsCard({ projects, today }: { projects: ProjectSummary[]; today: string; reload?: () => Promise<void> }) {
+  // 釘選存在這台裝置的 localStorage（Issue #37）。
+  const pins = usePinnedProjects();
+  const isPinned = (p: ProjectSummary) => pins.has(p.id);
   // 進行中的專案，加上已釘選的（不論狀態）。
   const active = projects.filter((p) => !p.archivedAt && (p.status === "active" || isPinned(p)));
   const sorted = [...active].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a)));
   const pg = usePage(sorted.length, 20, "projPage");
-
-  async function toggle(p: ProjectSummary) {
-    const next = !isPinned(p);
-    setLocal((prev) => ({ ...prev, [p.id]: next }));
-    const res = await api(next ? "POST" : "DELETE", `/projects/${p.id}/pin`);
-    if (!res.ok) {
-      setLocal((prev) => ({ ...prev, [p.id]: !next }));
-      return void showToast({ tone: "error", message: errorMessage(res.error as ApiError) });
-    }
-    await reload();
-    setLocal((prev) => {
-      const { [p.id]: _gone, ...rest } = prev;
-      return rest;
-    });
-  }
 
   return (
     <Panel id="projects" title={t("overview.myProjects")} icon={<G.project size={16} aria-hidden />} count={active.length} action={<ViewAll href="/projects" />}>
@@ -103,7 +86,7 @@ export function ProjectsCard({ projects, today, reload }: { projects: ProjectSum
       ) : (
         <ul>
           {sorted.slice(pg.from, pg.to).map((p) => (
-            <ProjectRow key={p.id} p={p} today={today} pinned={isPinned(p)} onTogglePin={() => void toggle(p)} />
+            <ProjectRow key={p.id} p={p} today={today} pinned={isPinned(p)} onTogglePin={() => togglePin(p.id)} />
           ))}
         </ul>
       )}

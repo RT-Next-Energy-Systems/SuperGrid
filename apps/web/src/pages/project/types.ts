@@ -22,7 +22,6 @@ export type Health = "on_track" | "at_risk" | "off_track";
 
 /** 專案列表與詳情附帶的總覽資訊（OVR-8 至 OVR-10）。 */
 export interface ProjectExtras {
-  pinned: boolean;
   latestUpdate: { id: string; health: Health; summary: string; createdAt: string; authorName: string | null } | null;
   overdueCount: number;
   nextMilestone: { id: string; title: string; dueDate: string } | null;

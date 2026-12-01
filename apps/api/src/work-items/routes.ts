@@ -32,10 +32,10 @@ export function workItemRoutes(db: Db, dataDir = "./data") {
   const app = new Hono<ProjectEnv>();
   app.use("*", withProject(db));
 
-  // 只有可編輯「通用」分頁的人能上傳；GitHub Issue 的內文不支援貼圖（內文由 GitHub 管理）。
+  // 能編輯任一任務分頁（通用或 GitHub Issue）的人都能上傳（Issue #36）；圖片存在 SuperGrid，內文放絕對網址。
   app.post("/attachments", async (c) => {
     const ctx = c.get("project");
-    if (!ctx.editableTabs.has("general")) return c.json({ error: "tab_forbidden", tab: "general" }, 403);
+    if (![...ctx.editableTabs].some((t) => t !== "kb")) return c.json({ error: "tab_forbidden", tab: "general" }, 403);
     const form = await c.req.parseBody().catch(() => null);
     const file = form?.file;
     if (!isImageUpload(file)) return c.json({ error: "invalid_input", field: "file" }, 400);

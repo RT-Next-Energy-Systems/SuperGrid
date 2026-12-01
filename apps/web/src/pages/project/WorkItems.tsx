@@ -1128,7 +1128,10 @@ export function WorkItemForm({
       const form = new FormData();
       form.append("file", small);
       const res = await fetch(`/api/projects/${project.id}/work-items/attachments`, { method: "POST", body: form, credentials: "same-origin" });
-      return res.ok ? ((await res.json()) as { url: string }).url : null;
+      if (!res.ok) return null;
+      const url = ((await res.json()) as { url: string }).url;
+      // GitHub Issue 的內文會同步到 GitHub，需用絕對網址（登入 SuperGrid 的人才看得到圖）。
+      return isNative ? url : `${window.location.origin}${url}`;
     } catch {
       return null;
     }
@@ -1235,13 +1238,12 @@ export function WorkItemForm({
             onChange={setBody}
             disabled={disabled}
             members={project.members}
-            imageUnsupportedHint={!isNative}
-            onUploadImage={isNative ? uploadTaskImage : undefined}
+            onUploadImage={uploadTaskImage}
           />
         </div>
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label={t("task.status")} htmlFor="wi-status">
+        {item && <Field label={t("task.status")} htmlFor="wi-status">
           <Select
             id="wi-status"
             value={status}
@@ -1258,7 +1260,7 @@ export function WorkItemForm({
               </option>
             ))}
           </Select>
-        </Field>
+        </Field>}
         <Field label={t("task.priority")} htmlFor="wi-priority">
           <Select
             id="wi-priority"

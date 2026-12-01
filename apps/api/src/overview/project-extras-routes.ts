@@ -6,7 +6,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
-import { HEALTHS, MILESTONE_STATUSES, projectMilestones, projectPins, projectUpdates } from "../db/schema-overview.js";
+import { HEALTHS, MILESTONE_STATUSES, projectMilestones, projectUpdates } from "../db/schema-overview.js";
 import { users } from "../db/schema.js";
 import { emit } from "../events/emit.js";
 import { isoDate, parseBody, uuidParam } from "../http.js";
@@ -26,22 +26,6 @@ export function projectExtrasRoutes(db: Db) {
   const app = new Hono<ProjectEnv>();
   app.use("*", withProject(db));
   const forbidden = (c: { json: (b: object, s: 403) => Response }) => c.json({ error: "forbidden" }, 403);
-
-  // ----- 釘選（個人） -----
-  app.post("/pin", async (c) => {
-    const userId = c.get("user").id;
-    const [{ next }] = (await db
-      .select({ next: sql<number>`coalesce(max(${projectPins.position}), -1) + 1` })
-      .from(projectPins)
-      .where(eq(projectPins.userId, userId))) as [{ next: number }];
-    await db.insert(projectPins).values({ userId, projectId: c.get("project").project.id, position: Number(next) }).onConflictDoNothing();
-    return c.json({ pinned: true });
-  });
-
-  app.delete("/pin", async (c) => {
-    await db.delete(projectPins).where(and(eq(projectPins.userId, c.get("user").id), eq(projectPins.projectId, c.get("project").project.id)));
-    return c.json({ pinned: false });
-  });
 
   // ----- 近況 -----
   app.get("/updates", async (c) => {

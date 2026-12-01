@@ -123,20 +123,6 @@ describe("team scope (OVR-6)", () => {
   });
 });
 
-describe("pin (OVR-8)", () => {
-  it("pins per user, surfaces in the project list and detail, and respects visibility", async () => {
-    expect((await call(member, "POST", `/projects/${projectId}/pin`)).status).toBe(200);
-    expect((await call(member, "POST", `/projects/${projectId}/pin`)).status).toBe(200);
-    const mine = (await call(member, "GET", "/projects")).json.projects.find((p: any) => p.id === projectId);
-    expect(mine.pinned).toBe(true);
-    expect((await call(director, "GET", "/projects")).json.projects.find((p: any) => p.id === projectId).pinned).toBe(false);
-    expect((await call(member, "GET", `/projects/${projectId}`)).json.pinned).toBe(true);
-    expect((await call(member, "DELETE", `/projects/${projectId}/pin`)).status).toBe(200);
-    expect((await call(member, "GET", `/projects/${projectId}`)).json.pinned).toBe(false);
-    // 看不到的專案不能釘（404，不洩漏是否存在）。
-    expect((await call(outsider, "POST", `/projects/${secretProject}/pin`)).status).toBe(404);
-  });
-});
 
 describe("project updates and milestones (OVR-9, OVR-10)", () => {
   it("lets members post updates, shows the latest one in the list, and emits an activity event", async () => {
