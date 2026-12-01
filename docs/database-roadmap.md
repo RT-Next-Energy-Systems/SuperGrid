@@ -30,7 +30,7 @@ Notion 資料庫「基本功能」已對齊（見 database-parity.md）。本檔
 
 | 項目 | 來源 | 做法／判斷 |
 |---|---|---|
-| 個人檢視、資料庫鎖定 | Notion、NocoDB | 檢視加 `ownerId`（只有本人看得到）；資料庫鎖定與 `page-access.ts` 的鎖定一致（檢視鎖定已完成） |
+| 資料庫鎖定 | Notion、NocoDB | 與 `page-access.ts` 的鎖定一致（檢視鎖定、個人檢視已完成） |
 | 資料庫自動化（觸發條件 → 動作，例如狀態變為完成時通知、建立另一個資料庫的列） | Notion、NocoDB | 已有按鈕屬性與通知／事件系統（`events`、`notifications`）；可以把「列變更」發成事件，再用 worker 執行規則。要先設計權限與迴圈防護，**L3**（AI 工具需核准） |
 | Webhook | NocoDB | 與自動化合併；已有外部 API／token（ADR 0051） |
 | 公式 2.0（`let`／`lets`、更多日期與正規表達式函式、公式編輯器自動完成與行內錯誤） | Notion | 現有自寫引擎在 `formula.ts`（有長度、節點、深度上限）；先對照 Notion 函式清單補缺口；自動完成屬於前端 |

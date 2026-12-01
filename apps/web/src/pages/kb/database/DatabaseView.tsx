@@ -336,6 +336,8 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   }, [meta, result, canEdit, peopleState, setCells, setTitle, metaState, report, rowsById, reloadRows, databaseId]);
 
   // ----- 檢視管理 -----
+  // 個人檢視（Notion 的 Personal view）：只有建立的人看得到；config.ownerId 由伺服器驗證必須是本人。
+  const [personalNew, setPersonalNew] = useState(false);
   async function createView(type: ViewType) {
     if (!meta) return;
     const props = meta.properties;
@@ -344,7 +346,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
     const res = await api<View>("POST", `/kb/databases/${databaseId}/views`, {
       name: t(`db.view.${type}` as any),
       type,
-      config: { ...(group ? { group: { propertyId: group.id, sort: "manual", hideEmpty: false, hiddenGroups: [] } } : {}), ...(date ? { dateProperty: date.id } : {}) },
+      config: { ...(personalNew ? { ownerId: me.id } : {}), ...(group ? { group: { propertyId: group.id, sort: "manual", hideEmpty: false, hiddenGroups: [] } } : {}), ...(date ? { dateProperty: date.id } : {}) },
     });
     if (!res.ok) return report(res.error);
     await metaState.reload();
@@ -562,6 +564,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {panel === "newView" && (
             <Popover anchor={anchors.current.newView ?? null} open onClose={() => setPanel(null)} width={200} label={t("db.newView")}>
               {VIEW_TYPES.map((v) => { const Icon = VIEW_ICONS[v]; return <MenuItem key={v} icon={<Icon size={16} />} onClick={() => void createView(v)}>{t(`db.view.${v}` as any)}</MenuItem>; })}
+              <label className="mt-1 flex h-8 items-center gap-2 border-t border-border px-2 pt-1 text-sm"><input type="checkbox" className="size-4" checked={personalNew} onChange={(e) => setPersonalNew(e.target.checked)} />{t("db.view.personal")}</label>
             </Popover>
           )}
           {panel === "viewMenu" && canEdit && (

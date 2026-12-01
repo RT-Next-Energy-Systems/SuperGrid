@@ -110,6 +110,7 @@ const viewConfig = z.object({
   rowHeight: z.enum(["compact", "normal", "tall"]).optional(),
   openAs: z.enum(["side", "page"]).optional(),
   locked: z.boolean().optional(),
+  ownerId: z.uuid().optional(),
 });
 
 const rowInput = z.object({ title: z.string().max(500).optional(), cells: z.record(z.string(), z.unknown()).optional(), icon: z.string().max(16).nullable().optional() });
@@ -168,7 +169,8 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
       properties,
       templates,
       subItems: subItemsOf(found.page),
-      views: views.map((v) => ({ id: v.id, name: v.name, type: v.type, config: v.config })),
+      // 個人檢視只給建立的人看。
+      views: views.filter((v) => !(v.config as { ownerId?: string }).ownerId || (v.config as { ownerId?: string }).ownerId === actor(c).id).map((v) => ({ id: v.id, name: v.name, type: v.type, config: v.config })),
     });
   });
 
@@ -240,6 +242,7 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     if (!found) return res;
     const input = await parseBody(c, viewInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
+    if (input.config?.ownerId && input.config.ownerId !== actor(c).id) return c.json({ error: "invalid_input", field: "ownerId" }, 400);
     return respond(c, await createView(db, found.page, input), 201);
   });
 
@@ -261,8 +264,11 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     if (!found) return res;
     const view = await loadView(c, found);
     if (!view) return notFound(c);
+    const owner = (view.config as { ownerId?: string }).ownerId;
+    if (owner && owner !== actor(c).id) return notFound(c);
     const input = await parseBody(c, viewInput.partial());
     if (!input) return c.json({ error: "invalid_input" }, 400);
+    if (input.config?.ownerId && input.config.ownerId !== actor(c).id) return c.json({ error: "invalid_input", field: "ownerId" }, 400);
     return respond(c, await updateView(db, view, input));
   });
 

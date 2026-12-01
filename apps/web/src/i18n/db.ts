@@ -17,6 +17,7 @@ export const dbMessages = {
   "db.filter": "篩選",
   "db.sort": "排序",
   "db.undone": "已還原",
+  "db.view.personal": "個人檢視（只有我看得到）",
   "db.view.lock": "鎖定檢視",
   "db.view.unlock": "解除鎖定檢視",
   "db.colorRules.cellColor": "儲存格色彩",
