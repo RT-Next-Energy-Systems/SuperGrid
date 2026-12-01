@@ -9,13 +9,15 @@ import { G } from "../../components/app/glyphs";
 import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
 import { button } from "../../components/app/styles";
-import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
+import { Drawer, ErrorText, Field, LoadError, PROJECT_STATUS_TONE, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { formatDate, formatRelative } from "../../lib/format";
 import { useApi } from "../../lib/use-api";
 import { HealthDot } from "../overview/shared";
 import type { Health, ProjectDetail } from "./types";
+
+type ProjectStatusValue = ProjectDetail["status"];
 
 interface Update {
   id: string;
@@ -33,9 +35,53 @@ interface Milestone {
 }
 
 const HEALTHS: Health[] = ["on_track", "at_risk", "off_track"];
+const PROJECT_STATUSES: ProjectStatusValue[] = ["planning", "active", "paused", "done"];
 
 /** 與後端 canPostProjectInfo 相同：專案管理者，或專案成員。 */
 export const canPostProjectInfo = (p: ProjectDetail) => p.access.canManage || (p.access.isMember && p.access.editableTabs.length > 0);
+
+function ProjectStatusCard({ project, onChanged }: { project: ProjectDetail; onChanged: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function change(status: ProjectStatusValue) {
+    if (status === project.status) return;
+    setSaving(true);
+    setError(null);
+    const res = await api("PATCH", `/projects/${project.id}`, { status });
+    setSaving(false);
+    if (!res.ok) return setError(res.error);
+    onChanged();
+  }
+
+  return (
+    <SectionCard title={t("project.status")}>
+      {project.access.canManage ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
+            <Select
+              aria-label={t("project.status")}
+              className="min-w-0 flex-1"
+              disabled={saving}
+              value={project.status}
+              onChange={(e) => void change(e.target.value as ProjectStatusValue)}
+            >
+              {PROJECT_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`project.status.${s}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <ErrorText error={error} />
+        </div>
+      ) : (
+        <StatusDot tone={PROJECT_STATUS_TONE[project.status]}>{t(`project.status.${project.status}`)}</StatusDot>
+      )}
+    </SectionCard>
+  );
+}
 
 function Updates({ project, canPost, meId, onChanged }: { project: ProjectDetail; canPost: boolean; meId: string; onChanged: () => void }) {
   const { state, reload } = useApi<{ updates: Update[] }>(`/projects/${project.id}/updates`);
@@ -220,6 +266,7 @@ export function ProjectInfoDrawer({ project, meId, open, onClose, onChanged }: {
   return (
     <Drawer open={open} title={t("projectInfo.title")} onClose={onClose}>
       <div className="flex flex-col gap-4">
+        <ProjectStatusCard project={project} onChanged={onChanged} />
         <Updates project={project} canPost={canPost} meId={meId} onChanged={onChanged} />
         <Milestones project={project} canPost={canPost} onChanged={onChanged} />
       </div>

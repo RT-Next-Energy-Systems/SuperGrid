@@ -31,7 +31,6 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
       ownerId: project.ownerId,
       startDate: project.startDate ?? "",
       dueDate: project.dueDate ?? "",
-      status: project.status,
       visibility: project.visibility,
     }),
     [project],
@@ -99,15 +98,6 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
           </Field>
           <Field label={t("project.dueDate")} htmlFor="ps-due">
             <Input id="ps-due" type="date" value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
-          </Field>
-          <Field label={t("project.status")} htmlFor="ps-status">
-            <Select id="ps-status" className="w-full" value={form.status} onChange={(e) => set("status", e.target.value as typeof form.status)}>
-              {(["planning", "active", "paused", "done"] as const).map((s) => (
-                <option key={s} value={s}>
-                  {t(`project.status.${s}`)}
-                </option>
-              ))}
-            </Select>
           </Field>
           <Field label={t("project.visibility")} htmlFor="ps-vis">
             <Select id="ps-vis" className="w-full" value={form.visibility} onChange={(e) => set("visibility", e.target.value as typeof form.visibility)}>
