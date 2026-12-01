@@ -155,6 +155,9 @@ M1–M14 承襲原 [mobile-tablet.md](mobile-tablet.md) 第 8 節並擴充 M15�
 | **M14** | 不該捲動的裁切容器用 `overflow: clip`；`Reveal` 欄寬固定 `minmax(0, 1fr)` | `Shell.tsx`、`index.css` |
 | **M15** | 平板橫式（`isTabletLandscape`）啟用 List-Detail／Supporting Pane 雙欄（日曆右側當日清單、KiCad 元件庫左右並排、專案知識庫常駐樹），不把 1024–1366px 寬平板當成放大的手機 | `CalendarPage.tsx`、`ComponentLibrary.tsx`、`ProjectKb.tsx` |
 | **M16** | `PageBar` 內篩選與 Primary 按鈕順序三模式一致（`PageBarFilters` 在前、Primary 在最右），不以 `order-last` 顛倒手機與桌面順序 | `OverviewPage.tsx`、`ProjectsPage.tsx`、`CalendarPage.tsx` |
+| **M17** | `auto-fill`／`auto-fit` 網格的 `minmax` 須包 `min(X, 100%)`；`@container` 表格（`MembersRolesPage`）欄位最小寬度總和須小於容器斷點（`@3xl` = `48rem`）且外層 `overflow-hidden`，不在桌面／平板溢出 | `OtherViews.tsx`、`ProjectsPage.tsx`、`MembersRolesPage.tsx` |
+| **M18** | 表格動作欄在表格模式用 `justify-start`（不因缺次要鈕而用 `justify-end` 飄移），手機卡片模式將動作獨立成滿寬列（無動作時隱藏） | `MembersRolesPage.tsx` |
+| **M19** | 工具列搜尋與表單欄在手機滿寬（`w-full sm:w-*`）；`ScrollStrip` 凍結首欄（`sticky left-0`）限制手機最大寬度（`max-w-40`／`max-w-44`），不遮蔽可捲動欄位 | `MembersRolesPage.tsx`、`InvitationsPage.tsx`、`AiAccessPage.tsx`、`SettingsTab.tsx` |
 
 ---
 

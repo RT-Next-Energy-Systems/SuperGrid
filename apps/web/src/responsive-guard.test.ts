@@ -453,4 +453,19 @@ describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15�
     expect(wi).toContain("editable && !isPhone");
     expect(read("pages/overview/Top.tsx")).toContain("(!canManage || isPhone)");
   });
+
+  it("M17：auto-fill／auto-fit 網格的 minmax(Npx, 1fr) 必須包 min(Npx, 100%)，避免手機溢出", () => {
+    const bad = offenders((t) => /repeat\(auto-(?:fill|fit),\s*minmax\(\d+px,/.test(t));
+    expect(bad, "這些網格在窄手機會水平溢出；請改用 minmax(min(Npx,100%),1fr)").toEqual([]);
+  });
+
+  it("M18–M19：成員表格對齊與最小欄寬不超過 @3xl（48rem），凍結首欄在手機限寬", () => {
+    const members = read("pages/settings/MembersRolesPage.tsx");
+    expect(members).toContain("overflow-hidden rounded-card");
+    expect(members).toContain("justify-start");
+    expect(members).not.toMatch(/role="cell"[^>]*justify-end/);
+    expect(members).toContain("w-full sm:w-44");
+    const tab = read("pages/project/SettingsTab.tsx");
+    expect(tab).toMatch(/sticky left-0[^>]*max-w-4[04]/);
+  });
 });

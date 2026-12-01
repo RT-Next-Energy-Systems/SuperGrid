@@ -157,10 +157,10 @@ function RolesSection({ data, myLevel, onChanged }: { data: RolesResponse; myLev
               {role.isSystem && (
                 <span className="shrink-0 text-xs text-muted-foreground">{t("role.system")}</span>
               )}
-              <span className="w-20 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:w-20">
                 {t("role.level")} {role.level}
               </span>
-              <span className="w-16 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:w-16">
                 {t("role.memberCount", { count: role.memberCount })}
               </span>
             </button>
@@ -386,7 +386,7 @@ function MembersSection({
     { key: "level", label: t("member.col.level"), type: "number" },
     { key: "status", label: t("member.col.status"), type: "select" },
   ];
-  const template = `minmax(11rem,1.4fr) minmax(12rem,1.6fr) ${roles ? "minmax(12rem,2fr) " : ""}5rem 6rem 11rem`;
+  const template = `minmax(8.5rem,1.4fr) minmax(9.5rem,1.6fr) ${roles ? "minmax(7rem,1.5fr) " : ""}4.5rem 5rem minmax(11.5rem,auto)`;
 
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
@@ -395,9 +395,9 @@ function MembersSection({
           {t("settings.members")}
           <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">{t("member.count", { count: shown.length })}</span>
         </h2>
-        <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className="w-44" value={q} onChange={(e) => setQuery(e.target.value)} />
+        <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className="w-full sm:w-44" value={q} onChange={(e) => setQuery(e.target.value)} />
         {roles && (
-          <Select size="sm" aria-label={t("member.col.roles")} value={roleFilter} onChange={(e) => setParams({ role: e.target.value || null })}>
+          <Select size="sm" className="min-w-0 flex-1 sm:flex-none" aria-label={t("member.col.roles")} value={roleFilter} onChange={(e) => setParams({ role: e.target.value || null })}>
             <option value="">{t("member.filter.allRoles")}</option>
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
@@ -406,13 +406,13 @@ function MembersSection({
             ))}
           </Select>
         )}
-        <Select size="sm" aria-label={t("member.col.status")} value={statusFilter} onChange={(e) => setParams({ status: e.target.value || null })}>
+        <Select size="sm" className="min-w-0 flex-1 sm:flex-none" aria-label={t("member.col.status")} value={statusFilter} onChange={(e) => setParams({ status: e.target.value || null })}>
           <option value="">{t("member.filter.allStatus")}</option>
           <option value="active">{t("member.active")}</option>
           <option value="inactive">{t("member.inactive")}</option>
         </Select>
       </div>
-      <div role="table" aria-label={t("settings.members")} className="rounded-card border border-border bg-card @container">
+      <div role="table" aria-label={t("settings.members")} className="overflow-hidden rounded-card border border-border bg-card @container">
         {!isPhone && (
           <div role="row" style={{ gridTemplateColumns: template }} className="hidden border-b border-border text-xs text-muted-foreground @3xl:grid">
             {columns.map((c) => {
@@ -499,17 +499,23 @@ function MemberRow({
     await onChanged();
   }
 
+  const hasRoleAction = manageable && canManageRoles;
+  const hasActiveAction = manageable && canManageMembers && !isMe;
+  const hasActions = hasRoleAction || hasActiveAction;
+
   return (
     <li role="row" className="border-b border-border last:border-b-0">
-      <div style={{ "--cols": template } as React.CSSProperties} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 @3xl:grid @3xl:grid-cols-(--cols) @3xl:gap-0 @3xl:p-0">
-        <div role="cell" className="flex min-w-0 flex-1 basis-40 items-center gap-2 @3xl:flex-none @3xl:basis-auto @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
+      <div style={{ "--cols": template } as React.CSSProperties} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 @3xl:grid @3xl:grid-cols-(--cols) @3xl:gap-0 @3xl:p-0">
+        <div role="cell" className="flex min-w-0 flex-1 items-center gap-2.5 @3xl:flex-none @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
           <Avatar name={member.name} src={member.avatarUrl} />
-          <span className="truncate text-sm">{member.name}</span>
-          <span className="truncate text-xs text-muted-foreground @3xl:hidden">{member.email}</span>
+          <span className="flex min-w-0 flex-1 flex-col @3xl:block">
+            <span className="block truncate text-sm font-medium @3xl:font-normal">{member.name}</span>
+            <span className="block truncate text-xs text-muted-foreground @3xl:hidden">{member.email}</span>
+          </span>
         </div>
         <div role="cell" className="hidden min-w-0 items-center truncate px-3 text-sm text-muted-foreground @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">{member.email}</div>
         {roles && (
-          <div role="cell" className="order-last flex min-w-0 basis-full flex-wrap items-center gap-1 @3xl:order-none @3xl:basis-auto @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3 @3xl:py-1.5">
+          <div role="cell" className="flex min-w-0 basis-full flex-wrap items-center gap-1 @3xl:basis-auto @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3 @3xl:py-1.5">
             {roleList.length === 0 ? (
               <span className="text-xs text-muted-foreground">{t("member.noRoles")}</span>
             ) : (
@@ -518,11 +524,11 @@ function MemberRow({
           </div>
         )}
         <div role="cell" className="hidden items-center px-3 text-sm tabular-nums @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">{member.level}</div>
-        <div role="cell" className="flex items-center @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
+        <div role="cell" className="order-first ml-auto flex shrink-0 items-center @3xl:order-none @3xl:ml-0 @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
           <span className={`opt ${member.isActive ? "opt-green" : "opt-gray"}`}>{member.isActive ? t("member.active") : t("member.inactive")}</span>
         </div>
-        <div role="cell" className="flex shrink-0 items-center justify-end gap-1 @3xl:px-2">
-          {manageable && canManageRoles && (
+        <div role="cell" className={`${hasActions ? "flex basis-full pt-0.5" : "hidden"} shrink-0 items-center justify-start gap-1 @3xl:flex @3xl:basis-auto @3xl:px-2 @3xl:pt-0`}>
+          {hasRoleAction && (
             <button
               type="button"
               className={`${button.sm.ghost} shrink-0`}
@@ -537,8 +543,8 @@ function MemberRow({
               {t("member.editRoles")}
             </button>
           )}
-          {manageable && canManageMembers && !isMe && (
-            <button type="button" className={member.isActive ? `${button.sm.ghost} shrink-0 text-danger hover:bg-danger-soft hover:text-danger` : button.sm.secondary} onClick={() => (member.isActive ? setConfirmDeactivate(true) : void toggleActive())}>
+          {hasActiveAction && (
+            <button type="button" className={member.isActive ? `${button.sm.ghost} shrink-0 text-danger hover:bg-danger-soft hover:text-danger` : `${button.sm.secondary} shrink-0`} onClick={() => (member.isActive ? setConfirmDeactivate(true) : void toggleActive())}>
               {member.isActive ? t("member.deactivate") : t("member.activate")}
             </button>
           )}
@@ -547,37 +553,39 @@ function MemberRow({
 
       <Reveal open={editing && !!roles}>
         {roles && (
-        <fieldset className="mt-2 flex flex-col gap-1 rounded-md border border-border p-3">
-          <legend className="px-1 text-xs text-muted-foreground">{t("member.roles")}</legend>
-          {roles.map((role) => (
-            <label key={role.id} className="flex h-8 items-center gap-2 text-sm">
-              <Checkbox
-                className="size-4"
-                checked={selected.includes(role.id)}
-                onCheckedChange={(checked) =>
-                  setSelected((prev) => ((checked === true) ? [...prev, role.id] : prev.filter((id) => id !== role.id)))
-                }
-              />
-              {role.name}
-              <span className="text-xs text-muted-foreground tabular-nums">{t("member.level", { level: role.level })}</span>
-            </label>
-          ))}
-          <div className="mt-2 flex gap-2">
-            <button type="button" className={button.secondary} onClick={() => void saveRoles()}>
-              {t("member.saveRoles")}
-            </button>
-            <button
-              type="button"
-              className={button.ghost}
-              onClick={() => {
-                setSelected(member.roleIds);
-                setEditing(false);
-              }}
-            >
-              {t("role.cancel")}
-            </button>
-          </div>
-        </fieldset>
+        <div className="border-t border-border bg-muted/20 p-3 @3xl:px-4">
+          <fieldset className="flex flex-col gap-1 rounded-md border border-border bg-card p-3">
+            <legend className="px-1 text-xs text-muted-foreground">{t("member.roles")}</legend>
+            {roles.map((role) => (
+              <label key={role.id} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+                <Checkbox
+                  className="size-4"
+                  checked={selected.includes(role.id)}
+                  onCheckedChange={(checked) =>
+                    setSelected((prev) => ((checked === true) ? [...prev, role.id] : prev.filter((id) => id !== role.id)))
+                  }
+                />
+                {role.name}
+                <span className="text-xs text-muted-foreground tabular-nums">{t("member.level", { level: role.level })}</span>
+              </label>
+            ))}
+            <div className="mt-2 flex gap-2">
+              <button type="button" className={button.secondary} onClick={() => void saveRoles()}>
+                {t("member.saveRoles")}
+              </button>
+              <button
+                type="button"
+                className={button.ghost}
+                onClick={() => {
+                  setSelected(member.roleIds);
+                  setEditing(false);
+                }}
+              >
+                {t("role.cancel")}
+              </button>
+            </div>
+          </fieldset>
+        </div>
         )}
       </Reveal>
 

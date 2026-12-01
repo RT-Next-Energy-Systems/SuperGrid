@@ -89,7 +89,7 @@ export function InvitationsPage({ me }: { me: Me }) {
               }}
             >
               <Field label={t("invite.label")} htmlFor="iv-label">
-                <Input id="iv-label" className={`w-44`} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={100} />
+                <Input id="iv-label" className="w-full sm:w-44" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={100} />
               </Field>
               <Field label={t("invite.role")} htmlFor="iv-role">
                 <Select id="iv-role" value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
@@ -111,7 +111,7 @@ export function InvitationsPage({ me }: { me: Me }) {
                 </Select>
               </Field>
               <Field label={t("invite.maxUses")} htmlFor="iv-max">
-                <Input id="iv-max" type="number" min={1} max={1000} placeholder={t("invite.unlimited")} className={`w-24`} value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
+                <Input id="iv-max" type="number" min={1} max={1000} placeholder={t("invite.unlimited")} className="w-full sm:w-24" value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
               </Field>
               <button type="submit" className={button.sm.primary}>
                 {t("invite.create")}
@@ -128,7 +128,7 @@ export function InvitationsPage({ me }: { me: Me }) {
                 {state.data.invitations.slice(pg.from, pg.to).map((i) => (
                   <li key={i.id} className="flex flex-col gap-1 border-b border-border py-2 last:border-b-0">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-sm font-medium">{i.label || formatFullDate(i.createdAt)}</span>
+                      <span className="min-w-0 truncate text-sm font-medium">{i.label || formatFullDate(i.createdAt)}</span>
                       <StatusDot tone={TONE[i.status]}>{t(`invite.status.${i.status}`)}</StatusDot>
                       <span className="text-xs text-muted-foreground">{i.role?.name ?? t("invite.noRole")}</span>
                       <span className="text-xs tabular-nums text-muted-foreground">{i.maxUses === null ? i.uses : `${i.uses}/${i.maxUses}`}</span>

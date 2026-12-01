@@ -189,7 +189,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
         <table className="w-full min-w-130 text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="sticky left-0 z-10 bg-card py-2 font-normal">{t("settings.projectMembers")}</th>
+              <th className="sticky left-0 z-10 max-w-40 bg-card py-2 font-normal sm:max-w-56">{t("settings.projectMembers")}</th>
               {GROUPS.map((g) => (
                 <th key={g} className="w-24 py-2 text-center font-normal">
                   {t(`group.${g}`)}
@@ -203,7 +203,7 @@ function MembersSettings({ project, onSaved }: { project: ProjectDetail; onSaved
               const isOwner = u.id === project.ownerId;
               return (
                 <tr key={u.id} className="border-b border-border last:border-b-0">
-                  <td className="sticky left-0 z-10 bg-card py-2 pr-2">
+                  <td className="sticky left-0 z-10 max-w-40 bg-card py-2 pr-2 sm:max-w-56">
                     <label className="flex items-center gap-2">
                       <Checkbox
                         className="size-4"
@@ -370,7 +370,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
             <tbody>
               {events.map((e) => (
                 <tr key={e} className="border-b border-border last:border-b-0">
-                  <td className="sticky left-0 z-10 whitespace-nowrap bg-card py-2 pr-3">{tx(`event.${e}`, e)}</td>
+                  <td className="sticky left-0 z-10 max-w-44 truncate whitespace-nowrap bg-card py-2 pr-3 sm:max-w-none">{tx(`event.${e}`, e)}</td>
                   {list.map((c) => (
                     <td key={c.id} className="text-center">
                       <label className="flex h-9 items-center justify-center pointer-coarse:h-11">

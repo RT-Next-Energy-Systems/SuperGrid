@@ -378,7 +378,7 @@ function CreateToken({ projects, onCreated }: { projects: { id: string; name: st
       <p className="text-xs text-muted-foreground">{t("ai.tokens.hint")}</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t("ai.name")} htmlFor="ai-name" required>
-          <Input id="ai-name" required className={`w-48`} placeholder={t("ai.namePlaceholder")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <Input id="ai-name" required className="w-full sm:w-48" placeholder={t("ai.namePlaceholder")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </Field>
         <AiScopeFields idPrefix="ai" value={scope} onChange={setScope} projects={projects} />
         <button type="submit" className={button.sm.primary}>

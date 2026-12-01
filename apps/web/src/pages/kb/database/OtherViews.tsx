@@ -225,7 +225,7 @@ export function GalleryView(p: ViewProps) {
   const { config, props, rows, refs, canEdit } = p;
   const groupProp = config.group ? props.find((x) => x.id === config.group!.propertyId) : undefined;
   const groups = groupProp && config.group ? groupRows(rows, groupProp, config.group, refs) : null;
-  const cols = config.cardSize === "small" ? "grid-cols-[repeat(auto-fill,minmax(180px,1fr))]" : config.cardSize === "large" ? "grid-cols-[repeat(auto-fill,minmax(320px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(240px,1fr))]";
+  const cols = config.cardSize === "small" ? "grid-cols-[repeat(auto-fill,minmax(min(180px,100%),1fr))]" : config.cardSize === "large" ? "grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))]";
   const grid = (list: Row[], prefill?: Record<string, unknown>) => (
     <div className={`grid gap-3 ${cols}`}>
       {list.map((row) => <RowCard key={row.id} row={row} props={props} config={config} refs={refs} />)}
