@@ -20,6 +20,7 @@ import { viewOf } from "./views.js";
 export interface ColorRule {
   color: string;
   filter: FilterNode;
+  propertyId?: string;
 }
 
 /** 檢視設定裡的列色彩規則：只留格式正確的（顏色在色票內、篩選是群組），最多 10 條，其餘忽略。 */
@@ -30,7 +31,8 @@ export function cleanColorRules(raw: unknown): ColorRule[] {
     const rule = r as { color?: unknown; filter?: { op?: unknown; children?: unknown } };
     if (typeof rule?.color !== "string" || rule.color === "default" || !(OPTION_COLORS as readonly string[]).includes(rule.color)) continue;
     if (!rule.filter || (rule.filter.op !== "and" && rule.filter.op !== "or") || !Array.isArray(rule.filter.children) || rule.filter.children.length === 0) continue;
-    out.push({ color: rule.color, filter: rule.filter as unknown as FilterNode });
+    const propertyId = typeof (r as { propertyId?: unknown }).propertyId === "string" ? ((r as { propertyId: string }).propertyId) : undefined;
+    out.push({ color: rule.color, filter: rule.filter as unknown as FilterNode, ...(propertyId ? { propertyId } : {}) });
   }
   return out;
 }
@@ -187,8 +189,16 @@ async function runQuery(db: Db, actor: KbActor, database: PageRow, input: QueryI
       }
     }
     // 條件式列色彩（Notion 的 Conditional color）：第一條符合的規則決定顏色；用伺服器上既有的篩選引擎判斷，前端不必另寫一份。
-    const color = colorRules.find((rule) => matchFilter(rule.filter, propsById, get, { today, me: actor.id }))?.color;
-    return { id: r.id, cells, position: r.position, createdAt: r.createdAt, updatedAt: r.updatedAt, ...(color ? { color } : {}) };
+    // 規則可以只套用到單一欄位（propertyId）：該欄的儲存格上色，不影響整列。
+    let color: string | undefined;
+    const cellColors: Record<string, string> = {};
+    for (const rule of colorRules) {
+      if (rule.propertyId ? cellColors[rule.propertyId] : color) continue;
+      if (!matchFilter(rule.filter, propsById, get, { today, me: actor.id })) continue;
+      if (rule.propertyId) cellColors[rule.propertyId] = rule.color;
+      else color = rule.color;
+    }
+    return { id: r.id, cells, position: r.position, createdAt: r.createdAt, updatedAt: r.updatedAt, ...(color ? { color } : {}), ...(Object.keys(cellColors).length ? { cellColors } : {}) };
   });
   const userRefs: Record<string, { name: string; image: string | null }> = {};
   for (const u of userRows) if (refUsers.has(u.id)) userRefs[u.id] = { name: u.name, image: u.image };

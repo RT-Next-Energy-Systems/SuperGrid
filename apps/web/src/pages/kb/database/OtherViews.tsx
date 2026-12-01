@@ -6,6 +6,7 @@ import { Select } from "../../../components/app/Select";
 import { useMemo, useState } from "react";
 import { Popover, MenuItem } from "../../../components/app/Popover";
 import { t } from "../../../i18n";
+import { api } from "../../../lib/api";
 import { CellView } from "./cells";
 import { AddRowButton, RowCard, RowMenuButton, type ViewProps } from "./common";
 import { useDb } from "./context";
@@ -29,6 +30,8 @@ export function BoardView(p: ViewProps) {
   const groupProp = props.find((x) => x.id === config.group?.propertyId && BOARD_GROUPABLE.has(x.type));
   const [drag, setDrag] = useState<{ id: string; from: string; lane: string | null } | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [colDrag, setColDrag] = useState<string | null>(null);
+  const { meta } = useDb();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const groups = useMemo(() => (groupProp && config.group ? groupRows(rows, groupProp, config.group, refs) : []), [groupProp, config.group, rows, refs]);
@@ -59,6 +62,22 @@ export function BoardView(p: ViewProps) {
     return target.isNoValue ? null : target.value;
   }
 
+  // 欄位順序就是選項的順序（Notion 的拖曳欄位）：把被拖的選項移到目標欄之前。
+  const canColDrag = canEdit && (groupProp.type === "select" || groupProp.type === "status" || groupProp.type === "multi_select");
+  async function reorderColumn(target: RowGroup) {
+    const from = colDrag;
+    setColDrag(null);
+    setOver(null);
+    if (!from || target.isNoValue || String(target.value) === from) return;
+    const options = [...((groupProp!.config.options ?? []) as { id: string }[])];
+    const i = options.findIndex((o) => o.id === from);
+    if (i < 0) return;
+    const [moved] = options.splice(i, 1);
+    options.splice(options.findIndex((o) => o.id === String(target.value)), 0, moved!);
+    const res = await api("PATCH", `/kb/databases/${meta.id}/properties/${groupProp!.id}`, { config: { options } });
+    if (res.ok) p.reloadMeta();
+  }
+
   function drop(target: RowGroup, lane: RowGroup | null) {
     if (!drag || !groupProp) return;
     const d = drag;
@@ -81,12 +100,18 @@ export function BoardView(p: ViewProps) {
           key={ck(g, lane)}
           role="listitem"
           aria-label={g.label}
-          onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(ck(g, lane)); } }}
+          onDragOver={(e) => { if (drag || colDrag) { e.preventDefault(); setOver(ck(g, lane)); } }}
           onDragLeave={() => setOver((o) => (o === ck(g, lane) ? null : o))}
-          onDrop={() => drop(g, lane)}
+          onDrop={() => (colDrag ? void reorderColumn(g) : drop(g, lane))}
           className={`flex shrink-0 flex-col gap-2 rounded-lg p-2 ${size} ${over === ck(g, lane) ? "bg-accent" : "bg-muted/40"}`}
         >
-          <header className="flex h-7 items-center gap-2">
+          <header
+            className={`flex h-7 items-center gap-2 ${canColDrag && !g.isNoValue ? "cursor-grab" : ""}`}
+            draggable={canColDrag && !g.isNoValue}
+            title={canColDrag && !g.isNoValue ? t("db.board.moveColumn") : undefined}
+            onDragStart={(e) => { if (canColDrag && !g.isNoValue) { e.stopPropagation(); setColDrag(String(g.value)); } }}
+            onDragEnd={() => { setColDrag(null); setOver(null); }}
+          >
             {g.isNoValue ? <span className="text-sm text-muted-foreground">{g.label}</span> : <span className={`opt opt-${g.color ?? "default"}`}>{g.label}</span>}
             <span className="text-xs tabular-nums text-muted-foreground">{g.rows.length}</span>
             <span className="ml-auto flex">

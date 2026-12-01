@@ -525,7 +525,11 @@ export function ColorRulesMenu({ anchor, props, value, onChange, onClose }: { an
         {value.map((rule, i) => (
           <div key={rule.id} className="flex flex-col gap-2 rounded-md border border-border p-2">
             <div className="flex items-center gap-2">
-              <span className={`opt opt-${rule.color}`}>{t("db.colorRules.rowColor")}</span>
+              <span className={`opt opt-${rule.color}`}>{rule.propertyId ? t("db.colorRules.cellColor") : t("db.colorRules.rowColor")}</span>
+              <Select size="sm" className="w-32" aria-label={t("db.colorRules.scope")} value={rule.propertyId ?? ""} onChange={(e) => set(value.map((r, j) => (j === i ? { ...r, propertyId: e.target.value || null } : r)))}>
+                <option value="">{t("db.colorRules.rowColor")}</option>
+                {props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
               <Select size="sm" className={`w-24 px-1 opt opt-${rule.color}`} aria-label={t("db.optionColor")} value={rule.color} onChange={(e) => set(value.map((r, j) => (j === i ? { ...r, color: e.target.value } : r)))}>
                 {colors.map((c) => <option key={c} value={c}>{t(`db.color.${c}` as any)}</option>)}
               </Select>

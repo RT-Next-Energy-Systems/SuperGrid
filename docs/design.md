@@ -317,7 +317,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 能力 | 唯一標準元件（檔案） | 互動規範 |
 |---|---|---|
 | 圖示按鈕觸發的快速選單（狀態、優先級） | `PickerMenu`（`components/app/PickerMenu.tsx`） | 點圖示開，選了立即儲存；上下鍵、Enter、Esc；唯讀時圖示不可點 |
-| 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`） | **不用瀏覽器原生下拉清單**（Windows、iOS、Android 外觀各異，與設計語言割裂，Issue #39）。觸發鈕沿用輸入框外觀（預設 36px、緊湊 32px，觸控升為 M 階層 40px），清單用標準 `Popover`（Radix，空間不夠自動翻轉）；手機自動變貼底的底部面板。呼叫端寫法不變（children 用 `<option>`，`onChange` 取 `e.target.value`）。鍵盤：上下鍵、Home／End、輸入文字跳項、Enter、Esc；`role=combobox`／`listbox`；`required` 由隱藏輸入框交給表單驗證。不自刻下拉 |
+| 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`） | **不用瀏覽器原生下拉清單**（Windows、iOS、Android 外觀各異，與設計語言割裂，Issue #39）。觸發鈕沿用輸入框外觀（預設 36px、緊湊 32px，觸控升為 M 階層 40px），電腦與平板用開源的 shadcn/ui Select（Radix UI Select，MIT，`components/ui/select.tsx`），手機自動變貼底的底部面板（標準 `Popover`）。呼叫端寫法不變（children 用 `<option>`，`onChange` 取 `e.target.value`）。鍵盤：上下鍵、Home／End、輸入文字跳項、Enter、Esc；`role=combobox`／`listbox`；`required` 由隱藏輸入框交給表單驗證。不自刻下拉 |
 | 編輯器內的建議選單（「/」指令、「@」提及頁面與任務） | `SuggestionPanel`＋`SuggestionOption`（`components/app/SuggestionPanel.tsx`） | 焦點留在編輯器；選項 onMouseDown 取值；上下鍵、Enter、Esc 由 Tiptap suggestion 處理 |
 | 浮層選單與多選（⋯、部門、篩選面板） | `Popover` + `MenuItem` + `MenuSeparator`（`components/app/Popover.tsx`） | 錨點定位、點外面或 Esc 關閉並還焦點；同時最多一層；沒有動畫；手機是底部面板（頂端有把手，mobile-tablet.md 第 4 節） |
 | 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，實心 `--selected` 方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控高 40px（M 階層）；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
@@ -546,7 +546,7 @@ Circle 沒有「具有型別化屬性的資料表」這類版型（它的列表�
 
 ### 7.2.1 下拉選單規範（Issue #39）
 
-- 參考的開源實作：shadcn/ui 的 Select（Radix `Select`）與 Popover、Radix 的 combobox／listbox 無障礙模式（WAI-ARIA APG）。SuperGrid 沿用已有的 Radix `Popover`（`components/app/Popover.tsx`）而不另裝 Select 套件，所以電腦的錨定浮層與手機的底部面板兩種呈現共用一套行為。
+- 採用的開源函式庫：**Radix UI Select**（MIT，已隨 `radix-ui` 套件安裝，經 shadcn/ui 的 Select 包裝，`components/ui/select.tsx`），無障礙行為遵循 WAI-ARIA APG 的 select-only combobox。電腦與平板直接用它；手機依本專案規定改成底部面板（`components/app/Popover.tsx` 的 Sheet）。
 - 一律用 `Select`；禁止在頁面寫 `<select>`（`ui-guard.test.ts`）。唯一例外：編輯器程式碼區塊工具列的 `bare`，那是 ProseMirror 節點視圖內的控制項。
 - 項目高度 32px（觸控 40px）、已選項右側打勾、目前游標項用 `bg-accent`；長清單最高 320px 可捲動；空值選項顯示「—」。
 - 尺寸與 44px 點擊區依 `docs/component-sizing.md`；動畫由 `Popover` 的 `data-motion` 統一（`docs/motion.md`）。

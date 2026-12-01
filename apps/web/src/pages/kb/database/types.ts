@@ -57,7 +57,7 @@ export interface SortSpec { propertyId: string; direction: "asc" | "desc" }
 export interface GroupSpec { propertyId: string; sort: "manual" | "asc" | "desc"; hideEmpty: boolean; hiddenGroups: string[] }
 
 /** 條件式列色彩：第一條符合的規則決定該列的底色（Notion 的 Conditional color）。 */
-export interface ColorRule { id: string; color: string; filter: FilterGroup }
+export interface ColorRule { id: string; color: string; filter: FilterGroup; /** 只套用到這個欄位的儲存格；沒有就是整列。 */ propertyId?: string | null }
 
 export interface ViewConfig {
   colorRules?: ColorRule[];
@@ -117,6 +117,8 @@ export interface Row {
   updatedAt: string;
   /** 伺服器依檢視的列色彩規則算出的顏色（沒有符合的規則就沒有）。 */
   color?: string;
+  /** 欄位層級的條件式色彩：屬性 id → 顏色。 */
+  cellColors?: Record<string, string>;
 }
 
 export interface Refs {

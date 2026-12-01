@@ -97,6 +97,7 @@ const viewConfig = z.object({
     .array(
       z.object({
         id: z.string().max(64),
+        propertyId: z.string().max(64).nullish(),
         color: z.enum(["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"]),
         filter: z.object({ op: z.enum(["and", "or"]), children: z.array(filterNode).min(1).max(50) }),
       }),
@@ -287,6 +288,21 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
     const input = await parseBody(c, rowInput.omit({ icon: true }).extend({ templateId: z.uuid().optional() }));
     if (!input) return c.json({ error: "invalid_input" }, 400);
     return respond(c, await createRow(db, actor(c), found.page, input, { today: localDate(new Date(), timezone) }), 201);
+  });
+
+  // 一個請求建立多列（試算表式貼上與匯入共用）：依序建立，遇到第一個錯誤就停下並回報已建立的列。
+  app.post("/kb/databases/:databaseId/rows/batch", async (c) => {
+    const { found, res } = await load(c, true);
+    if (!found) return res;
+    const input = await parseBody(c, z.object({ rows: z.array(rowInput.omit({ icon: true })).min(1).max(200) }));
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    const ids: string[] = [];
+    for (const row of input.rows) {
+      const result = await createRow(db, actor(c), found.page, row, { today: localDate(new Date(), timezone) });
+      if (!result.ok) return respond(c, result);
+      ids.push(result.value.id);
+    }
+    return c.json({ ids }, 201);
   });
 
   app.post("/kb/databases/:databaseId/rows/bulk", async (c) => {

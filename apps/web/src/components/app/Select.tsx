@@ -1,12 +1,14 @@
 // 表單內的單選（design.md 7.2、ADR 0035、Issue #39）：全站唯一的下拉選單元件。
 // 不用瀏覽器原生的 <select> 清單（Windows、iOS、Android 各有不同外觀，與 SuperGrid 的設計語言割裂）：
-// 觸發鈕外觀沿用原本的輸入框樣式，清單用標準 Popover（Radix，空間不夠自動翻轉）；手機自動變成貼底的底部面板。
+// 電腦與平板用開源的 shadcn/ui Select（Radix UI Select，MIT；components/ui/select.tsx），手機改成貼底的底部面板（標準 Popover + 清單）。
 // 呼叫端 API 不變：children 仍寫 <option>，onChange 收到帶 target.value 的事件，所以頁面不用改。
 // 鍵盤：Enter／空白／上下鍵開啟；上下鍵移動、Home／End、輸入文字跳到符合的項目、Enter 選取、Esc 關閉；
 // 螢幕閱讀器：觸發鈕是 role="combobox"，清單是 role="listbox"。required 用隱藏的輸入框交給瀏覽器的表單驗證。
 // 兩種尺寸：預設 36px，緊湊（size="sm"）32px；觸控裝置 ≥44px（index.css）。
 import { Children, type ChangeEvent, type ReactElement, type ReactNode, type SelectHTMLAttributes, isValidElement, useId, useRef, useState } from "react";
+import { Select as RSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useDevice } from "../../lib/device";
 import { G } from "./glyphs";
 import { Popover } from "./Popover";
 
@@ -62,6 +64,7 @@ export function Select({
   const list = useRef<HTMLUListElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const listId = useId();
+  const { isPhone } = useDevice();
 
   if (bare)
     return (
@@ -99,6 +102,30 @@ export function Select({
       if (!options[i]!.disabled) return i;
     }
     return from;
+  }
+
+  if (!isPhone) {
+    // Radix 的項目值不能是空字串：空值選項用占位值對應。
+    const EMPTY = "__empty__";
+    return (
+      <div className={cn("relative w-fit min-w-0", className)} data-slot="select-wrapper">
+        <RSelect value={current === "" ? EMPTY : current} disabled={disabled} name={name} onValueChange={(v) => choose(v === EMPTY ? "" : v)}>
+          <SelectTrigger id={id} size={size === "sm" ? "sm" : "default"} aria-label={ariaLabel} aria-invalid={rest["aria-invalid"]}>
+            <span className={cn("min-w-0 flex-1 truncate", !selected?.label && "text-muted-foreground")}>
+              <SelectValue placeholder="—">{selected?.label || "—"}</SelectValue>
+            </span>
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((o) => (
+              <SelectItem key={o.value} value={o.value === "" ? EMPTY : o.value} disabled={o.disabled}>
+                {o.label || "—"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </RSelect>
+        {required && <input tabIndex={-1} aria-hidden required value={current} onChange={() => {}} className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0" />}
+      </div>
+    );
   }
 
   return (

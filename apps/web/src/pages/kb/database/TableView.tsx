@@ -5,6 +5,7 @@ import { ExpandChevron } from "../../../components/app/Reveal";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { showToast } from "../../../lib/toast";
+import { api } from "../../../lib/api";
 import { CellView, InlineInput, PropertyEditorPopover, editMode } from "./cells";
 import { AddRowButton, RowMenuButton, type ViewProps, TypeIcon } from "./common";
 import { useDb } from "./context";
@@ -105,13 +106,8 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
     if (matrix.length === 1 && matrix[0]!.length === 1) return false;
     const flat = displayRows.map(([r]) => r);
     let done = 0;
+    const fresh: { title?: string; cells: Record<string, unknown> }[] = [];
     for (let i = 0; i < matrix.length; i++) {
-      let row = flat[r0 + i];
-      if (!row) {
-        const id = await p.addRow();
-        if (!id) break;
-        row = { id, cells: {} } as unknown as Row;
-      }
       const cells: Record<string, unknown> = {};
       let title: string | null = null;
       matrix[i]!.forEach((raw, j) => {
@@ -121,9 +117,17 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
         const v = parseCell(c, raw);
         if (v !== undefined) cells[c.id] = v;
       });
+      const row = flat[r0 + i];
+      if (!row) { fresh.push({ ...(title !== null ? { title } : {}), cells }); continue; }
       if (title !== null) await setTitle(row.id, title);
       if (Object.keys(cells).length > 0) await setCells(row.id, cells, false);
       done++;
+    }
+    // 超出現有列數的部分一次建立（批次端點，一個請求）。
+    if (fresh.length > 0) {
+      const res = await api("POST", `/kb/databases/${meta.id}/rows/batch`, { rows: fresh });
+      if (res.ok) done += fresh.length;
+      await p.reloadMeta();
     }
     if (done > 0) showToast({ message: t("db.pasted", { n: done }) });
     return true;
@@ -251,7 +255,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                 } else if (e.key === " " && mode === "toggle") { e.preventDefault(); void commit(row, c, !value); }
                 else if ((e.key === "Delete" || e.key === "Backspace") && mode !== "none" && mode !== "toggle" && c.type !== "title") { e.preventDefault(); void commit(row, c, null); }
               }}
-              className={`group/cell relative flex ${config.rowHeight === "compact" ? "min-h-8" : config.rowHeight === "tall" ? "min-h-14" : "min-h-9"} min-w-0 items-center border-r border-border px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${frozen ? "sticky z-10 bg-inherit" : ""} ${config.wrap ? "items-start" : ""}`}
+              className={`group/cell relative flex ${row.cellColors?.[c.id] ? `row-tint row-tint-${row.cellColors[c.id]} ` : ""}${config.rowHeight === "compact" ? "min-h-8" : config.rowHeight === "tall" ? "min-h-14" : "min-h-9"} min-w-0 items-center border-r border-border px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${frozen ? "sticky z-10 bg-inherit" : ""} ${config.wrap ? "items-start" : ""}`}
             >
               {ci === 0 && sub && (
                 <>
