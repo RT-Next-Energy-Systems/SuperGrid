@@ -1,13 +1,11 @@
 import { Checkbox } from "@/components/ui/checkbox";
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
-import { useIndicator } from "../../../components/app/useIndicator";
 import { InlineRename } from "../../../components/app/InlineRename";
 import { Select } from "../../../components/app/Select";
 import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
 import { button } from "../../../components/app/styles";
-import { useDevice } from "../../../lib/device";
 import { useScrollStrip } from "../../../lib/scrollStrip";
 import { Pager, PAGE_SIZE, usePage } from "../../../components/app/Pager";
 import { Drawer, ErrorText, LoadError, Skeleton } from "../../../components/app/ui";
@@ -52,19 +50,19 @@ const VIEW_ICONS: Record<ViewType, Glyph> = { table: viewGlyph("table"), board: 
 const EMPTY_FILTER: FilterGroup = { op: "and", children: [] };
 
 function ToolbarButton({ label, active = false, count, icon: Icon, onClick, innerRef }: { label: string; active?: boolean; count?: number; icon: typeof G.filter; onClick: () => void; innerRef?: (el: HTMLButtonElement | null) => void }) {
-  const { isPhone } = useDevice();
   return (
     <button
       ref={innerRef}
       type="button"
       onClick={onClick}
       aria-label={label}
+      title={label}
       aria-haspopup="dialog"
-      className={`ctl inline-flex h-8 ${isPhone ? "justify-center" : ""} items-center gap-1.5 rounded-md px-2 text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-accent font-medium" : "text-muted-foreground hover:text-foreground"}`}
+      className={`ctl relative inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
     >
       <Icon size={16} aria-hidden />
-      <span className={isPhone ? "sr-only" : undefined}>{label}</span>
-      {count ? <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{count}</span> : null}
+      <span className="sr-only">{label}</span>
+      {count ? <span className="rounded-full bg-primary px-1.5 text-2xs tabular-nums text-primary-foreground">{count}</span> : null}
     </button>
   );
 }
@@ -93,15 +91,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
   const meta = metaState.state.status === "ready" ? metaState.state.data : null;
   const view: View | null = meta ? (meta.views.find((v) => v.id === viewId) ?? meta.views[0] ?? null) : null;
-  const { ref: viewIndicatorRef, indicator: viewIndicator } = useIndicator(view?.id, { underline: true, className: "bg-primary" });
-  const viewStripRef = useScrollStrip<HTMLDivElement>(view?.id);
-  const viewTabsRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      viewIndicatorRef(node);
-      viewStripRef(node);
-    },
-    [viewIndicatorRef, viewStripRef],
-  );
+  const viewTabsRef = useScrollStrip<HTMLDivElement>(view?.id);
   const config: ViewConfig = useMemo(() => (view ? { ...view.config, ...draft } : {}), [view, draft]);
   const canEdit = meta?.canEdit ?? false;
 
@@ -454,11 +444,10 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   };
 
   return (
-    <section aria-label={meta.title || t("kb.untitled")} className="flex min-w-0 flex-col gap-3">
-      {/* 檢視分頁 */}
-      <div className="flex flex-col gap-1">
-        <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="no-scrollbar relative flex min-w-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border">
-          {viewIndicator}
+    <section aria-label={meta.title || t("kb.untitled")} className="flex min-w-0 flex-col gap-2">
+      {/* 檢視分頁與工具列（單列對齊 Notion：左側膠囊檢視頁籤、右側精簡圖示工具列與新建鈕） */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="no-scrollbar relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain">
           {meta.views.map((v) => {
             const Icon = VIEW_ICONS[v.type];
             const active = v.id === view.id;
@@ -471,39 +460,40 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
                 data-active={active}
                 ref={active ? setAnchor("viewTab") : undefined}
                 onClick={() => (active && canEdit ? setPanel(panel === "viewMenu" ? null : "viewMenu") : setViewId(v.id))}
-                className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-sm transition-colors duration-(--sg-dur-slide) ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "font-medium" : "text-muted-foreground hover:text-foreground"}`}
+                className={`ctl inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"}`}
               >
-                <Icon size={16} aria-hidden />
+                <Icon size={15} aria-hidden />
                 {v.name}
               </button>
             );
           })}
           {canEdit && (
-            <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="ctl-xs hit-ext inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-              <G.add size={16} aria-hidden />
+            <button type="button" ref={setAnchor("newView")} aria-label={t("db.newView")} title={t("db.newView")} onClick={() => setPanel(panel === "newView" ? null : "newView")} className="ctl-xs hit-ext inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <G.add size={15} aria-hidden />
             </button>
           )}
         </div>
 
-        {/* 工具列 */}
-        <div className="flex flex-wrap items-center gap-0.5">
+        {/* 右側精簡圖示工具列 */}
+        <div className="flex shrink-0 flex-wrap items-center gap-0.5">
           {view.type !== "form" && <ToolbarButton label={t("db.filter")} icon={G.filter} count={filterCount} active={filterCount > 0} innerRef={setAnchor("filter")} onClick={() => setPanel(panel === "filter" ? null : "filter")} />}
           {view.type !== "form" && <ToolbarButton label={t("db.sort")} icon={G.sort} count={sorts.length} active={sorts.length > 0} innerRef={setAnchor("sort")} onClick={() => setPanel(panel === "sort" ? null : "sort")} />}
+          {canEdit && view.type !== "form" && <ToolbarButton label={t("db.auto")} icon={G.button} active={panel === "automations"} innerRef={setAnchor("automations")} onClick={() => setPanel(panel === "automations" ? null : "automations")} />}
           {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.group")} icon={G.group} active={Boolean(config.group)} innerRef={setAnchor("group")} onClick={() => setPanel(panel === "group" ? null : "group")} />}
-          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={G.properties} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => setPanel(panel === "props" ? null : "props")} />}
-          <ToolbarButton label={t("db.layout")} icon={G.layout} innerRef={setAnchor("layout")} onClick={() => setPanel(panel === "layout" ? null : "layout")} />
           {searching || search ? (
             <span className="ctl flex h-8 items-center gap-1 rounded-md border border-input px-2">
-              <G.search size={16} aria-hidden className="text-muted-foreground" />
+              <G.search size={15} aria-hidden className="text-muted-foreground" />
               <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => !search && setSearching(false)} onKeyDown={(e) => { if (e.key === "Escape") { setSearch(""); setSearching(false); } }} placeholder={t("db.search")} aria-label={t("db.search")} className="w-32 bg-transparent text-sm outline-none" />
-              <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="hit-ext inline-flex size-(--control-h-s) items-center justify-center rounded-md text-muted-foreground hover:text-foreground"><G.close size={16} aria-hidden /></button>
+              <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="hit-ext inline-flex size-(--control-h-s) items-center justify-center rounded-md text-muted-foreground hover:text-foreground"><G.close size={15} aria-hidden /></button>
             </span>
           ) : <ToolbarButton label={t("db.search")} icon={G.search} onClick={() => setSearching(true)} />}
+          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={G.properties} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => setPanel(panel === "props" ? null : "props")} />}
+          <ToolbarButton label={t("db.layout")} icon={G.layout} innerRef={setAnchor("layout")} onClick={() => setPanel(panel === "layout" ? null : "layout")} />
           <ToolbarButton label={t("db.more")} icon={G.more} innerRef={setAnchor("more")} onClick={() => setPanel(panel === "more" ? null : "more")} />
           {canEdit && view.type !== "form" && (
-            <span className="inline-flex">
-              <button type="button" className={`${button.sm.primary} rounded-r-none`} onClick={() => void addRow().then((id) => id && setPeek(view.type === "table" ? null : id))}><G.add size={16} aria-hidden />{t("db.newRow")}</button>
-              <button type="button" ref={setAnchor("template")} aria-label={t("db.template.new")} title={t("db.template.new")} aria-haspopup="dialog" onClick={() => setPanel(panel === "template" ? null : "template")} className={`${button.sm.primary} rounded-l-none border-l border-primary-foreground/30 px-2`}><G.chevronDown size={16} aria-hidden /></button>
+            <span className="ml-1 inline-flex">
+              <button type="button" className={`${button.sm.primary} rounded-r-none`} onClick={() => void addRow().then((id) => id && setPeek(view.type === "table" ? null : id))}>{t("db.newRow")}</button>
+              <button type="button" ref={setAnchor("template")} aria-label={t("db.template.new")} title={t("db.template.new")} aria-haspopup="dialog" onClick={() => setPanel(panel === "template" ? null : "template")} className={`${button.sm.primary} rounded-l-none border-l border-primary-foreground/30 px-2`}><G.chevronDown size={15} aria-hidden /></button>
             </span>
           )}
         </div>
@@ -561,7 +551,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               ))}
             </Popover>
           )}
-          {panel === "automations" && <AutomationsMenu anchor={anchors.current.more ?? null} databaseId={databaseId} props={props} onClose={() => setPanel(null)} />}
+          {panel === "automations" && <AutomationsMenu anchor={anchors.current.automations ?? anchors.current.more ?? null} databaseId={databaseId} props={props} onClose={() => setPanel(null)} />}
           {panel === "colors" && <ColorRulesMenu anchor={anchors.current.more ?? null} props={props} value={config.colorRules ?? []} onChange={(colorRules) => void updateConfig({ colorRules })} onClose={() => setPanel(null)} />}
           {panel === "more" && (
             <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={220} label={t("db.more")}>

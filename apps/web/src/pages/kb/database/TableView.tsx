@@ -4,6 +4,7 @@ import { G } from "../../../components/app/glyphs";
 import { ExpandChevron } from "../../../components/app/Reveal";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../../i18n";
+import { useDevice } from "../../../lib/device";
 import { showToast } from "../../../lib/toast";
 import { api } from "../../../lib/api";
 import { CellView, InlineInput, PropertyEditorPopover, editMode } from "./cells";
@@ -22,16 +23,22 @@ interface Editing { rowId: string; propId: string; el: HTMLElement }
 export function TableView(p: ViewProps & { onFilterProperty: (id: string) => void; onSortProperty: (id: string, dir: "asc" | "desc") => void; onHideProperty: (id: string) => void }) {
   const { view, config, props, rows, refs, canEdit, manualOrder, selected, setSelected } = p;
   const { meta, setCells, setTitle, openRow, canEdit: editable } = useDb();
+  const { isPhone } = useDevice();
   const cols = useMemo(() => visibleProps(props, config), [props, config]);
   const [widths, setWidths] = useState<Record<string, number>>({});
   const widthOf = (c: Property) => widths[c.id] ?? config.widths?.[c.id] ?? (c.type === "title" ? TITLE_WIDTH : DEFAULT_WIDTH);
   const frozenCount = 1 + (config.frozen ?? 0);
   const lefts = cols.map((_, i) => GUTTER + cols.slice(0, i).reduce((s, c) => s + widthOf(c), 0));
-  const template = `${GUTTER}px ${cols.map((c) => `${widthOf(c)}px`).join(" ")} 48px`;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [menu, setMenu] = useState<{ prop: Property; el: HTMLElement } | null>(null);
   const [calc, setCalc] = useState<{ prop: Property; el: HTMLElement } | null>(null);
   const [creating, setCreating] = useState<HTMLElement | null>(null);
+  const [newPropName, setNewPropName] = useState("");
+  const addColRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (creating && !isPhone) addColRef.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [creating, isPhone]);
+  const template = `${GUTTER}px ${cols.map((c) => `${widthOf(c)}px`).join(" ")} ${creating && !isPhone ? "220px" : "48px"}`;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [dragRow, setDragRow] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<{ id: string; after: boolean } | null>(null);
@@ -255,7 +262,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                 } else if (e.key === " " && mode === "toggle") { e.preventDefault(); void commit(row, c, !value); }
                 else if ((e.key === "Delete" || e.key === "Backspace") && mode !== "none" && mode !== "toggle" && c.type !== "title") { e.preventDefault(); void commit(row, c, null); }
               }}
-              className={`group/cell relative flex ${row.cellColors?.[c.id] ? `row-tint row-tint-${row.cellColors[c.id]} ` : ""}${config.rowHeight === "compact" ? "min-h-8" : config.rowHeight === "tall" ? "min-h-14" : "min-h-9"} min-w-0 items-center border-r border-border px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${frozen ? "sticky z-10 bg-inherit" : ""} ${config.wrap ? "items-start" : ""}`}
+              className={`group/cell relative flex ${row.cellColors?.[c.id] ? `row-tint row-tint-${row.cellColors[c.id]} ` : ""}${config.rowHeight === "compact" ? "min-h-8" : config.rowHeight === "tall" ? "min-h-14" : "min-h-9"} min-w-0 items-center border-r border-border/60 px-2.5 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${frozen ? "sticky z-10 bg-inherit" : ""} ${config.wrap ? "items-start" : ""}`}
             >
               {ci === 0 && sub && (
                 <>
@@ -266,6 +273,9 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                     </button>
                   ) : <span aria-hidden className="mr-1 size-5 shrink-0" />}
                 </>
+              )}
+              {c.type === "title" && !isEditing && (
+                <G.page size={15} aria-hidden className="mr-1.5 shrink-0 text-muted-foreground" />
               )}
               {isEditing && mode === "inline" ? (
                 <InlineInput
@@ -311,16 +321,16 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
           onDragStart={() => setDragCol(c.id)}
           onDragOver={(e) => dragCol && c.type !== "title" && e.preventDefault()}
           onDrop={() => dropColumn(c)}
-          className={`group/col relative flex h-9 items-center border-r border-border bg-background ${ci < frozenCount ? "sticky z-40" : ""}`}
+          className={`group/col relative flex h-9 items-center border-r border-border/60 bg-background ${ci < frozenCount ? "sticky z-40" : ""}`}
         >
           <button
             type="button"
             aria-haspopup="dialog"
             onClick={(e) => setMenu({ prop: c, el: e.currentTarget })}
-            className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
+            className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2.5 text-left hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
             title={`${c.name} · ${typeLabel(c.type)}`}
           >
-            <TypeIcon type={c.type} />
+            <TypeIcon type={c.type} size={15} />
             <span className="truncate">{c.name}</span>
             {config.sorts?.find((s) => s.propertyId === c.id) && <span aria-label={config.sorts.find((s) => s.propertyId === c.id)!.direction === "asc" ? t("db.sort.asc") : t("db.sort.desc")} className="text-foreground">{config.sorts.find((s) => s.propertyId === c.id)!.direction === "asc" ? "↑" : "↓"}</span>}
           </button>
@@ -329,11 +339,42 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
           )}
         </div>
       ))}
-      <div role="columnheader" className="flex items-center justify-center">
+      <div ref={addColRef} role="columnheader" className={`flex h-9 items-center ${creating && !isPhone ? "px-2.5" : "justify-center"}`}>
         {canEdit && (
-          <button type="button" aria-label={t("db.newProperty")} title={t("db.newProperty")} onClick={(e) => setCreating(e.currentTarget)} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-            <G.add size={16} aria-hidden />
-          </button>
+          creating && !isPhone ? (
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <G.addIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
+              <input
+                autoFocus
+                value={newPropName}
+                onChange={(e) => setNewPropName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setCreating(null);
+                    setNewPropName("");
+                  }
+                }}
+                placeholder={t("db.propertyNamePlaceholder")}
+                aria-label={t("db.propertyName")}
+                maxLength={100}
+                className="h-7 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              aria-label={t("db.newProperty")}
+              title={t("db.newProperty")}
+              onClick={(e) => {
+                setNewPropName("");
+                setCreating(addColRef.current ?? e.currentTarget);
+              }}
+              className="inline-flex size-7 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <G.add size={16} aria-hidden />
+            </button>
+          )
         )}
       </div>
     </div>
@@ -358,10 +399,11 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
 
   let counter = 0;
   const addRowRow = (prefill?: Record<string, unknown>) => (
-    <div className="flex min-w-max border-b border-border bg-background">
-      <div className="sticky left-0 z-20 bg-background pl-1">
+    <div className="flex min-w-max border-b border-border bg-background hover:bg-accent/30">
+      <div className="sticky left-0 z-20 bg-inherit pl-2">
         {canEdit && (
           <AddRowButton
+            className="h-9"
             onClick={async () => {
               const id = await p.addRow(prefill);
               if (id) setAutoEdit(id);
@@ -373,7 +415,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
   );
 
   return (
-    <div ref={grid} role="grid" aria-label={meta.title} aria-rowcount={rows.length} className="group/table relative isolate overflow-x-auto overflow-y-hidden rounded-md border bg-background">
+    <div ref={grid} role="grid" aria-label={meta.title} aria-rowcount={rows.length} className="group/table relative isolate overflow-x-auto overflow-y-hidden border-y border-border bg-background">
       {header}
       {groups ? (
         groups.map((g) => {
@@ -414,7 +456,20 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
         />
       )}
       {calc && <CalcMenu anchor={calc.el} prop={calc.prop} value={config.calcs?.[calc.prop.id]} onChange={(fn) => { const next = { ...(config.calcs ?? {}) }; fn ? (next[calc.prop.id] = fn) : delete next[calc.prop.id]; p.updateConfig({ calcs: next }); }} onClose={() => setCalc(null)} />}
-      {creating && <CreatePropertyPopover anchor={creating} meta={meta} onCreated={p.reloadMeta} onClose={() => setCreating(null)} />}
+      {creating && (
+        <CreatePropertyPopover
+          anchor={creating}
+          meta={meta}
+          initialName={newPropName}
+          onNameChange={setNewPropName}
+          hideNameInput={!isPhone}
+          onCreated={p.reloadMeta}
+          onClose={() => {
+            setCreating(null);
+            setNewPropName("");
+          }}
+        />
+      )}
       <span className="sr-only" aria-live="polite">{selected.size > 0 ? t("db.selectedCount", { n: selected.size }) : ""}</span>
       <span hidden>{view.id}</span>
     </div>

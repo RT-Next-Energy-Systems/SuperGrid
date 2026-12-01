@@ -443,7 +443,7 @@ describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15�
     expect(read("pages/project/DrawingViewer.tsx")).toContain("ctl-xs hit-ext");
     const db = read("pages/kb/database/DatabaseView.tsx");
     expect(db).toContain("aria-label={label}");
-    expect(db).toContain('isPhone ? "sr-only" : undefined');
+    expect(db).toContain('className="sr-only"');
   });
 
   it("手機去噪與任務工具列收斂：WorkItems 觸控篩選收進 Popover、手機列不擠多顆前置鈕，總覽無公告不顯示空框", () => {

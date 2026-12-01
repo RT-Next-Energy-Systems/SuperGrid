@@ -11,6 +11,7 @@ import { t } from "../../../i18n";
 import { type ApiError, api } from "../../../lib/api";
 import { useApi } from "../../../lib/use-api";
 import { ConfirmDialog } from "../../../components/app/ConfirmDialog";
+import { TypeIcon } from "./common";
 import {
   COMPUTED,
   type DbMeta,
@@ -334,35 +335,249 @@ function TypeConfigEditor({ meta, draft, set, creating, selfId }: { meta: DbMeta
   }
 }
 
-/** 新增屬性。 */
-export function CreatePropertyPopover({ anchor, meta, onCreated, onClose }: { anchor: HTMLElement | null; meta: DbMeta; onCreated: () => void; onClose: () => void }) {
-  const [draft, setDraft] = useState<Draft>({ name: "", type: "text", config: {}, dual: true });
+const BASIC_TYPES: PropertyType[] = [
+  "text",
+  "number",
+  "select",
+  "multi_select",
+  "status",
+  "date",
+  "person",
+  "files",
+  "checkbox",
+  "url",
+  "phone",
+  "email",
+  "rating",
+];
+
+const ADVANCED_TYPES: PropertyType[] = [
+  "relation",
+  "rollup",
+  "formula",
+  "button",
+  "unique_id",
+  "created_time",
+  "last_edited_time",
+  "created_by",
+  "last_edited_by",
+];
+
+const CONFIG_FIRST_TYPES = new Set<PropertyType>(["relation", "rollup", "formula", "button"]);
+
+/** 新增屬性：對齊 Notion 的雙欄型別選擇器；簡單型別點一下立即建立，關聯／彙整／公式／按鈕先進設定步驟。 */
+export function CreatePropertyPopover({
+  anchor,
+  meta,
+  onCreated,
+  onClose,
+  initialName,
+  onNameChange,
+  hideNameInput = false,
+}: {
+  anchor: HTMLElement | null;
+  meta: DbMeta;
+  onCreated: () => void;
+  onClose: () => void;
+  initialName?: string;
+  onNameChange?: (name: string) => void;
+  hideNameInput?: boolean;
+}) {
+  const [draft, setDraft] = useState<Draft>({ name: initialName ?? "", type: "text", config: {}, dual: true });
+  const [step, setStep] = useState<"pick" | "config">("pick");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [error, setError] = useState<(ApiError & { message?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
-  async function submit() {
+
+  useEffect(() => {
+    if (initialName !== undefined) setDraft((d) => (d.name === initialName ? d : { ...d, name: initialName }));
+  }, [initialName]);
+
+  const set = (p: Partial<Draft>) => {
+    if (p.name !== undefined) onNameChange?.(p.name);
+    setDraft((d) => ({ ...d, ...p }));
+  };
+
+  async function submit(overrideType?: PropertyType) {
+    const type = overrideType ?? draft.type;
+    const config = overrideType ? {} : draft.config;
     setBusy(true);
-    const name = draft.name.trim() || typeLabel(draft.type);
-    const res = await api("POST", `/kb/databases/${meta.id}/properties`, { name, type: draft.type, config: draft.config, dual: draft.type === "relation" ? draft.dual : undefined });
+    setError(null);
+    const name = draft.name.trim() || typeLabel(type);
+    const res = await api("POST", `/kb/databases/${meta.id}/properties`, {
+      name,
+      type,
+      config,
+      dual: type === "relation" ? draft.dual : undefined,
+    });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     onCreated();
     onClose();
   }
+
+  function pickType(type: PropertyType) {
+    if (busy) return;
+    setError(null);
+    if (CONFIG_FIRST_TYPES.has(type)) {
+      setDraft((d) => ({ ...d, type, config: {} }));
+      setStep("config");
+      return;
+    }
+    void submit(type);
+  }
+
+  const q = query.trim().toLowerCase();
+  const matches = (p: PropertyType) => !q || typeLabel(p).toLowerCase().includes(q) || p.includes(q);
+  const basics = BASIC_TYPES.filter(matches);
+  const advanced = ADVANCED_TYPES.filter(matches);
+
+  const renderGrid = (list: PropertyType[]) => (
+    <div className="grid grid-cols-2 gap-0.5">
+      {list.map((p) => (
+        <button
+          key={p}
+          type="button"
+          disabled={busy}
+          onClick={() => pickType(p)}
+          className="ctl flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm text-foreground transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        >
+          <TypeIcon type={p} size={15} />
+          <span className="truncate">{typeLabel(p)}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <Popover anchor={anchor} open onClose={onClose} width={320} label={t("db.newProperty")}>
-      <form className="flex flex-col gap-2 p-2" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <Input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("db.propertyName")} aria-label={t("db.propertyName")} maxLength={100} className={`h-8`} />
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          {t("db.propertyType")}
-          <Select size="sm" value={draft.type} onChange={(e) => set({ type: e.target.value as PropertyType, config: {} })}>
-            {PROPERTY_TYPES.map((p) => <option key={p} value={p}>{typeLabel(p)}</option>)}
-          </Select>
-        </label>
-        <ConfigEditor meta={meta} draft={draft} set={set} creating />
-        {errorLine(error)}
-        <button type="submit" disabled={busy || (draft.type === "relation" && !draft.config.targetDatabaseId)} className={button.sm.primary}>{t("db.create")}</button>
-      </form>
+    <Popover
+      anchor={anchor}
+      open
+      onClose={onClose}
+      width={340}
+      label={t("db.newProperty")}
+      onOpenAutoFocus={hideNameInput ? (e) => e.preventDefault() : undefined}
+    >
+      {step === "pick" ? (
+        <div className="flex flex-col gap-2 p-2">
+          {!hideNameInput && (
+            <div className="flex items-center gap-2 rounded-md border border-input bg-background px-2">
+              <G.addIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
+              <input
+                autoFocus
+                value={draft.name}
+                onChange={(e) => set({ name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    pickType(basics[0] ?? advanced[0] ?? "text");
+                  }
+                }}
+                placeholder={t("db.propertyNamePlaceholder")}
+                aria-label={t("db.propertyName")}
+                maxLength={100}
+                className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 px-1">
+            {searchOpen ? (
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-input bg-background px-2">
+                <G.search size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+                <input
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setQuery("");
+                      setSearchOpen(false);
+                    }
+                  }}
+                  placeholder={t("db.selectType")}
+                  aria-label={t("db.selectType")}
+                  className="h-7 min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                />
+                <button
+                  type="button"
+                  aria-label={t("db.clear")}
+                  onClick={() => {
+                    setQuery("");
+                    setSearchOpen(false);
+                  }}
+                  className="inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                >
+                  <G.close size={12} aria-hidden />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <span>{t("db.selectType")}</span>
+                <G.search size={13} aria-hidden />
+              </button>
+            )}
+          </div>
+          <div className="flex max-h-80 flex-col gap-1.5 overflow-y-auto overflow-x-hidden">
+            {basics.length > 0 && renderGrid(basics)}
+            {basics.length > 0 && advanced.length > 0 && <MenuSeparator />}
+            {advanced.length > 0 && renderGrid(advanced)}
+            {basics.length === 0 && advanced.length === 0 && (
+              <p className="px-2 py-3 text-center text-xs text-muted-foreground">{t("db.noResults")}</p>
+            )}
+          </div>
+          {errorLine(error)}
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-2 p-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setStep("pick");
+                setError(null);
+              }}
+              aria-label={t("db.back")}
+              className="ctl-xs hit-ext inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <G.chevronLeft size={16} aria-hidden />
+            </button>
+            <TypeIcon type={draft.type} size={15} />
+            <span className="text-sm font-medium">{typeLabel(draft.type)}</span>
+          </div>
+          {!hideNameInput && (
+            <Input
+              autoFocus
+              value={draft.name}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder={t("db.propertyNamePlaceholder")}
+              aria-label={t("db.propertyName")}
+              maxLength={100}
+              className="h-8"
+            />
+          )}
+          <ConfigEditor meta={meta} draft={draft} set={set} creating />
+          {errorLine(error)}
+          <button
+            type="submit"
+            disabled={busy || (draft.type === "relation" && !draft.config.targetDatabaseId)}
+            className={button.sm.primary}
+          >
+            {t("db.create")}
+          </button>
+        </form>
+      )}
     </Popover>
   );
 }

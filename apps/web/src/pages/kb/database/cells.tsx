@@ -135,7 +135,7 @@ export function CellView({ prop, value, refs, wrap = false, rowId }: { prop: Pro
   }
   const flex = `flex min-w-0 items-center gap-1 ${wrap ? "flex-wrap" : "overflow-hidden"}`;
   switch (prop.type) {
-    case "title": return <span className={wrap ? "whitespace-pre-wrap break-words" : "truncate"}>{value}</span>;
+    case "title": return <span className={`font-medium ${wrap ? "whitespace-pre-wrap break-words" : "truncate"}`}>{value}</span>;
     case "text": return <span className={wrap ? "whitespace-pre-wrap break-words" : "truncate"}>{value}</span>;
     case "url": return <a href={/^https?:\/\//.test(value) ? value : `https://${value}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className={`truncate ${textLink}`}>{value}</a>;
     case "email": return <a href={`mailto:${value}`} onClick={(e) => e.stopPropagation()} className={`truncate ${textLink}`}>{value}</a>;
@@ -154,12 +154,19 @@ export function CellView({ prop, value, refs, wrap = false, rowId }: { prop: Pro
     case "files":
       return (
         <span className={flex}>
-          {(value as FileRef[]).map((f) => (
-            <a key={f.id} href={`/api/kb/attachments/${f.id}`} download={f.name} onClick={(e) => e.stopPropagation()} title={f.name} className="opt opt-default gap-1 hover:underline">
-              <G.page size={12} aria-hidden />
-              {f.name}
-            </a>
-          ))}
+          {(value as FileRef[]).map((f) => {
+            const isImg = /^image\/(png|jpe?g|gif|webp)$/i.test(f.mime);
+            return isImg ? (
+              <a key={f.id} href={`/api/kb/attachments/${f.id}?inline=1`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title={f.name} className="inline-flex shrink-0 overflow-hidden rounded-xs border border-border hover:opacity-90">
+                <img src={`/api/kb/attachments/${f.id}?inline=1`} alt={f.name} loading="lazy" className="h-6 max-w-12 object-cover" />
+              </a>
+            ) : (
+              <a key={f.id} href={`/api/kb/attachments/${f.id}`} download={f.name} onClick={(e) => e.stopPropagation()} title={f.name} className="opt opt-default gap-1 hover:underline">
+                <G.page size={12} aria-hidden />
+                {f.name}
+              </a>
+            );
+          })}
         </span>
       );
     case "created_by": case "last_edited_by": return <PersonTag name={refs.users[value]?.name ?? "?"} image={refs.users[value]?.image ?? null} />;
