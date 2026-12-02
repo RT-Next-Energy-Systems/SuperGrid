@@ -67,6 +67,23 @@ describe("layoutGraph (GIT-1)", () => {
   });
 });
 
+describe("layoutGraph 時間戳相同或倒置", () => {
+  it("父提交排在子提交前面的輸入，主線仍然連續在第 0 欄", () => {
+    // 輸入順序（時間相同）：t、p 在 c 之前，但 c 的父是 p、p 的父是 t。
+    const rows = layoutGraph(
+      [
+        { sha: "m", parents: ["c"] },
+        { sha: "t", parents: [] },
+        { sha: "p", parents: ["t"] },
+        { sha: "c", parents: ["p"] },
+      ],
+      "m",
+    );
+    expect(rows.map((r) => r.sha)).toEqual(["m", "c", "p", "t"]);
+    expect(rows.every((r) => r.lane === 0)).toBe(true);
+  });
+});
+
 describe("reachableFrom (GIT-2)", () => {
   it("keeps only the history of the chosen branch", () => {
     const commits = [

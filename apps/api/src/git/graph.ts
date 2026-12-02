@@ -38,7 +38,69 @@ export function mainline(commits: GraphCommit[], tipSha: string | null): Set<str
   return out;
 }
 
-export function layoutGraph(commits: GraphCommit[], mainTip: string | null = null): GraphRow[] {
+/**
+ * 拓撲排序：子提交一定排在父提交之前，其餘盡量維持原順序（新到舊）。
+ * 時間戳相同或被改寫（rebase、時鐘偏差）時，單看時間會讓父提交排在子提交前面，
+ * 主線的欄位就會在那一列斷掉。
+ */
+export function topoOrder(commits: GraphCommit[]): GraphCommit[] {
+  const index = new Map(commits.map((c, i) => [c.sha, i]));
+  const pending = commits.map(() => 0);
+  for (const c of commits) {
+    for (const p of new Set(c.parents)) {
+      const pi = index.get(p);
+      if (pi !== undefined) pending[pi]!++;
+    }
+  }
+  // 以原始索引為優先序的最小堆積。
+  const heap: number[] = [];
+  const push = (v: number) => {
+    heap.push(v);
+    for (let i = heap.length - 1; i > 0; ) {
+      const up = (i - 1) >> 1;
+      if (heap[up]! <= heap[i]!) break;
+      [heap[up], heap[i]] = [heap[i]!, heap[up]!];
+      i = up;
+    }
+  };
+  const pop = () => {
+    const top = heap[0]!;
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      heap[0] = last;
+      for (let i = 0; ; ) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l]! < heap[m]!) m = l;
+        if (r < heap.length && heap[r]! < heap[m]!) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i]!, heap[m]!];
+        i = m;
+      }
+    }
+    return top;
+  };
+  pending.forEach((n, i) => n === 0 && push(i));
+  const out: GraphCommit[] = [];
+  const done = new Set<number>();
+  while (heap.length > 0) {
+    const i = pop();
+    done.add(i);
+    const c = commits[i]!;
+    out.push(c);
+    for (const p of new Set(c.parents)) {
+      const pi = index.get(p);
+      if (pi !== undefined && --pending[pi]! === 0) push(pi);
+    }
+  }
+  // 理論上不會有環；保險起見把剩下的照原順序補上。
+  commits.forEach((c, i) => done.has(i) || out.push(c));
+  return out;
+}
+
+export function layoutGraph(input: GraphCommit[], mainTip: string | null = null): GraphRow[] {
+  const commits = topoOrder(input);
   const main = mainline(commits, mainTip);
   const known = new Set(commits.map((c) => c.sha));
   // 第 0 欄保留給主線：主線最新提交出現之前，第 0 欄就在等它。
