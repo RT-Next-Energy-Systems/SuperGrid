@@ -290,6 +290,18 @@ function Preferences() {
       <SettingRow label={t("account.prefs.sidebarProjectsOpen")} hint={t("account.prefs.sidebarProjectsOpen.hint")}>
         <Switch checked={prefs.sidebarProjectsOpen} onChange={(v) => setPref("sidebarProjectsOpen", v)} label={t("account.prefs.sidebarProjectsOpen")} />
       </SettingRow>
+      <SettingRow label={t("account.prefs.sidebarPinned")} hint={t("account.prefs.sidebarPinned.hint")}>
+        <Switch checked={prefs.sidebarPinned} onChange={(v) => setPref("sidebarPinned", v)} label={t("account.prefs.sidebarPinned")} />
+      </SettingRow>
+      <SettingRow label={t("account.prefs.sidebarProjectCount")} hint={t("account.prefs.sidebarProjectCount.hint")}>
+        <Select value={String(prefs.sidebarProjectCount)} onChange={(e) => setPref("sidebarProjectCount", Number(e.target.value) as 4 | 8 | 12)} aria-label={t("account.prefs.sidebarProjectCount")} className="w-40">
+          {[4, 8, 12].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </Select>
+      </SettingRow>
       <SettingRow label={t("account.prefs.startPage")} hint={t("account.prefs.startPage.hint")}>
         <Select value={prefs.startPage} onChange={(e) => setPref("startPage", e.target.value as StartPage)} aria-label={t("account.prefs.startPage")} className="w-40">
           {startPages.map((o) => (

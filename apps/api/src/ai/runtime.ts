@@ -7,7 +7,7 @@ import { aiActions, aiApprovals, aiTokens } from "../db/schema-ai.js";
 import { events, userNotifications, users } from "../db/schema.js";
 import { closeApprovalNotices, expireApprovals as expirePending } from "./approvals.js";
 import { aiContext, type AiScope, type InternalEnv, type InternalPrincipal } from "./principal.js";
-import { APPROVAL_TTL_MS, bulkThreshold, createRateLimiter, scopeOf, tokenStatus, type TokenRow } from "./tokens.js";
+import { APPROVAL_TTL_MS, bulkThreshold, createRateLimiter, liveScopeOf, scopeOf, tokenStatus, type TokenRow } from "./tokens.js";
 import { type CallResult, effectiveLevel, TOOLS, ToolError, type ToolCtx, type ToolDef, type UndoStep } from "./tools.js";
 
 export type Dispatch = (request: Request, env: InternalEnv) => Response | Promise<Response>;
@@ -46,7 +46,7 @@ export function createAiRuntime(db: Db, dispatch: Dispatch, options: { limiter?:
   }
 
   async function makeCtx(token: TokenRow, user: CurrentUser): Promise<ToolCtx> {
-    const scope = scopeOf(token);
+    const scope = await liveScopeOf(db, token);
     const principal: InternalPrincipal = { user, ai: scope };
     return { scope, userId: user.id, bulkThreshold: await bulkThreshold(db), call: (m, p, b) => internal(principal, m, p, b) };
   }
@@ -91,7 +91,7 @@ export function createAiRuntime(db: Db, dispatch: Dispatch, options: { limiter?:
 
   async function callTool(token: TokenRow, user: CurrentUser, name: string, rawArgs: unknown): Promise<ToolCallResult> {
     const tool = TOOLS.get(name);
-    const scope = scopeOf(token);
+    const scope = await liveScopeOf(db, token);
     if (!tool || !toolAllowedFor(tool, scope)) return { isError: true, payload: { ok: false, error: "unknown_tool", tool: name } };
     const retry = limiter.take(token.id);
     if (retry !== null) return { isError: true, payload: { ok: false, error: "rate_limited", retryAfterSeconds: retry, message: "已超過每分鐘的請求上限；請停止重試，等待後再繼續，並告知使用者。" } };

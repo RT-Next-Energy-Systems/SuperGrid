@@ -14,9 +14,13 @@ export interface Prefs {
   textSize: TextSize;
   /** 側邊欄的專案清單預設展開。 */
   sidebarProjectsOpen: boolean;
+  /** 電腦版（≥1024px）側邊欄釘選：固定佔位、推開內容（#56）。 */
+  sidebarPinned: boolean;
+  /** 側邊欄專案清單最多顯示幾個。 */
+  sidebarProjectCount: 4 | 8 | 12;
 }
 
-export const DEFAULT_PREFS: Prefs = { rememberFilters: true, startPage: "/", textSize: "default", sidebarProjectsOpen: true };
+export const DEFAULT_PREFS: Prefs = { rememberFilters: true, startPage: "/", textSize: "default", sidebarProjectsOpen: true, sidebarPinned: true, sidebarProjectCount: 8 };
 
 const KEY = "sg:prefs";
 const TEXT_SCALE: Record<TextSize, string> = { small: "93.75%", default: "100%", large: "112.5%" };
@@ -25,6 +29,11 @@ const listeners = new Set<() => void>();
 function read(): Prefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
+    // 舊版把釘選存在獨立的鍵（側邊欄上的釘選鍵，#56 已移除）；第一次沿用它的值。
+    if (raw.sidebarPinned === undefined) {
+      const old = localStorage.getItem("sg:sidebar-pinned");
+      if (old !== null) raw.sidebarPinned = old === "1";
+    }
     return { ...DEFAULT_PREFS, ...raw };
   } catch {
     return { ...DEFAULT_PREFS };

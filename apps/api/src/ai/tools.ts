@@ -157,10 +157,10 @@ export const TOOLS = defineTools([
     name: "list_projects",
     title: "列出專案",
     level: 1,
-    description: "列出這個 token 範圍內、成員看得到的專案。",
-    input: z.object({ archived: z.boolean().default(false) }),
-    async run(ctx, args) {
-      const { projects } = need(await ctx.call("GET", `/projects?archived=${args.archived}`));
+    description: "列出這個 token 範圍內、成員看得到的專案。已封存的專案 AI 一律看不到也不能改（死設定）。",
+    input: z.object({}),
+    async run(ctx) {
+      const { projects } = need(await ctx.call("GET", "/projects?archived=false"));
       const list = (projects as any[])
         .filter((p) => inProject(ctx.scope, p.id))
         .map((p) => ({ id: p.id, name: p.name, kind: p.kind ?? null, description: p.description ?? "", status: p.status ?? null, dueDate: p.dueDate ?? null }));
