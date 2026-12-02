@@ -17,6 +17,8 @@ import { blocksToYDoc, parseMarkdown, titleFromPath } from "./markdown.js";
 import { createPage, extractFromDoc, type KbService, loadDocumentState, pageMetaWithAccess, pageWithAccess, spaceAccess } from "./service.js";
 
 export const MAX_IMPORT_FILES = 30;
+/** 同步自 GitHub 時單次請求的檔案數；前端把「全選」切成多批依序送。 */
+export const MAX_REPO_IMPORT_FILES = 50;
 export const MAX_IMPORT_BYTES = 1024 * 1024;
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
 
@@ -31,7 +33,7 @@ const importInput = z.object({
 const repoImportInput = z.object({
   parentId: z.uuid().nullable().default(null),
   repoId: z.uuid(),
-  paths: z.array(z.string().min(1).max(500)).min(1).max(MAX_IMPORT_FILES),
+  paths: z.array(z.string().min(1).max(500)).min(1).max(MAX_REPO_IMPORT_FILES),
 });
 
 const linkInput = z.object({

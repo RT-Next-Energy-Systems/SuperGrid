@@ -370,9 +370,6 @@ export function PageView({
           {p.kind === "page" && (
             <>
               <MenuSeparator />
-              <MenuItem icon={<G.columns size={16} />} disabled={!p.canEdit} trailing={p.fullWidth ? <G.check size={16} aria-hidden /> : undefined} onClick={() => (setMenuOpen(false), void patchAppearance({ fullWidth: !p.fullWidth }))}>
-                {t("kb.layout.fullWidth")}
-              </MenuItem>
               <MenuItem icon={<G.text size={16} />} disabled={!p.canEdit} trailing={p.smallText ? <G.check size={16} aria-hidden /> : undefined} onClick={() => (setMenuOpen(false), void patchAppearance({ smallText: !p.smallText }))}>
                 {t("kb.layout.smallText")}
               </MenuItem>
@@ -413,7 +410,7 @@ export function PageView({
       )}
 
       <div className={`relative ${p.smallText ? "kb-small" : ""}`}>
-      <div ref={setContentEl} className={`mx-auto flex w-full ${p.fullWidth ? "max-w-none" : "max-w-doc"} flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
+      <div ref={setContentEl} className={`mx-auto flex w-full max-w-none flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
         {p.cover && p.kind === "page" && (
           <div className="-mt-8">
             <CoverBanner pageId={p.id} cover={p.cover} canEdit={p.canEdit} onChange={(cover) => patchAppearance({ cover })} />
@@ -518,7 +515,7 @@ export function PageView({
         )}
 
         {p.backlinks.length > 0 && (
-          <section className="mt-8 flex max-w-reading flex-col gap-1 border-t border-border pt-4">
+          <section className="mt-8 flex flex-col gap-1 border-t border-border pt-4">
             <h2 className="text-xs font-medium text-muted-foreground">{t("kb.backlinks")}</h2>
             <ul className="flex flex-col">
               {p.backlinks.map((b) => (

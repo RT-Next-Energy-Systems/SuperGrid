@@ -15,6 +15,7 @@ export const calendarMessages = {
   "cal.view.day": "日",
   "cal.view.agenda": "議程",
   "cal.layers": "分類",
+  "cal.miniMonth": "月曆",
   "cal.layer.personal": "個人",
   "cal.layer.team": "團隊",
   "cal.layer.project": "專案",

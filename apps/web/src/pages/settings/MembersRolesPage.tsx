@@ -18,6 +18,7 @@ import { errorMessage, permissionLabel, t } from "../../i18n";
 import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { navigate, useSearch } from "../../lib/router";
+import { ColumnsMenu, type MemberColKey, useColumnPrefs } from "./MemberColumns";
 import { SettingsPage } from "./SettingsNav";
 
 type Effect = "allow" | "deny";
@@ -379,14 +380,19 @@ function MembersSection({
     setParams({ sort: sortKey !== k ? `${k}:asc` : sortDir === "asc" ? `${k}:desc` : null });
   }
 
-  const columns: { key: string; label: string; type: "person" | "email" | "multi_select" | "number" | "select" }[] = [
-    { key: "name", label: t("member.col.name"), type: "person" },
-    { key: "email", label: t("member.col.email"), type: "email" },
-    ...(roles ? [{ key: "roles", label: t("member.col.roles"), type: "multi_select" as const }] : []),
-    { key: "level", label: t("member.col.level"), type: "number" },
-    { key: "status", label: t("member.col.status"), type: "select" },
-  ];
-  const template = `minmax(8.5rem,1.4fr) minmax(9.5rem,1.6fr) ${roles ? "minmax(7rem,1.5fr) " : ""}4.5rem 5rem minmax(11.5rem,auto)`;
+  // 欄位的顯示與順序（#49）：記在這台裝置；沒有角色權限時沒有「角色」欄。
+  const [prefs, setPrefs] = useColumnPrefs();
+  const COLUMN_DEFS: Record<MemberColKey, { type: "person" | "email" | "multi_select" | "number" | "select"; width: string }> = {
+    name: { type: "person", width: "minmax(8.5rem,1.4fr)" },
+    email: { type: "email", width: "minmax(9.5rem,1.6fr)" },
+    roles: { type: "multi_select", width: "minmax(7rem,1.5fr)" },
+    level: { type: "number", width: "4.5rem" },
+    status: { type: "select", width: "5rem" },
+  };
+  const available = (["name", "email", ...(roles ? ["roles"] : []), "level", "status"] as MemberColKey[]);
+  const visibleKeys = prefs.order.filter((k) => available.includes(k) && !prefs.hidden.includes(k));
+  const columns = visibleKeys.map((key) => ({ key, label: t(`member.col.${key}`), type: COLUMN_DEFS[key].type }));
+  const template = `${visibleKeys.map((k) => COLUMN_DEFS[k].width).join(" ")} minmax(11.5rem,auto)`;
 
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
@@ -411,6 +417,7 @@ function MembersSection({
           <option value="active">{t("member.active")}</option>
           <option value="inactive">{t("member.inactive")}</option>
         </Select>
+        <ColumnsMenu prefs={prefs} onChange={setPrefs} available={available} />
       </div>
       <div role="table" aria-label={t("settings.members")} className="overflow-hidden rounded-card border border-border bg-card @container">
         {!isPhone && (
@@ -440,6 +447,7 @@ function MembersSection({
               roleName={roleName}
               roleColor={colorOf}
               template={template}
+              visibleKeys={visibleKeys}
               manageable={canManageLevel(me.level, member.level)}
               canManageRoles={canManageRoles}
               canManageMembers={canManageMembers}
@@ -461,12 +469,14 @@ function MemberRow({
   roleName,
   roleColor,
   template,
+  visibleKeys,
   manageable,
   canManageRoles,
   canManageMembers,
   onChanged,
 }: {
   member: Member;
+  visibleKeys: MemberColKey[];
   roleColor: Map<string, string>;
   template: string;
   isMe: boolean;
@@ -506,28 +516,47 @@ function MemberRow({
   return (
     <li role="row" className="border-b border-border last:border-b-0">
       <div style={{ "--cols": template } as React.CSSProperties} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 @3xl:grid @3xl:grid-cols-(--cols) @3xl:gap-0 @3xl:p-0">
-        <div role="cell" className="flex min-w-0 flex-1 items-center gap-2.5 @3xl:flex-none @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
-          <Avatar name={member.name} src={member.avatarUrl} />
-          <span className="flex min-w-0 flex-1 flex-col @3xl:block">
-            <span className="block truncate text-sm font-medium @3xl:font-normal">{member.name}</span>
-            <span className="block truncate text-xs text-muted-foreground @3xl:hidden">{member.email}</span>
-          </span>
-        </div>
-        <div role="cell" className="hidden min-w-0 items-center truncate px-3 text-sm text-muted-foreground @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">{member.email}</div>
-        {roles && (
-          <div role="cell" className="flex min-w-0 basis-full flex-wrap items-center gap-1 @3xl:basis-auto @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3 @3xl:py-1.5">
-            {roleList.length === 0 ? (
-              <span className="text-xs text-muted-foreground">{t("member.noRoles")}</span>
-            ) : (
-              member.roleIds.map((id) => (roleName.get(id) ? <span key={id} className={`opt opt-${roleColor.get(id) ?? "gray"}`}>{roleName.get(id)}</span> : null))
-            )}
-          </div>
-        )}
-        <div role="cell" className="hidden items-center px-3 text-sm tabular-nums @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">{member.level}</div>
-        <div role="cell" className="order-first ml-auto flex shrink-0 items-center @3xl:order-none @3xl:ml-0 @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
-          <span className={`opt ${member.isActive ? "opt-green" : "opt-gray"}`}>{member.isActive ? t("member.active") : t("member.inactive")}</span>
-        </div>
-        <div role="cell" className={`${hasActions ? "flex basis-full pt-0.5" : "hidden"} shrink-0 items-center justify-start gap-1 @3xl:flex @3xl:basis-auto @3xl:px-2 @3xl:pt-0`}>
+        {visibleKeys.map((key, idx) => {
+          const order = { "--o": idx } as React.CSSProperties;
+          if (key === "name")
+            return (
+              <div key={key} role="cell" style={order} className="flex min-w-0 flex-1 items-center gap-2.5 @3xl:order-(--o) @3xl:flex-none @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
+                <Avatar name={member.name} src={member.avatarUrl} />
+                <span className="flex min-w-0 flex-1 flex-col @3xl:block">
+                  <span className="block truncate text-sm font-medium @3xl:font-normal">{member.name}</span>
+                  {visibleKeys.includes("email") && <span className="block truncate text-xs text-muted-foreground @3xl:hidden">{member.email}</span>}
+                </span>
+              </div>
+            );
+          if (key === "email")
+            return (
+              <div key={key} role="cell" style={order} className="hidden min-w-0 items-center truncate px-3 text-sm text-muted-foreground @3xl:order-(--o) @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">
+                {member.email}
+              </div>
+            );
+          if (key === "roles")
+            return (
+              <div key={key} role="cell" style={order} className="flex min-w-0 basis-full flex-wrap items-center gap-1 @3xl:order-(--o) @3xl:basis-auto @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3 @3xl:py-1.5">
+                {roleList.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">{t("member.noRoles")}</span>
+                ) : (
+                  member.roleIds.map((id) => (roleName.get(id) ? <span key={id} className={`opt opt-${roleColor.get(id) ?? "gray"}`}>{roleName.get(id)}</span> : null))
+                )}
+              </div>
+            );
+          if (key === "level")
+            return (
+              <div key={key} role="cell" style={order} className="hidden items-center px-3 text-sm tabular-nums @3xl:order-(--o) @3xl:flex @3xl:self-stretch @3xl:border-r @3xl:border-border">
+                {member.level}
+              </div>
+            );
+          return (
+            <div key={key} role="cell" style={order} className="order-first ml-auto flex shrink-0 items-center @3xl:order-(--o) @3xl:ml-0 @3xl:self-stretch @3xl:border-r @3xl:border-border @3xl:px-3">
+              <span className={`opt ${member.isActive ? "opt-green" : "opt-gray"}`}>{member.isActive ? t("member.active") : t("member.inactive")}</span>
+            </div>
+          );
+        })}
+        <div role="cell" style={{ "--o": visibleKeys.length } as React.CSSProperties} className={`${hasActions ? "flex basis-full pt-0.5" : "hidden"} @3xl:order-(--o) shrink-0 items-center justify-start gap-1 @3xl:flex @3xl:basis-auto @3xl:px-2 @3xl:pt-0`}>
           {hasRoleAction && (
             <button
               type="button"

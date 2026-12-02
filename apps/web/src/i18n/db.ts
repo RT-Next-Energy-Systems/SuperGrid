@@ -349,6 +349,7 @@ export const dbMessages = {
   "db.template.untitled": "範本 {n}",
   "db.cardPreview": "卡片預覽圖",
   "db.cardPreview.none": "不顯示",
+  "db.embed.openFull": "以整頁開啟資料庫",
   "db.embed.remove": "移除這個資料庫檢視",
   "db.embed.insert": "插入資料庫檢視",
   "db.embed.search": "搜尋資料庫",

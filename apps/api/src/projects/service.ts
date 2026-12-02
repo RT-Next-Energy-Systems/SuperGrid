@@ -6,6 +6,7 @@ import {
   GROUP_KINDS,
   type GroupKind,
   PROJECT_STATUSES,
+  events,
   projectGroupMembers,
   projectGroups,
   projectMembers,
@@ -125,7 +126,7 @@ export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof l
   const ids = rows.map((r) => r.id);
   if (ids.length === 0) return [];
 
-  const [memberships, groupRows, tabRows, owners, progress, extras] = await Promise.all([
+  const [memberships, groupRows, tabRows, owners, progress, extras, lastEdits] = await Promise.all([
     db.select().from(projectMembers).where(and(inArray(projectMembers.projectId, ids), eq(projectMembers.userId, actor.id))),
     db
       .select({ projectId: projectGroups.projectId, kind: projectGroups.kind })
@@ -136,7 +137,14 @@ export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof l
     db.select({ id: users.id, name: users.name, image: users.image }).from(users),
     progressByProject(db, ids),
     projectExtras(db, actor.id, ids, today),
+    // 本人在各專案最後一次編輯（事件的發起者）的時間，用來排專案順序（#48）。
+    db
+      .select({ projectId: events.projectId, at: sql<Date>`max(${events.createdAt})` })
+      .from(events)
+      .where(and(inArray(events.projectId, ids), eq(events.actorId, actor.id)))
+      .groupBy(events.projectId),
   ]);
+  const myLastEdit = new Map(lastEdits.map((e) => [e.projectId, e.at ? new Date(e.at).getTime() : 0]));
   const memberOf = new Set(memberships.map((m) => m.projectId));
   const ownerById = new Map(owners.map((o) => [o.id, o]));
 
@@ -158,10 +166,13 @@ export async function listProjects(db: Db, actor: Actor, query: z.infer<typeof l
         tabs: visibleTabs,
         progress: progressFor(progress.get(project.id), visibleTabs.filter((t): t is Tab => t !== "library")),
         access: accessSummary(access),
+        myLastEditAt: myLastEdit.has(project.id) ? new Date(myLastEdit.get(project.id)!).toISOString() : null,
         ...(extras.get(project.id) ?? EMPTY_EXTRAS),
       };
     })
     .filter((p): p is NonNullable<typeof p> => p !== null)
+    // 依「我最後編輯的時間」由新到舊；沒編輯過的維持原本順序排在後面（穩定排序，#48）。
+    .sort((a, b) => (b.myLastEditAt ? Date.parse(b.myLastEditAt) : 0) - (a.myLastEditAt ? Date.parse(a.myLastEditAt) : 0))
     .filter((p) => !query.group || (p.tabs as string[]).includes(query.group));
 }
 

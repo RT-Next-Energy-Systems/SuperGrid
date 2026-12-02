@@ -18,6 +18,8 @@ import { navigate } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 
 const MAX_FILES = 30;
+/** 與 API 的 MAX_REPO_IMPORT_FILES 相同：repo 檔案分批送。 */
+const REPO_BATCH = 50;
 const MAX_BYTES = 1024 * 1024;
 
 // ---------- 匯入 ----------
@@ -31,8 +33,8 @@ interface RepoFiles {
   error: string | null;
 }
 
-export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }: { spaceId: string; spaceKind: TreeSpace["kind"]; parentId: string | null; hrefFor: (id: string) => string; onClose: () => void }) {
-  const [source, setSource] = useState<"local" | "repo">("local");
+export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose, initialSource = "local" }: { spaceId: string; spaceKind: TreeSpace["kind"]; parentId: string | null; hrefFor: (id: string) => string; onClose: () => void; initialSource?: "local" | "repo" }) {
+  const [source, setSource] = useState<"local" | "repo">(initialSource);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [local, setLocal] = useState<{ name: string; content: string }[]>([]);
@@ -59,30 +61,43 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }:
   async function run() {
     setBusy(true);
     setError(null);
-    let res: { ok: true; data: { pages: { id: string }[] } } | { ok: false; status: number; error: ApiError };
-    if (source === "local") res = await api("POST", `/kb/spaces/${spaceId}/import`, { parentId, files: local });
-    else {
-      const [repoId] = Object.entries(picked).find(([, s]) => s.size > 0) ?? [];
-      res = await api("POST", `/kb/spaces/${spaceId}/import-repo`, { parentId, repoId, paths: [...(picked[repoId!] ?? [])] });
+    const created: { id: string }[] = [];
+    let failed: ApiError | null = null;
+    if (source === "local") {
+      const res = await api<{ pages: { id: string }[] }>("POST", `/kb/spaces/${spaceId}/import`, { parentId, files: local });
+      if (res.ok) created.push(...res.data.pages);
+      else failed = res.error;
+    } else {
+      // 可跨多個 repo 全選：每個 repo 的檔案切成批次，依序匯入；中途失敗就停，已建立的頁面保留。
+      outer: for (const [repoId, set] of Object.entries(picked)) {
+        const paths = [...set];
+        for (let i = 0; i < paths.length; i += REPO_BATCH) {
+          const res = await api<{ pages: { id: string }[] }>("POST", `/kb/spaces/${spaceId}/import-repo`, { parentId, repoId, paths: paths.slice(i, i + REPO_BATCH) });
+          if (!res.ok) {
+            failed = res.error;
+            break outer;
+          }
+          created.push(...res.data.pages);
+        }
+      }
     }
     setBusy(false);
-    if (!res.ok) return setError(res.error);
-    notifyTreeChanged();
+    if (created.length > 0) notifyTreeChanged();
+    if (failed) return setError(failed);
     onClose();
-    const first = res.data.pages[0]?.id;
+    const first = created[0]?.id;
     if (first) navigate(hrefFor(first));
   }
 
   const togglePath = (repoId: string, path: string) =>
     setPicked((prev) => {
-      // 一次只匯入一個 repo 的檔案，切到別的 repo 就清掉之前的選擇。
       const set = new Set(prev[repoId] ?? []);
       set.has(path) ? set.delete(path) : set.add(path);
-      return { [repoId]: set };
+      return { ...prev, [repoId]: set };
     });
 
   return (
-    <Drawer open title={t("kb.import.title")} onClose={onClose} dirty={count > 0 && !busy}>
+    <Drawer open title={t(initialSource === "repo" ? "kb.syncGithub.title" : "kb.import.title")} onClose={onClose} dirty={count > 0 && !busy}>
       <div className="flex flex-col gap-4">
         <Segmented
           label={t("kb.import.source")}
@@ -133,6 +148,21 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }:
             ) : (
               <>
                 <p className="text-sm text-muted-foreground">{t("kb.import.repoHint")}</p>
+                {(() => {
+                  const all = repos.state.data.repos.filter((r) => !r.error);
+                  const total = all.reduce((n, r) => n + r.files.length, 0);
+                  if (all.length < 2 || total === 0) return null;
+                  return (
+                    <label className="flex h-9 cursor-pointer items-center gap-2 px-1 text-sm font-medium">
+                      <Checkbox
+                        className="size-4"
+                        checked={repoCount === total ? true : repoCount > 0 ? "indeterminate" : false}
+                        onCheckedChange={(checked) => setPicked(checked === true ? Object.fromEntries(all.map((r) => [r.id, new Set(r.files.map((f) => f.path))])) : {})}
+                      />
+                      {t("kb.import.selectEvery", { count: total })}
+                    </label>
+                  );
+                })()}
                 {repos.state.data.repos.map((repo) => (
                   <fieldset key={repo.id} className="flex flex-col gap-1">
                     <legend className="mb-1 font-mono text-xs text-muted-foreground">{repo.name}</legend>
@@ -145,8 +175,8 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }:
                         <label className="flex h-9 cursor-pointer items-center gap-2 px-1 text-sm text-muted-foreground">
                           <Checkbox
                             className="size-4"
-                            checked={(picked[repo.id]?.size ?? 0) === Math.min(repo.files.length, MAX_FILES)}
-                            onCheckedChange={(checked) => setPicked((checked === true) ? { [repo.id]: new Set(repo.files.slice(0, MAX_FILES).map((f) => f.path)) } : {})}
+                            checked={(picked[repo.id]?.size ?? 0) === repo.files.length ? true : (picked[repo.id]?.size ?? 0) > 0 ? "indeterminate" : false}
+                            onCheckedChange={(checked) => setPicked((prev) => ({ ...prev, [repo.id]: checked === true ? new Set(repo.files.map((f) => f.path)) : new Set() }))}
                           />
                           {t("kb.import.selectAll")}
                         </label>
@@ -154,7 +184,7 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose }:
                           {repo.files.map((f) => (
                             <li key={f.path}>
                               <label className="flex h-10 cursor-pointer items-center gap-2 px-3 text-sm hover:bg-accent">
-                                <Checkbox className="size-4" checked={picked[repo.id]?.has(f.path) ?? false} onCheckedChange={() => togglePath(repo.id, f.path)} disabled={!picked[repo.id]?.has(f.path) && (picked[repo.id]?.size ?? 0) >= MAX_FILES} />
+                                <Checkbox className="size-4" checked={picked[repo.id]?.has(f.path) ?? false} onCheckedChange={() => togglePath(repo.id, f.path)} />
                                 <span className="min-w-0 flex-1 truncate font-mono text-xs">{f.path}</span>
                               </label>
                             </li>

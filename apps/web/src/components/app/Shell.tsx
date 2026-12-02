@@ -284,7 +284,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 const active = path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`);
                 return (
                   <li key={p.id}>
-                    <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${tall} ${active ? navActive : "text-muted-foreground"}`}>
+                    <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${tall} ${active ? "on-selected bg-selected font-medium text-selected-foreground hover:bg-selected" : "text-muted-foreground"}`}>
                       <span className="truncate">{p.name}</span>
                     </Link>
                   </li>

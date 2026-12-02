@@ -446,8 +446,9 @@ function Rows({
 /** 「新增頁面／新增資料庫」選單；選了就建立並跳到新頁面。 */
 export function AddMenu({ anchor, spaceId, spaceKind = "team", parentId, onClose, hrefFor, onCreated }: { anchor: HTMLElement; spaceId: string; /** 匯入 repo 的 Markdown 只有專案空間可用。 */ spaceKind?: TreeSpace["kind"]; parentId: string | null; onClose: () => void; hrefFor: (id: string) => string; onCreated?: (parentId: string | null) => void }) {
   // 匯入與連結（KB-54、KB-55）是兩個抽屜：選單關閉後抽屜才開，所以狀態放在這裡，抽屜關閉才通知外層卸載。
-  const [panel, setPanel] = useState<"import" | "link" | null>(null);
+  const [panel, setPanel] = useState<"import" | "github" | "link" | null>(null);
   if (panel === "import") return <ImportDrawer spaceId={spaceId} spaceKind={spaceKind} parentId={parentId} hrefFor={hrefFor} onClose={onClose} />;
+  if (panel === "github") return <ImportDrawer spaceId={spaceId} spaceKind={spaceKind} parentId={parentId} hrefFor={hrefFor} onClose={onClose} initialSource="repo" />;
   if (panel === "link") return <LinkDrawer spaceId={spaceId} parentId={parentId} hrefFor={hrefFor} onClose={onClose} />;
   async function go(kind: "page" | "database") {
     onClose();
@@ -462,6 +463,7 @@ export function AddMenu({ anchor, spaceId, spaceKind = "team", parentId, onClose
       <MenuItem icon={<G.database size={16} />} onClick={() => void go("database")}>{t("db.newDatabase")}</MenuItem>
       <MenuSeparator />
       <MenuItem icon={<G.upload size={16} />} onClick={() => setPanel("import")}>{t("kb.import")}</MenuItem>
+      {spaceKind === "project" && <MenuItem icon={<G.sync size={16} />} onClick={() => setPanel("github")}>{t("kb.syncGithub")}</MenuItem>}
       <MenuItem icon={<G.link size={16} />} onClick={() => setPanel("link")}>{t("kb.link")}</MenuItem>
     </Popover>
   );
