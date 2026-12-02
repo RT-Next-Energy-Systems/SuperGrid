@@ -1,6 +1,6 @@
 // 任務看板（TSK-7）：通用任務依狀態分欄；GitHub Issue 可依狀態（open／closed）或優先級分欄。
 // 滑鼠拖曳卡片換欄；觸控裝置沒有 HTML5 拖曳，卡片上的狀態與優先級圖示是和清單同一個快速選單（PickerMenu）。唯讀成員不能拖。
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
 import { button } from "../../components/app/styles";
@@ -140,12 +140,25 @@ export function TaskBoard({
   const columns = boardColumns(native, group);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
+  // 手機一次只看得到一欄：捲動時記下目前貼齊的是第幾欄，底下顯示位置點，避免不知道旁邊還有別欄。
+  const strip = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0);
+  const onStripScroll = () => {
+    const el = strip.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (!el || !first) return;
+    const step = first.offsetWidth + 12;
+    setPage(Math.min(columns.length - 1, Math.max(0, Math.round(el.scrollLeft / step))));
+  };
 
   return (
+    <>
     <div
+      ref={strip}
+      onScroll={isPhone ? onStripScroll : undefined}
       className={
         isPhone
-          ? "flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2"
+          ? "flex snap-x snap-mandatory scroll-px-1 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch]"
           : "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))]"
       }
       data-testid="task-board"
@@ -228,5 +241,13 @@ export function TaskBoard({
         );
       })}
     </div>
+    {isPhone && columns.length > 1 && (
+      <p aria-hidden className="sticky bottom-0 z-10 mt-1 flex items-center justify-center gap-1.5 bg-container py-2" data-testid="board-pages">
+        {columns.map((col, i) => (
+          <span key={col.key} className={`size-1.5 rounded-full ${i === page ? "bg-foreground" : "bg-border"}`} />
+        ))}
+      </p>
+    )}
+    </>
   );
 }

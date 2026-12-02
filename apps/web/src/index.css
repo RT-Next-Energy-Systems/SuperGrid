@@ -850,6 +850,21 @@ html, body {
 :is(a, button, input, select, textarea, summary, label, [role="button"], [role="tab"], [role="menuitem"]) {
   touch-action: manipulation;
 }
+/* 觸控的按壓回饋與捲動體驗（手機、平板）：
+   手指按下立即變淡（沒有 hover 可依靠，display-modes.md M7）；長按不跳出系統的連結與圖片選單；
+   主內容捲動時聚焦的輸入框不被底部分頁列遮住，且捲到底不會帶動外層。 */
+@media (pointer: coarse) {
+  :is(a[href], button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary):active:not(:disabled, [aria-disabled="true"]) {
+    opacity: 0.7;
+  }
+  a, img {
+    -webkit-touch-callout: none;
+  }
+}
+html:not([data-device="desktop"]) .page-slot {
+  scroll-padding-bottom: calc(var(--bottom-nav-h, 0px) + 16px);
+  overscroll-behavior: contain;
+}
 
 /* 視窗控制列覆蓋（WCO，design.md 6.3）：啟用時，視窗按鈕（最小化、最大化、關閉）疊在畫面右上角。
    最上層的 Radix Dialog／Sheet（抽屜）會蓋過 Shell 畫的標題列，標題與關閉鈕就被視窗按鈕壓住。

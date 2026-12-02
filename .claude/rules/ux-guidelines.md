@@ -14,7 +14,7 @@ SuperGrid 的互動與狀態規範（ADR 0044）。改任何介面前先讀 [DES
 ## 3. 跨裝置（三種顯示模式）
 完整規範在 [docs/display-modes.md](../../docs/display-modes.md)（ADR 0050，統整原 `docs/mobile-tablet.md`）；以下是動手前的速查。
 - 電腦：左側 52px rail（≥ 1280px 可釘選），`Ctrl/Cmd+K` 全域搜尋、`Ctrl/Cmd+\` 切換側欄；頂列直接放篩選。
-- 平板：頂端精簡列（含搜尋）＋底部 7 格浮動膠囊（直式限寬 40rem 僅選中項顯字；橫式 `data-tablet-layout="landscape"` 限寬 48rem 全格顯字）＋左側抽屜（附關閉鈕）；錨定浮層與置中確認；橫式啟用 List-Detail／Supporting Pane 雙欄。
+- 平板：無頂端列（搜尋在工具箱與 Ctrl/Cmd+K）＋底部 7 格浮動膠囊（直式限寬 40rem 僅選中項顯字；橫式 `data-tablet-layout="landscape"` 限寬 48rem 全格顯字）＋左側抽屜（附關閉鈕）；錨定浮層與置中確認；橫式啟用 List-Detail／Supporting Pane 雙欄。
 - 手機：底部分頁列（5 格浮動膠囊＋工具箱，永遠顯示）加左側抽屜（附關閉鈕）；次要操作、篩選器、確認視窗用底部面板（頂端有把手、一次一層），不用置中對話框。
 - 觸控點擊區 ≥ 44×44px（可見尺寸依 [component-sizing.md](../../docs/component-sizing.md)：M 40、S 32、L 48；`a.ctl` 與 `button.ctl` 同規）；貼底 `fixed` 元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，浮層與抽屜避開螢幕鍵盤，橫放時左右讓出安全區。
 - 多欄資料表在手機：卡片列表，或明確的橫向捲動提示加首欄凍結（首欄須設 `max-w-40`／`max-w-44` 避免佔滿手機寬度）；`@container` 表格欄位最小寬度總和須 ≤ 容器斷點、動作欄表格模式用 `justify-start` 對齊、`auto-fill` 網格 `minmax` 須包 `min(X, 100%)`（見 `docs/display-modes.md` M17–M19）。任務看板改橫向貼齊捲動。

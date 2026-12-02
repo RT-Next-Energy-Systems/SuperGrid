@@ -62,7 +62,7 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 | 裝置 | 導覽 | 次要操作、篩選、確認 |
 |---|---|---|
 | 電腦（≥ 1024） | 左側 52px rail，展開 244px 蓋在內容上，≥ 1280px 可釘選；`Ctrl/Cmd+K` 全域搜尋、`Ctrl/Cmd+\` 切側欄 | 錨定浮層、置中對話框、右側抽屜（≤ 560px） |
-| 平板（640–1023，含觸控且 ≤ 1366 的橫放平板） | 頂端精簡列（含搜尋）＋底部 7 格浮動膠囊（直式限寬 40rem 僅選中項顯字；橫式 `data-tablet-layout="landscape"` 限寬 48rem 全格顯字）＋左側抽屜（附關閉鈕）；並排雙螢幕改左螢幕常駐側欄 | 錨定浮層、置中對話框、右側抽屜（≤ 520px）；工具箱為限寬置中的底部面板；橫式啟用 List-Detail／Supporting Pane 雙欄 |
+| 平板（640–1023，含觸控且 ≤ 1366 的橫放平板） | 無頂端列（搜尋在工具箱與 Ctrl/Cmd+K）＋底部 7 格浮動膠囊（直式限寬 40rem 僅選中項顯字；橫式 `data-tablet-layout="landscape"` 限寬 48rem 全格顯字）＋左側抽屜（附關閉鈕）；並排雙螢幕改左螢幕常駐側欄 | 錨定浮層、置中對話框、右側抽屜（≤ 520px）；工具箱為限寬置中的底部面板；橫式啟用 List-Detail／Supporting Pane 雙欄 |
 | 手機（< 640） | 頂端精簡列（品牌在左、未讀收件匣靠右）＋底部 5 格浮動膠囊（含工具箱）＋左側抽屜（附關閉鈕） | **底部面板（Bottom Sheet）**：`Popover` 與 `ConfirmDialog` 自動改貼底，頂端有把手（可拖、可點），一次一層；右側抽屜滿寬 |
 
 - 點擊區 ≥ 44×44px（可見尺寸依 component-sizing.md，`a.ctl` 與 `button.ctl` 同規）；貼底 `fixed` 元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，橫放時左右讓出 `env(safe-area-inset-left/right)`；不用 `100vh`；不靠 hover；全畫面禁止縮放。

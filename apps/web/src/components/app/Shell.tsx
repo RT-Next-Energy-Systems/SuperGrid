@@ -392,20 +392,13 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
       <div className="min-w-0 flex-1 print:!block print:!overflow-visible">
         <div className="flex h-full flex-col overflow-clip bg-container print:!block print:!h-auto print:!overflow-visible">
-          {/* 手機與平板不顯示左側導覽與品牌字：導覽在底部分頁列與工具箱；頂端精簡列只在有內容時出現（平板的搜尋、手機的未讀）。 */}
-          {touchNav && (tabletNav || unread > 0) && (
+          {/* 手機與平板不顯示左側導覽與品牌字：導覽在底部分頁列與工具箱；頂端精簡列只在手機有未讀時出現；平板不放搜尋（搜尋在工具箱與 Ctrl/Cmd+K）。 */}
+          {touchNav && !tabletNav && unread > 0 && (
             <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2 print:hidden">
-              {unread > 0 && !tabletNav && (
-                <Link href="/inbox" aria-label={t("inbox.unreadCount", { n: unread })} className={`${iconButton} relative ml-auto inline-flex`}>
-                  <G.inbox size={18} aria-hidden />
-                  <span aria-hidden className="absolute right-1 top-1 min-w-4 rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground">{unread > 99 ? "99+" : unread}</span>
-                </Link>
-              )}
-              {tabletNav && (
-                <button type="button" className={`${iconButton} ml-auto inline-flex`} aria-label={t("nav.search")} title={`${t("nav.search")} (Ctrl K)`} onClick={() => setPaletteOpen(true)}>
-                  <G.search size={18} aria-hidden />
-                </button>
-              )}
+              <Link href="/inbox" aria-label={t("inbox.unreadCount", { n: unread })} className={`${iconButton} relative ml-auto inline-flex`}>
+                <G.inbox size={18} aria-hidden />
+                <span aria-hidden className="absolute right-1 top-1 min-w-4 rounded-full bg-primary px-1 text-2xs font-medium leading-4 text-primary-foreground">{unread > 99 ? "99+" : unread}</span>
+              </Link>
             </header>
           )}
           <OfflineBanner />
