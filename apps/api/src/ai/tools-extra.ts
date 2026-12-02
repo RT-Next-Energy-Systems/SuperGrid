@@ -4,6 +4,36 @@ import { kbPage, kbSpaces, need, requireProject, type ToolDef, ToolError, uuid }
 
 export const EXTRA_TOOLS: ToolDef<any>[] = [
   {
+    name: "list_task_pages",
+    title: "讀取任務連結的頁面",
+    level: 1,
+    kb: true,
+    description: "讀取連結到任務的知識庫頁面（手動綁定的規格頁與頁面內提及任務的頁面，TSK-8）；只回成員看得到的頁面。",
+    input: z.object({ projectId: uuid, taskId: uuid }),
+    async run(ctx, args) {
+      requireProject(ctx.scope, args.projectId);
+      const r = need(await ctx.call("GET", `/projects/${args.projectId}/work-items/${args.taskId}/pages`));
+      return { data: { pages: r.pages ?? [] }, summary: `讀取 ${(r.pages ?? []).length} 個連結頁面` };
+    },
+  },
+  {
+    name: "link_task_page",
+    title: "把知識庫頁面綁到任務",
+    level: 2,
+    mode: "write",
+    kb: true,
+    description: "把一個知識庫頁面手動綁定為任務的規格頁。復原：解除綁定。",
+    input: z.object({ projectId: uuid, taskId: uuid, pageId: uuid }),
+    async run(ctx, args) {
+      requireProject(ctx.scope, args.projectId);
+      await kbPage(ctx, args.pageId);
+      const base = `/projects/${args.projectId}/work-items/${args.taskId}/pages`;
+      const had = ((need(await ctx.call("GET", base)).pages ?? []) as any[]).some((p) => p.id === args.pageId && p.manual);
+      need(await ctx.call("PUT", `${base}/${args.pageId}`));
+      return { data: { taskId: args.taskId, pageId: args.pageId }, summary: "綁定任務與知識庫頁面", undo: had ? null : [{ method: "DELETE", path: `${base}/${args.pageId}` }] };
+    },
+  },
+  {
     name: "list_project_activity",
     title: "讀取專案動態",
     level: 1,
