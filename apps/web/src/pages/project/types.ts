@@ -44,6 +44,8 @@ export interface ProjectSummary extends ProjectExtras {
   tabs: Tab[];
   progress: Partial<Record<"general" | "circuit" | "code", Progress>>;
   access: ProjectAccess;
+  /** 我在這個專案最後一次編輯的時間；列表依此由新到舊排（#48）。 */
+  myLastEditAt: string | null;
 }
 
 export interface Repo {

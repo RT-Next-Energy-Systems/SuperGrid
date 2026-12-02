@@ -26,17 +26,17 @@ function ProjectRow({ p, today, pinned, onTogglePin }: { p: ProjectSummary; toda
   const late = p.dueDate !== null && p.dueDate < today && p.status !== "done";
   const parts = (["general", "circuit", "code"] as const).filter((k) => p.progress[k]);
   return (
-    <li className="flex items-start border-b border-border last:border-b-0">
+    <li className="flex items-stretch border-b border-border transition-colors duration-120 ease-out last:border-b-0 hover:bg-muted">
       <button
         type="button"
         onClick={onTogglePin}
         aria-pressed={pinned}
         aria-label={pinned ? t("overview.unpin", { name: p.name }) : t("overview.pin", { name: p.name })}
-        className="flex min-h-12 w-11 shrink-0 items-center justify-center pt-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex min-h-12 w-11 shrink-0 self-start items-center justify-center pt-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {pinned ? <G.favorite size={16} aria-hidden className="fill-current text-warn" /> : <G.favorite size={16} aria-hidden />}
       </button>
-      <Link href={`/projects/${p.id}`} className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-1 py-2.5 pr-4 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+      <Link href={`/projects/${p.id}`} className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-1 py-2.5 pr-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <span className="flex min-w-0 items-center gap-2.5">
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span>
           <span className="shrink-0">{p.latestUpdate ? <HealthDot health={p.latestUpdate.health} /> : <StatusDot tone={PROJECT_STATUS_TONE[p.status]}>{t(`project.status.${p.status}`)}</StatusDot>}</span>

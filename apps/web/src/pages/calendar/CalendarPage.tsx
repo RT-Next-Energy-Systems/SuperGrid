@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { isSameDay, startOfDay } from "date-fns";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { G } from "../../components/app/glyphs";
+import { ExpandChevron, Reveal } from "../../components/app/Reveal";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { PageBarFilters } from "../../components/app/PageBarFilters";
 import { Segmented } from "../../components/app/Segmented";
@@ -42,6 +43,33 @@ function store(key: string, value: string) {
   } catch {
     /* 無痕模式：這次有效 */
   }
+}
+
+// 左欄的可摺疊區塊（#47）：標題列整列是按鈕，展開狀態記在這台裝置。
+function RailSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  const key = `sg:calendar-rail:${id}`;
+  const [open, setOpen] = useState(() => readStored(key) !== "0");
+  const panel = `cal-rail-${id}`;
+  return (
+    <section className="flex flex-col">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panel}
+        onClick={() => {
+          store(key, open ? "0" : "1");
+          setOpen(!open);
+        }}
+        className="flex min-h-9 w-full items-center gap-1.5 rounded-md px-1 text-left text-xs font-medium text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
+      >
+        <ExpandChevron open={open} size={14} />
+        {title}
+      </button>
+      <Reveal id={panel} open={open}>
+        <div className="flex flex-col gap-3 pt-1 pb-2">{children}</div>
+      </Reveal>
+    </section>
+  );
 }
 
 export function CalendarPage({ me }: { me: Me }) {
@@ -316,10 +344,13 @@ export function CalendarPage({ me }: { me: Me }) {
       <div className="-mx-4 flex min-h-0 flex-1 flex-row">
         {desktopRail && (
           <aside aria-label={t("cal.layers")} className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border p-3 lg:flex xl:w-64">
-            <MiniCalendar selected={selectedDay} items={items} onSelectDay={setDate} />
-            <div className="flex flex-col gap-3 border-t border-border pt-3">
-              <h3 className="text-xs font-medium text-muted-foreground">{t("cal.layers")}</h3>
-              {layerControls}
+            <RailSection id="month" title={t("cal.miniMonth")}>
+              <MiniCalendar selected={selectedDay} items={items} onSelectDay={setDate} />
+            </RailSection>
+            <div className="border-t border-border pt-2">
+              <RailSection id="layers" title={t("cal.layers")}>
+                {layerControls}
+              </RailSection>
             </div>
           </aside>
         )}

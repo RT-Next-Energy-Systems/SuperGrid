@@ -325,7 +325,7 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
           {t("kb.uploadFailed")}
         </p>
       )}
-      <EditorContent editor={editor} className="max-w-reading" />
+      <EditorContent editor={editor} />
     </div>
   );
 }

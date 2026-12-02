@@ -41,7 +41,7 @@ export function KbPage({ me, pageId }: { me: Me; pageId: string | null }) {
   }));
 
   return (
-    <main className="mx-auto flex w-full max-w-board flex-col gap-4 px-4 pb-6">
+    <main className="flex w-full min-w-0 flex-col gap-4 px-4 pb-6">
       {pageId ? <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={spaces} onTreeChanged={notifyTreeChanged} /> : <KbOverview />}
     </main>
   );

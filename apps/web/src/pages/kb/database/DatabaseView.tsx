@@ -445,6 +445,23 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
   return (
     <section aria-label={meta.title || t("kb.untitled")} className="flex min-w-0 flex-col gap-2">
+      {/* 嵌在頁面裡時（Notion 的行內資料庫）：標題列顯示資料庫名稱，點了以整頁開啟。 */}
+      {embedded && (
+        <a
+          href={hrefFor(databaseId)}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate(hrefFor(databaseId));
+          }}
+          title={t("db.embed.openFull")}
+          className="group/dbtitle inline-flex min-h-8 w-fit max-w-full items-center gap-1.5 rounded-md px-1 text-base font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <G.database size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+          <span className="truncate">{meta.title || t("kb.untitled")}</span>
+          <G.external size={14} aria-hidden className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/dbtitle:opacity-100 group-focus-visible/dbtitle:opacity-100 pointer-coarse:opacity-100" />
+        </a>
+      )}
       {/* 檢視分頁與工具列（單列對齊 Notion：左側膠囊檢視頁籤、右側精簡圖示工具列與新建鈕） */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="no-scrollbar relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain">

@@ -142,7 +142,7 @@ function Risk({ team, today, onChanged, onOpen }: { team: TeamData; today: strin
           <ul className="flex flex-col">
             {insights.atRiskProjects.map((p) => (
               <li key={p.id} className="border-b border-border last:border-b-0">
-                <Link href={`/projects/${p.id}`} className="flex min-h-12 items-center gap-3 py-1.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <Link href={`/projects/${p.id}`} className="flex min-h-12 items-center gap-3 px-2 py-1.5 transition-colors duration-120 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm">{p.name}</span>
                     <span className="truncate text-xs text-muted-foreground">{p.reasons.map((r) => t(`overview.team.reason.${r}`)).join("、")}</span>
