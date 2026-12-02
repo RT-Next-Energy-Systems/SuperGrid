@@ -75,6 +75,7 @@
 | 任務（TSK） | `list_tasks`、`get_task` | L1 | `withProject`＋token 範圍 | 已實作 |
 | 任務（TSK） | `create_task`、`update_task` | L2 | `withProject`、分頁編輯權限；復原：刪除／改回舊值 | 已實作 |
 | 任務（TSK） | `update_tasks`（≤N 筆 L2，>N 筆 L3） | L2／L3 | 同上；L3 的 preview 列出每筆的欄位差異 | 已實作 |
+| 任務（TSK-8） | `list_task_pages`（L1）、`link_task_page`（L2） | L1／L2 | `withProject`＋`scope.kb`＋專案範圍；綁定要能編輯任務所在分頁且看得到該頁；復原：解除綁定 | 已實作 |
 | 任務（TSK） | `delete_task` | L3 | 同上，token 需「完整」 | 已實作 |
 | 任務（TSK） | 留言 | — | — | 規劃 |
 | 知識庫（KB） | `list_kb_spaces`、`list_kb_pages`、`read_kb_page`（回傳 Markdown）、`list_kb_templates`、`list_kb_versions`、`get_kb_version` | L1 | `pageWithAccess`；專案空間另需專案在範圍內 | 已實作 |
