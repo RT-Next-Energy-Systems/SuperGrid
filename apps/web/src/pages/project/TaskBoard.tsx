@@ -151,6 +151,13 @@ export function TaskBoard({
     setPage(Math.min(columns.length - 1, Math.max(0, Math.round(el.scrollLeft / step))));
   };
 
+  // 手勢只是捷徑（display-modes.md）：位置點也是按鈕，點了直接捲到那一欄。
+  const goTo = (i: number) => {
+    const el = strip.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (el && first) el.scrollTo({ left: i * (first.offsetWidth + 12), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+
   return (
     <>
     <div
@@ -242,11 +249,13 @@ export function TaskBoard({
       })}
     </div>
     {isPhone && columns.length > 1 && (
-      <p aria-hidden className="sticky bottom-0 z-10 mt-1 flex items-center justify-center gap-1.5 bg-container py-2" data-testid="board-pages">
+      <nav aria-label={t("task.board.columns")} className="sticky bottom-0 z-10 flex items-center justify-center bg-container" data-testid="board-pages">
         {columns.map((col, i) => (
-          <span key={col.key} className={`size-1.5 rounded-full ${i === page ? "bg-foreground" : "bg-border"}`} />
+          <button key={col.key} type="button" aria-label={col.label} aria-current={i === page ? "true" : undefined} onClick={() => goTo(i)} className="inline-flex items-center justify-center">
+            <span className={`size-2 rounded-full ${i === page ? "bg-foreground" : "bg-border"}`} />
+          </button>
         ))}
-      </p>
+      </nav>
     )}
     </>
   );

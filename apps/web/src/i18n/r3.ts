@@ -263,6 +263,7 @@ export const r3Messages = {
   "task.view.board": "看板",
   "task.board.group": "分欄依據",
   "task.board.empty": "沒有項目。",
+  "task.board.columns": "看板欄位",
   "md.mode": "內文模式",
   "md.edit": "編輯",
   "md.preview": "預覽",
