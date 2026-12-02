@@ -105,7 +105,7 @@ describe("選取底色上的文字不會被元件預設蓋掉", () => {
   it("選取項掛 on-selected，裡面的 muted 小圖示與計數才不會在實心底上看不見", () => {
     for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]) {
       // 側欄與頁面樹用 .nav-active（淡底，不是實心 --selected），裡面的 muted 不需要也不能改成選取字色。
-      if (f.endsWith("Shell.tsx") || f.endsWith("PageSidebar.tsx")) expect(src(f), f).toContain("nav-active");
+      if (f.endsWith("Shell.tsx") || f.endsWith("PageSidebar.tsx") || f.endsWith("PageTree.tsx")) expect(src(f), f).toContain("nav-active");
       else expect(src(f), f).toContain("on-selected");
     }
     expect(css).toMatch(/\.on-selected \.text-muted-foreground/);
