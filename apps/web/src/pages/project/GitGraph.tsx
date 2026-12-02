@@ -51,6 +51,10 @@ function RowGraph({ row, width }: { row: GraphRow; width: number }) {
     if (!s) return;
     if (parents.has(s)) {
       paths.push({ d: `M${x(row.lane)} ${mid} C${x(row.lane)} ${mid + mid / 2} ${x(j)} ${mid + mid / 2} ${x(j)} ${ROW}`, color: laneColor(j) });
+      // 別的欄位本來就在等這個父提交（例如 PR 分支提交併回主線）：那一欄自己的線要接著往下畫，否則主線在這一列斷開。
+      if (j !== row.lane && row.lanesIn[j] === s) {
+        paths.push({ d: `M${x(j)} ${mid} L${x(j)} ${ROW}`, color: laneColor(j) });
+      }
     } else {
       const k = row.lanesIn.indexOf(s);
       const from = k >= 0 ? k : j;
