@@ -28,8 +28,6 @@ const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outlin
 const navItem = `flex h-8 shrink-0 relative items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
 // 選中項：GridZero 的漸層淡底 + 右緣色條，樣式在 index.css 的 .nav-active（顏色只用 --primary，design.md 3.3）。
 const navActive = "nav-active";
-// 專案項目（「專案」與各專案連結）選中時與知識庫頁面樹一致：整列實心選取底（PageTree 同款）。
-const navSelected = "on-selected bg-selected font-medium text-selected-foreground hover:bg-selected";
 const sideIcon = `inline-flex hit-ext size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
 const PIN_MIN_WIDTH = 1024;
@@ -237,7 +235,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               aria-current={path === "/projects" ? "page" : undefined}
               title={rail ? t("nav.projects") : undefined}
               onClick={again(projectsActive)}
-              className={`${item(false)} ${path === "/projects" ? navSelected : ""} flex-1 ${!rail && projectList.length > 0 ? "pr-10" : ""}`}
+              className={`${item(path === "/projects")} flex-1 ${!rail && projectList.length > 0 ? "pr-10" : ""}`}
             >
               <G.project size={16} aria-hidden className="shrink-0" />
               {label(t("nav.projects"))}
@@ -261,7 +259,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 const active = path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`);
                 return (
                   <li key={p.id}>
-                    <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${tall} ${active ? navSelected : "text-muted-foreground"}`}>
+                    <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${tall} ${active ? navActive : "text-muted-foreground"}`}>
                       <span className="truncate">{p.name}</span>
                     </Link>
                   </li>
