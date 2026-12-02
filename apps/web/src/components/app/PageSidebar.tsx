@@ -7,7 +7,8 @@ import { useDevice } from "../../lib/device";
 import { match, navigate, usePath, useSearch } from "../../lib/router";
 import { G } from "./glyphs";
 import { AddMenu, focusRing, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "./PageTree";
-import { ExpandChevron, Reveal } from "./Reveal";
+import { NavGroupRow } from "./NavGroupRow";
+import { Reveal } from "./Reveal";
 import { Link } from "./ui";
 
 export { PageIcon };
@@ -89,21 +90,18 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
 
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="relative flex items-center">
-        <Link href="/kb" aria-current={path === "/kb" ? "page" : undefined} onClick={() => { if (path === "/kb") onRepeat?.(); }} className={`${rowBtn} flex-1 pr-10 ${path === "/kb" ? "nav-active" : ""}`}>
-          <G.kb size={16} aria-hidden className="shrink-0" />
-          {t("nav.kb")}
-        </Link>
-        <button
-          type="button"
-          onClick={toggleKb}
-          aria-expanded={kbOpen}
-          aria-label={kbOpen ? t("nav.collapse") : t("nav.expand")}
-          className={`absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focusRing}`}
-        >
-          <ExpandChevron open={kbOpen} />
-        </button>
-      </div>
+      <NavGroupRow
+        href="/kb"
+        icon={<G.kb size={16} aria-hidden className="shrink-0" />}
+        label={t("nav.kb")}
+        active={path === "/kb"}
+        current={path === "/kb"}
+        onLinkClick={() => { if (path === "/kb") onRepeat?.(); }}
+        open={kbOpen}
+        onToggle={toggleKb}
+        toggleLabel={kbOpen ? t("nav.collapse") : t("nav.expand")}
+        tall={touch}
+      />
 
       <Reveal open={kbOpen}>
         <div className="ml-4 flex flex-col gap-2 border-l border-sidebar-border pb-1 pl-1 pt-1">

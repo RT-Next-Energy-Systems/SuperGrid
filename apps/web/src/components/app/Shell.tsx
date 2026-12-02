@@ -23,6 +23,7 @@ import { Link } from "./ui";
 import { useIndicator } from "./useIndicator";
 import { useBarSwipe } from "../../lib/bar-swipe";
 import { navigate } from "../../lib/router";
+import { NavGroupRow } from "./NavGroupRow";
 
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const navItem = `flex h-8 shrink-0 relative items-center gap-2 rounded-md px-2 text-sm text-sidebar-foreground transition-colors duration-120 ease-out hover:bg-sidebar-accent ${focus}`;
@@ -229,29 +230,31 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             <G.overview size={16} aria-hidden className="shrink-0" />
             {label(t("nav.home"))}
           </Link>
-          <div className="relative flex items-center">
+          {rail || projectList.length === 0 ? (
             <Link
               href="/projects"
               aria-current={path === "/projects" ? "page" : undefined}
               title={rail ? t("nav.projects") : undefined}
               onClick={again(projectsActive)}
-              className={`${item(path === "/projects")} flex-1 ${!rail && projectList.length > 0 ? "pr-10" : ""}`}
+              className={item(path === "/projects")}
             >
               <G.project size={16} aria-hidden className="shrink-0" />
               {label(t("nav.projects"))}
             </Link>
-            {!rail && projectList.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setProjectsOpen((v) => !v)}
-                aria-expanded={projectsOpen}
-                aria-label={projectsOpen ? t("nav.collapseProjects") : t("nav.expandProjects")}
-                className={`${sideIcon} absolute right-1 top-1/2 -translate-y-1/2`}
-              >
-                <ExpandChevron open={projectsOpen} />
-              </button>
-            )}
-          </div>
+          ) : (
+            <NavGroupRow
+              href="/projects"
+              icon={<G.project size={16} aria-hidden className="shrink-0" />}
+              label={t("nav.projects")}
+              active={path === "/projects"}
+              current={path === "/projects"}
+              onLinkClick={again(projectsActive)}
+              open={projectsOpen}
+              onToggle={() => setProjectsOpen((v) => !v)}
+              toggleLabel={projectsOpen ? t("nav.collapseProjects") : t("nav.expandProjects")}
+              tall={touch}
+            />
+          )}
           {!rail && projectList.length > 0 && (
             <Reveal open={projectsOpen}>
             <ul className="ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
