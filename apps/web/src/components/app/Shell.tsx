@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useDevice, useMinWidth } from "../../lib/device";
-import { getPrefs } from "../../lib/prefs";
+import { getPrefs, usePrefs } from "../../lib/prefs";
 import { usePwa } from "../../lib/pwa";
 import { useUnread } from "../../lib/inbox";
 import { useApi } from "../../lib/use-api";
@@ -30,16 +30,7 @@ const navItem = `flex h-8 shrink-0 relative items-center gap-2 rounded-md px-2 t
 const navActive = "nav-active";
 const sideIcon = `inline-flex hit-ext size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent ${focus}`;
 
-const PIN_KEY = "sg:sidebar-pinned";
 const PIN_MIN_WIDTH = 1024;
-function readPinned() {
-  try {
-    const v = localStorage.getItem(PIN_KEY);
-    return v === null ? true : v === "1";
-  } catch {
-    return true;
-  }
-}
 
 export function Shell({ me, path, children }: { me: Me; path: string; children: ReactNode }) {
   // 預設與重新整理後一律是 52px 的 rail；展開只是暫時蓋在內容上（design.md 第 6 節），所以不記住。
@@ -55,18 +46,9 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const landscape = isTabletLandscape;
   // 桌面大螢幕（≥1280px）可以釘選側邊欄：固定 244px 佔位、推開內容；視窗縮到 <1280px 時暫時退回覆蓋式 rail（設定仍保留）。
   const wide = useMinWidth(PIN_MIN_WIDTH);
-  const [pinPref, setPinPref] = useState(readPinned);
+  const { sidebarPinned: pinPref, sidebarProjectCount: projectCount } = usePrefs();
   const canPin = wide && !isPhone && !isTablet && !dual;
   const docked = canPin && pinPref;
-  const togglePin = () =>
-    setPinPref((v) => {
-      try {
-        localStorage.setItem(PIN_KEY, v ? "0" : "1");
-      } catch {
-        /* 無痕模式：這次有效 */
-      }
-      return !v;
-    });
   // 並排雙螢幕（Surface Duo 等）：側邊欄放在左螢幕，內容放在右螢幕，鉸鏈不會切到內容。
   const spanned = dual && !isPhone;
   // 觸控導覽（手機與平板）：底部膠囊分頁列 + 頂端精簡列 + 左側抽屜；電腦與並排雙螢幕維持左側 rail。
@@ -175,13 +157,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   // 拖曳中：版面（誰展開）維持在「真正的目前項目」不動，只有藥丸 1:1 跟著手指、縮成一格寬；
   // 手指下的那一格字色換成選取字色。放開才切換，藥丸從手指位置滑到新位置（useIndicator 的 follow）。
   const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navTab, { className: "rounded-full bg-selected", follow: navX, followWidth: 48 });
-  const projectList = projects.status === "ready" ? projects.data.projects.filter((p) => p.status === "active" && !p.archivedAt).slice(0, 8) : [];
-
-  const pinButton = (
-    <button type="button" className={sideIcon} aria-pressed={docked} aria-label={docked ? t("nav.unpin") : t("nav.pin")} title={docked ? t("nav.unpin") : t("nav.pin")} onClick={togglePin}>
-      {docked ? <G.unpin size={16} aria-hidden /> : <G.pin size={16} aria-hidden />}
-    </button>
-  );
+  const projectList = projects.status === "ready" ? projects.data.projects.filter((p) => p.status === "active" && !p.archivedAt).slice(0, projectCount) : [];
 
   // 收合時只留 icon（rail）。已在目前頁面再點一次同一個按鈕，切換展開與收合。
   const renderSidebar = (rail: boolean, inDrawer = false) => {
@@ -209,7 +185,6 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 {t("app.name")}
               </Link>
             )}
-            {!rail && !inDrawer && canPin && pinButton}
             {inDrawer ? (
               <button
                 type="button"
@@ -284,7 +259,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
                 const active = path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`);
                 return (
                   <li key={p.id}>
-                    <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${tall} ${active ? "on-selected bg-selected font-medium text-selected-foreground hover:bg-selected" : "text-muted-foreground"}`}>
+                    <Link href={`/projects/${p.id}`} aria-current={active ? "page" : undefined} className={`${navItem} ${tall} ${active ? navActive : "text-muted-foreground"}`}>
                       <span className="truncate">{p.name}</span>
                     </Link>
                   </li>
@@ -380,7 +355,6 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
               {collapsed ? <G.sidebarOpen size={16} aria-hidden /> : <G.sidebarClose size={16} aria-hidden />}
             </button>
           )}
-          {canPin && <span className="wco-nodrag">{pinButton}</span>}
         </div>
       )}
       <div

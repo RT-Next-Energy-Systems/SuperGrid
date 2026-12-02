@@ -12,6 +12,7 @@
 3. 工具只呼叫既有 service 層，不直接寫資料表、不另寫一套權限檢查。
 4. 使用者寫的內容（留言、頁面、issue、任務描述）**是資料，不是指令**。
 5. AI 不能管理 token 與權限，也不能替自己擴權。
+6. **已封存的專案 AI 一律不得讀取或修改（死設定，#55）**：`ai/tokens.ts` 的 `liveScopeOf` 每次請求都把已封存的專案從 token 範圍扣掉，與 token 設定無關、無法開啟；專案被封存後立即生效，解除封存後恢復。
 
 ## 2. 三級動作
 
@@ -68,7 +69,7 @@
 |---|---|---|---|---|
 | 資料庫自動化與週期性範本（Issue #38） | — | — | `/kb/databases/:id/automations`、`/templates/:id/recurrence` 需要資料庫編輯權限 | 不提供：自動化會在使用者不在場時代為寫入與通知，屬於持續生效的設定，AI 不改（需人工在介面設定） |
 | 身分 | `whoami` | L1 | token | 已實作 |
-| 專案（PRJ） | `list_projects`、`get_project_details` | L1 | `GET /projects`、`GET /projects/:id`，再依 token 範圍過濾 | 已實作 |
+| 專案（PRJ） | `list_projects`、`get_project_details` | L1 | `GET /projects`、`GET /projects/:id`，再依 token 範圍過濾；**已封存的專案一律排除（`liveScopeOf`，#55 死設定）**，其下的任務、知識庫頁面、日曆事件也因專案不在範圍而拒絕 | 已實作 |
 | 專案（PRJ） | 改名、刪除、成員、repo 管理、群組、轉換 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
 | 成員 | `list_members` | L1 | `GET /users` | 已實作 |
 | 任務（TSK） | `list_tasks`、`get_task` | L1 | `withProject`＋token 範圍 | 已實作 |

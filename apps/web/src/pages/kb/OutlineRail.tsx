@@ -112,7 +112,7 @@ export function OutlineRail({ items, active, goTo }: { items: OutlineItem[]; act
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   if (items.length === 0) return null;
   return (
-    <div aria-hidden={false} className="pointer-events-none absolute inset-y-0 right-1 z-10 w-7 print:hidden">
+    <div aria-hidden={false} className="pointer-events-none absolute inset-y-0 -right-5 z-10 w-7 print:hidden">
       <nav
         aria-label={t("kb.outline")}
         data-testid="outline-rail"

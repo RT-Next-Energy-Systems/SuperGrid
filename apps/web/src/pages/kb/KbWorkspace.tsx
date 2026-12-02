@@ -410,7 +410,7 @@ export function PageView({
       )}
 
       <div className={`relative ${p.smallText ? "kb-small" : ""}`}>
-      <div ref={setContentEl} className={`mx-auto flex w-full max-w-none flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-10`}>
+      <div ref={setContentEl} className={`mx-auto flex w-full max-w-none flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-8`}>
         {p.cover && p.kind === "page" && (
           <div className="-mt-8">
             <CoverBanner pageId={p.id} cover={p.cover} canEdit={p.canEdit} onChange={(cover) => patchAppearance({ cover })} />
