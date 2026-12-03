@@ -105,7 +105,7 @@ export function BoardView(p: ViewProps) {
           onDragOver={(e) => { if (drag || colDrag) { e.preventDefault(); setOver(ck(g, lane)); } }}
           onDragLeave={() => setOver((o) => (o === ck(g, lane) ? null : o))}
           onDrop={() => (colDrag ? void reorderColumn(g) : drop(g, lane))}
-          className={`flex shrink-0 flex-col gap-2 rounded-lg p-2 ${size} ${over === ck(g, lane) ? "bg-accent" : "bg-muted/40"}`}
+          className={`flex shrink-0 flex-col gap-2 rounded-lg p-2 ${size} ${over === ck(g, lane) ? "bg-accent" : !g.isNoValue && g.color && g.color !== "default" ? `col-tint-${g.color}` : "bg-muted/40"}`}
         >
           <header
             className={`flex h-7 items-center gap-2 ${canColDrag && !g.isNoValue ? "cursor-grab" : ""}`}
@@ -129,7 +129,7 @@ export function BoardView(p: ViewProps) {
           </header>
           <div className="flex flex-col gap-2">
             {g.rows.slice(0, shownBy[ck(g, lane)] ?? 20).map((row) => (
-              <RowCard key={row.id} row={row} props={props} config={{ ...config, hidden: [...(config.hidden ?? []), groupProp.id, ...(subProp ? [subProp.id] : [])] }} refs={refs} draggable={canEdit} dragging={drag?.id === row.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ id: row.id, from: g.key, lane: lane?.key ?? null }); }} onDragEnd={() => { setDrag(null); setOver(null); }} />
+              <RowCard key={row.id} tint={!g.isNoValue && g.color && g.color !== "default" ? g.color : null} row={row} props={props} config={{ ...config, hidden: [...(config.hidden ?? []), groupProp.id, ...(subProp ? [subProp.id] : [])] }} refs={refs} draggable={canEdit} dragging={drag?.id === row.id} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag({ id: row.id, from: g.key, lane: lane?.key ?? null }); }} onDragEnd={() => { setDrag(null); setOver(null); }} />
             ))}
           </div>
           {g.rows.length > (shownBy[ck(g, lane)] ?? 20) && (

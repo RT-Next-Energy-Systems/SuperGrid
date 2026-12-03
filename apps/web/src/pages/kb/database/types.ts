@@ -64,7 +64,7 @@ export interface ViewConfig {
   /** 表格的列高（NocoDB 的 Row height）：精簡／標準／寬鬆。 */
   rowHeight?: "compact" | "normal" | "tall";
   /** 開啟列的方式（Notion 的 Open pages in）：側邊預覽（預設）或整頁。 */
-  openAs?: "side" | "page";
+  openAs?: "side" | "center" | "page";
   /** 檢視鎖定：鎖定後的篩選、排序等變更只在本機畫面暫時生效。 */
   locked?: boolean;
   /** 個人檢視：只有這個使用者看得到。 */
@@ -104,6 +104,8 @@ export interface DbMeta {
   id: string;
   title: string;
   icon: string | null;
+  /** 資料庫說明（Notion 的 description），顯示在檢視分頁上方。 */
+  description?: string;
   spaceId: string;
   projectId: string | null;
   canEdit: boolean;

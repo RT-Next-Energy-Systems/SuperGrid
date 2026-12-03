@@ -1,4 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useDevice } from "../../../lib/device";
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
 import { InlineRename } from "../../../components/app/InlineRename";
 import { Select } from "../../../components/app/Select";
@@ -15,13 +17,14 @@ import type { Me } from "../../../lib/auth-client";
 import { navigate } from "../../../lib/router";
 import { sameJson } from "../../../lib/sameJson";
 import { showToast } from "../../../lib/toast";
+import { copyText } from "../../../lib/clipboard";
 import { useApi } from "../../../lib/use-api";
 import { KbEditor } from "../Editor";
 import { BoardView, CalendarView, GalleryView, ListView } from "./OtherViews";
 import { DbContext, type DbContextValue, type PersonInfo } from "./context";
 import { ChartView } from "./ChartView";
 import { AutomationsMenu } from "./Automations";
-import { ColorRulesMenu, FilterMenu, GroupMenu, LayoutMenu, PropertiesMenu, SortMenu, countConditions } from "./menus";
+import { ColorRulesMenu, FilterChips, FilterMenu, GroupMenu, LayoutMenu, PropertiesMenu, SortMenu, countConditions } from "./menus";
 import { makeOps } from "./ops";
 import { RowProperties } from "./RowPanel";
 import { TableView } from "./TableView";
@@ -72,7 +75,8 @@ type PanelName = "filter" | "sort" | "group" | "props" | "layout" | "more" | "co
 export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded = false, initialViewId = null, onViewChange }: { databaseId: string; me: Pick<Me, "id" | "name">; hrefFor: (id: string) => string; onTreeChanged?: () => void; /** 嵌在頁面裡：檢視由頁面節點記住，不寫 sessionStorage。 */ embedded?: boolean; initialViewId?: string | null; onViewChange?: (viewId: string) => void }) {
   const metaState = useApi<DbMeta>(`/kb/databases/${databaseId}`);
   const peopleState = useApi<{ users: PersonInfo[] }>("/users");
-  const [viewId, setViewId] = useState<string | null>(() => { if (embedded) return initialViewId; try { return sessionStorage.getItem(`db-view:${databaseId}`); } catch { return null; } });
+  // 「複製檢視連結」的網址帶 ?view=，開啟時優先用它（Notion 的 ?v=）。
+  const [viewId, setViewId] = useState<string | null>(() => { if (embedded) return initialViewId; const fromUrl = new URLSearchParams(window.location.search).get("view"); if (fromUrl) return fromUrl; try { return sessionStorage.getItem(`db-view:${databaseId}`); } catch { return null; } });
   const [draft, setDraft] = useState<Partial<ViewConfig>>({});
   const [search, setSearch] = useState("");
   const [searching, setSearching] = useState(false);
@@ -81,6 +85,10 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [peek, setPeek] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelName>(null);
+  /** 從膠囊列或「檢視設定」開啟子選單時，選單錨定在那裡，而不是工具列的圖示。 */
+  const [panelAt, setPanelAt] = useState<HTMLElement | null>(null);
+  const openFrom = (name: PanelName, at: HTMLElement | null) => { setPanelAt(at); setPanel(name); };
+  const { isPhone } = useDevice();
   const [error, setError] = useState<ApiError | null>(null);
   const anchors = useRef<Record<string, HTMLElement | null>>({});
   const setAnchor = (name: string) => (el: HTMLElement | null) => { anchors.current[name] = el; };
@@ -425,6 +433,17 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   const props = meta.properties;
   const ViewIcon = VIEW_ICONS[view.type];
 
+  const closePeek = () => { setPeek(null); void reloadRows(); onTreeChanged?.(); };
+  const peekTitle = peek ? String(rowsById.get(peek)?.cells[title?.id ?? ""] || t("kb.untitled")) : "";
+  const peekBody = peek && (
+    <div className="flex flex-col gap-3">
+      <button type="button" className={`${button.sm.secondary} self-start`} onClick={() => { const id = peek; setPeek(null); navigate(hrefFor(id)); }}>{t("db.openAsPage")}</button>
+      <RowTitle key={peek} databaseId={databaseId} rowId={peek} canEdit={canEdit} onSaved={() => void reloadRows()} />
+      <RowProperties databaseId={databaseId} rowId={peek} onChanged={() => void reloadRows()} />
+      <KbEditor key={peek} pageId={peek} user={{ id: me.id, name: me.name }} canEdit={canEdit} />
+    </div>
+  );
+
   const common = {
     view, config, props, rows, refs: result?.refs ?? { users: {}, rows: {} }, canEdit, manualOrder, selected, setSelected,
     addRow, deleteRows, duplicateRow, moveRow, updateConfig, reloadMeta, saveTemplate, subItems: meta.subItems,
@@ -462,6 +481,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           <G.external size={14} aria-hidden className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/dbtitle:opacity-100 group-focus-visible/dbtitle:opacity-100 pointer-coarse:opacity-100" />
         </a>
       )}
+      {!embedded && (canEdit || meta.description) && <DbDescription key={meta.id} databaseId={databaseId} value={meta.description ?? ""} canEdit={canEdit} onError={report} />}
       {/* 檢視分頁與工具列（單列對齊 Notion：左側膠囊檢視頁籤、右側精簡圖示工具列與新建鈕） */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="no-scrollbar relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain">
@@ -493,10 +513,10 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
         {/* 右側精簡圖示工具列 */}
         <div className="flex shrink-0 flex-wrap items-center gap-0.5">
-          {view.type !== "form" && <ToolbarButton label={t("db.filter")} icon={G.filter} count={filterCount} active={filterCount > 0} innerRef={setAnchor("filter")} onClick={() => setPanel(panel === "filter" ? null : "filter")} />}
-          {view.type !== "form" && <ToolbarButton label={t("db.sort")} icon={G.sort} count={sorts.length} active={sorts.length > 0} innerRef={setAnchor("sort")} onClick={() => setPanel(panel === "sort" ? null : "sort")} />}
-          {canEdit && view.type !== "form" && <ToolbarButton label={t("db.auto")} icon={G.button} active={panel === "automations"} innerRef={setAnchor("automations")} onClick={() => setPanel(panel === "automations" ? null : "automations")} />}
-          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.group")} icon={G.group} active={Boolean(config.group)} innerRef={setAnchor("group")} onClick={() => setPanel(panel === "group" ? null : "group")} />}
+          {view.type !== "form" && <ToolbarButton label={t("db.filter")} icon={G.filter} count={filterCount} active={filterCount > 0} innerRef={setAnchor("filter")} onClick={() => { setPanelAt(null); setPanel(panel === "filter" ? null : "filter"); }} />}
+          {view.type !== "form" && <ToolbarButton label={t("db.sort")} icon={G.sort} count={sorts.length} active={sorts.length > 0} innerRef={setAnchor("sort")} onClick={() => { setPanelAt(null); setPanel(panel === "sort" ? null : "sort"); }} />}
+          {canEdit && view.type !== "form" && <ToolbarButton label={t("db.auto")} icon={G.button} active={panel === "automations"} innerRef={setAnchor("automations")} onClick={() => { setPanelAt(null); setPanel(panel === "automations" ? null : "automations"); }} />}
+          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.group")} icon={G.group} active={Boolean(config.group)} innerRef={setAnchor("group")} onClick={() => { setPanelAt(null); setPanel(panel === "group" ? null : "group"); }} />}
           {searching || search ? (
             <span className="ctl flex h-8 items-center gap-1 rounded-md border border-input px-2">
               <G.search size={15} aria-hidden className="text-muted-foreground" />
@@ -504,9 +524,9 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               <button type="button" aria-label={t("db.clear")} onClick={() => { setSearch(""); setSearching(false); }} className="hit-ext inline-flex size-(--control-h-s) items-center justify-center rounded-md text-muted-foreground hover:text-foreground"><G.close size={15} aria-hidden /></button>
             </span>
           ) : <ToolbarButton label={t("db.search")} icon={G.search} onClick={() => setSearching(true)} />}
-          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={G.properties} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => setPanel(panel === "props" ? null : "props")} />}
-          <ToolbarButton label={t("db.layout")} icon={G.layout} innerRef={setAnchor("layout")} onClick={() => setPanel(panel === "layout" ? null : "layout")} />
-          <ToolbarButton label={t("db.more")} icon={G.more} innerRef={setAnchor("more")} onClick={() => setPanel(panel === "more" ? null : "more")} />
+          {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <ToolbarButton label={t("db.properties")} icon={G.properties} count={config.hidden?.length} innerRef={setAnchor("props")} onClick={() => { setPanelAt(null); setPanel(panel === "props" ? null : "props"); }} />}
+          <ToolbarButton label={t("db.layout")} icon={G.layout} innerRef={setAnchor("layout")} onClick={() => { setPanelAt(null); setPanel(panel === "layout" ? null : "layout"); }} />
+          <ToolbarButton label={t("db.viewSettings")} icon={G.more} innerRef={setAnchor("more")} onClick={() => { setPanelAt(null); setPanel(panel === "more" ? null : "more"); }} />
           {canEdit && view.type !== "form" && (
             <span className="ml-1 inline-flex">
               <button type="button" className={`${button.sm.primary} rounded-r-none`} onClick={() => void addRow().then((id) => id && setPeek(view.type === "table" ? null : id))}>{t("db.newRow")}</button>
@@ -530,6 +550,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
       {loadError ? <LoadError error={loadError.error} httpStatus={loadError.status} onRetry={() => void reloadRows()} /> : !ctx ? <Skeleton rows={6} height="h-9" /> : (
         <DbContext.Provider value={ctx}>
+          {view.type !== "form" && (filterCount > 0 || sorts.length > 0) && <FilterChips props={props} filter={config.filter} sorts={sorts} onFilter={(filter) => void updateConfig({ filter })} onOpenSort={(el) => openFrom("sort", el)} />}
           {view.type === "table" && <TableView {...common} onFilterProperty={filterByProperty} onSortProperty={(id, direction) => void updateConfig({ sorts: [{ propertyId: id, direction }] })} onHideProperty={(id) => void updateConfig({ hidden: [...(config.hidden ?? []), id] })} />}
           {view.type === "board" && <BoardView {...common} />}
           {view.type === "list" && <ListView {...common} />}
@@ -543,11 +564,11 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {result && result.matched !== result.total && <p className="text-xs tabular-nums text-muted-foreground">{t("db.matched", { n: result.matched, total: result.total })}</p>}
 
           {/* 彈出的選單 */}
-          {panel === "filter" && <FilterMenu anchor={anchors.current.filter ?? null} props={props} value={config.filter} onChange={(filter) => void updateConfig({ filter })} onClose={() => setPanel(null)} />}
-          {panel === "sort" && <SortMenu anchor={anchors.current.sort ?? null} props={props} value={sorts} onChange={(s) => void updateConfig({ sorts: s.length ? s : undefined })} onClose={() => setPanel(null)} />}
-          {panel === "group" && <GroupMenu anchor={anchors.current.group ?? null} props={props} view={{ ...view, config }} onChange={(group) => void updateConfig({ group })} onClose={() => setPanel(null)} />}
-          {panel === "props" && <PropertiesMenu anchor={anchors.current.props ?? null} props={props} config={config} canEdit={canEdit} onChange={(patch) => void updateConfig(patch)} onClose={() => setPanel(null)} />}
-          {panel === "layout" && <LayoutMenu databaseId={databaseId} anchor={anchors.current.layout ?? null} props={props} hasSubItems={Boolean(meta.subItems)} onEnableSubItems={enableSubItems} canEdit={canEdit} view={{ ...view, config }} onChange={(patch) => void updateConfig(patch)} onClose={() => setPanel(null)} />}
+          {panel === "filter" && <FilterMenu anchor={panelAt ?? anchors.current.filter ?? null} props={props} value={config.filter} onChange={(filter) => void updateConfig({ filter })} onClose={() => setPanel(null)} />}
+          {panel === "sort" && <SortMenu anchor={panelAt ?? anchors.current.sort ?? null} props={props} value={sorts} onChange={(s) => void updateConfig({ sorts: s.length ? s : undefined })} onClose={() => setPanel(null)} />}
+          {panel === "group" && <GroupMenu anchor={panelAt ?? anchors.current.group ?? null} props={props} view={{ ...view, config }} onChange={(group) => void updateConfig({ group })} onClose={() => setPanel(null)} />}
+          {panel === "props" && <PropertiesMenu anchor={panelAt ?? anchors.current.props ?? null} props={props} config={config} canEdit={canEdit} onChange={(patch) => void updateConfig(patch)} onClose={() => setPanel(null)} />}
+          {panel === "layout" && <LayoutMenu databaseId={databaseId} anchor={panelAt ?? anchors.current.layout ?? null} props={props} hasSubItems={Boolean(meta.subItems)} onEnableSubItems={enableSubItems} canEdit={canEdit} view={{ ...view, config }} onChange={(patch) => void updateConfig(patch)} onClose={() => setPanel(null)} />}
           {panel === "template" && (
             <Popover anchor={anchors.current.template ?? null} open onClose={() => setPanel(null)} width={260} label={t("db.template.new")}>
               <p className="px-2 py-1 text-xs text-muted-foreground">{t("db.template.new")}</p>
@@ -568,15 +589,24 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
               ))}
             </Popover>
           )}
-          {panel === "automations" && <AutomationsMenu anchor={anchors.current.automations ?? anchors.current.more ?? null} databaseId={databaseId} props={props} onClose={() => setPanel(null)} />}
+          {panel === "automations" && <AutomationsMenu anchor={panelAt ?? anchors.current.automations ?? anchors.current.more ?? null} databaseId={databaseId} props={props} onClose={() => setPanel(null)} />}
           {panel === "colors" && <ColorRulesMenu anchor={anchors.current.more ?? null} props={props} value={config.colorRules ?? []} onChange={(colorRules) => void updateConfig({ colorRules })} onClose={() => setPanel(null)} />}
+          {/* 檢視設定（Notion 的 View settings）：一個面板列出這個檢視的所有設定，點了開對應的子選單；下半是資料庫層級的動作。 */}
           {panel === "more" && (
-            <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={220} label={t("db.more")}>
+            <Popover anchor={anchors.current.more ?? null} open onClose={() => setPanel(null)} width={260} label={t("db.viewSettings")}>
+              <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">{t("db.viewSettings")}</p>
+              <MenuItem icon={<G.layout size={16} />} trailing={<span className="text-xs text-muted-foreground">{t(`db.view.${view.type}` as any)}</span>} onClick={() => openFrom("layout", anchors.current.more ?? null)}>{t("db.layout")}</MenuItem>
+              {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <MenuItem icon={<G.properties size={16} />} trailing={<span className="text-xs tabular-nums text-muted-foreground">{props.length - (config.hidden?.length ?? 0)}</span>} onClick={() => openFrom("props", anchors.current.more ?? null)}>{t("db.properties")}</MenuItem>}
+              {view.type !== "form" && <MenuItem icon={<G.filter size={16} />} trailing={filterCount ? <span className="text-xs tabular-nums text-muted-foreground">{filterCount}</span> : undefined} onClick={() => openFrom("filter", anchors.current.more ?? null)}>{t("db.filter")}</MenuItem>}
+              {view.type !== "form" && <MenuItem icon={<G.sort size={16} />} trailing={sorts.length ? <span className="max-w-24 truncate text-xs text-muted-foreground">{sorts.length === 1 ? (props.find((x) => x.id === sorts[0]!.propertyId)?.name ?? "") : t("db.sort.count", { n: sorts.length })}</span> : undefined} onClick={() => openFrom("sort", anchors.current.more ?? null)}>{t("db.sort")}</MenuItem>}
+              {view.type !== "calendar" && view.type !== "timeline" && view.type !== "form" && <MenuItem icon={<G.group size={16} />} trailing={config.group ? <span className="max-w-24 truncate text-xs text-muted-foreground">{props.find((x) => x.id === config.group!.propertyId)?.name ?? ""}</span> : undefined} onClick={() => openFrom("group", anchors.current.more ?? null)}>{t("db.group")}</MenuItem>}
+              {canEdit && <MenuItem icon={<G.palette size={16} />} onClick={() => openFrom("colors", anchors.current.more ?? null)}>{t("db.colorRules")}</MenuItem>}
+              {!embedded && <MenuItem icon={<G.link size={16} />} onClick={() => { setPanel(null); void copyText(`${window.location.origin}${window.location.pathname}?view=${view.id}`).then((ok) => ok && showToast({ message: t("db.viewLinkCopied") })); }}>{t("db.copyViewLink")}</MenuItem>}
+              <MenuSeparator />
+              {canEdit && <MenuItem icon={<G.button size={16} />} onClick={() => openFrom("automations", anchors.current.more ?? null)}>{t("db.auto")}</MenuItem>}
               <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportCsv(); }}>{t("db.export")}</MenuItem>
               <MenuItem icon={<G.download size={16} />} onClick={() => { setPanel(null); void exportNocoDb(); }}>{t("db.exportNocoDb")}</MenuItem>
               {canEdit && <MenuItem icon={<G.upload size={16} />} onClick={() => { setPanel(null); fileInput.current?.click(); }}>{t("db.import")}</MenuItem>}
-              {canEdit && <MenuItem icon={<G.palette size={16} />} onClick={() => setPanel("colors")}>{t("db.colorRules")}</MenuItem>}
-              {canEdit && <MenuItem icon={<G.button size={16} />} onClick={() => setPanel("automations")}>{t("db.auto")}</MenuItem>}
               {canEdit && <MenuItem icon={<G.lock size={16} />} onClick={() => { setPanel(null); void updateConfig({ locked: !config.locked }); }}>{config.locked ? t("db.view.unlock") : t("db.view.lock")}</MenuItem>}
             </Popover>
           )}
@@ -607,19 +637,49 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
       <input ref={fileInput} type="file" accept=".csv,text/csv" hidden aria-label={t("db.import")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importCsv(f); }} />
 
-      {/* 側邊預覽：同一個列的屬性與頁面內容 */}
-      <Drawer open={peek !== null} title={peek ? String(rowsById.get(peek)?.cells[title?.id ?? ""] || t("kb.untitled")) : ""} onClose={() => { setPeek(null); void reloadRows(); onTreeChanged?.(); }}>
-        {peek && (
-          <div className="flex flex-col gap-3">
-            <button type="button" className={`${button.sm.secondary} self-start`} onClick={() => { const id = peek; setPeek(null); navigate(hrefFor(id)); }}>{t("db.openAsPage")}</button>
-            <RowTitle key={peek} databaseId={databaseId} rowId={peek} canEdit={canEdit} onSaved={() => void reloadRows()} />
-            <RowProperties databaseId={databaseId} rowId={peek} onChanged={() => void reloadRows()} />
-            <KbEditor key={peek} pageId={peek} user={{ id: me.id, name: me.name }} canEdit={canEdit} />
-          </div>
-        )}
-      </Drawer>
+      {/* 列的預覽：側邊（Drawer）或置中（Notion 的 Center peek，手機一律用側邊的全螢幕抽屜） */}
+      {view.config.openAs === "center" && !isPhone ? (
+        <Dialog open={peek !== null} onOpenChange={(next) => !next && closePeek()}>
+          <DialogContent aria-describedby={undefined} className="flex max-h-[calc(100dvh-var(--titlebar-h)-4rem)] w-full max-w-[min(64rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]" showCloseButton={false}>
+            <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
+              <DialogTitle className="min-w-0 flex-1 truncate text-base font-medium">{peekTitle}</DialogTitle>
+              <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={closePeek}><G.close size={16} strokeWidth={1.5} aria-hidden /></button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-6">{peekBody}</div>
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <Drawer open={peek !== null} title={peekTitle} onClose={closePeek}>{peekBody}</Drawer>
+      )}
       <span hidden><ViewIcon /></span>
     </section>
+  );
+}
+
+/** 資料庫說明（Notion 的 description）：標題下一行淡色文字，直接點了編輯，離開時儲存。 */
+function DbDescription({ databaseId, value, canEdit, onError }: { databaseId: string; value: string; canEdit: boolean; onError: (e: ApiError) => void }) {
+  const [text, setText] = useState(value);
+  const saved = useRef(value);
+  async function save() {
+    const next = text.trim();
+    if (next === saved.current) return;
+    const res = await api("PATCH", `/kb/databases/${databaseId}`, { description: next });
+    if (!res.ok) { setText(saved.current); return onError(res.error); }
+    saved.current = next;
+  }
+  return (
+    <textarea
+      aria-label={t("db.description")}
+      placeholder={canEdit ? t("db.description.placeholder") : undefined}
+      value={text}
+      readOnly={!canEdit}
+      rows={1}
+      maxLength={2000}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => void save()}
+      onKeyDown={(e) => { if (e.key === "Escape") { setText(saved.current); e.currentTarget.blur(); } }}
+      className="field-sizing-content w-full resize-none border-0 bg-transparent p-0 text-base text-muted-foreground md:text-sm outline-none placeholder:text-muted-foreground/50 focus:text-foreground"
+    />
   );
 }
 

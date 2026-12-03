@@ -245,6 +245,7 @@
 
   --font-sans: "Geist Variable", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-serif: ui-serif, Georgia, "Noto Serif TC", "PMingLiU", serif;
   --font-brand: "Anton", "Geist Variable", system-ui, sans-serif;
 }
 
@@ -526,7 +527,8 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 }
 .prose-kb h1,
 .prose-kb h2,
-.prose-kb h3 {
+.prose-kb h3,
+.prose-kb h4 {
   font-weight: 500;
   margin-top: 20px;
 }
@@ -541,6 +543,12 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 .prose-kb h3 {
   font-size: 16px;
   line-height: 24px;
+}
+/* 標題 4（Notion 2025 起有）：與內文同大，以粗細區分。 */
+.prose-kb h4 {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
 }
 .prose-kb ul {
   list-style: disc;
@@ -610,40 +618,40 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 }
 .prose-kb [data-color="gray"] { color: var(--tc-gray); }
 .prose-kb [data-bg="gray"] { background: var(--bg-gray); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="gray"] { color: var(--tc-gray); }
-[role="menu"] button[data-bg="gray"] { background: var(--bg-gray); }
+.color-swatches button[data-color="gray"] { color: var(--tc-gray); }
+.color-swatches button[data-bg="gray"] { background: var(--bg-gray); }
 .prose-kb [data-color="brown"] { color: var(--tc-brown); }
 .prose-kb [data-bg="brown"] { background: var(--bg-brown); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="brown"] { color: var(--tc-brown); }
-[role="menu"] button[data-bg="brown"] { background: var(--bg-brown); }
+.color-swatches button[data-color="brown"] { color: var(--tc-brown); }
+.color-swatches button[data-bg="brown"] { background: var(--bg-brown); }
 .prose-kb [data-color="orange"] { color: var(--tc-orange); }
 .prose-kb [data-bg="orange"] { background: var(--bg-orange); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="orange"] { color: var(--tc-orange); }
-[role="menu"] button[data-bg="orange"] { background: var(--bg-orange); }
+.color-swatches button[data-color="orange"] { color: var(--tc-orange); }
+.color-swatches button[data-bg="orange"] { background: var(--bg-orange); }
 .prose-kb [data-color="yellow"] { color: var(--tc-yellow); }
 .prose-kb [data-bg="yellow"] { background: var(--bg-yellow); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="yellow"] { color: var(--tc-yellow); }
-[role="menu"] button[data-bg="yellow"] { background: var(--bg-yellow); }
+.color-swatches button[data-color="yellow"] { color: var(--tc-yellow); }
+.color-swatches button[data-bg="yellow"] { background: var(--bg-yellow); }
 .prose-kb [data-color="green"] { color: var(--tc-green); }
 .prose-kb [data-bg="green"] { background: var(--bg-green); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="green"] { color: var(--tc-green); }
-[role="menu"] button[data-bg="green"] { background: var(--bg-green); }
+.color-swatches button[data-color="green"] { color: var(--tc-green); }
+.color-swatches button[data-bg="green"] { background: var(--bg-green); }
 .prose-kb [data-color="blue"] { color: var(--tc-blue); }
 .prose-kb [data-bg="blue"] { background: var(--bg-blue); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="blue"] { color: var(--tc-blue); }
-[role="menu"] button[data-bg="blue"] { background: var(--bg-blue); }
+.color-swatches button[data-color="blue"] { color: var(--tc-blue); }
+.color-swatches button[data-bg="blue"] { background: var(--bg-blue); }
 .prose-kb [data-color="purple"] { color: var(--tc-purple); }
 .prose-kb [data-bg="purple"] { background: var(--bg-purple); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="purple"] { color: var(--tc-purple); }
-[role="menu"] button[data-bg="purple"] { background: var(--bg-purple); }
+.color-swatches button[data-color="purple"] { color: var(--tc-purple); }
+.color-swatches button[data-bg="purple"] { background: var(--bg-purple); }
 .prose-kb [data-color="pink"] { color: var(--tc-pink); }
 .prose-kb [data-bg="pink"] { background: var(--bg-pink); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="pink"] { color: var(--tc-pink); }
-[role="menu"] button[data-bg="pink"] { background: var(--bg-pink); }
+.color-swatches button[data-color="pink"] { color: var(--tc-pink); }
+.color-swatches button[data-bg="pink"] { background: var(--bg-pink); }
 .prose-kb [data-color="red"] { color: var(--tc-red); }
 .prose-kb [data-bg="red"] { background: var(--bg-red); border-radius: 3px; padding: 0 2px; }
-[role="menu"] button[data-color="red"] { color: var(--tc-red); }
-[role="menu"] button[data-bg="red"] { background: var(--bg-red); }
+.color-swatches button[data-color="red"] { color: var(--tc-red); }
+.color-swatches button[data-bg="red"] { background: var(--bg-red); }
 /* 摺疊標題 1–3（KB-48）。 */
 .prose-kb summary[data-level="1"] { font-size: 22px; line-height: 30px; font-weight: 700; }
 .prose-kb summary[data-level="2"] { font-size: 18px; line-height: 26px; font-weight: 600; }
@@ -664,6 +672,11 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 .cover-gradient-mint { background: linear-gradient(135deg, oklch(0.88 0.1 170), oklch(0.75 0.12 200)); }
 .cover-gradient-slate { background: linear-gradient(135deg, oklch(0.6 0.03 260), oklch(0.4 0.03 280)); }
 /* 縮小字體（KB-46）。 */
+/* 從區塊連結（#block-xxx）開啟時，標示被連到的區塊 2 秒（不做動畫）。 */
+.prose-kb .kb-linked { background: color-mix(in oklab, var(--primary) 14%, transparent); border-radius: 4px; }
+/* 頁面字型（Notion 的 Style）：標題與內文一起換；程式碼區塊仍是等寬。 */
+.kb-font-serif .prose-kb, .kb-font-serif .kb-title { font-family: var(--font-serif); }
+.kb-font-mono .prose-kb, .kb-font-mono .kb-title { font-family: var(--font-mono); }
 .kb-small .prose-kb { font-size: 13px; line-height: 21px; }
 .kb-small .prose-kb h1 { font-size: 19px; line-height: 26px; }
 .kb-small .prose-kb h2 { font-size: 16px; line-height: 23px; }
@@ -688,7 +701,7 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 .prose-kb .mermaid-preview svg { max-width: 100%; height: auto; }
 /* 知識庫編輯（Notion 對齊）：螢光標示、標題的捲動留白（目錄軌點擊後不被頂列蓋住）、程式碼區塊的語言與複製鈕、標註圖示。 */
 .prose-kb mark { background: color-mix(in oklab, var(--warn) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
-.prose-kb h1, .prose-kb h2, .prose-kb h3 { scroll-margin-top: calc(var(--pagebar-h, 44px) + 16px); }
+.prose-kb h1, .prose-kb h2, .prose-kb h3, .prose-kb h4 { scroll-margin-top: calc(var(--pagebar-h, 44px) + 16px); }
 .prose-kb .code-block { position: relative; }
 .prose-kb .code-block-bar { position: absolute; top: 6px; right: 8px; z-index: 1; display: flex; align-items: center; gap: 4px; opacity: 0; }
 .prose-kb .code-block:hover .code-block-bar, .prose-kb .code-block:focus-within .code-block-bar { opacity: 1; }
@@ -783,6 +796,16 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 .row-tint-purple { background:color-mix(in oklab, var(--opt-purple-bg) 65%, var(--background)); }
 .row-tint-pink { background:color-mix(in oklab, var(--opt-pink-bg) 65%, var(--background)); }
 .row-tint-red { background:color-mix(in oklab, var(--opt-red-bg) 65%, var(--background)); }
+/* 看板欄位依群組選項著色（Notion 的 Color columns）：比列色更淡，卡片仍是一般底色。 */
+.col-tint-gray { background:color-mix(in oklab, var(--opt-gray-bg) 35%, var(--background)); }
+.col-tint-brown { background:color-mix(in oklab, var(--opt-brown-bg) 35%, var(--background)); }
+.col-tint-orange { background:color-mix(in oklab, var(--opt-orange-bg) 35%, var(--background)); }
+.col-tint-yellow { background:color-mix(in oklab, var(--opt-yellow-bg) 35%, var(--background)); }
+.col-tint-green { background:color-mix(in oklab, var(--opt-green-bg) 35%, var(--background)); }
+.col-tint-blue { background:color-mix(in oklab, var(--opt-blue-bg) 35%, var(--background)); }
+.col-tint-purple { background:color-mix(in oklab, var(--opt-purple-bg) 35%, var(--background)); }
+.col-tint-pink { background:color-mix(in oklab, var(--opt-pink-bg) 35%, var(--background)); }
+.col-tint-red { background:color-mix(in oklab, var(--opt-red-bg) 35%, var(--background)); }
 /* 日曆的分類色（CAL-5、ADR 0048）：只設變數，沿用 .opt-* 的色票（淺色與深色都過 AA）；元件用 bg-(--cal-bg) text-(--cal-fg)。 */
 .cal-personal { --cal-bg:var(--opt-blue-bg); --cal-fg:var(--opt-blue-fg); }
 .cal-team { --cal-bg:var(--opt-purple-bg); --cal-fg:var(--opt-purple-fg); }

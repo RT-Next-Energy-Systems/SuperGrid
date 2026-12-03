@@ -6,7 +6,10 @@ import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G, viewGlyph } from "../../components/app/glyphs";
 import { PageBar } from "../../components/app/PageBar";
 import { MoveToPopover, type PageNode, PageIcon, usePageActions } from "../../components/app/PageTree";
-import { MenuItem, MenuSeparator, Popover } from "../../components/app/Popover";
+import { MenuItem, MenuSearch, MenuSeparator, Popover } from "../../components/app/Popover";
+import { Segmented } from "../../components/app/Segmented";
+import { showToast } from "../../lib/toast";
+import { copyText } from "../../lib/clipboard";
 import { Drawer, ErrorText, Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { useDevice } from "../../lib/device";
@@ -47,6 +50,7 @@ interface PageDetail {
   cover: string | null;
   fullWidth: boolean;
   smallText: boolean;
+  font?: "default" | "serif" | "mono";
   /** KB-43：頁面已鎖定；有編輯權限者可解鎖（canToggleLock）。 */
   locked: boolean;
   canToggleLock: boolean;
@@ -216,7 +220,7 @@ export function PageView({
   const [coverOpen, setCoverOpen] = useState(false);
 
   /** 封面與版面設定（KB-46）：存在頁面上，所有人看到的一樣。 */
-  async function patchAppearance(patch: { cover?: string | null; fullWidth?: boolean; smallText?: boolean }) {
+  async function patchAppearance(patch: { cover?: string | null; fullWidth?: boolean; smallText?: boolean; font?: "default" | "serif" | "mono" }) {
     const res = await api("PATCH", `/kb/pages/${p.id}`, patch);
     if (!res.ok) {
       setError(res.error);
@@ -235,10 +239,15 @@ export function PageView({
   }
 
   // KB-42：匯出 .md（純前端，由編輯器目前的內容轉換）與列印（瀏覽器原生，另存 PDF）。
-  function exportMarkdown() {
+  function pageMarkdown(title: string) {
     const json = editorRef.current?.getJSON();
-    if (!json) return;
-    const md = toMarkdown(json, p.title, { pageTitle: (id) => treeData.pages.find((x) => x.id === id)?.title || undefined, pageHref: (id) => `${window.location.origin}${hrefFor(id)}`, labels: { database: t("kb.export.database"), toc: t("kb.export.toc"), page: t("kb.export.page"), task: t("kb.export.task") } });
+    if (!json) return null;
+    return toMarkdown(json, title, { pageTitle: (id) => treeData.pages.find((x) => x.id === id)?.title || undefined, pageHref: (id) => `${window.location.origin}${hrefFor(id)}`, labels: { database: t("kb.export.database"), toc: t("kb.export.toc"), page: t("kb.export.page"), task: t("kb.export.task") } });
+  }
+
+  function exportMarkdown() {
+    const md = pageMarkdown(p.title);
+    if (md === null) return;
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -338,7 +347,8 @@ export function PageView({
       </PageBar>
 
       {menuOpen && menuEl && (
-        <Popover anchor={menuEl} open onClose={() => setMenuOpen(false)} width={220} label={t("side.more")}>
+        <Popover anchor={menuEl} open onClose={() => setMenuOpen(false)} width={240} label={t("side.more")}>
+          <MenuSearch placeholder={t("kb.block.searchActions")} />
           {p.canEdit && p.kind !== "row" && p.kind !== "department" && (
             <MenuItem icon={<G.move size={16} />} onClick={() => (setMenuOpen(false), setMoveOpen(true))}>
               {t("page.moveTo")}
@@ -347,6 +357,12 @@ export function PageView({
           <MenuItem icon={<G.link size={16} />} onClick={() => (setMenuOpen(false), actions.copyLink(p.id))}>
             {t("side.copyLink")}
           </MenuItem>
+          {/* Notion 的「複製頁面內容」：整頁內容以 Markdown 放進剪貼簿 */}
+          {p.kind === "page" && (
+            <MenuItem icon={<G.copy size={16} />} onClick={() => { setMenuOpen(false); const md = pageMarkdown(""); if (md) void copyText(md.trim()).then((ok) => ok && showToast({ message: t("kb.copyContent.done") })); }}>
+              {t("kb.copyContent")}
+            </MenuItem>
+          )}
           {p.canToggleLock && (p.kind === "page" || p.kind === "database") && (
             <MenuItem icon={<G.lock size={16} />} onClick={() => (setMenuOpen(false), void toggleLock())}>
               {p.locked ? t("kb.unlock") : t("kb.lock")}
@@ -370,6 +386,14 @@ export function PageView({
           {p.kind === "page" && (
             <>
               <MenuSeparator />
+              {/* 頁面字型（Notion 的 Style）：預設、襯線、等寬 */}
+              <div className="px-2 py-1">
+                {p.canEdit ? (
+                  <Segmented label={t("kb.font")} value={p.font ?? "default"} onChange={(font) => void patchAppearance({ font })} options={[{ value: "default", label: t("kb.font.default") }, { value: "serif", label: t("kb.font.serif") }, { value: "mono", label: t("kb.font.mono") }]} />
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t("kb.font")}：{t(`kb.font.${p.font ?? "default"}`)}</p>
+                )}
+              </div>
               <MenuItem icon={<G.text size={16} />} disabled={!p.canEdit} trailing={p.smallText ? <G.check size={16} aria-hidden /> : undefined} onClick={() => (setMenuOpen(false), void patchAppearance({ smallText: !p.smallText }))}>
                 {t("kb.layout.smallText")}
               </MenuItem>
@@ -401,6 +425,11 @@ export function PageView({
               </MenuItem>
             </>
           )}
+          {/* 最後編輯（Notion 選單底部的資訊） */}
+          <MenuSeparator />
+          <p className="px-2 py-1 text-xs text-muted-foreground">
+            {p.lastEditedByName ? t("page.lastEditedBy", { time: formatRelative(p.updatedAt), name: p.lastEditedByName }) : t("page.lastEdited", { time: formatRelative(p.updatedAt) })}
+          </p>
         </Popover>
       )}
       {templateOpen && menuEl && <SaveTemplatePanel pageId={p.id} anchor={menuEl} onClose={() => setTemplateOpen(false)} />}
@@ -409,7 +438,7 @@ export function PageView({
         <MoveToPopover anchor={menuEl} space={{ id: space.id, kind: space.kind, projectId: p.projectId, name: space.label }} tree={treeData} page={p} onClose={() => setMoveOpen(false)} onPick={(pid) => (setMoveOpen(false), void actions.moveTo(p.id, pid))} />
       )}
 
-      <div className={`relative ${p.smallText ? "kb-small" : ""}`}>
+      <div className={`relative ${p.smallText ? "kb-small" : ""} ${p.font && p.font !== "default" ? `kb-font-${p.font}` : ""}`}>
       <div ref={setContentEl} className={`mx-auto flex w-full max-w-none flex-col gap-3 px-1 pb-24 pt-8 sm:px-4 lg:pl-12 lg:pr-8`}>
         {p.cover && p.kind === "page" && (
           <div className="-mt-8">
@@ -448,7 +477,7 @@ export function PageView({
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => void saveTitle()}
             onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-            className="w-full min-w-0 border-0 bg-transparent text-3xl font-bold leading-tight outline-none placeholder:text-muted-foreground/60 sm:text-4xl"
+            className="kb-title w-full min-w-0 border-0 bg-transparent text-3xl font-bold leading-tight outline-none placeholder:text-muted-foreground/60 sm:text-4xl"
             maxLength={200}
           />
         </div>

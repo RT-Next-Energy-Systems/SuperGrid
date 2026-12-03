@@ -50,6 +50,8 @@ export const kbPages = pgTable(
     cover: text("cover"),
     fullWidth: boolean("full_width").notNull().default(false),
     smallText: boolean("small_text").notNull().default(false),
+    // 頁面字型（Notion 的 Style：Default／Serif／Mono），每頁各自設定。
+    font: text("font", { enum: ["default", "serif", "mono"] }).notNull().default("default"),
     // 頁面鎖定與單頁權限（KB-43、KB-44，ADR 0032）。locked：任何人都不能編輯內容（可由有編輯權的人解鎖）；
     // access：inherit 沿用空間權限；private 只有建立者與管理者；read 空間內的人唯讀；custom 看 kb_page_grants。
     locked: boolean("locked").notNull().default(false),

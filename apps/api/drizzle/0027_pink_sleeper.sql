@@ -1,0 +1,1 @@
+ALTER TABLE "kb_pages" ADD COLUMN "font" text DEFAULT 'default' NOT NULL;

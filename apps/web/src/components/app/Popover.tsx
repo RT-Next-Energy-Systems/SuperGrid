@@ -3,7 +3,8 @@
 // 手機上改成貼底的底部面板（Sheet，ADR 0044、0047）：保留背後的畫面脈絡；頂端有把手（可向下滑關閉、可點），
 // 叫出螢幕鍵盤時停在鍵盤上方（keyboardInset），橫放時左右讓出瀏海的安全區。
 // 電腦與平板：頂端讓出視窗控制列（WCO，design.md 6.3），底部讓出螢幕鍵盤（mobile-tablet.md M5）。
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { Popover as ShadPopover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -145,4 +146,37 @@ export function MenuItem({
 
 export function MenuSeparator() {
   return <div role="separator" className="my-1 h-px bg-border" />;
+}
+
+/** 選單最上面的「搜尋動作…」（Notion）：放在 Popover 的第一個子項目，打字時只留下名稱相符的 MenuItem，Enter 執行第一個。 */
+export function MenuSearch({ placeholder }: { placeholder: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState("");
+  // 每次重繪都重新套用（選單內容可能隨狀態改變）。
+  useEffect(() => {
+    const box = ref.current?.parentElement;
+    if (!box) return;
+    const query = q.trim().toLowerCase();
+    for (const el of Array.from(box.children) as HTMLElement[]) {
+      if (el === ref.current) continue;
+      el.hidden = Boolean(query) && !(el.matches("button.ctl-row") && (el.textContent ?? "").toLowerCase().includes(query));
+    }
+  });
+  return (
+    <div ref={ref} className="p-1">
+      <input
+        autoFocus
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          const first = Array.from(ref.current?.parentElement?.querySelectorAll<HTMLButtonElement>("button.ctl-row") ?? []).find((b) => !b.hidden && !b.disabled);
+          if (first) { e.preventDefault(); first.click(); }
+        }}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="ctl h-8 w-full rounded-md border border-input bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+      />
+    </div>
+  );
 }

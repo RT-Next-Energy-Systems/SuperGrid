@@ -58,6 +58,7 @@ const updatePageInput = z
     cover: z.string().regex(COVER_PATTERN).nullable(),
     fullWidth: z.boolean(),
     smallText: z.boolean(),
+    font: z.enum(["default", "serif", "mono"]),
   })
   .partial();
 
@@ -199,6 +200,7 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
       cover: p.page.cover,
       fullWidth: p.page.fullWidth,
       smallText: p.page.smallText,
+      font: p.page.font,
       locked: p.page.locked,
       // 解鎖需要的是「不計鎖定」的編輯權限。
       canToggleLock: Boolean(p.access.canEditUnlocked),

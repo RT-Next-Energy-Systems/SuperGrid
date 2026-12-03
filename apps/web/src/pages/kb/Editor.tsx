@@ -23,7 +23,7 @@ import { notifyTreeChanged } from "../../lib/tree-events";
 import { BlockHandle } from "./BlockHandle";
 import { Callout, NotionBlockquote, NotionCodeBlock, NotionKeys, TableOfContents } from "./blocks";
 import { MathBlock, MathInline } from "./technical";
-import { BgColor, Column, Columns, TextColor, ToggleSummary } from "./layout";
+import { BgColor, BlockId, Column, Columns, TextColor, ToggleSummary, revealLinkedBlock } from "./layout";
 import { BubbleToolbar } from "./BubbleToolbar";
 import { DatabaseEmbed, DatabasePicker } from "./database/DatabaseEmbed";
 import { ProjectTasksEmbed, ProjectTasksPicker } from "./ProjectTasksEmbed";
@@ -165,6 +165,7 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
         Embed,
         Highlight,
         TextColor,
+        BlockId,
         BgColor,
         Columns,
         Column,
@@ -221,6 +222,15 @@ export function KbEditor({ pageId, roomId = pageId, user, canEdit, spaceId, canC
   useEffect(() => {
     editor?.setEditable(editable);
   }, [editor, editable]);
+
+  // 區塊連結（#block-xxx）：內容同步完成後捲到那個區塊；同一頁內換 hash 也跟著捲。
+  useEffect(() => {
+    if (!editor || !synced) return;
+    const reveal = () => void revealLinkedBlock(editor);
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
+  }, [editor, synced]);
 
   useEffect(() => {
     if (!editor || !onEmptyChange || !synced) return;

@@ -205,6 +205,88 @@ export function FilterMenu({ anchor, props, value, onChange, onClose }: { anchor
   );
 }
 
+// ---------- 篩選與排序膠囊列（Notion 的 filter bar） ----------
+
+/** 條件的值寫成一句短文字，給膠囊顯示（「狀態：完成」）。 */
+function conditionSummary(prop: Property, cond: FilterCondition, people: { id: string; name: string }[]): string {
+  if (NO_VALUE_OPS.has(cond.op)) return t(`db.op.${cond.op}` as any);
+  const v = cond.value;
+  const kind = opKind(prop.type, prop);
+  if (kind === "checkbox") return t(v === true ? "db.checked" : "db.unchecked");
+  if (kind === "date" && v && typeof v === "object") {
+    const d = v as { date?: string; preset?: string };
+    return d.date || (d.preset ? t(`db.date.${d.preset}` as any) : "");
+  }
+  if (Array.isArray(v)) {
+    const opts = options(prop);
+    return v.map((id) => opts.find((o) => o.id === id)?.name ?? (id === "me" ? t("db.filter.me") : people.find((p) => p.id === id)?.name ?? "")).filter(Boolean).join("、");
+  }
+  return v === undefined || v === null ? "" : String(v);
+}
+
+const chip = "ctl inline-flex h-7 max-w-64 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+
+/** 檢視有篩選或排序時，工具列下方的一排膠囊：每個條件一顆，點了就地編輯；巢狀或「或」的條件併成一顆「進階篩選」。 */
+export function FilterChips({ props, filter, sorts, onFilter, onOpenSort }: { props: Property[]; filter: FilterGroup | undefined; sorts: SortSpec[]; onFilter: (f: FilterGroup | undefined) => void; onOpenSort: (anchor: HTMLElement) => void }) {
+  const { people } = useDb();
+  const [open, setOpen] = useState<{ index: number | "all"; anchor: HTMLElement } | null>(null);
+  const group: FilterGroup = filter ?? { op: "and", children: [] };
+  const advanced = group.children.some(isGroup) || (group.op === "or" && group.children.length > 1);
+  const set = (children: FilterNode[]) => onFilter(children.length ? { ...group, children } : undefined);
+  const sortProp = sorts.length === 1 ? props.find((p) => p.id === sorts[0]!.propertyId) : undefined;
+  const editing = open && open.index !== "all" ? group.children[open.index] : undefined;
+
+  return (
+    <div role="toolbar" aria-label={t("db.filter.bar")} className="flex flex-wrap items-center gap-1.5">
+      {sorts.length > 0 && (
+        <button type="button" onClick={(e) => onOpenSort(e.currentTarget)} className={`${chip} border-primary/40 bg-primary/10 text-foreground hover:bg-primary/15`}>
+          <G.sort size={14} aria-hidden className="shrink-0" />
+          <span className="truncate">{sortProp ? sortProp.name : t("db.sort.count", { n: sorts.length })}</span>
+          <G.chevronDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+        </button>
+      )}
+      {sorts.length > 0 && group.children.length > 0 && <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />}
+      {advanced ? (
+        <button type="button" onClick={(e) => setOpen({ index: "all", anchor: e.currentTarget })} className={`${chip} border-primary/40 bg-primary/10 text-foreground hover:bg-primary/15`}>
+          <G.filter size={14} aria-hidden className="shrink-0" />
+          <span className="truncate">{t("db.filter.advanced", { n: countConditions(group) })}</span>
+          <G.chevronDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+        </button>
+      ) : (
+        group.children.map((c, i) => {
+          if (isGroup(c)) return null;
+          const prop = props.find((p) => p.id === c.propertyId);
+          const summary = prop ? conditionSummary(prop, c, people) : "";
+          return (
+            <span key={i} className={`${chip} gap-0 p-0 ${summary ? "border-primary/40 bg-primary/10" : "border-border"}`}>
+              <button type="button" onClick={(e) => setOpen({ index: i, anchor: e.currentTarget.parentElement! })} className="inline-flex h-full min-w-0 items-center gap-1 rounded-l-full pl-2.5 pr-1 hover:bg-accent/60 focus-visible:outline-none">
+                <span className="truncate">{prop?.name ?? t("db.deletedProperty")}{summary && <span className="text-muted-foreground">：{summary}</span>}</span>
+                <G.chevronDown size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+              </button>
+              <button type="button" aria-label={t("db.filter.removeOne", { name: prop?.name ?? "" })} title={t("db.remove")} onClick={() => set(group.children.filter((_, j) => j !== i))} className="hit-ext inline-flex h-full items-center rounded-r-full pl-0.5 pr-2 text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline-none">
+                <G.close size={12} aria-hidden />
+              </button>
+            </span>
+          );
+        })
+      )}
+      {props.length > 0 && (
+        <button type="button" onClick={(e) => setOpen({ index: "all", anchor: e.currentTarget })} className={`${chip} border-transparent text-muted-foreground hover:bg-accent hover:text-foreground`}>
+          <G.add size={14} aria-hidden /> {t("db.filter.add")}
+        </button>
+      )}
+      {open?.index === "all" && <FilterMenu anchor={open.anchor} props={props} value={filter} onChange={onFilter} onClose={() => setOpen(null)} />}
+      {editing && !isGroup(editing) && (
+        <Popover anchor={open!.anchor} open onClose={() => setOpen(null)} width={480} label={t("db.filter")}>
+          <div className="p-2">
+            <ConditionRow props={props} cond={editing} onChange={(c) => set(group.children.map((x, j) => (j === open!.index ? c : x)))} onRemove={() => { setOpen(null); set(group.children.filter((_, j) => j !== open!.index)); }} />
+          </div>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 // ---------- 排序 ----------
 
 export function SortMenu({ anchor, props, value, onChange, onClose }: { anchor: HTMLElement | null; props: Property[]; value: SortSpec[]; onChange: (s: SortSpec[]) => void; onClose: () => void }) {
@@ -358,6 +440,7 @@ export function LayoutMenu({ anchor, props, view, onChange, onClose, hasSubItems
               {t("db.openAs")}
               <Select size="sm" value={cfg.openAs ?? "side"} onChange={(e) => onChange({ openAs: e.target.value as ViewConfig["openAs"] })}>
                 <option value="side">{t("db.openAs.side")}</option>
+                <option value="center">{t("db.openAs.center")}</option>
                 <option value="page">{t("db.openAs.page")}</option>
               </Select>
             </label>

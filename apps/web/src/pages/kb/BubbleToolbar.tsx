@@ -50,16 +50,13 @@ function Mark({ editor, mark, label, icon: Icon }: { editor: Editor; mark: MarkN
   );
 }
 
-/** 文字色與背景色（KB-49）：兩排具名色票；再按一次目前的顏色或「預設」清除。 */
-function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; setOpen: (v: boolean) => void }) {
-  const text = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "textColor") });
-  const bg = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "bgColor") });
-  const { ref: menuRef, placement } = useDropdownPlacement<HTMLDivElement>(open);
+/** 文字色與背景色（KB-49）：兩排具名色票；再按一次目前的顏色或「預設」清除。選字工具列與區塊選單共用同一套（UX-1）。 */
+export function ColorRows({ text, bg, onPick }: { text: ColorName | null; bg: ColorName | null; onPick: (kind: "textColor" | "bgColor", color: ColorName | null) => void }) {
   const row = (kind: "textColor" | "bgColor", current: ColorName | null, label: string) => (
-    <div role="group" aria-label={label} className="flex flex-col gap-1">
+    <div role="group" aria-label={label} className="color-swatches flex flex-col gap-1">
       <div className="px-1 text-xs text-muted-foreground">{label}</div>
       <div className="flex flex-wrap gap-1">
-        <button type="button" aria-label={t("kb.color.default")} aria-pressed={current === null} onMouseDown={(e) => e.preventDefault()} onClick={() => setColor(editor, kind, null)} className="hit-ext inline-flex size-7 items-center justify-center rounded-md border border-border text-xs hover:bg-accent pointer-coarse:size-9">
+        <button type="button" aria-label={t("kb.color.default")} aria-pressed={current === null} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(kind, null)} className="hit-ext inline-flex size-7 items-center justify-center rounded-md border border-border text-xs hover:bg-accent pointer-coarse:size-9">
           A
         </button>
         {TEXT_COLORS.map((c) => (
@@ -69,7 +66,7 @@ function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; s
             aria-label={t(`kb.color.${c}`)}
             aria-pressed={current === c}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setColor(editor, kind, current === c ? null : c)}
+            onClick={() => onPick(kind, current === c ? null : c)}
             {...(kind === "textColor" ? { "data-color": c } : { "data-bg": c })}
             className={`hit-ext inline-flex size-7 items-center justify-center rounded-md border border-border text-sm font-medium pointer-coarse:size-9 ${current === c ? "ring-2 ring-ring" : ""}`}
           >
@@ -79,6 +76,18 @@ function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; s
       </div>
     </div>
   );
+  return (
+    <>
+      {row("textColor", text, t("kb.color.text"))}
+      {row("bgColor", bg, t("kb.color.background"))}
+    </>
+  );
+}
+
+function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; setOpen: (v: boolean) => void }) {
+  const text = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "textColor") });
+  const bg = useEditorState({ editor, selector: ({ editor: e }) => activeColor(e, "bgColor") });
+  const { ref: menuRef, placement } = useDropdownPlacement<HTMLDivElement>(open);
   return (
     <div>
       <button type="button" className={btn} aria-haspopup="menu" aria-expanded={open} aria-label={t("kb.color")} title={t("kb.color")} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
@@ -92,8 +101,7 @@ function ColorMenu({ editor, open, setOpen }: { editor: Editor; open: boolean; s
           style={placement.maxHeight === undefined ? undefined : { maxHeight: placement.maxHeight }}
           className={`absolute left-0 z-40 flex w-68 max-w-[calc(100vw-24px)] flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-popover p-2 shadow-lg ${placement.up ? "bottom-full mb-1" : "top-full mt-1"}`}
         >
-          {row("textColor", text, t("kb.color.text"))}
-          {row("bgColor", bg, t("kb.color.background"))}
+          <ColorRows text={text} bg={bg} onPick={(kind, c) => setColor(editor, kind, c)} />
         </div>
       )}
     </div>

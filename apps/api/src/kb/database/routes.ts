@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AuthEnv } from "../../auth/middleware.js";
 import type { Db } from "../../db/client.js";
 import { attachments, kbSpaces } from "../../db/schema-kb.js";
-import { eq } from "drizzle-orm";
+import { type SQL, eq, sql } from "drizzle-orm";
 import { localDate } from "../../dates.js";
 import { parseBody, respond, uuidParam } from "../../http.js";
 import { createAttachmentStore, isFileUpload } from "../../storage.js";
@@ -109,7 +109,7 @@ const viewConfig = z.object({
   chartType: z.enum(["bar", "line", "pie"]).optional(),
   chartValue: z.string().max(100).optional(),
   rowHeight: z.enum(["compact", "normal", "tall"]).optional(),
-  openAs: z.enum(["side", "page"]).optional(),
+  openAs: z.enum(["side", "center", "page"]).optional(),
   locked: z.boolean().optional(),
   ownerId: z.uuid().optional(),
 });
@@ -164,6 +164,8 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
       id: found.page.id,
       title: found.page.title,
       icon: found.page.icon,
+      // 資料庫說明（Notion 的 description）：存在資料庫頁面的 cells，與 subItems 同處。
+      description: (found.page.cells as { description?: string }).description ?? "",
       spaceId: found.space.id,
       projectId: found.space.projectId,
       canEdit: found.access.canEdit,
@@ -178,11 +180,13 @@ export function databaseRoutes(db: Db, timezone: string, dataDir = "./data") {
   app.patch("/kb/databases/:databaseId", async (c) => {
     const { found, res } = await load(c, true);
     if (!found) return res;
-    const input = await parseBody(c, z.object({ title: z.string().trim().max(200), icon: z.string().max(16).nullable() }).partial());
+    const input = await parseBody(c, z.object({ title: z.string().trim().max(200), icon: z.string().max(16).nullable(), description: z.string().trim().max(2000) }).partial());
     if (!input) return c.json({ error: "invalid_input" }, 400);
-    const set: Partial<typeof kbPages.$inferInsert> = {};
+    const set: { title?: string; icon?: string | null; cells?: SQL } = {};
     if (input.title !== undefined) set.title = input.title;
     if (input.icon !== undefined) set.icon = input.icon;
+    // 用 jsonb 合併，不覆蓋同一欄的 subItems。
+    if (input.description !== undefined) set.cells = sql`${kbPages.cells} || ${JSON.stringify({ description: input.description })}::jsonb`;
     if (Object.keys(set).length) await db.update(kbPages).set(set).where(eq(kbPages.id, found.page.id));
     return c.json({ ok: true });
   });

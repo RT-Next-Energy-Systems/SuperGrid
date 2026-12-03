@@ -253,6 +253,7 @@ export const G = {
   h1: TextHeadingIcon,
   h2: TextHeadingIcon,
   h3: TextHeadingIcon,
+  h4: TextHeadingIcon,
   bulletList: ListUnorderedIcon,
   orderedList: ListOrderedIcon,
   quote: QuoteIcon,

@@ -2,9 +2,9 @@
 // - 文字色與背景色：具名色票（淺色與深色主題各自調過對比，index.css 的 [data-color]／[data-bg]），不存任意色碼。
 // - 摺疊標題 1–3：收合清單（details）的摘要加上標題層級。
 // - 多欄：2 至 3 欄並排；把區塊的把手拖到另一個區塊的左右邊緣就會並排；手機與平板自動堆疊。
-import { type Editor, Mark, Node, mergeAttributes } from "@tiptap/core";
+import { type Editor, Extension, Mark, Node, mergeAttributes } from "@tiptap/core";
 import { DetailsSummary } from "@tiptap/extension-details";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, type Node as PMNode, Slice } from "@tiptap/pm/model";
 import { NodeSelection, Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
@@ -48,9 +48,117 @@ export function setColor(editor: Editor, kind: "textColor" | "bgColor", color: C
   else chain.unsetMark(kind).run();
 }
 
+/** 整個區塊上色（Notion 區塊選單的「顏色」）：對區塊內所有文字加上或移除顏色。 */
+export function setBlockColor(editor: Editor, pos: number, kind: "textColor" | "bgColor", color: ColorName | null) {
+  const node = editor.state.doc.nodeAt(pos);
+  if (!node) return;
+  const from = pos + 1, to = pos + node.nodeSize - 1;
+  const type = editor.schema.marks[kind]!;
+  const tr = editor.state.tr.removeMark(from, to, type);
+  if (color) tr.addMark(from, to, type.create({ color }));
+  editor.view.dispatch(tr);
+}
+
+/** 區塊裡第一段文字的顏色，給區塊選單標示目前的選擇。 */
+export function blockColor(editor: Editor, pos: number, kind: "textColor" | "bgColor"): ColorName | null {
+  let first: PMNode | undefined;
+  editor.state.doc.nodeAt(pos)?.descendants((n) => {
+    if (first) return false;
+    if (n.isText) first = n;
+    return !n.isText;
+  });
+  const v = first?.marks.find((m) => m.type.name === kind)?.attrs.color;
+  return isColor(v) ? v : null;
+}
+
 export function activeColor(editor: Editor, kind: "textColor" | "bgColor"): ColorName | null {
   const v = editor.getAttributes(kind).color;
   return isColor(v) ? v : null;
+}
+
+// ---------- 區塊連結（Notion 的「複製區塊連結」） ----------
+
+const LINKABLE = ["paragraph", "heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock", "callout", "details", "table", "image", "horizontalRule"];
+const BLOCK_ID = /^[a-z0-9]{8}$/;
+const linkedKey = new PluginKey<string | null>("blockLinked");
+export const canLinkBlock = (node: PMNode | null | undefined) => Boolean(node && LINKABLE.includes(node.type.name));
+
+/** 區塊識別碼：只有被「複製區塊連結」的區塊才會有，不會回頭改寫既有頁面。 */
+export const BlockId = Extension.create({
+  name: "blockId",
+  addGlobalAttributes() {
+    return [{
+      types: LINKABLE,
+      attributes: {
+        blockId: {
+          default: null,
+          // 複製、貼上、建立副本的區塊不能帶走同一個識別碼（連結只指向原本那一個）。
+          keepOnSplit: false,
+          parseHTML: (el) => { const v = el.getAttribute("data-block-id"); return v && BLOCK_ID.test(v) ? v : null; },
+          renderHTML: (a) => (a.blockId ? { "data-block-id": a.blockId } : {}),
+        },
+      },
+    }];
+  },
+  addProseMirrorPlugins() {
+    return [
+      // 貼上的內容拿新的身分：識別碼清掉，連結仍只指向原本的區塊。
+      new Plugin({ key: new PluginKey("blockIdPaste"), props: { transformPasted: (slice) => new Slice(stripFragment(slice.content), slice.openStart, slice.openEnd) } }),
+      // 被連到的區塊加上標示（裝飾由 ProseMirror 管，重繪也不會掉）。
+      new Plugin<string | null>({
+        key: linkedKey,
+        state: { init: () => null, apply: (tr, v) => (tr.getMeta(linkedKey) !== undefined ? (tr.getMeta(linkedKey) as string | null) : v) },
+        props: {
+          decorations(state) {
+            const id = linkedKey.getState(state);
+            if (!id) return null;
+            let deco: Decoration | null = null;
+            state.doc.descendants((n, pos) => {
+              if (deco) return false;
+              if (n.attrs.blockId === id) deco = Decoration.node(pos, pos + n.nodeSize, { class: "kb-linked" });
+              return true;
+            });
+            return deco ? DecorationSet.create(state.doc, [deco]) : null;
+          },
+        },
+      }),
+    ];
+  },
+});
+
+function stripFragment(f: Fragment): Fragment {
+  const out: PMNode[] = [];
+  f.forEach((n) => out.push(n.isText ? n : n.type.create(n.attrs.blockId ? { ...n.attrs, blockId: null } : n.attrs, stripFragment(n.content), n.marks)));
+  return Fragment.from(out);
+}
+
+/** 建立副本用：去掉區塊識別碼（JSON 形式）。 */
+export function withoutBlockIds<T>(json: T): T {
+  return JSON.parse(JSON.stringify(json), (k, v) => (k === "blockId" ? null : v));
+}
+
+/** 給 pos 上的區塊一個識別碼（已有就沿用），回傳連結用的 hash；不支援的區塊回傳 null。 */
+export function blockLinkHash(editor: Editor, pos: number): string | null {
+  const node = editor.state.doc.nodeAt(pos);
+  if (!node || !canLinkBlock(node)) return null;
+  let id = node.attrs.blockId as string | null;
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "blockId", id));
+  }
+  return `#block-${id}`;
+}
+
+/** 開啟帶 #block-xxx 的連結時，捲到那個區塊並標示 2 秒（內容是同步後才出現，瀏覽器自己的錨點捲動來不及）。 */
+export function revealLinkedBlock(editor: Editor): boolean {
+  const m = /^#block-([a-z0-9]{8})$/.exec(window.location.hash);
+  if (!m) return false;
+  const el = editor.view.dom.querySelector<HTMLElement>(`[data-block-id="${m[1]}"]`);
+  if (!el) return false;
+  el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  editor.view.dispatch(editor.state.tr.setMeta(linkedKey, m[1]).setMeta("addToHistory", false));
+  setTimeout(() => !editor.isDestroyed && editor.view.dispatch(editor.state.tr.setMeta(linkedKey, null).setMeta("addToHistory", false)), 2000);
+  return true;
 }
 
 // ---------- 摺疊標題 ----------

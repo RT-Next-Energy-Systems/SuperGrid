@@ -55,6 +55,16 @@ describe("databases (KB-14)", () => {
     expect(tree.json.pages.find((p: any) => p.id === id).kind).toBe("database");
   });
 
+  it("stores a database description without touching sub-items settings", async () => {
+    const { id, meta } = await newDatabase();
+    expect(meta.description).toBe("");
+    const sub = (await call(user, "POST", `/kb/databases/${id}/sub-items`)).json;
+    expect((await call(user, "PATCH", `/kb/databases/${id}`, { description: "  每個任務都要有到期日  " })).status).toBe(200);
+    const after = (await call(user, "GET", `/kb/databases/${id}`)).json;
+    expect(after.description).toBe("每個任務都要有到期日");
+    expect(after.subItems).toEqual(sub);
+    expect((await call(user, "PATCH", `/kb/databases/${id}`, { description: "x".repeat(2001) })).status).toBe(400);  });
+
   it("keeps rows out of the page tree and opens a row as a page", async () => {
     const { id } = await newDatabase();
     const row = await call(user, "POST", `/kb/databases/${id}/rows`, { title: "第一列" });

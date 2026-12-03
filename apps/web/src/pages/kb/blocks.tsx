@@ -11,6 +11,7 @@ import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G } from "../../components/app/glyphs";
 import { t } from "../../i18n";
 import { editorLowlight } from "./highlight";
+import { withoutBlockIds } from "./layout";
 import { MermaidPreview } from "./technical";
 
 // ---------- 標註（Notion 的 Callout） ----------
@@ -226,7 +227,7 @@ export const NotionKeys = Extension.create<NotionKeysOptions>({
         const depth = blockDepth(e);
         if (depth < 1) return true;
         const { $from } = e.state.selection;
-        e.chain().focus().insertContentAt($from.after(depth), $from.node(depth).toJSON()).run();
+        e.chain().focus().insertContentAt($from.after(depth), withoutBlockIds($from.node(depth).toJSON())).run();
         return true;
       },
       // 上下移動區塊（Notion：Cmd/Ctrl+Shift+上下鍵）。

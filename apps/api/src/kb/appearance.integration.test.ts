@@ -52,6 +52,14 @@ describe("page appearance (KB-46)", () => {
     expect((await call(ann, "GET", `/kb/pages/${page}`)).json.cover).toBeNull();
   });
 
+  it("remembers the page font (Default, Serif, Mono) and rejects others", async () => {
+    expect((await call(ann, "GET", `/kb/pages/${page}`)).json.font).toBe("default");
+    expect((await call(ann, "PATCH", `/kb/pages/${page}`, { font: "serif" })).status).toBe(200);
+    expect((await call(bob, "GET", `/kb/pages/${page}`)).json.font).toBe("serif");
+    expect((await call(ann, "GET", `/kb/pages/${other}`)).json.font).toBe("default");
+    expect((await call(ann, "PATCH", `/kb/pages/${page}`, { font: "comic" })).status).toBe(400);
+  });
+
   it("accepts an uploaded image of this page as the cover, but not another page's or a missing one", async () => {
     const mine = await upload(page);
     const theirs = await upload(other);
