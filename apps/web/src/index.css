@@ -354,7 +354,8 @@ html .ctl:not(.ctl-xs) svg:not([data-keep-size]) { width: var(--control-icon); h
 html .ctl { min-height: var(--control-h); min-width: var(--control-h); }
 html .ctl-lg { min-height: var(--control-h-lg); }
 html .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
-html .tab-item { min-height: var(--control-h); }
+html :is(.tab-item, [data-slot="tabs-trigger"]) { min-height: var(--touch-min); }
+  [data-slot="tabs-list"] { height: auto; }
 html button.ctl:not(.ctl-row, .absolute, .fixed, .sticky),
 html a.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
 html button.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
@@ -382,7 +383,9 @@ html:not([data-device="desktop"]) .ctl:not(.ctl-xs) svg:not([data-keep-size]) { 
 html:not([data-device="desktop"]) .ctl { min-height: var(--control-h); min-width: var(--control-h); }
 html:not([data-device="desktop"]) .ctl-lg { min-height: var(--control-h-lg); }
 html:not([data-device="desktop"]) .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
-html:not([data-device="desktop"]) .tab-item { min-height: var(--control-h); }
+html:not([data-device="desktop"]) :is(.tab-item, [data-slot="tabs-trigger"]) { min-height: var(--touch-min); }
+/* shadcn 的 TabsList 固定 h-9：觸控時改由 44px 的分頁撐高，否則分頁會溢出外框。 */
+html:not([data-device="desktop"]) [data-slot="tabs-list"] { height: auto; }
 html:not([data-device="desktop"]) button.ctl:not(.ctl-row, .absolute, .fixed, .sticky),
 html:not([data-device="desktop"]) a.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
 html:not([data-device="desktop"]) button.ctl:not(.ctl-row)::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }

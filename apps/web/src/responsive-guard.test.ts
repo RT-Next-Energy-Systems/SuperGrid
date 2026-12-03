@@ -240,12 +240,12 @@ describe("元件尺寸階層（mobile-tablet.md M11、docs/component-sizing.md�
     expect((css.match(/\.seg-item, \.hit-ext, \.ctl, \.tab-item/g) ?? []).length).toBeGreaterThanOrEqual(4);
   });
 
-  it("控制項在觸控時高度吃 token：.ctl 40、.ctl-lg 48、.ctl-xs 32、分頁 .tab-item 40，選單列不補偽元素（.ctl-row）", () => {
+  it("控制項在觸控時高度吃 token：.ctl 40、.ctl-lg 48、.ctl-xs 32、分頁 .tab-item 44（導覽目標，HIG／M3），選單列不補偽元素（.ctl-row）", () => {
     expect(css).toMatch(/\.ctl \{ min-height: var\(--control-h\);/);
     expect(css).toMatch(/\.ctl-lg \{ min-height: var\(--control-h-lg\);/);
     expect(css).toMatch(/\.ctl-xs \{ min-height: var\(--control-h-s\);/);
     expect(css).toMatch(/button\.ctl:not\(\.ctl-row\)::after \{[^}]*var\(--touch-min\)/);
-    expect(css).toMatch(/\.tab-item \{ min-height: var\(--control-h\);/);
+    expect(css).toMatch(/:is\(\.tab-item, \[data-slot="tabs-trigger"\]\) \{ min-height: var\(--touch-min\);/);
     expect(read("components/ui/button.tsx")).toMatch(/ctl-lg/);
     expect(read("components/app/Tabs.tsx")).toMatch(/tab-item/);
     expect(read("components/app/Popover.tsx")).toMatch(/ctl-row/);

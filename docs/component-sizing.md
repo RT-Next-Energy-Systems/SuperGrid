@@ -90,7 +90,7 @@
 | `PickerMenu`（列內小選單） | S | 觸發鈕 `hit-ext size-(--control-h-s)`；選單項目 M |
 | `MenuItem`、`PickerMenu` 選項 | M | `ctl` + `pointer-coarse:h-(--control-h)` |
 | `Checkbox`、`Switch` | XS | 尺寸由 `[data-slot=checkbox|switch]` 規則吃 token；點擊區 `::after` |
-| `Tabs` | M | `tab-item`：觸控高度 `--control-h`（捲動列內不能用偽元素延伸，會被裁掉） |
+| `Tabs` | 導覽（44） | `tab-item`（以及 shadcn 的 `tabs-trigger`）：觸控高度 `--touch-min` 44px，可見即點擊區（捲動列內不能用偽元素延伸，會被裁掉；分頁是導覽目標，依 HIG／Material 3 至少 44–48） |
 | 頁面樹的圖示鈕 | S（寬 36） | `touch-compact`（見 index.css） |
 
 **工具 class：**

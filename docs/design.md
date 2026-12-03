@@ -321,7 +321,7 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 | 表單內的單選（角色、狀態、可見度、repo、檢視類型…） | `Select`（`components/app/Select.tsx`） | **不用瀏覽器原生下拉清單**（Windows、iOS、Android 外觀各異，與設計語言割裂，Issue #39）。觸發鈕沿用輸入框外觀（預設 36px、緊湊 32px，觸控升為 M 階層 40px），電腦與平板用開源的 shadcn/ui Select（Radix UI Select，MIT，`components/ui/select.tsx`），手機自動變貼底的底部面板（標準 `Popover`）。呼叫端寫法不變（children 用 `<option>`，`onChange` 取 `e.target.value`）。鍵盤：上下鍵、Home／End、輸入文字跳項、Enter、Esc；`role=combobox`／`listbox`；`required` 由隱藏輸入框交給表單驗證。不自刻下拉 |
 | 編輯器內的建議選單（「/」指令、「@」提及頁面與任務） | `SuggestionPanel`＋`SuggestionOption`（`components/app/SuggestionPanel.tsx`） | 焦點留在編輯器；選項 onMouseDown 取值；上下鍵、Enter、Esc 由 Tiptap suggestion 處理 |
 | 浮層選單與多選（⋯、部門、篩選面板） | `Popover` + `MenuItem` + `MenuSeparator`（`components/app/Popover.tsx`） | 錨點定位、點外面或 Esc 關閉並還焦點；同時最多一層；沒有動畫；手機是底部面板（頂端有把手，mobile-tablet.md 第 4 節） |
-| 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，實心 `--selected` 方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控高 40px（M 階層）；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
+| 分頁切換（專案分頁、設定分類、伺服器狀態分頁、電路與程式的檢視） | `Tabs`（`components/app/Tabs.tsx`，實心 `--selected` 方塊滑動指示；有 `href` 時是連結，否則是 `tablist`） | 同一頁面層級只有一條；觸控高 44px（導覽目標，component-sizing.md）；aria-current／aria-selected 由元件處理。資料庫的檢視分頁是 Notion 式底線分頁（可拖曳排序、改名），是另一種能力，列為例外 |
 | 互斥切換（列表狀態、檢視、原理圖／PCB） | `Segmented` | 灰底軌道、選中實心 `--selected`；表單內不用下拉做三選一 |
 | 側邊詳情與編輯 | `Drawer`（`components/app/ui.tsx`） | 有未儲存修改時 Esc 與關閉鈕先確認；標題列 48px；寬度 ≤560px |
 | 需確認的破壞性操作 | `ConfirmDialog` | 只用於**不可復原**的操作（UX-2）：永久刪除、撤銷裝置、刪除角色、刪除邀請連結、停用成員、放棄未儲存的修改 |
