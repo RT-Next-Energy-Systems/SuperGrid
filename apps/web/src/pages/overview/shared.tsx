@@ -31,7 +31,8 @@ export function DueBadge({ date }: { date: string | null }) {
 function activityText(a: Activity) {
   const params = {
     title: a.title ?? "",
-    user: a.subjectUser ?? a.login ?? "",
+    // 指派給自己時不重複姓名（「A 將「X」指派給 A」→「指派給自己」）；shortcut: 以名稱比對，同名不同人會誤判，API 回傳 id 後改比 id。
+    user: a.subjectUser && a.subjectUser === a.actor?.name ? t("activity.self") : (a.subjectUser ?? a.login ?? ""),
     status: `「${tx(`task.status.${a.to}`, a.to ?? "")}」`,
     login: a.login ?? "",
   };

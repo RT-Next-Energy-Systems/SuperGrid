@@ -45,7 +45,7 @@ export interface SpaceTreeData {
 }
 
 export const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
-const iconBtn = `inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch-compact pointer-coarse:h-11 pointer-coarse:w-9 ${focusRing}`;
+const iconBtn = `hit-ext inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground touch-compact pointer-coarse:h-11 pointer-coarse:w-9 ${focusRing}`;
 
 export function readSet(key: string): Set<string> {
   try {
@@ -263,7 +263,7 @@ export function GroupRow({
             type="button"
             onClick={onToggle}
             aria-expanded={open}
-            aria-label={open ? t("nav.collapse") : t("nav.expand")}
+            aria-label={t(open ? "nav.collapseItem" : "nav.expandItem", { title: label })}
             className={`hit-ext ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent ${focusRing}`}
           >
             <ExpandChevron open={open} size={14} />
@@ -376,7 +376,7 @@ function Rows({
               {isDrop === "after" && <span aria-hidden className="absolute -bottom-px left-2 right-1 h-0.5 rounded bg-primary" />}
               <button
                 type="button"
-                aria-label={expanded ? t("nav.collapse") : t("nav.expand")}
+                aria-label={t(expanded ? "nav.collapseItem" : "nav.expandItem", { title: p.title || t("kb.untitled") })}
                 aria-expanded={canExpand ? expanded : undefined}
                 onClick={() => toggle(p.id)}
                 disabled={!canExpand}

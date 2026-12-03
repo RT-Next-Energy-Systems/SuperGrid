@@ -81,7 +81,7 @@ export function AiActivityPage({ me }: { me: Me }) {
           {t("ai.actions.back")}
         </Link>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 className="text-lg font-medium">{t("ai.actions")}</h2>
+          <h2 className="text-base font-medium">{t("ai.actions")}</h2>
           <div className="flex-1" />
           <Segmented
             label={t("ai.actions.filter")}

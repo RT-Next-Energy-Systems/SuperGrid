@@ -53,6 +53,18 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
     return () => window.removeEventListener("sg:kb-recent", sync);
   }, []);
 
+  // 最近瀏覽存在 localStorage：移到垃圾桶、已刪除、或同一台瀏覽器上別的帳號看過的頁面不顯示，標題與圖示以目前的頁面樹為準；
+  // 資料庫的列不在頁面樹裡，照原樣保留。
+  const shownRecent = useMemo(() => {
+    if (!loaded) return recent;
+    const known = new Map(Object.values(trees).flatMap((tr) => tr.pages.map((p) => [p.id, p] as const)));
+    return recent.flatMap((r) => {
+      if (r.kind === "row") return [r];
+      const p = known.get(r.id);
+      return p ? [{ ...r, title: p.title, icon: p.icon }] : [];
+    });
+  }, [recent, trees, loaded]);
+
   const toggleKb = () => {
     setKbOpen((v) => {
       writeSet("sg:kb-closed", v ? new Set(["1"]) : new Set());
@@ -99,7 +111,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
         onLinkClick={() => { if (path === "/kb") onRepeat?.(); }}
         open={kbOpen}
         onToggle={toggleKb}
-        toggleLabel={kbOpen ? t("nav.collapse") : t("nav.expand")}
+        toggleLabel={kbOpen ? t("nav.collapseKb") : t("nav.expandKb")}
         tall={touch}
       />
 
@@ -130,11 +142,11 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
             </section>
           )}
 
-          {recent.length > 0 && (
+          {shownRecent.length > 0 && (
             <section aria-label={t("side.recent")} className="flex flex-col">
               <h2 className={groupLabel}>{t("side.recent")}</h2>
               <ul>
-                {recent.map((r) => (
+                {shownRecent.map((r) => (
                   <li key={r.id}>
                     <a
                       href={`/kb/${r.id}`}

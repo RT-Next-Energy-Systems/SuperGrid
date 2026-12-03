@@ -96,7 +96,7 @@
 **工具 class：**
 
 - `.ctl`：標記「這是控制項」，觸控時高度、文字、圖示吃 token，並補點擊區。`.ctl-xs`（S）、`.ctl-lg`（L）調整階層。
-- `.hit-ext`：可見尺寸不變，觸控時用 `::after` 把點擊區補到 `--touch-min`；已經 ≥ 44 就不動。凡是可見尺寸 < 44 的觸控目標（`<button>`）都要有它（`.ctl`、`.seg-item`、`.touch-compact`、`[role=switch|checkbox]` 已內建）。
+- `.hit-ext`：可見尺寸不變，觸控時用 `::after` 把點擊區補到 `--touch-min`；已經 ≥ 44 就不動。滑鼠時也補到 24px（WCAG 2.5.8 AA 的目標下限）；勾選框與開關同樣有 24px 的滑鼠點擊區。`.hit-ext` 的 `position: relative` 在 `@layer components`，元件可以用 `absolute` 覆寫。凡是可見尺寸 < 44 的觸控目標（`<button>`）都要有它（`.ctl`、`.seg-item`、`.touch-compact`、`[role=switch|checkbox]` 已內建）。
 - 圖示若真的要保持原尺寸，在 `<svg>` 加 `data-keep-size`。
 
 ## 6. 不可以做的事

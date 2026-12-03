@@ -27,7 +27,7 @@ function GeneralTab({ project }: { project: ProjectDetail }) {
     <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_360px]">
       <WorkItemsPanel project={project} tab="general" repos={[]} />
       <aside className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium">{t("overview.activity")}</h2>
+        <h2 className="text-base font-medium">{t("overview.activity")}</h2>
         {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
         {state.status === "ready" && state.data.activity.length > 0 && (
           <div className="rounded-card border border-border bg-card">
@@ -82,7 +82,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
           {project.kind !== "standard" && <span className="shrink-0 max-md:hidden"><Badge>{t(`project.kind.${project.kind}`)}</Badge></span>}
           {/* 近況與里程碑（OVR-9、OVR-10）：所有專案都有，不受分頁隱藏與特殊專案的設定鎖定影響。 */}
           <button type="button" className={`${button.sm.ghost} shrink-0 max-md:ml-auto`} onClick={() => setInfoOpen(true)} aria-label={t("projectInfo.title")}>
-            <G.status size={16} aria-hidden />
+            <G.milestone size={16} aria-hidden />
             <span className="phone-sr-only">{t("projectInfo.title")}</span>
           </button>
         </div>

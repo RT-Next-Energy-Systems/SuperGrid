@@ -469,3 +469,20 @@ describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15�
     expect(tab).toMatch(/sticky left-0[^>]*max-w-4[04]/);
   });
 });
+
+describe("字級下限與點擊區（display-modes.md 3.4、component-sizing.md 第 5 節）", () => {
+  const css = strip(read("index.css"));
+  it("最小字級 text-2xs 不小於 12px（中文字在 11px 以下難以辨識）", () => {
+    const m = css.match(/--text-2xs:\s*([\d.]+)rem/);
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(0.75);
+    expect(files(SRC).filter((f) => /text-\[(?:[0-9]|1[01])px\]/.test(read(rel(f)))).map(rel)).toEqual([]);
+  });
+  it(".hit-ext 的 position 在 @layer 裡，元件的 absolute 才不會被蓋成 relative", () => {
+    expect(css).toMatch(/@layer components\s*\{\s*\.hit-ext\s*\{\s*position:\s*relative;\s*\}\s*\}/);
+    expect(css).not.toMatch(/^\.hit-ext\s*\{\s*position:\s*relative;/m);
+  });
+  it("滑鼠的小圖示鈕、勾選框、開關點擊區至少 24px（WCAG 2.5.8）", () => {
+    expect(css).toMatch(/^\.hit-ext::after\s*\{[^}]*24px/m);
+    expect(css).toMatch(/^:is\(\[role="switch"\], \[role="checkbox"\]\)::after\s*\{[^}]*24px/m);
+  });
+});

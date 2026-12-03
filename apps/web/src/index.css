@@ -229,8 +229,8 @@
   --container-reading: 47.5rem;
   --container-narrow: 45rem;
 
-  /* 比 text-xs 小一級，只用於圖表刻度與角標。 */
-  --text-2xs: 0.6875rem;
+  /* 角標、圖表刻度用；中文字在 11px 以下難以辨識（Fluent 2 caption 12px、display-modes.md 3.4），所以與 text-xs 同為 12px，只是行高較緊。 */
+  --text-2xs: 0.75rem;
   --text-2xs--line-height: 1rem;
   --text-inline-code: 0.9em;
   --tracking-brand: 0.22em;
@@ -394,7 +394,10 @@ html:not([data-device="desktop"]) [data-slot="switch-thumb"] { width: var(--swit
 html:not([data-device="desktop"]) [data-slot="native-select-icon"] { width: var(--control-icon); height: var(--control-icon); }
 html:not([data-device="desktop"]) .seg-item::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 /* 點擊區延伸 .hit-ext（S 階層的圖示鈕與列內小選單）：可見尺寸維持 --control-h-s，觸控裝置的點擊區用偽元素向外補到 --touch-min（44px）；已經夠大就不動。 */
-.hit-ext { position: relative; }
+/* 放在 components 層：元件自己寫的 absolute／fixed（utilities 層）優先，否則會被這條蓋成 relative 而跑位。 */
+@layer components { .hit-ext { position: relative; } }
+/* 滑鼠：WCAG 2.5.8（AA）目標至少 24×24，小於 24 的圖示鈕用偽元素補足；觸控的規則在下方覆寫成 --touch-min。 */
+.hit-ext::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - 24px) / 2)); inset-inline: min(0px, calc((100% - 24px) / 2)); }
 @media (pointer: coarse) {
   .hit-ext::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 }
@@ -424,6 +427,8 @@ html:not([data-device="desktop"]) .touch-compact::after { content: ""; position:
 /* shadcn 的開關與勾選框（Radix，role=switch／checkbox）：外觀很小，點擊區用偽元素向外延伸到 44px（ADR 0044、0045）。 */
 [role="switch"],
 [role="checkbox"] { position: relative; }
+/* 滑鼠：WCAG 2.5.8（AA）點擊區至少 24px。 */
+:is([role="switch"], [role="checkbox"])::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - 24px) / 2)); inset-inline: min(0px, calc((100% - 24px) / 2)); }
 @media (pointer: coarse) {
   [role="switch"]::after,
   [role="checkbox"]::after { content: ""; position: absolute; inset: -14px; }
@@ -861,6 +866,8 @@ html:not([data-device="desktop"]) [data-pagebar] {
 html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .seg-item, .ctl, .tab-item) {
   min-height: var(--touch-min);
 }
+/* 頂列的標題連結是 block（為了 truncate）：被撐到 44px 時文字會貼頂，用行高置中，寬度也補到 44px。 */
+html:not([data-device="desktop"]) [data-pagebar] a.block { line-height: var(--touch-min); min-width: var(--touch-min); }
 /* 禁止縮放（原生 App 體感）：手機與平板的輸入框 16px（iOS/iPadOS 聚焦不放大），禁雙擊與手勢縮放。 */
 html[data-device="phone"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]),
 html[data-device="tablet"] :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
@@ -976,7 +983,6 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
 /* 手機字級下限（#27、display-modes.md 3.4）：內文與次要文字不小於 13px、角標不小於 12px，避免在手機上看不清楚；
    平板與電腦維持原本字級。 */
 html[data-device="phone"] .text-xs { font-size: 0.8125rem; line-height: 1.25rem; }
-html[data-device="phone"] .text-2xs { font-size: 0.75rem; line-height: 1rem; }
 
 /* 手機模式（html[data-device="phone"]）將 PageBar 按鈕文字摺疊為圖示（保留螢幕閱讀器文字），平板與電腦完整顯示文字（display-modes.md 2.2）。 */
 html[data-device="phone"] .phone-sr-only {

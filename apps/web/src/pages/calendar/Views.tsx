@@ -28,7 +28,7 @@ const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outlin
 
 /** 一個事件的標籤（月格與全天列）：分類顏色、任務圖示、已完成刪除線。 */
 function Chip({ item, onOpen, showTitle = true, interactive }: { item: FeedItem; onOpen: (i: FeedItem) => void; showTitle?: boolean; interactive: boolean }) {
-  const cls = `cal-${item.layer} inline-flex h-5 w-full min-w-0 items-center justify-start gap-1 rounded-sm bg-(--cal-bg) px-1.5 text-xs whitespace-nowrap text-(--cal-fg) ${item.done ? "line-through opacity-70" : ""}`;
+  const cls = `cal-${item.layer} inline-flex h-6 w-full min-w-0 items-center justify-start gap-1 rounded-sm bg-(--cal-bg) px-1.5 text-xs whitespace-nowrap text-(--cal-fg) ${item.done ? "line-through opacity-70" : ""}`;
   const text = (
     <>
       {showTitle && item.layer === "task" && (
@@ -143,7 +143,7 @@ export function MonthView({
                       <span className="flex min-w-0 flex-col gap-0.5">
                         {Array.from({ length: Math.min(rows, Math.max(0, ...shown.map((i) => (slots.get(i.key) ?? 0) + 1))) }, (_, r) => {
                           const it = shown.find((i) => slots.get(i.key) === r);
-                          if (!it) return <span key={r} aria-hidden className="h-5" />;
+                          if (!it) return <span key={r} aria-hidden className="h-6" />;
                           // 跨日事件：只在開始那天或每週第一天顯示標題，其餘延續色條。
                           const head = isSameDay(startOfDay(itemStart(it)), day) || day.getDay() === WEEK.weekStartsOn;
                           return <Chip key={it.key} item={it} onOpen={onOpen} showTitle={head || !isMultiDay(it)} interactive={!touch} />;
@@ -188,7 +188,7 @@ export function MonthView({
                       tabIndex={-1}
                       aria-label={`${format(day, "M 月 d 日")} ${t("cal.new")}`}
                       title={t("cal.new")}
-                      className="absolute top-1 right-1 inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                      className="hit-ext absolute top-1 right-1 inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
                       onClick={(e) => {
                         e.stopPropagation();
                         onCreate(day);
@@ -419,7 +419,7 @@ export function AgendaView({ from, to, items, onOpen, empty }: { from: Date; to:
 export function DayList({ day, items, onOpen, onCreate }: { day: Date; items: FeedItem[]; onOpen: (i: FeedItem) => void; onCreate: (d: Date) => void }) {
   const list = items.filter((i) => coversDay(i, day)).sort((a, b) => Number(b.allDay) - Number(a.allDay) || itemStart(a).getTime() - itemStart(b).getTime());
   return (
-    <section className="flex min-h-0 flex-col" aria-label={format(day, "M 月 d 日")}>
+    <section className="@container flex min-h-0 flex-col" aria-label={format(day, "M 月 d 日")}>
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="truncate text-sm font-medium tabular-nums">
@@ -429,7 +429,8 @@ export function DayList({ day, items, onOpen, onCreate }: { day: Date; items: Fe
         </div>
         <button type="button" className={`${button.sm.ghost} shrink-0`} onClick={() => onCreate(day)}>
           <G.add size={14} aria-hidden />
-          {t("cal.new")}
+          {/* 右側欄只有 256px（容器 < 20rem）：日期優先顯示完整，按鈕只留圖示（文字給螢幕閱讀器，頂列已有同名按鈕）。 */}
+          <span className="@max-xs:sr-only">{t("cal.new")}</span>
         </button>
       </div>
       {list.length === 0 ? (

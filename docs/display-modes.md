@@ -163,7 +163,7 @@ M1–M14 承襲原 [mobile-tablet.md](mobile-tablet.md) 第 8 節並擴充 M15�
 
 ### 手機字級與元件大小（#27）
 
-- 手機字級下限：`text-xs` 套 13px（行高 20px）、`text-2xs` 套 12px，內文與輸入框 16px；由 `index.css` 的 `html[data-device="phone"]` 規則統一處理，頁面不再各自放大。
+- 字級下限：三種模式都不小於 12px（`text-2xs` 由 11px 調為 12px，中文字在 11px 以下難以辨識；參考 Fluent 2 caption 12px、Apple HIG 最小 11pt 指的是 SF 西文）。手機另把 `text-xs` 套 13px（行高 20px），內文與輸入框 16px；由 `index.css` 統一處理，頁面不再各自放大。
 - 元件不得因手機而更大：可見高度依 `component-sizing.md` 階層（M 40、S 32、L 48），只有點擊區用偽元素補到 44px；卡片圓角與內距依 `component-sizing.md` 4.1。看到「手機上元件過大」先檢查是否誤用 L 或自訂 `h-`／`min-h-` 數值。
 
 ### 手勢補充（#26、#30）

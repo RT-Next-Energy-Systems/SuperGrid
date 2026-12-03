@@ -218,7 +218,7 @@ export function CalendarPage({ me }: { me: Me }) {
             <MonthView date={date} items={items} touch={touch} compact={isPhone} selected={touch || sidePanel ? selectedDay : null} onSelectDay={(d) => (touch || sidePanel ? setDate(d) : setParams({ view: "day", date: ymd(d) }))} onOpen={open} onCreate={createOnDay} />
           </div>
           {(sidePanel || belowPanel) && (
-            <div className={sidePanel ? "min-h-0 w-72 shrink-0 overflow-y-auto overscroll-contain lg:w-80" : "shrink-0 border-t border-border"}>
+            <div className={sidePanel ? "min-h-0 w-64 shrink-0 overflow-y-auto overscroll-contain 2xl:w-80" : "shrink-0 border-t border-border"}>
               <DayList day={selectedDay} items={items} onOpen={open} onCreate={createOnDay} />
             </div>
           )}
@@ -285,7 +285,7 @@ export function CalendarPage({ me }: { me: Me }) {
           )}
         </PageTitle>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <div className={desktopRail ? "lg:hidden" : undefined}>
+          <div className={desktopRail ? "xl:hidden" : undefined}>
             <PageBarFilters label={t("cal.layers")} activeCount={layerCount}>
               {layerControls}
             </PageBarFilters>
@@ -343,7 +343,7 @@ export function CalendarPage({ me }: { me: Me }) {
       )}
       <div className="-mx-4 flex min-h-0 flex-1 flex-row">
         {desktopRail && (
-          <aside aria-label={t("cal.layers")} className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border p-3 lg:flex xl:w-64">
+          <aside aria-label={t("cal.layers")} className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border p-3 xl:flex">
             <RailSection id="month" title={t("cal.miniMonth")}>
               <MiniCalendar selected={selectedDay} items={items} onSelectDay={setDate} />
             </RailSection>

@@ -268,7 +268,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
                 <>
                   <span aria-hidden style={{ width: depth * 20 }} className="shrink-0" />
                   {kidCount.get(row.id) ? (
-                    <button type="button" aria-label={collapsedRows.has(row.id) ? t("nav.expand") : t("nav.collapse")} aria-expanded={!collapsedRows.has(row.id)} onClick={(e) => { e.stopPropagation(); setCollapsedRows((s) => { const x = new Set(s); x.has(row.id) ? x.delete(row.id) : x.add(row.id); return x; }); }} className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+                    <button type="button" aria-label={collapsedRows.has(row.id) ? t("nav.expandRow") : t("nav.collapseRow")} aria-expanded={!collapsedRows.has(row.id)} onClick={(e) => { e.stopPropagation(); setCollapsedRows((s) => { const x = new Set(s); x.has(row.id) ? x.delete(row.id) : x.add(row.id); return x; }); }} className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
                       <ExpandChevron open={!collapsedRows.has(row.id)} />
                     </button>
                   ) : <span aria-hidden className="mr-1 size-5 shrink-0" />}

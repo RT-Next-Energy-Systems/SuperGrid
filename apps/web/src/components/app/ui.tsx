@@ -182,7 +182,7 @@ export function SectionCard({ id, title, children, actions }: { id?: string; tit
   return (
     <section id={id} className="flex scroll-mt-[calc(var(--pagebar-h,44px)+48px)] flex-col gap-3 rounded-card border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-medium">{title}</h2>
+        <h2 className="text-base font-medium">{title}</h2>
         {actions}
       </div>
       {children}

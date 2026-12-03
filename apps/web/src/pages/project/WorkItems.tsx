@@ -1204,7 +1204,6 @@ export function WorkItemForm({
           </div>
         </Field>
       )}
-      {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
       <Field label={t("task.title")} htmlFor="wi-title" required>
         <Input
           id="wi-title"
@@ -1354,6 +1353,8 @@ export function WorkItemForm({
           />
         </Field>
       )}
+      {/* 引用的頁面放在任務本身的欄位之後：抽屜先看到標題與描述（參考 Linear、Jira 的詳情順序）。 */}
+      {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
       <ErrorText error={error} />
       {editable && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
