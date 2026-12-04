@@ -17,8 +17,11 @@ export function PickerMenu<T extends string>({
   options,
   onSelect,
   disabled = false,
+  wide = false,
   children,
 }: {
+  /** 觸發內容是文字按鈕（例如批次操作列）：依內容寬度，不套圖示用的正方形尺寸。 */
+  wide?: boolean;
   label: string;
   value: T;
   options: PickerOption<T>[];
@@ -57,7 +60,7 @@ export function PickerMenu<T extends string>({
           setActive(Math.max(0, options.findIndex((o) => o.value === value)));
           setOpen((v) => !v);
         }}
-        className="hit-ext inline-flex size-(--control-h-s) items-center justify-center rounded-md transition-colors duration-120 ease-out hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent"
+        className={`hit-ext inline-flex items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default ${wide ? "" : "size-(--control-h-s) transition-colors duration-120 ease-out hover:bg-accent disabled:hover:bg-transparent"}`}
       >
         {children}
       </button>

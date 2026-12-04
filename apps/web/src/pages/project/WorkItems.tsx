@@ -838,6 +838,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
             label={t("task.bulk.setStatus")}
             value=""
             disabled={bulkBusy}
+            wide
             options={statusOptions}
             onSelect={(v) => void batchPatch({ status: v })}
           >
@@ -847,6 +848,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
             label={t("task.bulk.setPriority")}
             value=""
             disabled={bulkBusy}
+            wide
             options={priorityOptions}
             onSelect={(v) => void batchPatch({ priority: v === "none" ? null : v })}
           >
