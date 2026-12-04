@@ -22,6 +22,11 @@ export function verifySignature(secret: string, body: string, signature: string 
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+/** 版本 tag 由新到舊，數字逐段比（v0.9.39 排在 v0.9.9 前）。 */
+export function sortTagsDesc<T extends { name: string }>(tags: T[]): T[] {
+  return [...tags].sort((a, b) => b.name.localeCompare(a.name, "en", { numeric: true }));
+}
+
 /** 公開 route：GitHub webhook。以簽章驗證來源，以投遞 id 去重（ADR 0002）。 */
 export function webhookRoutes(db: Db, config: Config | undefined, github: GitHubService | undefined) {
   const app = new Hono();
@@ -189,8 +194,8 @@ export function repoViewRoutes(db: Db, github: GitHubService | undefined) {
     const repo = await repoOf(c.get("project").project.id, c.req.param("repoId"));
     if (!repo) return c.json({ error: "not_found" }, 404);
     const list = await db.select().from(releases).where(eq(releases.repoId, repo.id)).orderBy(sql`${releases.publishedAt} desc nulls last`);
-    const tags = await db.select().from(gitRefs).where(and(eq(gitRefs.repoId, repo.id), eq(gitRefs.kind, "tag"))).orderBy(desc(gitRefs.name));
-    return c.json({ releases: list, tags: tags.map((t) => ({ name: t.name, sha: t.sha })) });
+    const tags = await db.select().from(gitRefs).where(and(eq(gitRefs.repoId, repo.id), eq(gitRefs.kind, "tag")));
+    return c.json({ releases: list, tags: sortTagsDesc(tags).map((t) => ({ name: t.name, sha: t.sha })) });
   });
 
   app.get("/:repoId/kicad", async (c) => {
