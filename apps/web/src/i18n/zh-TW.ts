@@ -491,6 +491,7 @@ export const zhTW = {
   "error.invitation_unavailable": "這個連結無法使用",
   "error.level_too_low": "只能邀請權重比自己低的角色。",
   "kb.newPage": "新增頁面",
+  "kb.newCategory": "新增分類",
   "kb.newSubpage": "新增子頁面",
   "kb.untitled": "未命名",
   "kb.titlePlaceholder": "頁面標題",

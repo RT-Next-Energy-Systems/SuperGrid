@@ -249,6 +249,7 @@ export function GroupRow({
   open: boolean;
   onToggle: () => void;
   onAdd?: (anchor: HTMLElement) => void;
+  /** 「＋」直接執行（不開選單）時的標籤，例如團隊知識的「新增分類」；沒給時「＋」開新增選單。 */
   addLabel?: string;
   children?: ReactNode;
   size?: "compact" | "roomy";
@@ -284,7 +285,7 @@ export function GroupRow({
       )}
       {children}
       {onAdd && (
-        <button type="button" aria-label={addLabel ?? t("kb.newPage")} title={addLabel ?? t("kb.newPage")} aria-haspopup="menu" onClick={(e) => onAdd(e.currentTarget)} className={`${iconBtn} mr-1 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100`}>
+        <button type="button" aria-label={addLabel ?? t("kb.newPage")} title={addLabel ?? t("kb.newPage")} aria-haspopup={addLabel ? undefined : "menu"} onClick={(e) => onAdd(e.currentTarget)} className={`${iconBtn} mr-1 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100`}>
           <G.add size={16} aria-hidden />
         </button>
       )}

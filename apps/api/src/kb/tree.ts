@@ -14,9 +14,9 @@ type PageRow = typeof kbPages.$inferSelect;
 /** 在同一空間內移動頁面：改父頁面並插到 beforeId 之前（null 表示最後），重新編號同層。 */
 export async function movePage(db: Db, page: PageRow, parentId: string | null, beforeId: string | null): Promise<boolean> {
   if (page.kind === "row") return false;
-  // 部門只能留在團隊空間的最上層，彼此之間可排序。
+  // 部門只能留在團隊空間的最上層，彼此之間可排序；一般頁面也可以移到最上層當分類（issue #62）。
   if (page.kind === "department" && parentId !== null) return false;
-  if (page.kind !== "department" && parentId === null && (await isTeamSpaceId(db, page.spaceId))) return false;
+  if (page.kind !== "department" && page.kind !== "page" && parentId === null && (await isTeamSpaceId(db, page.spaceId))) return false;
   if (parentId) {
     if (parentId === page.id) return false;
     // 目標必須是同空間的一般頁面，且不能是自己的後代。

@@ -106,7 +106,8 @@ export function kbRoutes(db: Db, kb: KbService | undefined, dataDir = "./data", 
     const input = await parseBody(c, createPageInput);
     if (!input) return c.json({ error: "invalid_input" }, 400);
     const { templateId, ...pageInput } = input;
-    const page = await createPage(db, actor(c), s.row, pageInput);
+    // 團隊知識的「＋」直接新增最上層的分類頁（issue #62）；匯入不走這裡，仍要放在某一頁底下。
+    const page = await createPage(db, actor(c), s.row, { ...pageInput, teamRoot: true });
     if (!page) return c.json({ error: "invalid_input", field: "parentId" }, 400);
     // KB-51：從範本建立；範本不存在或不屬於這個空間時整個建立失敗（頁面一併收回），不留下空白頁。
     if (templateId && !(await applyTemplate(db, page.id, s.row.id, templateId))) {

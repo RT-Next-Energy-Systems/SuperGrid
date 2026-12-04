@@ -137,7 +137,7 @@ export async function listPages(db: Db, spaceId: string, actor?: KbActor) {
   return rows.filter((r) => !rules || rules.get(r.id)?.view !== false).map((r) => ({ ...r, restricted: r.access === "inherit" ? null : r.access }));
 }
 
-/** 團隊空間的最上層只能放部門（KB-35）；其餘頁面必須在某個部門或頁面底下，不產生孤兒頁。 */
+/** 團隊空間的最上層是分類：部門，或直接在知識庫新增的分類頁（KB-35，issue #62）；資料庫、匯入的頁面不能放在最上層。 */
 export async function isTeamSpaceId(db: Db, spaceId: string) {
   const [s] = await db.select({ kind: kbSpaces.kind }).from(kbSpaces).where(eq(kbSpaces.id, spaceId));
   return s?.kind === "team";
@@ -148,8 +148,8 @@ export async function canAddChildUnder(db: Db, actor: KbActor, parentId: string)
   return (await pageRulesFor(db, actor, [parentId])).get(parentId)?.edit === true;
 }
 
-export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null; kind?: "page" }) {
-  if (space.kind === "team" && !input.parentId) return null;
+export async function createPage(db: Db, actor: KbActor, space: SpaceRow, input: { title: string; parentId: string | null; kind?: "page"; teamRoot?: boolean }) {
+  if (space.kind === "team" && !input.parentId && !input.teamRoot) return null;
   if (input.parentId) {
     const [parent] = await db.select().from(kbPages).where(and(eq(kbPages.id, input.parentId), eq(kbPages.spaceId, space.id), inArray(kbPages.kind, ["page", "department"]), isNull(kbPages.deletedAt)));
     if (!parent || !(await canAddChildUnder(db, actor, parent.id))) return null;
@@ -181,7 +181,7 @@ export async function updatePage(db: Db, page: PageRow, input: { title?: string;
   if (page.kind === "row" && (input.parentId !== undefined || input.position !== undefined)) return false;
   // 部門只能在團隊空間最上層。
   if (page.kind === "department" && input.parentId) return false;
-  if (page.kind !== "department" && input.parentId === null && (await isTeamSpaceId(db, page.spaceId))) return false;
+  if (page.kind !== "department" && page.kind !== "page" && input.parentId === null && (await isTeamSpaceId(db, page.spaceId))) return false;
   if (input.parentId !== undefined && input.parentId !== null) {
     if (input.parentId === page.id) return false;
     let cursor: string | null = input.parentId;

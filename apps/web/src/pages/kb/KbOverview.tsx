@@ -8,7 +8,7 @@ import { EmptyState } from "../../components/app/StateView";
 import { TrashPopover } from "../../components/app/KbTrash";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { PageBarFilters } from "../../components/app/PageBarFilters";
-import { AddMenu, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "../../components/app/PageTree";
+import { AddMenu, createIn, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "../../components/app/PageTree";
 import { hrefForSpace, teamHref } from "../../components/app/PageSidebar";
 import { G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
@@ -128,7 +128,20 @@ export function KbOverview() {
         <>
           {team && trees[team.id] && (
             <section aria-label={t("kb.teamKnowledge")} className="flex flex-col">
-              <GroupRow label={t("kb.teamKnowledge")} glyph="kb" size="roomy" open={teamOpen} onToggle={() => toggle("team")} />
+              <GroupRow
+                label={t("kb.teamKnowledge")}
+                glyph="kb"
+                size="roomy"
+                open={teamOpen}
+                onToggle={() => toggle("team")}
+                // 團隊知識的分類：部門會自動成為分類（設定 › 部門），這裡也能直接新增一個不是部門的分類（KB-35、issue #62）。
+                addLabel={t("kb.newCategory")}
+                onAdd={() =>
+                  void createIn(team.id, null, "page").then((id) => {
+                    if (id) navigate(teamHref(id));
+                  })
+                }
+              />
               {teamOpen &&
                 (trees[team.id]!.pages.length === 0 ? (
                   <EmptyState compact>{t("dept.empty")}</EmptyState>

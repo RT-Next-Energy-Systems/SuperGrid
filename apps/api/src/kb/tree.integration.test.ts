@@ -75,10 +75,12 @@ describe("no folders (KB-36)", () => {
     expect(pages.some((p) => (p.kind as string) === "folder")).toBe(false);
   });
 
-  it("does not leave orphan pages at the team root (KB-35)", async () => {
-    expect((await call(user, "POST", `/kb/spaces/${spaceId}/pages`, { title: "x", parentId: null })).status).toBe(400);
+  it("allows category pages, but not databases, at the team root (KB-35, issue #62)", async () => {
+    const category = await call(user, "POST", `/kb/spaces/${spaceId}/pages`, { title: "分類", parentId: null });
+    expect(category.status).toBe(201);
+    expect((await tree()).find((p) => p.id === category.json.id)?.parentId).toBeNull();
     const page = await mk("x");
-    expect((await call(user, "POST", `/kb/pages/${page}/move`, { parentId: null, beforeId: null })).status).toBe(400);
+    expect((await call(user, "POST", `/kb/pages/${page}/move`, { parentId: null, beforeId: null })).status).toBe(200);
     expect((await call(user, "POST", `/kb/spaces/${spaceId}/databases`, { title: "db", parentId: null })).status).toBe(400);
   });
 });
