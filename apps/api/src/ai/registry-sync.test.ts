@@ -6,11 +6,17 @@ import { TOOLS } from "./tools.js";
 const root = new URL("../../../../", import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), "utf8");
 const names = [...TOOLS.keys(), "get_approval"]; // get_approval 定義在 mcp.ts
-const mentioned = (text: string) => new Set([...text.matchAll(/`([a-z][a-z0-9_]+)`/g)].map((m) => m[1]));
+const mentioned = (text: string) => new Set([...text.matchAll(/`([a-z][a-z0-9_]+)`/g)].map((m) => m[1] ?? ""));
 
 describe("AI capability registry (AI-9)", () => {
-  const registry = read("docs/ai-access.md").split("## 6. 能力登記表")[1].split("\n## ")[0];
-  const guide = read("plugins/supergrid/skills/guide/SKILL.md").split("## 工具對照")[1].split("\n## ")[0];
+  const section = (text: string, heading: string) => (text.split(heading)[1] ?? "").split("\n## ")[0] ?? "";
+  const registry = section(read("docs/ai-access.md"), "## 6. 能力登記表");
+  const guide = section(read("plugins/supergrid/skills/guide/SKILL.md"), "## 工具對照");
+
+  it("finds both sections", () => {
+    expect(registry).not.toBe("");
+    expect(guide).not.toBe("");
+  });
 
   it("lists every registered tool in docs/ai-access.md section 6", () => {
     const m = mentioned(registry);
