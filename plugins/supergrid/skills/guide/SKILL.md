@@ -4,7 +4,7 @@ description: 使用 SuperGrid MCP 工具（list_tasks、create_task、update_tas
 user-invocable: false
 metadata:
   author: Ryan
-  version: "1.1.0"
+  version: "1.2.0"
   sources: SuperGrid docs/ai-access.md、ADR 0041
 ---
 
@@ -44,7 +44,9 @@ metadata:
 | Repo PR、CI/ERC/DRC、Commits、Release、KiCad | `list_repo_pulls`、`get_repo_ci`、`list_repo_commits`、`list_repo_releases`、`get_repo_kicad` |
 | KiCad 元件庫搜尋與零件詳情 | `list_kicad_components`、`get_kicad_component` |
 | 全站搜尋 | `search` |
+| 日曆（個人、團隊、專案事件；最長 92 天） | `list_calendar`、`create_calendar_event`、`update_calendar_event`、`delete_calendar_event`（可復原） |
 | 新增、修改任務 | `create_task`、`update_task`、`update_tasks`（多筆） |
+| 任務連結的知識庫頁面 | `list_task_pages`、`link_task_page` |
 | 刪除任務 | `delete_task`（L3） |
 | 知識庫空間、頁面樹與範本 | `list_kb_spaces`、`list_kb_pages`、`list_kb_templates` |
 | 讀頁面與歷史版本 | `read_kb_page`（Markdown）、`list_kb_versions`、`get_kb_version` |

@@ -1,6 +1,6 @@
 {
   "name": "supergrid",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "讓 Claude Code 透過 MCP 操作 SuperGrid（任務、知識庫、待辦、收件匣）。第一次使用時在瀏覽器登入 SuperGrid 並同意，權限不超過你本人，危險操作要你在 SuperGrid 核准。",
   "author": {
     "name": "Ryan"

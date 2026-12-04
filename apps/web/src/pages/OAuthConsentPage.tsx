@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { AiScopeFields, type AiMode, type AiScopeValue } from "../components/app/AiScopeFields";
 import { G } from "../components/app/glyphs";
 import { button } from "../components/app/styles";
-import { Skeleton } from "../components/app/ui";
+import { LoadError, Skeleton } from "../components/app/ui";
 import { t, tx } from "../i18n";
-import { api } from "../lib/api";
+import { api, type ApiError } from "../lib/api";
 import type { Me } from "../lib/auth-client";
 
 interface RequestInfo {
@@ -23,7 +23,7 @@ export function OAuthConsentPage({ me }: { me: Me }) {
   const search = window.location.search;
   const params = Object.fromEntries(new URLSearchParams(search));
   const [info, setInfo] = useState<RequestInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ error: ApiError; status: number } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [scope, setScope] = useState<AiScopeValue>({ mode: "write", projectIds: [], kb: false, days: "90" });
@@ -35,7 +35,7 @@ export function OAuthConsentPage({ me }: { me: Me }) {
 
   useEffect(() => {
     void api<RequestInfo | { redirect: string }>("GET", `/oauth/authorize/request${search}`).then((res) => {
-      if (!res.ok) return setError(res.error.error);
+      if (!res.ok) return setError(res);
       if ("redirect" in res.data) return go(res.data.redirect);
       const data = res.data;
       setInfo(data);
@@ -55,7 +55,7 @@ export function OAuthConsentPage({ me }: { me: Me }) {
     });
     if (!res.ok) {
       setBusy(false);
-      return setError(res.error.error);
+      return setError(res);
     }
     go(res.data.redirect);
   }
@@ -64,9 +64,12 @@ export function OAuthConsentPage({ me }: { me: Me }) {
     <main className="flex min-h-dvh items-start justify-center bg-background px-4 pt-[max(env(safe-area-inset-top),48px)] pb-12 text-foreground">
       <div className="flex w-full max-w-lg flex-col gap-5">
         <p className="font-brand text-xl uppercase italic tracking-brand">{t("app.name")}</p>
-        {error ? (
+        {error && (error.status === 0 || error.status >= 500) ? (
+          // 斷線或伺服器錯誤不是授權要求無效：給重試（重新載入會重讀同一個授權要求）
+          <LoadError error={error.error} />
+        ) : error ? (
           <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-            {t("oauth.invalid", { code: tx(`oauth.error.${error}`, error) })}
+            {t("oauth.invalid", { code: tx(`oauth.error.${error.error.error}`, error.error.error) })}
           </p>
         ) : leaving ? (
           <p className="text-sm text-muted-foreground">{t("oauth.redirecting", { host: leaving })}</p>

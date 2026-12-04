@@ -76,7 +76,7 @@ export function AiActivityPage({ me }: { me: Me }) {
   return (
     <SettingsPage me={me}>
       <div className="flex flex-col gap-3">
-        <Link href="/settings/ai" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/settings/ai" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <G.chevronLeft size={16} aria-hidden />
           {t("ai.actions.back")}
         </Link>

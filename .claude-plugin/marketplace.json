@@ -10,7 +10,7 @@
     {
       "name": "supergrid",
       "source": "./plugins/supergrid",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "description": "透過 MCP 操作 SuperGrid：待辦、任務、知識庫、收件匣"
     }
   ]

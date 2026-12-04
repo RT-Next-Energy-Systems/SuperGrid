@@ -294,7 +294,7 @@ SuperGrid 要從乾淨的資料模型重新建立一套系統，整合專案追�
 | AI-6 | AI 的操作寫入事件系統並記 `actor` 與 `via`；介面標示 AI 做的變更；成員可復原某 token 的 L2 變更；管理員可看使用紀錄與強制撤銷，但看不到 token 本身 | 測試：每筆 AI 操作有事件；復原後資料還原；管理員 API 不回傳 token | 【預設】2026/11/25 |
 | AI-7 | 回傳的使用者內容（留言、頁面、issue）放在標明為資料的欄位；AI 不能管理 token、成員與權限；系統管理（成員、部門、風扇、伺服器狀態）第一版不開放 | 測試：沒有可建立或修改 token 與權限的工具；回傳結構的內容欄位有資料標記 | 【預設】2026/11/25 |
 | AI-8 | 每個 token 每分鐘有請求上限（預設 60，超過回 429），單次回傳有筆數上限；一次影響超過 N 筆（預設 10）的修改視為 L3 | 測試：超過限額回 429；批次超過 N 筆轉為待核准 | 【預設】2026/11/25 |
-| AI-9 | 之後新增或修改功能時，必須依 docs/ai-access.md 第 3 節的檢查清單決定是否提供 AI 工具，並更新能力登記表；AI 操作 SuperGrid 時遵守該文件第 4 節的操作守則 | 提交說明有檢查清單結果；能力登記表與已註冊的工具一致（自動檢查，實作時補上） | 【預設】2026/11/25 |
+| AI-9 | 之後新增或修改功能時，必須依 docs/ai-access.md 第 3 節的檢查清單決定是否提供 AI 工具，並更新能力登記表；AI 操作 SuperGrid 時遵守該文件第 4 節的操作守則 | 提交說明有檢查清單結果；能力登記表、plugin guide 的工具對照與已註冊的工具一致（`apps/api/src/ai/registry-sync.test.ts`） | 【預設】2026/11/25 |
 | AI-10 | AI 客戶端以標準 MCP OAuth 連線（ADR 0042）：在 claude.ai、Claude 桌面與手機、Claude Code 貼上 `<網址>/api/mcp` → SuperGrid 登入與同意頁 → 完成，不需要複製 token；MCP 端點沒有或無效的 token 回 401 並帶 `WWW-Authenticate` 的 `resource_metadata` 與 `scope` | 以 Claude 實際新增自訂連接器完成授權並呼叫工具；整合測試涵蓋 401 標頭 | 【預設】2026/11/25 |
 | AI-11 | 提供受保護資源中繼資料（`/.well-known/oauth-protected-resource/api/mcp` 與根目錄）與授權伺服器中繼資料（`/.well-known/oauth-authorization-server`），宣告 CIMD、`none` 認證、S256、`iss` 回應參數 | 單元測試檢查欄位；正式站以 curl 取得 200 | 【預設】2026/11/25 |
 | AI-12 | 客戶端識別：CIMD（抓取時有 SSRF 防護、文件 client_id 必須與網址相同、快取）為主，DCR 相容；只支援 public client；redirect_uri 完全比對，只有 loopback 忽略埠號；client 或 redirect 不合法時不轉址 | 整合測試：未知客戶端、文件不符、redirect 不符都不轉址；Claude Code 的隨機埠可用 | 【預設】2026/11/25 |
