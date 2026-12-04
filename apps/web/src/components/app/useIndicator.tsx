@@ -20,7 +20,10 @@ export function useIndicator<T extends HTMLElement = HTMLDivElement>(
     className = "",
     follow = null,
     followWidth,
+    maxHeight,
   }: {
+    /** 底色的可見高度上限（CSS 長度），在選中項內垂直置中：點擊區比可見底色高時用（觸控分頁 44px、底色 S 高度）。 */
+    maxHeight?: string;
     underline?: boolean;
     className?: string;
     /** 手勢拖曳中手指的 clientX：指示器改為 1:1 跟著手指（不補間），放開後從手指的位置滑回（或滑到新）選中項。 */
@@ -77,8 +80,10 @@ export function useIndicator<T extends HTMLElement = HTMLDivElement>(
       className={`pointer-events-none absolute left-0 ${underline ? "bottom-0" : "top-0"} ${drag ? "transition-[width] duration-(--sg-dur-slide) ease-(--sg-ease-slide)" : settle ? "transition-[transform,width,height] duration-(--sg-dur-slide) ease-(--sg-ease-slide)" : ""} ${className}`}
       style={{
         width: drag ? drag.w : box.w,
-        height: underline ? 2 : box.h,
-        transform: underline ? `translateX(${box.x}px)` : `translate(${drag ? drag.x : box.x}px, ${box.y}px)`,
+        height: underline ? 2 : maxHeight ? `min(${box.h}px, ${maxHeight})` : box.h,
+        transform: underline
+          ? `translateX(${box.x}px)`
+          : `translate(${drag ? drag.x : box.x}px, ${maxHeight ? `calc(${box.y}px + (${box.h}px - min(${box.h}px, ${maxHeight})) / 2)` : `${box.y}px`})`,
       }}
     />
   ) : null;

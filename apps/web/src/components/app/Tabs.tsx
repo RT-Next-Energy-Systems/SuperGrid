@@ -36,7 +36,8 @@ export function Tabs<T extends string>({
   label: string;
   className?: string;
 }) {
-  const { ref: indicatorRef, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-selected" });
+  // 觸控時分頁的點擊區是 44px，但選中的底色只到 S 高度（32px），不佔滿整條頂列（component-sizing.md）。
+  const { ref: indicatorRef, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-selected", maxHeight: "var(--control-h-s)" });
   // 窄螢幕橫向捲動時，目前分頁捲進畫面、可捲的一側淡出（mobile-tablet.md 第 8 節）。
   const stripRef = useScrollStrip<HTMLElement>(value);
   const ref = useCallback(
