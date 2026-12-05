@@ -19,6 +19,7 @@ import {
   formatNumber,
   options,
 } from "./types";
+import { isCommitEnter } from "../../../lib/keys";
 
 /** 數字「顯示為」進度條或環圈（Notion 的 Show as）；max 預設 100，超過 100% 以 100% 畫、數字照實顯示。 */
 function NumberShow({ value, prop }: { value: number; prop: Property }) {
@@ -224,7 +225,7 @@ export function InlineInput({
         rows={Math.min(8, Math.max(1, text.split("\n").length))}
         onFocus={(e) => e.currentTarget.setSelectionRange(text.length, text.length)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); finish(true); }
+          if (isCommitEnter(e) && !e.shiftKey) { e.preventDefault(); finish(true); }
           else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
         }}
         className={`${shared.className} resize-none`}
@@ -238,7 +239,7 @@ export function InlineInput({
       inputMode={prop.type === "number" ? "decimal" : undefined}
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
-        if (e.key === "Enter") { e.preventDefault(); finish(true); }
+        if (isCommitEnter(e)) { e.preventDefault(); finish(true); }
         else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
       }}
     />
@@ -283,7 +284,7 @@ function ChoiceList<T extends { id: string }>({
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-          else if (e.key === "Enter" && items[active]) { e.preventDefault(); onToggle(items[active]!); }
+          else if (isCommitEnter(e) && items[active]) { e.preventDefault(); onToggle(items[active]!); }
         }}
         className={`h-8`}
       />

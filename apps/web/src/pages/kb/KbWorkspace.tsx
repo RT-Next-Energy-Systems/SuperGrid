@@ -31,6 +31,7 @@ import { exportFileName, toMarkdown } from "./exportMarkdown";
 import { OutlineButton, OutlineRail, useOutline } from "./OutlineRail";
 import { SourceBanner } from "./SourceBanner";
 import { useScrollStrip } from "../../lib/scrollStrip";
+import { isCommitEnter } from "../../lib/keys";
 
 // 資料庫的介面較大，只在開啟資料庫或列時才載入。
 const DatabaseView = lazy(() => import("./database/DatabaseView").then((m) => ({ default: m.DatabaseView })));
@@ -476,7 +477,14 @@ export function PageView({
             autoFocus={p.canEdit && !p.title && p.kind !== "department"}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => void saveTitle()}
-            onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+            onKeyDown={(e) => {
+              // 選字中的 Enter 是確認注音／拼音候選字，不是換行。
+              if (!isCommitEnter(e)) return;
+              e.preventDefault();
+              (e.currentTarget as HTMLInputElement).blur();
+              // 像 Notion：標題按 Enter 接著寫內文。
+              editorRef.current?.commands.focus("start");
+            }}
             className="kb-title w-full min-w-0 border-0 bg-transparent text-3xl font-bold leading-tight outline-none placeholder:text-muted-foreground/60 sm:text-4xl"
             maxLength={200}
           />

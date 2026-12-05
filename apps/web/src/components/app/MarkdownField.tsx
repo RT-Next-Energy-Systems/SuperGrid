@@ -10,6 +10,7 @@ import { MenuItem, Popover } from "./Popover";
 import { button } from "./styles";
 import { Segmented } from "./Segmented";
 import { EmptyState } from "./StateView";
+import { isCommitEnter } from "../../lib/keys";
 
 export interface MentionMember {
   id: string;
@@ -140,7 +141,7 @@ export function MarkdownField({
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setActive((a) => (a - 1 + matches.length) % matches.length);
-              } else if (e.key === "Enter" || e.key === "Tab") {
+              } else if (isCommitEnter(e) || e.key === "Tab") {
                 e.preventDefault();
                 pick(matches[active]!);
               } else if (e.key === "Escape") {

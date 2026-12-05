@@ -24,6 +24,7 @@ import {
   options as optionsOf,
   typeLabel,
 } from "./types";
+import { isCommitEnter } from "../../../lib/keys";
 
 
 function errorLine(e: (ApiError & { message?: string; field?: string }) | null) {
@@ -64,7 +65,7 @@ function OptionsEditor({ status, value, onChange }: { status: boolean; value: Op
         ))}
       </ul>
       <div className="flex gap-1">
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} placeholder={t("db.addOption")} aria-label={t("db.addOption")} className={`h-8 min-w-0 flex-1`} />
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (isCommitEnter(e)) { e.preventDefault(); add(); } }} placeholder={t("db.addOption")} aria-label={t("db.addOption")} className={`h-8 min-w-0 flex-1`} />
         <button type="button" aria-label={t("db.addOption")} className={button.sm.secondary} onClick={add}><G.add size={16} aria-hidden /></button>
       </div>
     </div>
@@ -469,7 +470,7 @@ export function CreatePropertyPopover({
                 value={draft.name}
                 onChange={(e) => set({ name: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  if (isCommitEnter(e)) {
                     e.preventDefault();
                     pickType(basics[0] ?? advanced[0] ?? "text");
                   }
@@ -619,7 +620,7 @@ export function PropertyHeaderMenu({
                 maxLength={100}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 onBlur={() => draft.name.trim() && draft.name.trim() !== prop.name ? void save({ name: draft.name }) : setDraft((d) => ({ ...d, name: prop.name }))}
-                onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+                onKeyDown={(e) => isCommitEnter(e) && (e.currentTarget as HTMLInputElement).blur()}
                 className={`h-8`}
               />
               {!isTitle && (

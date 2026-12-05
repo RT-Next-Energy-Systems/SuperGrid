@@ -3,6 +3,7 @@
 // 1. 樹狀列：改名中才掛載（給 onDone，結束時卸載），掛載時自動選取全部文字。
 // 2. 面板內常駐的名稱欄位（不給 onDone）：同樣的鍵盤規則，取消時把文字還原。
 import { useRef } from "react";
+import { isCommitEnter } from "../../lib/keys";
 
 export function InlineRename({
   value,
@@ -43,7 +44,7 @@ export function InlineRename({
       onFocus={(e) => e.currentTarget.select()}
       onBlur={(e) => finish(e.currentTarget, true)}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if (isCommitEnter(e)) {
           e.preventDefault();
           e.currentTarget.blur();
         } else if (e.key === "Escape") {

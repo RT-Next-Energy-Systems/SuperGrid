@@ -48,6 +48,7 @@ import {
   titleProp,
   toCsv,
 } from "./types";
+import { isCommitEnter } from "../../../lib/keys";
 
 const VIEW_ICONS: Record<ViewType, Glyph> = { table: viewGlyph("table"), board: viewGlyph("board"), list: viewGlyph("list"), gallery: viewGlyph("gallery"), calendar: viewGlyph("calendar"), timeline: viewGlyph("timeline"), form: viewGlyph("form"), chart: viewGlyph("chart") };
 const EMPTY_FILTER: FilterGroup = { op: "and", children: [] };
@@ -697,7 +698,7 @@ function RowTitle({ databaseId, rowId, canEdit, onSaved }: { databaseId: string;
       maxLength={200}
       onChange={(e) => setText(e.target.value)}
       onBlur={async () => { if (text === null) return; const res = await api("PATCH", `/kb/databases/${databaseId}/rows/${rowId}`, { title: text }); if (res.ok) onSaved(); }}
-      onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+      onKeyDown={(e) => isCommitEnter(e) && (e.currentTarget as HTMLInputElement).blur()}
       className="w-full bg-transparent text-xl font-medium outline-none placeholder:text-muted-foreground"
     />
   );

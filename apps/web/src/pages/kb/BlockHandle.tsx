@@ -17,6 +17,7 @@ import { copyText } from "../../lib/clipboard";
 import { showToast } from "../../lib/toast";
 import { countWords } from "../../lib/wordCount";
 import { TURN_INTO, selectBlockAt } from "./turnInto";
+import { isCommitEnter } from "../../lib/keys";
 
 const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
@@ -218,7 +219,7 @@ function BlockActions({ label, count, actions }: { label: string | null; count: 
           autoFocus
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) { e.preventDefault(); shown[0].run(); } }}
+          onKeyDown={(e) => { if (isCommitEnter(e) && shown[0]) { e.preventDefault(); shown[0].run(); } }}
           placeholder={t("kb.block.searchActions")}
           aria-label={t("kb.block.searchActions")}
           className="h-8"
