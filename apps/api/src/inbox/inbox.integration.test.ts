@@ -67,6 +67,19 @@ describe("inbox (NTF-7)", () => {
     expect((await inbox(admin)).json.items).toHaveLength(0);
   });
 
+  it("hides notifications from a private project the user was removed from (AUTH-5)", async () => {
+    await newTask({ assigneeIds: [ann] });
+    await dispatchAll();
+    expect((await inbox(ann)).json.items).toHaveLength(1);
+    await call(admin, "PATCH", `/projects/${projectId}`, { visibility: "private" });
+    expect((await inbox(ann)).json.items).toHaveLength(1);
+    await db.delete(projectMembers).where(eq(projectMembers.userId, ann));
+    const res = await inbox(ann);
+    expect(res.json.items).toHaveLength(0);
+    expect(res.json.unread).toBe(0);
+    expect((await call(ann, "GET", "/me/notifications/count")).json.unread).toBe(0);
+  });
+
   it("does not notify people about their own actions", async () => {
     await newTask({ assigneeIds: [admin] });
     await dispatchAll();

@@ -1,10 +1,11 @@
 // 站內收件匣的 API（NTF-7）。只能讀、標記自己的通知；前端每 30 秒與視窗取得焦點時輪詢（ADR 0034）。
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
-import { userNotifications } from "../db/schema.js";
+import { projectMembers, projects, userNotifications } from "../db/schema.js";
+import type { Access } from "../permissions/rules.js";
 import { parseQuery, uuidParam } from "../http.js";
 
 const listQuery = z.object({
@@ -15,30 +16,42 @@ const listQuery = z.object({
 export function inboxRoutes(db: Db) {
   const app = new Hono<AuthEnv>();
 
-  async function unreadCount(userId: string) {
+  /**
+   * AUTH-5：被移出私有專案（或專案改為私有）後，舊通知的標題與內容也不能再看到。
+   * 通知是送出當下寫入的，所以讀取時依目前的可見範圍過濾，而不是刪掉（重新加入後會再出現）。
+   */
+  function visible(userId: string, access: Access): SQL | undefined {
+    if (access.permissions.has("project.view_private")) return undefined;
+    return sql`(${userNotifications.projectId} is null or not exists (
+      select 1 from ${projects} p where p.id = ${userNotifications.projectId} and p.visibility = 'private' and p.owner_id <> ${userId}
+        and not exists (select 1 from ${projectMembers} m where m.project_id = p.id and m.user_id = ${userId})))`;
+  }
+
+  async function unreadCount(userId: string, access: Access) {
     const [row] = await db
       .select({ n: count() })
       .from(userNotifications)
-      .where(and(eq(userNotifications.userId, userId), isNull(userNotifications.readAt)));
+      .where(and(eq(userNotifications.userId, userId), isNull(userNotifications.readAt), visible(userId, access)));
     return row?.n ?? 0;
   }
 
   // 輪詢用：只回未讀數，查詢最輕（走 (user_id, read_at, created_at) 索引）。
-  app.get("/me/notifications/count", async (c) => c.json({ unread: await unreadCount(c.get("user").id) }));
+  app.get("/me/notifications/count", async (c) => c.json({ unread: await unreadCount(c.get("user").id, c.get("access")) }));
 
   app.get("/me/notifications", async (c) => {
     const query = parseQuery(c, listQuery);
     if (!query) return c.json({ error: "invalid_input" }, 400);
     const userId = c.get("user").id;
+    const access = c.get("access");
     // 清單與未讀數互不相依，同時查詢。
     const [rows, unread] = await Promise.all([
       db
         .select()
         .from(userNotifications)
-        .where(and(eq(userNotifications.userId, userId), query.filter === "unread" ? isNull(userNotifications.readAt) : undefined))
+        .where(and(eq(userNotifications.userId, userId), query.filter === "unread" ? isNull(userNotifications.readAt) : undefined, visible(userId, access)))
         .orderBy(desc(userNotifications.createdAt), desc(userNotifications.id))
         .limit(query.limit),
-      unreadCount(userId),
+      unreadCount(userId, access),
     ]);
     return c.json({
       unread,
