@@ -1,4 +1,4 @@
-// WCAG AA 對比度守門（DESIGN.md、docs/design-system/design.md 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
+// WCAG AA 對比度守門（quick-reference.md、docs/design-system/design.md 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
 // 文字 4.5:1；表單邊框與焦點環（非文字）3:1。不通過就調 token，不要在元件裡打補丁。
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

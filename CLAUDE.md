@@ -6,8 +6,8 @@
 
 | 文件 | 何時讀 |
 |---|---|
-| DESIGN.md、.claude/rules/ux-guidelines.md | **新增或修改任何介面前先讀**（ADR 0044）：token 與元件對照、44px 觸控、手機底部面板、載入／空白／錯誤／離線、清單分頁與網址同步。有自動檢查（`design-token-guard`、`contrast-guard`） |
-| docs/design-system/README.md | **設計資料夾**：所有介面規範與元件庫的入口（給 KiVo 團隊參考） |
+| docs/design-system/quick-reference.md、docs/design-system/ux-guidelines.md | **新增或修改任何介面前先讀**（ADR 0044、0054）：token 與元件對照、44px 觸控、手機底部面板、載入／空白／錯誤／離線、清單分頁與網址同步。有自動檢查（`design-token-guard`、`contrast-guard`） |
+| docs/design-system/README.md | **與 KiVo 共用的設計資料夾**（ADR 0054）：所有介面規範與可複製元件的入口；改裡面任何檔案前先讀它的「共用規則」 |
 | docs/requirements.md | 實作任何功能前。開頭說明需求狀態標記的處理方式，並用需求編號（例如 `TSK-3`）找到對應需求 |
 | docs/design-system/motion.md | 新增或修改任何**展開、收合、開啟、關閉**、動畫、轉場前（第 3 節：開合依展示目的分類，每種只有一套；有自動檢查）。 |
 | docs/design-system/design.md 7.2 | 新增或修改任何選單、選擇器、改名、確認、空狀態前（同一種能力只有一套 UI，有自動檢查）。 |
@@ -19,6 +19,10 @@
 | docs/data-model.md | 新增或修改資料表前 |
 | docs/adr/ | 想改變架構、授權、權限、整合方式前 |
 | docs/references/ | 需要 Grid 的整理資料時 |
+
+互動與狀態規範（原 `.claude/rules/ux-guidelines.md`，每次自動載入）：
+
+@docs/design-system/ux-guidelines.md
 
 ## 現況
 
@@ -101,6 +105,8 @@ API 的跨模組共用：`http.ts`（輸入驗證、錯誤回應、`clientIp`）
 21. **新功能的資源檢查**（ADR 0053）：新增常駐的 Map／Set／快取時要有上限、可重建的要 `registerCache`；新增會持續成長的資料表時要在 `apps/api/src/maintenance/policy.ts` 加保留政策、在 `retention.ts` 實作，並更新 docs/operations/resource-policy.md 第 3 節；列表查詢不讀 `ydoc`、`snapshot` 這類大欄位。清單見該文件第 4 節。
 
 22. **不得露出系統預設捲軸**（design.md 7.3）：全站捲軸由 `index.css` 統一成細捲軸、無箭頭；元件不自設捲軸樣式、不用 `overflow-scroll`；側邊欄、頁面樹、選單內的清單不橫向捲動（`overflow-x-hidden`、`truncate`、`min-w-0`）。`apps/web/src/scrollbar-guard.test.ts` 會檢查。
+
+23. **`docs/design-system/` 與 KiVo 共用**（ADR 0054）：KiVo 原封不動複製這個資料夾，所以裡面只放兩邊都適用的規範與元件程式碼；資料夾內只用相對連結，指到資料夾外一律用 GitHub 完整網址（`shared-folder-guard.test.ts` 檢查）；檔名不能只差大小寫。改了共用規範要在提交說明寫出，讓 KiVo 同步時知道差異。
 
 ## 參考專案：Grid
 

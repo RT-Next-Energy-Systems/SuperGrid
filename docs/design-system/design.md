@@ -530,7 +530,7 @@ Circle 沒有「具有型別化屬性的資料表」這類版型（它的列表�
 
 ## 14. 品牌
 
-品牌字樣「SuperGrid」用 Anton，只用於品牌（DESIGN.md 第 3 節）。
+品牌字樣「SuperGrid」用 Anton，只用於品牌（quick-reference.md 第 3 節）。
 
 **Logo（2026/11/17）：** 名稱來自 power grid（電網）：Grid 是把分散的節點串聯、並聯成一張網，SuperGrid 是把整間公司（部門、專案、任務、知識庫、外部服務）整合進同一張網。Logo 是一條 S 形的 PCB 走線：水平、垂直與 45° 斜切（斜切 8 單位），兩端是焊盤（via），代表 Super 的 S、電路與連線。深色圓角底 `#18181b`、走線 `#fafafa`、線寬 8、via 外半徑 6 內半徑 2.2（100×100 座標）。原始檔 `apps/web/public/icons/icon.svg`；各尺寸 PNG 由 `scripts/render-icons.ps1` 依同一組座標產生（改 logo 時兩處一起改）。maskable 圖示為滿版方形，內容縮到 70%。
 

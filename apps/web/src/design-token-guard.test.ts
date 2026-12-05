@@ -1,5 +1,5 @@
-// 防止元件裡寫死顏色、像素與調色盤（DESIGN.md、docs/design-system/design.md 第 3 節、ADR 0044）。
-// 顏色、間距、字級、圓角、寬度一律走 index.css 的 token 與 Tailwind 主題；要放寬先改 DESIGN.md 寫出原因，再改這裡的例外清單。
+// 防止元件裡寫死顏色、像素與調色盤（quick-reference.md、docs/design-system/design.md 第 3 節、ADR 0044）。
+// 顏色、間距、字級、圓角、寬度一律走 index.css 的 token 與 Tailwind 主題；要放寬先改 quick-reference.md 寫出原因，再改這裡的例外清單。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -26,7 +26,7 @@ function offenders(re: RegExp, allow: string[] = [], exts = /\.tsx?$/) {
     .filter((f) => re.test(strip(read(f))));
 }
 
-describe("設計 token（DESIGN.md）", () => {
+describe("設計 token（quick-reference.md）", () => {
   it("元件裡沒有寫死的色碼（#rrggbb）、rgb()／hsl()", () => {
     expect(offenders(/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/, BRAND_MARKS)).toEqual([]);
   });
@@ -45,7 +45,7 @@ describe("設計 token（DESIGN.md）", () => {
   });
 });
 
-describe("深淺色（DESIGN.md）", () => {
+describe("深淺色（quick-reference.md）", () => {
   it(".dark 與 :root 定義同一批核心變數", () => {
     const css = read("index.css");
     const block = (sel: string) => css.slice(css.indexOf(`${sel} {`), css.indexOf("\n}\n", css.indexOf(`${sel} {`)));

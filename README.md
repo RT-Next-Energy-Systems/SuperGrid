@@ -11,7 +11,7 @@
 | 文件 | 內容 |
 |---|---|
 | [docs/requirements.md](./docs/requirements.md) | 需求、驗收標準、待決事項 |
-| [DESIGN.md](./DESIGN.md) | 設計系統速查（改介面前先讀） |
+| [docs/design-system/](docs/design-system/README.md) | 設計資料夾：所有介面規範與元件庫，與 KiVo 共用（改介面前先讀） |
 | [docs/design-system/design.md](./docs/design-system/design.md) | 視覺與互動規格 |
 | [docs/design-system/mobile-tablet.md](./docs/design-system/mobile-tablet.md) | 手機與平板規範 |
 | [docs/design-system/component-sizing.md](./docs/design-system/component-sizing.md) | 控制項尺寸階層 |

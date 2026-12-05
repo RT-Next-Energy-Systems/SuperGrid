@@ -1,6 +1,6 @@
 # 元件尺寸階層（component-sizing）
 
-全站控制項（按鈕、輸入框、下拉、切換器、勾選框、開關、選單項目）的**尺寸只有這一份規範**。新增或修改任何控制項前先讀；數值以 `apps/web/src/index.css` 的 token 為準，兩邊不一致時改 `index.css` 再回頭改本文件。決策見 [ADR 0046](../adr/0046-component-size-hierarchy.md)；守門：`apps/web/src/responsive-guard.test.ts` 的「元件尺寸階層」。手機與平板的整體規範（導覽、面板、鍵盤、不變條件）在 [mobile-tablet.md](mobile-tablet.md)，其中 M2、M11 引用本文件。
+全站控制項（按鈕、輸入框、下拉、切換器、勾選框、開關、選單項目）的**尺寸只有這一份規範**。新增或修改任何控制項前先讀；數值以 `apps/web/src/index.css` 的 token 為準，兩邊不一致時改 `index.css` 再回頭改本文件。決策見 [ADR 0046](https://github.com/RT-Next-Energy-Systems/SuperGrid/blob/main/docs/adr/0046-component-size-hierarchy.md)；守門：`apps/web/src/responsive-guard.test.ts` 的「元件尺寸階層」。手機與平板的整體規範（導覽、面板、鍵盤、不變條件）在 [mobile-tablet.md](mobile-tablet.md)，其中 M2、M11 引用本文件。
 
 ## 1. 為什麼要有階層
 

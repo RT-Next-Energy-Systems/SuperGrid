@@ -68,7 +68,7 @@
   --ring: oklch(0.55 0.02 286.286);
   --radius: 0.625rem;
 
-  /* 遮罩、PWA 狀態列、圖面深色底、側邊欄寬度：也是 token，元件不寫色碼與像素（DESIGN.md、ADR 0044）。 */
+  /* 遮罩、PWA 狀態列、圖面深色底、側邊欄寬度：也是 token，元件不寫色碼與像素（docs/design-system/quick-reference.md、ADR 0044）。 */
   --touch-min: 44px;
   /* 元件尺寸階層（docs/design-system/component-sizing.md）：控制項的「可見」尺寸；觸控裝置的覆寫在下面的 @media 與 html:not([data-device="desktop"])。 */
   --control-h: 2.25rem; /* M 標準：按鈕、輸入框、下拉、分頁 */

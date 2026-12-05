@@ -74,7 +74,7 @@ describe("同一種能力只有一套 UI", () => {
   });
 });
 
-// ===== UX 規範（.claude/rules/ux-guidelines.md、ADR 0044）：狀態、分頁、手機底部面板 =====
+// ===== UX 規範（docs/design-system/ux-guidelines.md、ADR 0044）：狀態、分頁、手機底部面板 =====
 describe("狀態與回饋（ux-guidelines）", () => {
   const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 
