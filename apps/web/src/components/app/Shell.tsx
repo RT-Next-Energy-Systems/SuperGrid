@@ -157,7 +157,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   });
   // 拖曳中：版面（誰展開）維持在「真正的目前項目」不動，只有藥丸 1:1 跟著手指、縮成一格寬；
   // 手指下的那一格字色換成選取字色。放開才切換，藥丸從手指位置滑到新位置（useIndicator 的 follow）。
-  const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navTab, { className: "rounded-full bg-selected", follow: navX, followWidth: 48 });
+  const { ref: navPill, indicator: navIndicator } = useIndicator<HTMLDivElement>(navTab, { className: "rounded-full selected-fade", follow: navX, followWidth: 48 });
   const projectList = projects.status === "ready" ? projects.data.projects.filter((p) => p.status === "active" && !p.archivedAt).slice(0, projectCount) : [];
 
   // 收合時只留 icon（rail）。已在目前頁面再點一次同一個按鈕，切換展開與收合。

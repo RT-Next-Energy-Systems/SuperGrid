@@ -107,7 +107,7 @@ export function MonthView({
                 const label = `${format(day, "M 月 d 日")}（${weekdayShort(day)}）${dayItems.length ? `，${dayItems.length} 項` : ""}`;
                 const numCls = `mx-auto inline-flex size-7 items-center justify-center rounded-full text-xs tabular-nums md:mx-0 ${
                   isSel
-                    ? "on-selected bg-selected font-semibold text-selected-foreground"
+                    ? "on-selected selected-fade font-semibold text-selected-foreground"
                     : today
                       ? touch
                         ? "bg-accent font-semibold text-primary ring-1 ring-inset ring-primary"
@@ -509,7 +509,7 @@ export function MiniCalendar({
               aria-pressed={isSel}
               className={`relative mx-auto inline-flex size-7 flex-col items-center justify-center rounded-full text-xs tabular-nums transition-colors ${focus} ${
                 isSel
-                  ? "on-selected bg-selected font-semibold text-selected-foreground"
+                  ? "on-selected selected-fade font-semibold text-selected-foreground"
                   : today
                     ? "bg-accent font-semibold text-primary"
                     : current

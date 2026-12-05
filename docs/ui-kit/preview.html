@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SuperGrid 選取樣式預覽</title>
+<link rel="stylesheet" href="selected-fade.css" />
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  .pane { padding: 1.5rem; background: var(--sg-background); color: var(--sg-foreground); display: grid; gap: 1.25rem; }
+  h2 { margin: 0; font-size: 0.875rem; color: var(--sg-muted-foreground); font-weight: 500; }
+</style>
+</head>
+<body>
+<!-- 淺色與深色並排；複製時只要 class，不需要這段 <style>。 -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(22rem,100%),1fr))">
+  <template id="demo">
+    <h2>分頁 Tabs</h2>
+    <div class="sg-tabs" role="tablist" aria-label="分頁">
+      <button class="sg-item sg-selected-fade" role="tab" aria-selected="true">總覽</button>
+      <button class="sg-item" role="tab" aria-selected="false">任務</button>
+      <button class="sg-item" role="tab" aria-selected="false">知識庫</button>
+    </div>
+    <h2>切換器 Segmented</h2>
+    <div class="sg-segmented" role="radiogroup" aria-label="檢視">
+      <button class="sg-item sg-selected-fade" role="radio" aria-checked="true">原理圖</button>
+      <button class="sg-item" role="radio" aria-checked="false">PCB</button>
+    </div>
+    <h2>分組導覽 SideNav</h2>
+    <nav class="sg-sidenav" aria-label="設定">
+      <div class="sg-sidenav-title">個人</div>
+      <a class="sg-item sg-selected-fade" href="#" aria-current="page">帳號</a>
+      <a class="sg-item" href="#">通知</a>
+    </nav>
+    <h2>底部分頁 BottomNav</h2>
+    <nav aria-label="主選單"><div class="sg-bottomnav">
+      <a class="sg-item sg-selected-fade" href="#" aria-current="page">總覽</a>
+      <a class="sg-item" href="#">專案</a>
+      <a class="sg-item" href="#">收件匣</a>
+      <a class="sg-item" href="#">工具箱</a>
+    </div></nav>
+    <h2>工具箱方格 ToolTile、開關鈕 ToggleChip、日期 DayCell、標籤 Badge</h2>
+    <div class="sg-tiles">
+      <a class="sg-item sg-tile sg-selected-fade" href="#" aria-current="page">◎<span>日曆</span></a>
+      <a class="sg-item sg-tile" href="#">◎<span>搜尋</span></a>
+    </div>
+    <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+      <button class="sg-item sg-chip sg-selected-fade" aria-pressed="true">指派給我</button>
+      <button class="sg-item sg-day sg-selected-fade" aria-pressed="true">12</button>
+      <button class="sg-item sg-day" aria-pressed="false">13</button>
+      <span class="sg-badge sg-selected-fade">團隊</span>
+    </div>
+  </template>
+  <div class="pane" id="light"></div>
+  <div class="pane dark" id="dark"></div>
+</div>
+<script>
+  for (const id of ["light", "dark"]) document.getElementById(id).append(document.getElementById("demo").content.cloneNode(true));
+</script>
+</body>
+</html>

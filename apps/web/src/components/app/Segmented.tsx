@@ -15,7 +15,7 @@ export function Segmented<T extends string>({
 }) {
   // 選中項是實心高對比的 selected 色（design.md 3.3）；選中「拒絕」這類危險選項時改用淡紅底加 danger 字（ danger / danger-soft 過 AA）。
   const dangerOn = options.find((o) => o.value === value)?.danger;
-  const { ref, indicator } = useIndicator(value, { className: `rounded-sm ${dangerOn ? "bg-danger-soft" : "bg-selected"}` });
+  const { ref, indicator } = useIndicator(value, { className: `rounded-sm ${dangerOn ? "bg-danger-soft" : "selected-fade"}` });
   return (
     <ToggleGroup
       ref={ref}

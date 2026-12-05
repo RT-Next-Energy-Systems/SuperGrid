@@ -38,17 +38,32 @@ function ratio(d: Record<string, string>, fg: string, bg: string) {
 
 const TEXT: [string, string][] = [
   ["foreground", "background"], ["foreground", "card"], ["muted-foreground", "background"], ["muted-foreground", "card"], ["muted-foreground", "muted"],
-  ["muted-foreground", "container"], ["muted-foreground", "sidebar"], ["primary-foreground", "primary"], ["selected-foreground", "selected"],
+  ["muted-foreground", "container"], ["muted-foreground", "sidebar"], ["primary-foreground", "primary"],
   ["danger", "background"], ["danger", "card"], ["ok", "card"], ["warn", "card"], ["progress", "card"],
   ["ok", "ok-soft"], ["warn", "warn-soft"], ["danger", "danger-soft"], ["progress", "progress-soft"], ["idle", "idle-soft"],
   ...["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"].map((c): [string, string] => [`opt-${c}-fg`, `opt-${c}-bg`]),
 ];
+// .selected-fade 最深處（底部）是 color-mix(in oklab, --selected 22%, transparent) 疊在底色上；選取字色要在這裡過 4.5:1。
+function blendRatio(d: Record<string, string>, fg: string, top: string, alpha: number, base: string) {
+  const lab = (v: string) => {
+    const [L, C, h] = /^oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(v)!.slice(1).map(Number) as [number, number, number];
+    return [L, C * Math.cos((h * Math.PI) / 180), C * Math.sin((h * Math.PI) / 180)];
+  };
+  const [t, b] = [lab(resolve(d, `--${top}`)), lab(resolve(d, `--${base}`))];
+  const [L, A, B] = t.map((v, i) => v * alpha + b[i]! * (1 - alpha)) as [number, number, number];
+  const mix = `oklch(${L} ${Math.hypot(A, B)} ${((Math.atan2(B, A) * 180) / Math.PI + 360) % 360})`;
+  const [x, y] = [lum(rgb(resolve(d, `--${fg}`))), lum(rgb(mix))];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
 const UI: [string, string][] = [["selected", "sidebar"], ["selected", "container"], ["selected", "background"], ["input", "card"], ["input", "background"], ["ring", "card"], ["ring", "background"]];
 
 describe.each([["淺色", light], ["深色", dark]] as const)("對比度（%s）", (_name, d) => {
   it("文字組合 ≥ 4.5:1（WCAG AA）", () => {
     const bad = TEXT.map(([f, b]) => [f, b, ratio(d, f, b)] as const).filter(([, , r]) => r < 4.5);
     expect(bad.map(([f, b, r]) => `${f} / ${b} = ${r.toFixed(2)}`)).toEqual([]);
+  });
+  it("選取字色在 .selected-fade 最深處 ≥ 4.5:1", () => {
+    for (const base of ["background", "container", "sidebar", "card", "muted"]) expect(blendRatio(d, "selected-foreground", "selected", 0.22, base), base).toBeGreaterThanOrEqual(4.5);
   });
   it("表單邊框與焦點環 ≥ 3:1（WCAG 1.4.11）", () => {
     const bad = UI.map(([f, b]) => [f, b, ratio(d, f, b)] as const).filter(([, , r]) => r < 3);
@@ -76,9 +91,10 @@ describe("深色模式邊框線清晰度", () => {
 // 「目前所在」只用 --selected（docs/design.md 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
 describe("選取色（design.md 3.3）", () => {
   const files = ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx", "components/app/Segmented.tsx"];
-  it.each(files)("%s 用 bg-selected（側欄與頁面樹用 .nav-active）表示目前所在，不用灰底 accent", (f) => {
+  it.each(files)("%s 用 .selected-fade（側欄與頁面樹用 .nav-active）表示目前所在，不用灰底 accent", (f) => {
     const t = readFileSync(join(import.meta.dirname, f), "utf8");
-    expect(t).toMatch(/bg-selected|nav-active/);
+    expect(t).toMatch(/selected-fade|nav-active/);
+    expect(t).not.toMatch(/\bbg-selected\b(?!-)/);
     expect(t).not.toMatch(/(active|navActive)[^\n]*bg-(sidebar-)?accent font-medium/);
     expect(t).not.toContain("text-sidebar-accent-foreground");
   });
@@ -102,7 +118,7 @@ describe("選取底色上的文字不會被元件預設蓋掉", () => {
   it("Segmented 的選中字色用 selected-foreground（危險選項例外）", () => {
     expect(src("components/app/Segmented.tsx")).toMatch(/data-\[state=on\]:text-selected-foreground/);
   });
-  it("選取項掛 on-selected，裡面的 muted 小圖示與計數才不會在實心底上看不見", () => {
+  it("選取項掛 on-selected，裡面的 muted 小圖示與計數才清楚", () => {
     for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]) {
       // 側欄與頁面樹用 .nav-active（淡底，不是實心 --selected），裡面的 muted 不需要也不能改成選取字色。
       if (f.endsWith("Shell.tsx") || f.endsWith("PageSidebar.tsx") || f.endsWith("PageTree.tsx")) expect(src(f), f).toContain("nav-active");

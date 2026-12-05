@@ -148,7 +148,7 @@ function EmbeddedProjectTasks({
           type="button"
           aria-pressed={mine}
           onClick={() => updateFilter({ mine: !mine })}
-          className={`${button.sm.secondary} ${mine ? "on-selected border-transparent bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
+          className={`${button.sm.secondary} ${mine ? "on-selected selected-fade font-medium !text-selected-foreground" : ""}`}
         >
           {t("task.filter.mine")}
         </button>

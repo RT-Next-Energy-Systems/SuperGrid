@@ -52,9 +52,10 @@
   --popover-foreground: oklch(0.141 0.005 285.823);
   --primary: oklch(0.21 0.006 285.885);
   --primary-foreground: oklch(0.985 0 0);
-  /* 「目前所在」的選取色（導覽、分頁、切換器、側邊欄、頁面樹）：全站唯一一組，實心高對比，淺色深底淺字、深色淺底深字。見 docs/design.md 3.3。 */
+  /* 「目前所在」的選取色（導覽、分頁、切換器、側邊欄、頁面樹）：全站唯一一組。--selected 是底部實線與漸層的顏色，
+     底色由 .selected-fade 從底部往上淡出，所以字色是一般前景色。見 docs/design.md 3.3、docs/ui-kit/selected-fade.md。 */
   --selected: var(--primary);
-  --selected-foreground: var(--primary-foreground);
+  --selected-foreground: var(--foreground);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.967 0.001 286.375);
@@ -953,8 +954,22 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
   --toolbox-max-w: 48rem;
 }
 
-/* 選取底色（--selected）上的次要文字與圖示：元件內常有 text-muted-foreground 的小圖示、計數與標籤，
-   在實心選取底上會看不見（深色模式是白底淺灰字）。凡是掛 .on-selected 的選取項，裡面的 muted 一律改成選取字色的 78%。
+/* 「目前所在」的底（docs/design.md 3.3、docs/ui-kit/selected-fade.md）：與側欄 .nav-active 同一種 --selected 22% 漸層，
+   方向改成由下往上：底部 2px 實線，往上淡出到透明。用背景層畫實線，圓角（膠囊、圓形）會一起裁切。不分層，贏過 hover 的灰底。 */
+.selected-fade {
+  background-color: transparent;
+  background-image:
+    linear-gradient(var(--selected), var(--selected)),
+    linear-gradient(to top, color-mix(in oklab, var(--selected) 22%, transparent), transparent);
+  background-size: 100% 2px, 100% 100%;
+  background-position: bottom, 0 0;
+  background-repeat: no-repeat;
+}
+.selected-fade:hover {
+  background-color: transparent;
+}
+
+/* 選取項裡的 text-muted-foreground 小圖示、計數與標籤，一律改成選取字色的 78%，在漸層底上仍清楚。
    不分層（unlayered）所以一定贏過 Tailwind 的 utilities；docs/design.md 3.3。 */
 .on-selected .text-muted-foreground {
   color: color-mix(in oklab, var(--selected-foreground) 78%, transparent);

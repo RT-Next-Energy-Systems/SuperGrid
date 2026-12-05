@@ -29,7 +29,7 @@ const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outlin
 // 也避免單行與雙行標籤造成方格高低不一；圖示固定 size-5.5（22×22px）不縮放，文字固定雙行槽位讓同列圖示水平對齊。
 const tile = (active: boolean) =>
   `relative flex h-18 w-full flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-xs leading-4 transition-colors duration-120 ease-out ${focus} ${
-    active ? "on-selected border-transparent bg-selected font-medium text-selected-foreground" : "border-border bg-card text-foreground active:bg-accent"
+    active ? "on-selected border-border selected-fade font-medium text-selected-foreground" : "border-border bg-card text-foreground active:bg-accent"
   }`;
 
 const tileIconCls = "size-5.5 shrink-0";
