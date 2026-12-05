@@ -67,7 +67,8 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const current: DetailTab = tabs.includes(wantedTab as DetailTab) ? (wantedTab as DetailTab) : (tabs[0] ?? "settings");
 
   return (
-    <main className="@container mx-auto flex w-full max-w-page flex-col gap-3 px-4 pb-6">
+    // 知識庫分頁不限版心：頁面樹貼著左側導覽列，內容吃滿剩下的寬度（與 /kb 一致）。
+    <main className={`@container mx-auto flex w-full flex-col gap-3 px-4 pb-6 ${current === "kb" ? "" : "max-w-page"}`}>
       <PageBar wrap>
         {/* 手機與平板：名稱、狀態、標章留在同一列不換行（名稱過長就截斷），近況按鈕在手機靠右對齊，分頁自成一列（display-modes.md M12）。 */}
         <div className="flex min-w-0 max-w-full items-center gap-x-3 max-md:w-full max-md:flex-nowrap">
