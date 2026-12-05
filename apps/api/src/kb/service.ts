@@ -128,7 +128,7 @@ export async function listSpaces(db: Db, actor: KbActor, known?: { id: string; n
 /** 頁面樹：只列出這個使用者看得到的頁面（單頁權限，KB-44），並標出鎖定與有限制的頁面。 */
 export async function listPages(db: Db, spaceId: string, actor?: KbActor) {
   const rows = await db
-    .select({ id: kbPages.id, title: kbPages.title, kind: kbPages.kind, icon: kbPages.icon, parentId: kbPages.parentId, position: kbPages.position, updatedAt: kbPages.updatedAt, locked: kbPages.locked, access: kbPages.access })
+    .select({ id: kbPages.id, title: kbPages.title, kind: kbPages.kind, icon: kbPages.icon, cover: kbPages.cover, parentId: kbPages.parentId, position: kbPages.position, updatedAt: kbPages.updatedAt, locked: kbPages.locked, access: kbPages.access })
     .from(kbPages)
     // 資料庫的列不出現在頁面樹（KB-14）。
     .where(and(eq(kbPages.spaceId, spaceId), isNull(kbPages.deletedAt), sql`${kbPages.kind} <> 'row'`))

@@ -26,6 +26,8 @@ export interface PageNode {
   title: string;
   kind: "page" | "department" | "database";
   icon: string | null;
+  /** 頁面封面（KB-46）：專案知識庫的頁面卡片用（Issue #70）。 */
+  cover?: string | null;
   /** KB-43、KB-44：鎖定與單頁權限的標示。 */
   locked?: boolean;
   restricted?: "private" | "read" | "custom" | null;

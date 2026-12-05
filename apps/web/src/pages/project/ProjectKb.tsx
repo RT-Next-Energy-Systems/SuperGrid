@@ -3,17 +3,50 @@ import { useEffect, useMemo, useState } from "react";
 import { Reveal } from "../../components/app/Reveal";
 import { useDevice } from "../../lib/device";
 import { EmptyState } from "../../components/app/StateView";
-import { AddMenu, GroupRow, PageTree, type TreeSpace, useKbData } from "../../components/app/PageTree";
+import { AddMenu, GroupRow, type PageNode, PageIcon, PageTree, type TreeSpace, useKbData } from "../../components/app/PageTree";
+import { Pager, usePage } from "../../components/app/Pager";
 import { projectKbHref } from "../../components/app/PageSidebar";
 import { button } from "../../components/app/styles";
 import { G } from "../../components/app/glyphs";
-import { LoadError, Skeleton } from "../../components/app/ui";
+import { Link, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useSearch } from "../../lib/router";
+import { formatRelative } from "../../lib/format";
 import { useApi } from "../../lib/use-api";
+import { coverStyle } from "../kb/Cover";
 import { KbLayout, PageView } from "../kb/KbWorkspace";
 import type { ProjectDetail } from "./types";
+
+// 沒選頁面時：專案內所有頁面的卡片（Issue #70），每張帶該頁自己的封面與圖示；沒有封面的用淡底。
+function PageCards({ pages, hrefFor }: { pages: PageNode[]; hrefFor: (id: string) => string }) {
+  const list = pages.filter((p) => p.kind !== "department");
+  // 網址的 page 參數是目前頁面，所以卡片的頁碼用 p。
+  const pg = usePage(list.length, undefined, "p");
+  if (list.length === 0) return <EmptyState>{t("side.empty")}</EmptyState>;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-3">
+        {list.slice(pg.from, pg.to).map((p) => {
+          const look = coverStyle(p.cover ?? null);
+          return (
+            <Link key={p.id} href={hrefFor(p.id)} className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card text-card-foreground transition-colors hover:bg-accent/50">
+              <div className={`h-20 ${look ? look.className : "bg-muted"}`} style={look?.style} aria-hidden />
+              <div className="flex min-w-0 flex-col gap-1 px-3 pb-3">
+                <span className="-mt-4 flex size-8 items-center justify-center rounded-md border border-border bg-card text-lg">
+                  <PageIcon page={p} />
+                </span>
+                <span className="truncate text-sm font-medium">{p.title || t("kb.untitled")}</span>
+                {p.updatedAt && <span className="truncate text-xs text-muted-foreground">{formatRelative(p.updatedAt)}</span>}
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+      <Pager {...pg} total={list.length} />
+    </div>
+  );
+}
 
 function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; spaceId: string }) {
   const { spaces, trees, favorites, loaded, reload } = useKbData();
@@ -61,7 +94,7 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
       {pageId ? (
         <PageView key={pageId} embedded pageId={pageId} me={me} hrefFor={hrefFor} spaces={[{ id: spaceId, label: project.name, kind: "project", rootHref: `/projects/${project.id}?tab=kb` }]} onTreeChanged={() => void reload()} />
       ) : (
-        <p className="px-2 py-6 text-sm text-muted-foreground">{t("kb.choosePage")}</p>
+        <PageCards pages={tree.pages} hrefFor={hrefFor} />
       )}
     </KbLayout>
   );

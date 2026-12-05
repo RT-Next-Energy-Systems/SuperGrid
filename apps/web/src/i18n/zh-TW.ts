@@ -512,7 +512,6 @@ export const zhTW = {
   "kb.moveRoot": "最上層",
   "kb.searchPages": "搜尋頁面",
   "kb.noResults": "沒有符合的頁面",
-  "kb.choosePage": "選擇一個頁面開始",
   "kb.heading": "標題",
   "kb.bold": "粗體",
   "kb.italic": "斜體",
