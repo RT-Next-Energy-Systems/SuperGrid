@@ -1,0 +1,190 @@
+/* SuperGrid UI：系統介面元件的可複製版本（docs/ui-kit/README.md）。
+   與 Solar Icons 互補：圖示用 @solar-icons/react（Linear），這裡只管介面元件（色彩、圓角、尺寸、選取、元件樣式）。
+   值與 SuperGrid 主程式一致：apps/web/src/index.css、docs/component-sizing.md、ADR 0052。
+
+   ⚠ 圖層：這個檔案必須「不分層」載入（<link>、import "./supergrid-ui.css"、或 Tailwind 入口的 @import 不加 layer()）。
+   放進 @layer components 時，宿主元件身上的 rounded-*／bg-* utilities 會蓋掉這裡的圓角與選取底（README 第 5 節）。
+   深色模式：在 <html> 或任一祖先加 class="dark"。 */
+
+/* ── 1. Token ─────────────────────────────────────────── */
+:root {
+  --sg-background: oklch(0.975 0.001 286.375);
+  --sg-container: oklch(1 0 0);
+  --sg-card: oklch(1 0 0);
+  --sg-foreground: oklch(0.141 0.005 285.823);
+  --sg-muted: oklch(0.967 0.001 286.375);
+  --sg-muted-foreground: oklch(0.5 0.016 285.938);
+  --sg-accent: oklch(0.967 0.001 286.375);
+  --sg-border: oklch(0.92 0.004 286.32);
+  --sg-input: oklch(0.63 0.01 286.32);
+  --sg-ring: oklch(0.55 0.02 286.286);
+  --sg-primary: oklch(0.21 0.006 285.885);
+  --sg-primary-foreground: oklch(0.985 0 0);
+  --sg-danger: oklch(0.52 0.245 27.325);
+
+  /* 圓角階層（ADR 0052、component-sizing.md 4.1） */
+  --sg-radius-sm: 6px;      /* 小控制項：切換器項目 */
+  --sg-radius-md: 8px;      /* 控制項：按鈕、輸入框、分頁、選單項目 */
+  --sg-radius-lg: 10px;     /* 工具箱方格、浮層 */
+  --sg-radius-card: 12px;   /* 卡片 */
+  --sg-radius-sheet: 16px;  /* 底部面板頂角 */
+  --sg-radius-full: 9999px; /* 膠囊、頭像、日期格、標籤 */
+  --sg-radius-nav: 2px;     /* 縱向導覽的選取（與左側導覽相同） */
+
+  /* 尺寸階層（component-sizing.md 第 3、4 節）：桌面值，觸控見下方 media query */
+  --sg-control-h: 2.25rem;    /* M 36 */
+  --sg-control-h-lg: 2.5rem;  /* L 40 */
+  --sg-control-h-s: 1.75rem;  /* S 28 */
+  --sg-touch-min: 2.75rem;    /* 觸控點擊區 44 */
+
+  /* Solar 圖示的尺寸（只給尺寸，圖示本身由 @solar-icons/react 提供） */
+  --sg-icon-xs: 12px;
+  --sg-icon-s: 16px;  /* 按鈕、列內 */
+  --sg-icon-m: 18px;  /* 頂列 */
+  --sg-icon-l: 22px;  /* 工具箱方格 */
+  --sg-icon-xl: 24px; /* 底部分頁 */
+}
+.dark {
+  --sg-background: oklch(0.141 0.005 285.823);
+  --sg-container: oklch(0.175 0.002 286);
+  --sg-card: oklch(0.141 0.005 285.823);
+  --sg-foreground: oklch(1 0 0);
+  --sg-muted: oklch(0.274 0.006 286.033);
+  --sg-muted-foreground: oklch(0.8 0.012 286.067);
+  --sg-accent: oklch(0.274 0.006 286.033);
+  --sg-border: oklch(0.4 0.006 286.033);
+  --sg-input: oklch(0.55 0.01 286.033);
+  --sg-ring: oklch(0.7 0.017 285.786);
+  --sg-primary: oklch(0.985 0 0);
+  --sg-primary-foreground: oklch(0.28 0.006 285.885);
+  --sg-danger: oklch(0.704 0.191 22.2);
+}
+@media (pointer: coarse) {
+  :root { --sg-control-h: 2.5rem; --sg-control-h-lg: 3rem; --sg-control-h-s: 2rem; }
+}
+/* 選取色是 primary 的別名；要在 .dark 上重新宣告，巢狀的 .dark 才會拿到深色值。 */
+:root, .dark {
+  --sg-selected: var(--sg-primary);
+  --sg-selected-foreground: var(--sg-primary-foreground);
+}
+
+/* ── 2. 選取（目前所在）：依排列方向只有兩種 ─────────────────
+   橫向（分頁、切換器、底部分頁、方格、開關鈕、日期、標籤）：.sg-selected，實心圓角，淺色近黑底白字、深色白底近黑字。
+   縱向（側欄、設定導覽、清單）：.sg-nav-active，與左側導覽完全相同：往右緣漸層的 22% 淡底 + 右緣 2px 實線、2px 圓角。 */
+.sg-selected {
+  background-color: var(--sg-selected);
+  color: var(--sg-selected-foreground);
+  font-weight: 500;
+}
+.sg-selected:hover { background-color: var(--sg-selected); }
+.sg-selected .sg-muted-text { color: color-mix(in oklab, var(--sg-selected-foreground) 78%, transparent); }
+
+.sg-nav-active {
+  position: relative;
+  border-radius: var(--sg-radius-nav);
+  background-color: transparent;
+  background-image: linear-gradient(to right, transparent 0%, color-mix(in oklab, var(--sg-primary) 22%, transparent) 100%);
+  color: var(--sg-foreground);
+  font-weight: 500;
+}
+.sg-nav-active:hover { background-color: transparent; }
+.sg-nav-active::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 2px;
+  border-radius: 2px;
+  background-color: var(--sg-primary);
+  pointer-events: none;
+}
+
+/* ── 3. 元件 ──────────────────────────────────────────── */
+.sg-muted-text { color: var(--sg-muted-foreground); }
+:where(.sg-btn, .sg-tab, .sg-segment, .sg-navitem, .sg-bottomnav-item, .sg-tile, .sg-day, .sg-input, .sg-card) { box-sizing: border-box; }
+:where(.sg-btn, .sg-tab, .sg-segment, .sg-navitem, .sg-bottomnav-item, .sg-tile, .sg-day) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 0;
+  background-color: transparent; /* 不用 background 簡寫，否則會清掉 .sg-nav-active 的漸層 */
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+:where(.sg-btn, .sg-tab, .sg-segment, .sg-navitem, .sg-bottomnav-item, .sg-tile, .sg-day, .sg-input):focus-visible {
+  outline: 2px solid var(--sg-ring);
+  outline-offset: 1px;
+}
+:where(.sg-btn, .sg-tab, .sg-segment, .sg-navitem, .sg-tile) svg { width: var(--sg-icon-s); height: var(--sg-icon-s); flex-shrink: 0; }
+
+/* 按鈕 Button（M；--s、--l；--icon 只放圖示） */
+.sg-btn { min-height: var(--sg-control-h); padding: 0 1rem; border-radius: var(--sg-radius-md); font-weight: 500; }
+.sg-btn--s { min-height: 2rem; padding: 0 0.75rem; }
+.sg-btn--l { min-height: var(--sg-control-h-lg); padding: 0 1.5rem; }
+.sg-btn--icon { min-width: var(--sg-control-h); padding: 0; }
+.sg-btn--primary { background-color: var(--sg-primary); color: var(--sg-primary-foreground); }
+.sg-btn--primary:hover { background-color: color-mix(in oklab, var(--sg-primary) 90%, transparent); }
+.sg-btn--secondary { border: 1px solid var(--sg-border); background-color: var(--sg-background); }
+.sg-btn--secondary:hover, .sg-btn--ghost:hover { background-color: var(--sg-accent); }
+.sg-btn--danger { border: 1px solid var(--sg-border); background-color: var(--sg-background); color: var(--sg-danger); }
+.sg-btn:disabled { opacity: 0.5; pointer-events: none; }
+/* 開關鈕（例：「指派給我」）= 次要小按鈕；開啟時加 .sg-selected，邊框跟著消失 */
+.sg-btn.sg-selected { border-color: transparent; }
+
+/* 輸入框 Input */
+.sg-input { min-height: var(--sg-control-h); padding: 0 0.75rem; border: 1px solid var(--sg-input); border-radius: var(--sg-radius-md); background: transparent; color: var(--sg-foreground); font: inherit; font-size: 0.875rem; }
+@media (pointer: coarse) { .sg-input { font-size: 16px; } } /* 手機與平板 16px，避免 iOS 放大 */
+
+/* 卡片 Card */
+.sg-card { border: 1px solid var(--sg-border); border-radius: var(--sg-radius-card); background: var(--sg-card); color: var(--sg-foreground); padding: 1rem; }
+
+/* 分頁 Tabs（橫向） */
+.sg-tabs { display: flex; gap: 0.25rem; overflow-x: auto; }
+.sg-tab { height: var(--sg-control-h-s); padding: 0 0.75rem; border-radius: var(--sg-radius-md); color: var(--sg-muted-foreground); }
+.sg-tab:hover:not(.sg-selected) { background-color: color-mix(in oklab, var(--sg-accent) 50%, transparent); color: var(--sg-foreground); }
+@media (pointer: coarse) { .sg-tab { min-height: var(--sg-touch-min); } }
+
+/* 切換器 Segmented（橫向）：外框 8、項目 6，內距 2px 同心 */
+.sg-segmented { display: inline-flex; padding: 2px; border-radius: var(--sg-radius-md); background: var(--sg-muted); }
+.sg-segment { height: var(--sg-control-h-s); padding: 0 0.75rem; border-radius: var(--sg-radius-sm); color: var(--sg-muted-foreground); }
+.sg-segment:hover:not(.sg-selected) { color: var(--sg-foreground); }
+
+/* 分組導覽 SideNav（縱向）：群組標題不可點，項目縮排 */
+.sg-sidenav { display: flex; flex-direction: column; gap: 0.125rem; }
+.sg-sidenav-title { padding: 0.5rem 0.75rem 0.25rem; font-size: 0.75rem; color: var(--sg-muted-foreground); }
+.sg-navitem { justify-content: flex-start; height: 2rem; padding: 0 0.75rem 0 1.25rem; border-radius: var(--sg-radius-md); color: var(--sg-muted-foreground); }
+.sg-navitem:hover:not(.sg-nav-active) { background-color: color-mix(in oklab, var(--sg-accent) 50%, transparent); color: var(--sg-foreground); }
+@media (pointer: coarse) { .sg-navitem { height: var(--sg-touch-min); } }
+
+/* 底部分頁 BottomNav（橫向，手機與平板）：浮動膠囊 */
+.sg-bottomnav { display: flex; gap: 0.25rem; max-width: 28rem; margin: 0 auto; padding: 0.25rem; border: 1px solid var(--sg-border); border-radius: var(--sg-radius-full); background: var(--sg-background); box-shadow: 0 4px 12px oklch(0 0 0 / 12%); }
+.sg-bottomnav-item { flex: 1; height: 3rem; min-width: 3rem; border-radius: var(--sg-radius-full); color: var(--sg-foreground); }
+.sg-bottomnav-item svg { width: var(--sg-icon-xl); height: var(--sg-icon-xl); }
+
+/* 工具箱方格 ToolTile（橫向排列的網格） */
+.sg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(5rem, 100%), 1fr)); gap: 0.5rem; }
+.sg-tile { flex-direction: column; gap: 0.25rem; height: 4.5rem; padding: 0.375rem 0.25rem; border: 1px solid var(--sg-border); border-radius: var(--sg-radius-lg); background-color: var(--sg-card); color: var(--sg-foreground); font-size: 0.75rem; white-space: normal; }
+.sg-tile svg { width: var(--sg-icon-l); height: var(--sg-icon-l); }
+.sg-tile.sg-selected { border-color: transparent; background-color: var(--sg-selected); }
+
+/* 日曆日期 DayCell */
+.sg-day { width: 1.75rem; height: 1.75rem; padding: 0; border-radius: var(--sg-radius-full); color: var(--sg-foreground); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+/* 標籤 Badge */
+.sg-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.625rem; border-radius: var(--sg-radius-full); background: var(--sg-muted); font-size: 0.75rem; }
+.sg-badge svg { width: var(--sg-icon-xs); height: var(--sg-icon-xs); }
+
+/* ── 4. 選取要贏過上面各元件的預設字色與底色（同為單一類別時，後寫的贏） ── */
+:is(.sg-btn, .sg-tab, .sg-segment, .sg-bottomnav-item, .sg-tile, .sg-day, .sg-badge).sg-selected {
+  background-color: var(--sg-selected);
+  color: var(--sg-selected-foreground);
+  font-weight: 500;
+}
+/* 縱向選取的 2px 圓角要贏過 .sg-navitem 的 8px（後寫的同層級類別會贏，這就是「改了圓角卻沒變」的典型原因）。 */
+.sg-navitem.sg-nav-active { border-radius: var(--sg-radius-nav); color: var(--sg-foreground); font-weight: 500; }

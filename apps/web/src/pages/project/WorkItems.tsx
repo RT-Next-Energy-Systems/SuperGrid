@@ -479,7 +479,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
               type="button"
               aria-pressed={mine}
               onClick={() => setMine((v) => !v)}
-              className={`${button.sm.secondary} ${mine ? "on-selected selected-fade font-medium !text-selected-foreground" : ""}`}
+              className={`${button.sm.secondary} ${mine ? "on-selected border-transparent bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
             >
               {t("task.filter.mine")}
             </button>
@@ -573,7 +573,7 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
                   type="button"
                   aria-pressed={mine}
                   onClick={() => setMine((v) => !v)}
-                  className={`${button.sm.secondary} w-full justify-center ${mine ? "on-selected selected-fade font-medium !text-selected-foreground" : ""}`}
+                  className={`${button.sm.secondary} w-full justify-center ${mine ? "on-selected border-transparent bg-selected font-medium !text-selected-foreground hover:bg-selected!" : ""}`}
                 >
                   {t("task.filter.mine")}
                 </button>

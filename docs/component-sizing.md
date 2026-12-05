@@ -78,6 +78,7 @@
 - 卡片的內距：桌面 16（`p-4`）、手機 12–16；卡片之間間距 12（`gap-3`）；卡片內的控制項維持各自階層高度，不因卡片縮放。
 - 切換器（`Segmented`）外框 `rounded-md`、內層項目 `rounded-sm`，內外相差 2px 內距，圓角相差 2px，視覺同心。
 - 巢狀圓角：外層圓角 = 內層圓角 + 內距，所以卡片（12）裡的控制項用 8、緊貼邊緣的內層用 6–8。
+- 圓角有三個來源會互相覆蓋（shadcn `--radius` 推導、本節語意階層、不分層的 CSS 類別如 `.nav-active`），勝負看 CSS 圖層與先後，不看最後加的 class；排查紀錄與規則見 [ui-kit/README.md 第 5 節](ui-kit/README.md)。
 - 新增 token：`--radius-card`、`--radius-sheet`（`index.css`）。不要寫 `rounded-[…]` 任意值（ui-guard、design-token-guard 會擋）。
 
 ## 5. 怎麼用（對照元件）

@@ -167,7 +167,7 @@ export function OverviewPage({ me }: { me: Me }) {
       {!isDesktop && activeFilters > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs">
           {scope === "team" && (
-            <span className="inline-flex items-center gap-1 rounded-full selected-fade px-2.5 py-0.5 font-medium text-selected-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-selected px-2.5 py-0.5 font-medium text-selected-foreground">
               <G.members size={12} aria-hidden />
               {t("overview.scope.team")}
             </span>
