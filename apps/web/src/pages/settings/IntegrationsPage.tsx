@@ -132,6 +132,7 @@ const isStale = (tk: ExternalToken, now = Date.now()) => tk.status === "active" 
 function ExternalClients() {
   const { state, reload } = useApi<{ clients: ExternalClient[] }>("/external-clients");
   const [revoking, setRevoking] = useState<{ client: ExternalClient; token: ExternalToken } | null>(null);
+  const [retrying, setRetrying] = useState<string | null>(null);
 
   return (
     <SectionCard title={t("external.title")}>
@@ -161,6 +162,21 @@ function ExternalClients() {
                       {hook.lastDeliveredAt && <span>{t("external.webhook.lastDelivered", { time: formatRelative(hook.lastDeliveredAt) })}</span>}
                       {!cl.webhookSigned && <span className="text-warn">{t("external.webhook.unsigned")}</span>}
                       {hook.lastError && (hook.failed > 0 || hook.pending > 0) && <span className="min-w-0 break-all text-danger">{hook.lastError}</span>}
+                      {hook.failed > 0 && (
+                        <button
+                          type="button"
+                          className={`${button.sm.secondary} ml-auto`}
+                          disabled={retrying === cl.id}
+                          onClick={async () => {
+                            setRetrying(cl.id);
+                            await api("POST", `/external-clients/${cl.id}/webhook/retry`);
+                            setRetrying(null);
+                            await reload();
+                          }}
+                        >
+                          {t("external.webhook.retry")}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

@@ -257,4 +257,5 @@
 - `DELETE /api/external-clients/:id`：移除外部系統（級聯撤銷所有 Token）
 - `POST /api/external-clients/:id/tokens`：核發新 `sg_svc_` Token（可設定有效天數，支援輪替）
 - `DELETE /api/external-clients/:id/tokens/:tokenId`：撤銷指定 Token
+- `POST /api/external-clients/:id/webhook/retry`：把這個系統永久失敗的推播放回佇列，依原本的先後重送（對方修好後補送漏掉的事件）；回 `{ requeued }`。介面上是「重送失敗的推播」。
 - `GET /api/external-clients/:id/events`：檢視最近接收的外部事件紀錄與處理狀態

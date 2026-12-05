@@ -173,6 +173,7 @@ export const r6Messages = {
   "external.webhook.unsigned": "未簽章",
   "external.webhook.health": "近 7 天送達 {delivered}・待重試 {pending}・失敗 {failed}",
   "external.webhook.lastDelivered": "最後送達 {time}",
+  "external.webhook.retry": "重送失敗的推播",
   "external.token.unusedHint": "這把 token 很久沒用了，確認沒有系統在用就撤銷。",
   "external.revokeConfirm": "撤銷「{name}」後，用這把 token 的系統立即無法連線。這無法復原。",
   "error.encryption_unavailable": "伺服器沒有設定加密金鑰，無法保存推播密鑰",

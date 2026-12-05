@@ -254,6 +254,21 @@ export function externalAdminRoutes(db: Db, cipher: Cipher | undefined) {
     return c.json({ ok: true });
   });
 
+  /** 重送失敗的推播：對方修好後（例如 v0.10.1 的 event_id 型別），把永久失敗的投遞放回佇列，依原本的先後重送。 */
+  app.post("/external-clients/:id/webhook/retry", async (c) => {
+    const clientId = c.req.param("id");
+    if (!uuidParam.safeParse(clientId).success) return c.json({ error: "invalid_input" }, 400);
+    const [client] = await db.select({ id: externalClients.id, webhookUrl: externalClients.webhookUrl }).from(externalClients).where(eq(externalClients.id, clientId));
+    if (!client) return c.json({ error: "not_found" }, 404);
+    if (!client.webhookUrl) return c.json({ error: "invalid_input", field: "webhookUrl" }, 400);
+    const requeued = await db
+      .update(eventDeliveries)
+      .set({ status: "pending", attempts: 0, nextAttemptAt: sql`${eventDeliveries.createdAt}` })
+      .where(and(eq(eventDeliveries.adapter, "external_webhook"), eq(eventDeliveries.targetKey, clientId), eq(eventDeliveries.status, "failed")))
+      .returning({ id: eventDeliveries.id });
+    return c.json({ requeued: requeued.length });
+  });
+
   app.get("/external-clients/:id/events", async (c) => {
     const clientId = c.req.param("id");
     if (!uuidParam.safeParse(clientId).success) return c.json({ error: "invalid_input" }, 400);
