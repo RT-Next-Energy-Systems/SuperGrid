@@ -121,6 +121,21 @@ if ask "安裝釋放記憶體服務？（以 root 執行，只清頁面快取與
   sleep 3; cat "$DATA_ROOT/status/memory.json" || echo "還沒有輸出，查看：journalctl -u supergrid-memory"
 fi
 
+say "11. 穩定性（docs/operations/pi.md「站台突然連不上」）"
+# Wi-Fi 省電模式會讓連線週期性延遲到數秒，cloudflared 因此斷線；有線網路不受影響。
+if [ ! -f /etc/NetworkManager/conf.d/99-supergrid-wifi-powersave.conf ] && command -v nmcli >/dev/null; then
+  printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/99-supergrid-wifi-powersave.conf >/dev/null
+  sudo systemctl reload NetworkManager || true
+  nmcli -t -f NAME,TYPE con show | awk -F: '$2=="802-11-wireless"{print $1}' | while IFS= read -r c; do sudo nmcli con modify "$c" 802-11-wireless.powersave 2; done
+  echo "已關閉 Wi-Fi 省電（下次重新連線生效；立即生效：sudo iw dev wlan0 set power_save off）"
+fi
+# Pi 核心預設 cgroup_disable=memory：compose 的 mem_limit 全部被忽略，一個失控的容器就能拖垮整台主機。
+CMDLINE=/boot/firmware/cmdline.txt
+if [ -f "$CMDLINE" ] && ! grep -qw cgroup_enable=memory "$CMDLINE"; then
+  sudo sed -i '1 s/$/ cgroup_enable=memory/' "$CMDLINE"
+  echo "已在 $CMDLINE 開啟 memory cgroup，重新開機後再執行 docker compose -f compose.prod.yml up -d --force-recreate，mem_limit 才會生效（限制被丟棄時建立的容器上限是 0）"
+fi
+
 say "完成。接下來"
 cat <<NEXT
 1. 編輯 $DEPLOY/.env，填入所有 <…>（網域、Google、Cloudflare Tunnel token、你的 Email…）。

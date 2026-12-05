@@ -94,3 +94,30 @@ git push origin v0.2.0
 - 任何人能推 `v*` tag，幾分鐘內就會上線到全隊；請限制誰有推 tag 的權限（GitHub 的 tag 保護規則）。
 - 目前的映像在 Pi 上只保留「上一版」作為換回用。
 - **自動更新只換映像，不更新 `compose.prod.yml` 與 `scripts/`。** 新版若新增服務或環境變數（例如 2026/11/15 的 `glances`），要把這兩樣重新複製到 Pi（見上面「一次性設定」第 1 步，`scp` 後在 Pi 執行 `docker compose -f compose.prod.yml up -d`），否則新功能在 Pi 上沒有資料來源。
+
+## 站台突然連不上（502、1033），等很久才好
+
+2026/12/05 在 Pi 上實地排查的結論：**不是 SuperGrid 當機**。停機時段 api 健康檢查一直正常、主機記憶體與負載正常、沒有降頻或欠壓；同一台 Pi 上的 kivo 也在同樣時段斷線。
+
+| 證據 | 內容 |
+|---|---|
+| cloudflared 日誌 | 斷線時段全是 `timeout: no recent network activity`（QUIC），例如 12/03 04:10～05:47 連續約 1.5 小時 |
+| 同時段的自動更新 | 每 2 分鐘以 HTTPS（TCP）拉 GHCR，大多成功：TCP 通、只有 QUIC（UDP）斷 |
+| 網路 | Pi 只用 Wi-Fi（`eth0` 未接），`brcmfmac` 的省電模式開著；出事時區網 ping Pi 為 0.3～2.2 秒且掉包，正常時 1～5ms |
+
+修正：
+
+1. `compose.prod.yml` 的 cloudflared 改用 `--protocol http2`（TCP）。QUIC 斷線時 cloudflared 會一直重試 QUIC，站台就一直連不上；http2 走與拉映像相同的 TCP 路徑。
+2. `setup.sh` 第 11 步：關閉 Wi-Fi 省電；在 `/boot/firmware/cmdline.txt` 加 `cgroup_enable=memory`（重新開機後生效）。Pi 核心預設 `cgroup_disable=memory`，`docker compose up` 會印 `Your kernel does not support memory limit capabilities… Limitation discarded`，compose 的 `mem_limit` 全部無效。重開機後要 `docker compose -f compose.prod.yml up -d --force-recreate`：限制被丟棄時建立的容器，`docker inspect` 的 `HostConfig.Memory` 是 0，重開機不會補上。注意 glances 的實際用量約 119MB，接近它的 128MB 上限，啟用後要觀察它是否被 OOM 重啟。
+3. 能接網路線就接（關掉省電後實測：ping 路由器平均 30ms，仍有 300ms 以上的尖峰）：Wi-Fi 是這次唯一找到的根因，有線網路最穩。
+
+自動更新只換映像，不會更新 Pi 上的 `compose.prod.yml` 與 `scripts/`；改了這兩者要複製到 Pi，再執行 `docker compose -f compose.prod.yml up -d cloudflared` 與 `bash scripts/pi/setup.sh`。
+
+再發生時先在 Pi 上看：
+
+```bash
+docker logs --since 2h supergrid-cloudflared-1 2>&1 | grep -E 'ERR|WRN' | tail
+iw dev wlan0 get power_save; iw dev wlan0 link | grep signal
+free -m; vcgencmd get_throttled
+docker inspect -f '{{.State.Health.Status}}' supergrid-api-1
+```

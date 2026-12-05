@@ -79,7 +79,8 @@ services:
     # 上線前把 latest 換成實際測試過的版本號。
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
+    # 用 http2（TCP），不用預設的 QUIC（UDP）：Pi 走 Wi-Fi 時 QUIC 曾連續斷線 1.5 小時、同時段 TCP 正常（docs/operations/pi.md「站台突然連不上」）。
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "run"]
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
     depends_on:
