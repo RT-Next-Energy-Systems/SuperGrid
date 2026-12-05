@@ -116,7 +116,7 @@ function DepartmentPicker({ value, onChange, disabled }: { value: string[]; onCh
   );
 }
 
-export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail; tab: ListTab; repos: Repo[] }) {
+export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project: ProjectDetail; tab: ListTab; repos: Repo[]; /** 清單重新載入後（新增、修改、刪除之後）呼叫；第一次載入不算。通用分頁用來更新旁邊的近期活動。 */ onListChanged?: () => void }) {
   const { isDesktop, isPhone } = useDevice();
   const search = useSearch();
   // 篩選放在網址：重新整理、上一頁、分享連結都會保留。
@@ -146,6 +146,12 @@ export function WorkItemsPanel({ project, tab, repos }: { project: ProjectDetail
   if (repoFilter) query.set("repoId", repoFilter);
   if (deptFilter && tab === "general") query.set("label", deptFilter);
   const { state: list, reload } = useApi<{ items: WorkItem[] }>(`/projects/${project.id}/work-items?${query}`);
+  const listLoads = useRef(0);
+  const notifyChanged = useRef(onListChanged);
+  notifyChanged.current = onListChanged;
+  useEffect(() => {
+    if (list.status === "ready" && listLoads.current++ > 0) notifyChanged.current?.();
+  }, [list]);
   const { state: sync, reload: reloadSync } = useApi<{ connected: boolean; items: SyncState[] }>(`/projects/${project.id}/calendar-sync`);
   const editable = project.access.editableTabs.includes(tab);
   const openId = search.get("item");

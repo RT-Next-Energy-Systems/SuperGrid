@@ -22,10 +22,10 @@ type DetailTab = Tab | "settings";
 const ProjectKb = lazy(() => import("./ProjectKb").then((m) => ({ default: m.ProjectKb })));
 
 function GeneralTab({ project }: { project: ProjectDetail }) {
-  const { state } = useApi<{ activity: Parameters<typeof ActivityList>[0]["items"] }>(`/projects/${project.id}/activity`);
+  const { state, reload } = useApi<{ activity: Parameters<typeof ActivityList>[0]["items"] }>(`/projects/${project.id}/activity`);
   return (
     <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_360px]">
-      <WorkItemsPanel project={project} tab="general" repos={[]} />
+      <WorkItemsPanel project={project} tab="general" repos={[]} onListChanged={() => void reload()} />
       <aside className="flex flex-col gap-2">
         <h2 className="text-base font-medium">{t("overview.activity")}</h2>
         {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
