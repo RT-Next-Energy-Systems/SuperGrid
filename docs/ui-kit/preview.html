@@ -15,7 +15,7 @@
 <!-- 淺色與深色並排；複製時只要 class，不需要這段 <style>。 -->
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(22rem,100%),1fr))">
   <template id="demo">
-    <h2>分頁 Tabs</h2>
+    <h2>分頁 Tabs（橫向：從下往上）</h2>
     <div class="sg-tabs" role="tablist" aria-label="分頁">
       <button class="sg-item sg-selected-fade" role="tab" aria-selected="true">總覽</button>
       <button class="sg-item" role="tab" aria-selected="false">任務</button>
@@ -26,10 +26,10 @@
       <button class="sg-item sg-selected-fade" role="radio" aria-checked="true">原理圖</button>
       <button class="sg-item" role="radio" aria-checked="false">PCB</button>
     </div>
-    <h2>分組導覽 SideNav</h2>
+    <h2>分組導覽 SideNav（縱向：從右往左）</h2>
     <nav class="sg-sidenav" aria-label="設定">
       <div class="sg-sidenav-title">個人</div>
-      <a class="sg-item sg-selected-fade" href="#" aria-current="page">帳號</a>
+      <a class="sg-item sg-nav-active" href="#" aria-current="page">帳號</a>
       <a class="sg-item" href="#">通知</a>
     </nav>
     <h2>底部分頁 BottomNav</h2>

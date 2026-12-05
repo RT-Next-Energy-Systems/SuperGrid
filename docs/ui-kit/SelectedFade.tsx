@@ -1,5 +1,6 @@
 // SuperGrid「目前所在」選取元件：可獨立複製的版本（docs/ui-kit/selected-fade.md）。
 // 只依賴 React 與同資料夾的 selected-fade.css；不依賴 SuperGrid 的 Tailwind、Radix、路由或圖示。
+// 選取樣式與左側導覽相同：橫向項目從下往上淡出（底部實線），縱向清單從右往左淡出（右緣實線）；全部直角。
 // SuperGrid 內的正式元件在 apps/web/src/components/app/（Tabs、Segmented、SideNav、Shell、Toolbox），多了滑動指示器與路由。
 import type { ReactNode } from "react";
 import "./selected-fade.css";
@@ -10,7 +11,8 @@ export interface Option<T extends string> {
   icon?: ReactNode;
 }
 
-const cls = (on: boolean, extra = "") => `sg-item ${extra} ${on ? "sg-selected-fade" : ""}`.trim();
+/** 橫向項目選中用 sg-selected-fade（底部實線），縱向清單用 sg-nav-active（右緣實線）。 */
+const cls = (on: boolean, extra = "", vertical = false) => `sg-item ${extra} ${on ? (vertical ? "sg-nav-active" : "sg-selected-fade") : ""}`.trim();
 
 /** 分頁：同一頁面層級的頁籤。 */
 export function Tabs<T extends string>({ items, value, onChange, label }: { items: Option<T>[]; value: T; onChange: (v: T) => void; label: string }) {
@@ -39,7 +41,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   );
 }
 
-/** 分組導覽：群組標題不可點，項目縮排在標題之下。 */
+/** 分組導覽（縱向）：群組標題不可點，項目縮排在標題之下。 */
 export function SideNav({ groups, current, label }: { groups: { title: string; items: { href: string; label: string }[] }[]; current: string; label: string }) {
   return (
     <nav aria-label={label} className="sg-sidenav">
@@ -47,7 +49,7 @@ export function SideNav({ groups, current, label }: { groups: { title: string; i
         <div key={g.title} className="sg-sidenav">
           <div className="sg-sidenav-title">{g.title}</div>
           {g.items.map((i) => (
-            <a key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined} className={cls(i.href === current)}>
+            <a key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined} className={cls(i.href === current, "", true)}>
               {i.label}
             </a>
           ))}

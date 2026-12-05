@@ -1,40 +1,54 @@
 # 選取樣式元件庫（selected-fade）
 
-SuperGrid 全站「目前所在／已啟用」只用一種樣式：**底部 2px 實線，往上淡出到透明的漸層底**。
-它和電腦側欄的 `.nav-active`（往右緣漸層＋右緣 2px 色條）是同一種漸層，方向改成由下往上。
-2026/12/05 起取代原本的實心選取底（深色模式是一大塊白色）。規則見 [design.md 3.3](../design.md)。
+SuperGrid 全站「目前所在／已啟用」用同一種樣式：**與電腦左側導覽（`.nav-active`）完全相同的 22% 漸層加 2px 實線**，只依項目排列方向改變漸層方向。整個模組**沒有圓角**。
+規則見 [design.md 3.3](../design.md)。
 
 這個資料夾給 KiVo 等外部前端直接複製，不依賴 SuperGrid 的 Tailwind、Radix 或路由：
 
 | 檔案 | 內容 |
 |---|---|
-| [`selected-fade.css`](selected-fade.css) | token（淺色、深色）、核心類別 `.sg-selected-fade`、各元件的最小樣式 |
+| [`selected-fade.css`](selected-fade.css) | token（淺色、深色）、兩個選取類別、各元件的最小樣式（全部直角） |
 | [`SelectedFade.tsx`](SelectedFade.tsx) | React 元件：`Tabs`、`Segmented`、`SideNav`、`BottomNav`、`ToolTile`、`ToggleChip`、`DayCell`、`SelectedBadge` |
 | [`preview.html`](preview.html) | 用瀏覽器直接打開，淺色與深色並排的所有元件 |
 
 ## 1. 核心樣式
 
+| 排列 | 類別 | 漸層 | 實線 | 用在 |
+|---|---|---|---|---|
+| 縱向（直排清單） | `.sg-nav-active` | 從右往左淡出（右緣最深） | 右緣 2px | `SideNav`、側欄、頁面樹 |
+| 橫向（橫排項目） | `.sg-selected-fade` | 從下往上淡出（底部最深） | 底部 2px | `Tabs`、`Segmented`、`BottomNav`、`ToolTile`、`ToggleChip`、`DayCell`、`SelectedBadge` |
+
+兩者除了方向，其他完全一樣：
+
 ```css
-.sg-selected-fade {
+:root, .dark {
+  --sg-selected: var(--sg-primary);                                          /* 淺色近黑、深色白 */
+  --sg-selected-tint: color-mix(in oklab, var(--sg-primary) 22%, transparent);
+}
+.sg-nav-active, .sg-selected-fade {
+  position: relative;
+  border-radius: 0;
   background-color: transparent;
-  background-image:
-    linear-gradient(var(--sg-selected), var(--sg-selected)),                       /* 底部 2px 實線 */
-    linear-gradient(to top, color-mix(in oklab, var(--sg-selected) 22%, transparent), transparent); /* 往上淡出 */
-  background-size: 100% 2px, 100% 100%;
-  background-position: bottom, 0 0;
-  background-repeat: no-repeat;
-  color: var(--sg-selected-foreground);
+  color: var(--sg-foreground);
   font-weight: 500;
 }
+.sg-nav-active    { background-image: linear-gradient(to right,  transparent 0%, var(--sg-selected-tint) 100%); }
+.sg-selected-fade { background-image: linear-gradient(to bottom, transparent 0%, var(--sg-selected-tint) 100%); }
+.sg-nav-active:hover, .sg-selected-fade:hover { background-color: transparent; }
+.sg-nav-active::after, .sg-selected-fade::after {
+  content: ""; position: absolute; background-color: var(--sg-selected); pointer-events: none;
+}
+.sg-nav-active::after    { inset-block: 0;  right: 0;  width: 2px; }
+.sg-selected-fade::after { inset-inline: 0; bottom: 0; height: 2px; }
 ```
 
-- `--sg-selected` 是 `--sg-primary`：淺色模式近黑、深色模式白。字色 `--sg-selected-foreground` 是一般前景色。
-- 實線用背景層畫而不是 `::after`，所以膠囊（`border-radius: 9999px`）與圓形日期格的圓角會一起裁切，元素也不必 `position: relative`。
-- 漸層強度在 `--sg-selected-strength`（預設 22%，與側欄一致）。
+- 漸層從透明開始，到實線那一側是 `--sg-primary` 的 22%；實線是 100% `--sg-primary`。
+- 選中項要 `position: relative`（類別已帶），實線才貼在它的邊上。
 - 選取不能只靠顏色：類別已帶 `font-weight: 500`；有圖示時另外加粗線寬。
-- 對比：選取字色疊在漸層最深處（底部 22%）上，淺色與深色都 ≥ 4.5:1（SuperGrid 的 `contrast-guard.test.ts` 會檢查）。
+- 對比：字色疊在漸層最深處（22%）上，淺色與深色都 ≥ 4.5:1（SuperGrid 的 `contrast-guard.test.ts` 會檢查）。
+- 直角：所有元件 `border-radius: 0`，包含切換器軌道、底部分頁、方格、日期格、標籤；焦點外框往內縮（`outline-offset: -2px`），不會超出直角邊。
 
-Tailwind 專案可以只複製 `.sg-selected-fade` 一段，元素上加 class 即可，其餘照原本的 utility 寫。
+Tailwind 專案可以只複製上面這段，元素上加 class 即可，其餘照原本的 utility 寫（記得不要再加 `rounded-*`）。
 
 ## 2. 用法
 
@@ -51,7 +65,7 @@ import { Tabs, Segmented, SideNav, BottomNav, ToolTile, ToggleChip, DayCell, Sel
 <SelectedBadge>團隊</SelectedBadge>
 ```
 
-純 HTML：任一可點元素加 `sg-item`，選中時再加 `sg-selected-fade`；外層容器用 `sg-tabs`、`sg-segmented`、`sg-sidenav`、`sg-bottomnav`、`sg-tiles`。完整範例見 `preview.html`。
+純 HTML：任一可點元素加 `sg-item`，選中時橫向項目加 `sg-selected-fade`、縱向清單加 `sg-nav-active`；外層容器用 `sg-tabs`、`sg-segmented`、`sg-sidenav`、`sg-bottomnav`、`sg-tiles`。完整範例見 `preview.html`。
 
 ## 3. 元件對照
 
@@ -66,14 +80,15 @@ import { Tabs, Segmented, SideNav, BottomNav, ToolTile, ToggleChip, DayCell, Sel
 | `DayCell` | 日曆月檢視、迷你月曆的選中日 | `pages/calendar/Views.tsx` | `aria-pressed` |
 | `SelectedBadge` | 總覽的「團隊」視角標籤 | `pages/OverviewPage.tsx` | 非互動 |
 
-例外：危險選項選中（例如權限「拒絕」）用淡紅底加紅字，不用這個樣式；電腦側欄與頁面樹仍用往右緣漸層的 `.sg-nav-active`（`selected-fade.css` 有附）。
+例外：危險選項選中（例如權限「拒絕」）用淡紅底加紅字，不用這個樣式。
 
 ## 4. 規則
 
-1. 「目前所在」只用這一種樣式，不要改用灰底（hover 色）或實心 `--primary` 底。
-2. hover 不能蓋掉選取底：`.sg-selected-fade:hover` 已固定為透明底色；不要再加 hover 的實心底。
-3. 觸控點擊區 ≥ 44px（`.sg-item` 在 `pointer: coarse` 時最低 44px），可見尺寸可以比點擊區小。
-4. 不靠 hover 表達狀態；鍵盤焦點用 `:focus-visible` 的外框。
-5. 要調色只改 token（`--sg-primary`、`--sg-selected-strength`），不要在個別元件覆寫。
+1. 「目前所在」只用這兩個類別：縱向清單 `.sg-nav-active`、橫向項目 `.sg-selected-fade`；不要改用灰底（hover 色）或實心 `--primary` 底。
+2. 整個模組沒有圓角，不要加 `border-radius`／`rounded-*`。
+3. hover 不能蓋掉選取底：兩個類別的 `:hover` 已固定為透明底色；不要再加 hover 的實心底。
+4. 觸控點擊區 ≥ 44px（`.sg-item` 在 `pointer: coarse` 時最低 44px），可見尺寸可以比點擊區小。
+5. 不靠 hover 表達狀態；鍵盤焦點用 `:focus-visible` 的外框。
+6. 要調色只改 token（`--sg-primary`、`--sg-selected-tint`），不要在個別元件覆寫。
 
-SuperGrid 內的寫法：Tailwind class `selected-fade`（定義在 `apps/web/src/index.css`）＋`text-selected-foreground`＋`on-selected`；分頁與切換器的選中底由 `useIndicator` 滑動，類別掛在指示器上。
+SuperGrid 內的寫法：Tailwind class `nav-active`／`selected-fade`（定義在 `apps/web/src/index.css`）＋`text-selected-foreground`＋`on-selected`；分頁與切換器的選中底由 `useIndicator` 滑動，類別掛在指示器上。主程式的縱向清單（側欄、頁面樹、設定導覽、元件庫清單）用 `nav-active`；橫向的 `selected-fade` 因為滑動指示器是 `absolute`，底部實線改用背景層畫，視覺與本檔相同。直角是這個元件庫（給 KiVo）的規格，SuperGrid 主程式目前仍保留圓角。

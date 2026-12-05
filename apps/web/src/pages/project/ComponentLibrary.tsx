@@ -208,7 +208,7 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
               type="button"
               aria-current={c.name === selected ? "true" : undefined}
               onClick={() => open(c.name)}
-              className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.name === selected ? "on-selected selected-fade font-medium !text-selected-foreground" : "hover:bg-accent"}`}
+              className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.name === selected ? "on-selected nav-active" : "hover:bg-accent"}`}
             >
               <G.component size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">

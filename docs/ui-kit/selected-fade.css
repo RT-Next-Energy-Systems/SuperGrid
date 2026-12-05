@@ -1,6 +1,6 @@
 /* SuperGrid「目前所在」選取樣式：可獨立複製的版本（docs/ui-kit/selected-fade.md）。
-   只依賴這個檔案，不需要 Tailwind。來源：apps/web/src/index.css 的 .selected-fade 與 .nav-active。
-   深色模式：在 <html> 或任一祖先加 class="dark"。 */
+   只依賴這個檔案，不需要 Tailwind。選取樣式照 apps/web/src/index.css 的 .nav-active（電腦左側導覽）。
+   整個模組沒有圓角。深色模式：在 <html> 或任一祖先加 class="dark"。 */
 
 :root {
   --sg-background: oklch(0.975 0.001 286.375);
@@ -10,8 +10,6 @@
   --sg-border: oklch(0.92 0.004 286.32);
   --sg-ring: oklch(0.55 0.02 286.286);
   --sg-primary: oklch(0.21 0.006 285.885);
-  --sg-selected-strength: 22%;
-  --sg-radius: 0.625rem;
 }
 .dark {
   --sg-background: oklch(0.141 0.005 285.823);
@@ -22,47 +20,40 @@
   --sg-ring: oklch(0.7 0.017 285.786);
   --sg-primary: oklch(0.985 0 0);
 }
-/* 選取：實線與漸層的顏色；字用一般前景色。別名要在 .dark 上重新宣告，巢狀的 .dark 才會拿到深色值。 */
+/* 別名要在 .dark 上重新宣告，巢狀的 .dark 才會拿到深色值。 */
 :root, .dark {
   --sg-selected: var(--sg-primary);
-  --sg-selected-foreground: var(--sg-foreground);
+  --sg-selected-tint: color-mix(in oklab, var(--sg-primary) 22%, transparent);
 }
 
-/* ── 核心：由下往上的選取底 ──────────────────────────────
-   底部 2px 實線 + 22% 往上淡出到透明。用背景層畫，膠囊、圓形的圓角會一起裁切。 */
+/* ── 選取樣式：與左側導覽 .nav-active 完全相同（22% 漸層 + 2px 實線），只差方向 ──
+   縱向（直排清單，例如側欄、設定導覽）：.sg-nav-active，從右往左淡出，右緣 2px 實線。
+   橫向（橫排項目，例如分頁、切換器、底部分頁）：.sg-selected-fade，從下往上淡出，底部 2px 實線。 */
+.sg-nav-active,
 .sg-selected-fade {
-  background-color: transparent;
-  background-image:
-    linear-gradient(var(--sg-selected), var(--sg-selected)),
-    linear-gradient(to top, color-mix(in oklab, var(--sg-selected) var(--sg-selected-strength), transparent), transparent);
-  background-size: 100% 2px, 100% 100%;
-  background-position: bottom, 0 0;
-  background-repeat: no-repeat;
-  color: var(--sg-selected-foreground);
-  font-weight: 500;
-}
-.sg-selected-fade:hover { background-color: transparent; }
-
-/* 參考：電腦側欄用的原版（往右緣漸層 + 右緣 2px 色條）。 */
-.sg-nav-active {
   position: relative;
-  border-radius: 2px;
-  background-image: linear-gradient(to right, transparent, color-mix(in oklab, var(--sg-primary) var(--sg-selected-strength), transparent));
+  border-radius: 0;
+  background-color: transparent;
   color: var(--sg-foreground);
   font-weight: 500;
 }
-.sg-nav-active::after {
+.sg-nav-active { background-image: linear-gradient(to right, transparent 0%, var(--sg-selected-tint) 100%); }
+.sg-selected-fade { background-image: linear-gradient(to bottom, transparent 0%, var(--sg-selected-tint) 100%); }
+.sg-nav-active:hover,
+.sg-selected-fade:hover { background-color: transparent; }
+.sg-nav-active::after,
+.sg-selected-fade::after {
   content: "";
   position: absolute;
-  inset-block: 0;
-  right: 0;
-  width: 2px;
-  border-radius: 2px;
-  background-color: var(--sg-primary);
+  background-color: var(--sg-selected);
+  pointer-events: none;
 }
+.sg-nav-active::after { inset-block: 0; right: 0; width: 2px; }
+.sg-selected-fade::after { inset-inline: 0; bottom: 0; height: 2px; }
 
-/* ── 元件共用 ─────────────────────────────────────────── */
+/* ── 元件共用：全部直角 ───────────────────────────────── */
 .sg-item {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -70,42 +61,41 @@
   min-height: 2rem;
   padding: 0 0.75rem;
   border: 0;
-  border-radius: calc(var(--sg-radius) - 2px);
-  background-color: transparent; /* 不用 background 簡寫，否則會清掉 .sg-selected-fade 的漸層 */
+  border-radius: 0;
+  background-color: transparent; /* 不用 background 簡寫，否則會清掉選取的漸層 */
   color: var(--sg-muted-foreground);
   font: inherit;
-  text-decoration: none;
   font-size: 0.875rem;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   transition: color 120ms ease-out;
 }
-.sg-item:hover:not(.sg-selected-fade) { background-color: color-mix(in oklab, var(--sg-muted) 50%, transparent); color: var(--sg-foreground); }
-.sg-item:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: 1px; }
+.sg-item:hover:not(.sg-selected-fade, .sg-nav-active) { background-color: color-mix(in oklab, var(--sg-muted) 50%, transparent); color: var(--sg-foreground); }
+.sg-item:focus-visible { outline: 2px solid var(--sg-ring); outline-offset: -2px; }
 /* 觸控：點擊區至少 44px。 */
 @media (pointer: coarse) { .sg-item { min-height: 2.75rem; } }
 
-/* 分頁 Tabs */
+/* 分頁 Tabs（橫向） */
 .sg-tabs { display: flex; gap: 0.25rem; overflow-x: auto; }
-/* 切換器 Segmented：灰底軌道 */
-.sg-segmented { display: inline-flex; gap: 0; padding: 0.125rem; border-radius: calc(var(--sg-radius) - 2px); background: var(--sg-muted); }
-.sg-segmented .sg-item { border-radius: calc(var(--sg-radius) - 4px); }
-/* 分組導覽 SideNav */
+/* 切換器 Segmented（橫向）：灰底軌道 */
+.sg-segmented { display: inline-flex; gap: 0; padding: 0.125rem; background: var(--sg-muted); }
+/* 分組導覽 SideNav（縱向） */
 .sg-sidenav { display: flex; flex-direction: column; gap: 0.125rem; }
 .sg-sidenav .sg-item { justify-content: flex-start; padding-left: 1.25rem; }
 .sg-sidenav-title { padding: 0.5rem 0.75rem 0.25rem; font-size: 0.75rem; color: var(--sg-muted-foreground); }
-/* 底部分頁膠囊 BottomNav */
-.sg-bottomnav { display: flex; gap: 0.25rem; max-width: 28rem; margin: 0 auto; padding: 0.25rem; border: 1px solid var(--sg-border); border-radius: 9999px; background: var(--sg-background); box-shadow: 0 4px 12px oklch(0 0 0 / 12%); }
-.sg-bottomnav .sg-item { flex: 1; min-height: 3rem; border-radius: 9999px; color: var(--sg-foreground); }
-/* 工具箱方格 ToolTile */
+/* 底部分頁 BottomNav（橫向） */
+.sg-bottomnav { display: flex; gap: 0.25rem; max-width: 28rem; margin: 0 auto; padding: 0.25rem; border: 1px solid var(--sg-border); background: var(--sg-background); box-shadow: 0 4px 12px oklch(0 0 0 / 12%); }
+.sg-bottomnav .sg-item { flex: 1; min-height: 3rem; color: var(--sg-foreground); }
+/* 工具箱方格 ToolTile（橫向） */
 .sg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(5rem, 100%), 1fr)); gap: 0.5rem; }
-.sg-tile { flex-direction: column; height: 4.5rem; border: 1px solid var(--sg-border); border-radius: var(--sg-radius); color: var(--sg-foreground); font-size: 0.75rem; }
-/* 開關鈕 ToggleChip（例：「指派給我」） */
+.sg-tile { flex-direction: column; height: 4.5rem; border: 1px solid var(--sg-border); color: var(--sg-foreground); font-size: 0.75rem; }
+/* 開關鈕 ToggleChip（橫向，例：「指派給我」） */
 .sg-chip { border: 1px solid var(--sg-border); color: var(--sg-foreground); }
-/* 日曆日期 DayCell */
-.sg-day { width: 1.75rem; min-height: 1.75rem; padding: 0; border-radius: 9999px; color: var(--sg-foreground); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-/* 標籤 Badge（例：總覽的「團隊」視角） */
-.sg-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.625rem; border-radius: 9999px; font-size: 0.75rem; }
+/* 日曆日期 DayCell（橫向） */
+.sg-day { width: 1.75rem; min-height: 1.75rem; padding: 0; color: var(--sg-foreground); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+/* 標籤 Badge（橫向，例：總覽的「團隊」視角） */
+.sg-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.625rem; font-size: 0.75rem; }
 
-/* 選中項的字色與字重要贏過上面各元件的預設字色。 */
-.sg-item.sg-selected-fade { color: var(--sg-selected-foreground); font-weight: 500; }
+/* 選中項的字色要贏過上面各元件的預設字色。 */
+.sg-item:is(.sg-selected-fade, .sg-nav-active) { color: var(--sg-foreground); font-weight: 500; }

@@ -109,7 +109,7 @@
 
 規則：
 - 選取要用 `selected-fade text-selected-foreground`（不要再用實心 `bg-selected`，`contrast-guard.test.ts` 會擋），不要用 `bg-accent`、`bg-sidebar-accent` 或 `bg-primary` 表示「目前所在」；`--accent` 只給 hover 與選單的游標列。
-- **例外：電腦側欄與頁面樹的「目前所在」用 `.nav-active`**（`index.css`，照 GridZero `NavActiveHighlight`：往右緣漸層的 `--primary` 22% 淡底 + 右緣 2px `--primary` 色條，2px 圓角；單色、淺深色都過對比）。它自帶 hover 不被灰底蓋掉，不需要 `hover:bg-selected`。分頁、切換器等其他地方用 `.selected-fade`（由下往上）。
+- **例外：電腦側欄與頁面樹的「目前所在」用 `.nav-active`**（`index.css`，照 GridZero `NavActiveHighlight`：往右緣漸層的 `--primary` 22% 淡底 + 右緣 2px `--primary` 色條，2px 圓角；單色、淺深色都過對比）。它自帶 hover 不被灰底蓋掉，不需要 `hover:bg-selected`。設定的分組導覽（`SideNav`）與元件庫清單這類縱向清單也用 `.nav-active`；分頁、切換器等橫向項目用 `.selected-fade`（由下往上）。
 - `.selected-fade` 不分層，已把 hover 的灰底蓋掉；不要再加 `hover:bg-selected`（會疊出實心底）。
 - 列本身已有 `text-sidebar-foreground` 這類文字色時，選取的字色要寫 `!text-selected-foreground`（同層級的類別誰贏取決於 CSS 順序，會變成白底白字，2026/11/26 抓到過）。
 - 選取不能只靠顏色：目前項目另外加字重（`font-medium`）或圖示線寬。
