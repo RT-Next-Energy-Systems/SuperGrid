@@ -97,7 +97,8 @@ export const externalWebhookAdapter: Adapter = {
     const deliveryId = randomUUID();
     const rawBody = JSON.stringify({
       delivery_id: deliveryId,
-      event_id: event.id,
+      // 字串：events.id 是 bigserial（數字），但規格與 KiVo 的驗證都要字串；送數字會被 KiVo 回 400。
+      event_id: String(event.id),
       event_type: webhookEvent,
       occurred_at: event.createdAt.toISOString(),
       project_id: event.projectId,

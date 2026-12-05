@@ -279,6 +279,8 @@ describe("external outbound webhook adapter", () => {
       const rawBody = String(init?.body ?? "");
       expect(headers["X-SuperGrid-Event"]).toBe("user.deactivated");
       expect(headers["X-SuperGrid-Delivery"]).toBeTruthy();
+      // KiVo validates event_id as a string; a number made every delivery fail with 400.
+      expect(typeof JSON.parse(rawBody).event_id).toBe("string");
       expect(verifyWebhookSignature(secret, rawBody, headers["X-SuperGrid-Signature"], Math.floor(now.getTime() / 1000))).toBe(true);
       return new Response("ok", { status: 200 });
     });

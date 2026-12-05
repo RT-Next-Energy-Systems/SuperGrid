@@ -237,6 +237,7 @@
   - `X-SuperGrid-Event: <event_type>`
   - `X-SuperGrid-Delivery: <uuid>`
   - `X-SuperGrid-Signature: t=<unix_seconds>,v1=<hmac_sha256_hex>`
+- Body（JSON）：`{ delivery_id, event_id, event_type, occurred_at, project_id, subject_type, subject_id, actor_id, payload }`。`event_id` 一律是字串（內部事件序號轉成字串；v0.10.1 以前送的是數字，KiVo 的驗證因此全部回 400）。
 - 簽章驗證方式：
   - 簽章原文為 `${t}.${rawBody}`，以 client 的 `webhookSecret` 計算 HMAC-SHA256 hex。
   - 外部系統應驗證時間戳 `|now - t| <= 300` 秒以防重放攻擊，並使用常數時間比對（`crypto.timingSafeEqual`）。
