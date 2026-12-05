@@ -32,23 +32,20 @@ const tree = async () => (await call(user, "GET", `/kb/spaces/${spaceId}/pages`)
 const order = async (parentId: string | null) => (await tree()).filter((p) => p.parentId === parentId).sort((a, b) => a.position - b.position).map((p) => p.title);
 
 describe("departments (KB-35)", () => {
-  it("only managers manage departments; links are symmetric; members add pages under them", async () => {
+  it("only managers manage departments; members add pages under them", async () => {
     const boss = await createUser("Boss");
     await giveRole(boss, "director");
     const create = (who: string, body: object) => call(who, "POST", "/kb/departments", body);
     expect((await create(user, { name: "電路組" })).status).toBe(403);
     const a = (await create(boss, { name: "電路組", ownerId: user })).json.id as string;
-    const b = (await create(boss, { name: "機構組", ownerId: null, relatedIds: [a, a] })).json.id as string;
+    const b = (await create(boss, { name: "機構組", ownerId: null })).json.id as string;
     expect((await create(boss, { name: "x", ownerId: "11111111-1111-4111-8111-111111111111" })).status).toBe(400);
-    const list = async () => ((await call(user, "GET", "/kb/departments")).json.departments as { id: string; name: string; ownerId: string | null; ownerName: string | null; relatedIds: string[] }[]).filter((d) => d.id !== dept);
+    const list = async () => ((await call(user, "GET", "/kb/departments")).json.departments as { id: string; name: string; ownerId: string | null; ownerName: string | null }[]).filter((d) => d.id !== dept);
     let rows = await list();
     expect(rows.map((r) => r.name)).toEqual(["電路組", "機構組"]);
-    expect(rows.find((r) => r.id === a)).toMatchObject({ ownerId: user, ownerName: "Ann", relatedIds: [b] });
-    expect(rows.find((r) => r.id === b)!.relatedIds).toEqual([a]);
-    // 改掉對應部門，兩邊同步。
-    expect((await call(boss, "PATCH", `/kb/departments/${a}`, { name: "電路", ownerId: user, relatedIds: [] })).status).toBe(200);
+    expect(rows.find((r) => r.id === a)).toMatchObject({ ownerId: user, ownerName: "Ann" });
+    expect((await call(boss, "PATCH", `/kb/departments/${a}`, { name: "電路", ownerId: user })).status).toBe(200);
     rows = await list();
-    expect(rows.find((r) => r.id === b)!.relatedIds).toEqual([]);
     expect(rows.find((r) => r.id === a)!.name).toBe("電路");
     // 成員可以在部門底下建頁面，但不能改名、刪除或搬動部門。
     const child = await mk("規格", a);

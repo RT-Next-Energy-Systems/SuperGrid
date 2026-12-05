@@ -1,7 +1,6 @@
-// 設定 › 部門（SYS-3、KB-35）：新增、改名、排序、刪除部門，設定負責人與相關部門。
+// 設定 › 部門（SYS-3、KB-35）：新增、改名、排序、刪除部門，設定負責人。
 // 部門清單是整個系統唯一的來源：知識庫團隊空間的頂層與任務的「相關部門」都讀這份。
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import { EmptyState, Forbidden } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
@@ -21,23 +20,20 @@ interface Department {
   name: string;
   ownerId: string | null;
   ownerName: string | null;
-  relatedIds: string[];
 }
 
-function Form({ department, departments, onClose, onSaved }: { department: Department | null; departments: Department[]; onClose: () => void; onSaved: () => void }) {
+function Form({ department, onClose, onSaved }: { department: Department | null; onClose: () => void; onSaved: () => void }) {
   const { state: people } = useApi<{ users: { id: string; name: string }[] }>("/users");
   const [name, setName] = useState(department?.name ?? "");
   const [ownerId, setOwnerId] = useState(department?.ownerId ?? "");
-  const [related, setRelated] = useState(new Set(department?.relatedIds ?? []));
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
-  const others = departments.filter((d) => d.id !== department?.id);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
-    const body = { name, ownerId: ownerId || null, relatedIds: [...related] };
+    const body = { name, ownerId: ownerId || null };
     const res = department ? await api("PATCH", `/kb/departments/${department.id}`, body) : await api("POST", "/kb/departments", body);
     setSaving(false);
     if (!res.ok) return setError(res.error);
@@ -60,32 +56,6 @@ function Form({ department, departments, onClose, onSaved }: { department: Depar
               </option>
             ))}
         </Select>
-      </Field>
-      <Field label={t("dept.related")}>
-        {others.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("dept.noOthers")}</p>
-        ) : (
-          <ul className="flex flex-col rounded-md border">
-            {others.map((d) => (
-              <li key={d.id} className="border-b last:border-b-0">
-                <label className="flex h-9 cursor-pointer items-center gap-2 px-3 text-sm hover:bg-muted">
-                  <Checkbox
-                    className="size-4"
-                    checked={related.has(d.id)}
-                    onCheckedChange={(checked) =>
-                      setRelated((prev) => {
-                        const next = new Set(prev);
-                        (checked === true) ? next.add(d.id) : next.delete(d.id);
-                        return next;
-                      })
-                    }
-                  />
-                  {d.name}
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
       </Field>
       <ErrorText error={error} />
       <div className="flex gap-2">
@@ -148,7 +118,6 @@ export function DepartmentsPage({ me }: { me: Me }) {
   }
 
   const departments = state.status === "ready" ? state.data.departments : [];
-  const byId = new Map(departments.map((d) => [d.id, d]));
   const changed = async () => {
     notifyTreeChanged();
     await reload();
@@ -187,7 +156,6 @@ export function DepartmentsPage({ me }: { me: Me }) {
                 <span className="truncate text-xs text-muted-foreground">
                   {[
                     d.ownerName && `${t("dept.owner")}：${d.ownerName}`,
-                    d.relatedIds.length > 0 && `${t("dept.related")}：${d.relatedIds.map((id) => byId.get(id)?.name).filter(Boolean).join("、")}`,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -211,7 +179,7 @@ export function DepartmentsPage({ me }: { me: Me }) {
       )}
       <KbSettings />
       <Drawer open={drawer !== null} title={drawer?.department ? t("dept.edit") : t("dept.new")} onClose={() => setDrawer(null)}>
-        {drawer && <Form key={drawer.department?.id ?? "new"} department={drawer.department} departments={departments} onClose={() => setDrawer(null)} onSaved={() => void changed()} />}
+        {drawer && <Form key={drawer.department?.id ?? "new"} department={drawer.department} onClose={() => setDrawer(null)} onSaved={() => void changed()} />}
       </Drawer>
       <ConfirmDialog
         open={Boolean(removing)}

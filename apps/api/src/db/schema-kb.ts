@@ -216,7 +216,7 @@ export const kbFavorites = pgTable(
 );
 
 // 部門（KB-35）：團隊知識空間最上層的節點。節點本身是 kind = 'department' 的頁面（標題即部門名稱），
-// 這張表存負責人，kb_department_links 存「對應部門」（多對多，無方向；兩個方向都各存一列）。
+// 這張表存負責人。
 export const kbDepartments = pgTable("kb_departments", {
   pageId: uuid("page_id")
     .primaryKey()
@@ -224,19 +224,6 @@ export const kbDepartments = pgTable("kb_departments", {
   ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
   ...timestamps,
 });
-
-export const kbDepartmentLinks = pgTable(
-  "kb_department_links",
-  {
-    departmentId: uuid("department_id")
-      .notNull()
-      .references(() => kbPages.id, { onDelete: "cascade" }),
-    relatedId: uuid("related_id")
-      .notNull()
-      .references(() => kbPages.id, { onDelete: "cascade" }),
-  },
-  (t) => [primaryKey({ columns: [t.departmentId, t.relatedId] }), check("kb_department_links_distinct", sql`${t.departmentId} <> ${t.relatedId}`)],
-);
 
 // 單頁權限（KB-44，ADR 0032）：access = 'custom' 時，指定成員可檢視或編輯。
 export const kbPageGrants = pgTable(

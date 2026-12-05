@@ -197,6 +197,13 @@
       "when": 1796268321048,
       "tag": "0027_pink_sleeper",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796433027029,
+      "tag": "0028_parched_thaddeus_ross",
+      "breakpoints": true
     }
   ]
 }

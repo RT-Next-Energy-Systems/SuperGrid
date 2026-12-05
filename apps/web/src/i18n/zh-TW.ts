@@ -418,8 +418,6 @@ export const zhTW = {
   "dept.name": "名稱",
   "dept.owner": "負責人",
   "dept.noOwner": "未指定",
-  "dept.related": "對應",
-  "dept.noOthers": "還沒有其他部門。",
   "dept.save": "儲存",
   "dept.empty": "還沒有部門",
   "kb.projectKnowledge": "專案知識",

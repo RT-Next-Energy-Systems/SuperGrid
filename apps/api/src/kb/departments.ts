@@ -1,12 +1,12 @@
 // KB-35：團隊知識的第一層是部門。部門是 kind = 'department' 的頁面，掛在團隊空間的最上層；
-// 負責人存在 kb_departments，對應部門（可多選、無方向）存在 kb_department_links。
+// 負責人存在 kb_departments。
 // 建立、修改、刪除部門需要 kb.departments.manage；部門底下的頁面照一般規則（團隊空間全員可編輯）。
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { z } from "zod";
 import type { AuthEnv } from "../auth/middleware.js";
 import type { Db } from "../db/client.js";
-import { kbDepartmentLinks, kbDepartments, kbPages } from "../db/schema-kb.js";
+import { kbDepartments, kbPages } from "../db/schema-kb.js";
 import { users, workItemLabels } from "../db/schema.js";
 import { parseBody, uuidParam } from "../http.js";
 import { emit } from "../events/emit.js";
@@ -17,7 +17,6 @@ export const DEPARTMENT_PERMISSION = "kb.departments.manage";
 const departmentInput = z.object({
   name: z.string().trim().min(1).max(100),
   ownerId: z.uuid().nullable().default(null),
-  relatedIds: z.array(z.uuid()).max(100).default([]),
 });
 
 export interface DepartmentInfo {
@@ -25,7 +24,6 @@ export interface DepartmentInfo {
   name: string;
   ownerId: string | null;
   ownerName: string | null;
-  relatedIds: string[];
   position: number;
 }
 
@@ -37,40 +35,13 @@ export async function listDepartments(db: Db): Promise<DepartmentInfo[]> {
     .leftJoin(users, eq(users.id, kbDepartments.ownerId))
     .where(and(eq(kbPages.kind, "department"), isNull(kbPages.deletedAt)))
     .orderBy(asc(kbPages.position), asc(kbPages.createdAt));
-  const ids = rows.map((r) => r.id);
-  const links = ids.length ? await db.select().from(kbDepartmentLinks).where(inArray(kbDepartmentLinks.departmentId, ids)) : [];
-  const live = new Set(ids);
-  return rows.map((r) => ({
-    ...r,
-    relatedIds: links.filter((l) => l.departmentId === r.id && live.has(l.relatedId)).map((l) => l.relatedId),
-  }));
-}
-
-/** 只保留確實存在、未刪除的部門，且排除自己。 */
-async function validRelated(db: Db, selfId: string | null, relatedIds: string[]) {
-  const wanted = [...new Set(relatedIds)].filter((id) => id !== selfId);
-  if (wanted.length === 0) return [];
-  const rows = await db
-    .select({ id: kbPages.id })
-    .from(kbPages)
-    .where(and(inArray(kbPages.id, wanted), eq(kbPages.kind, "department"), isNull(kbPages.deletedAt)));
-  return rows.map((r) => r.id);
+  return rows;
 }
 
 async function ownerExists(db: Db, ownerId: string | null) {
   if (!ownerId) return true;
   const [u] = await db.select({ id: users.id }).from(users).where(and(eq(users.id, ownerId), eq(users.isActive, true)));
   return Boolean(u);
-}
-
-/** 關聯是無方向的：兩個方向各存一列，一起寫入與刪除。 */
-async function writeLinks(db: Db, departmentId: string, relatedIds: string[]) {
-  await db.delete(kbDepartmentLinks).where(sql`${kbDepartmentLinks.departmentId} = ${departmentId} or ${kbDepartmentLinks.relatedId} = ${departmentId}`);
-  if (relatedIds.length === 0) return;
-  await db
-    .insert(kbDepartmentLinks)
-    .values(relatedIds.flatMap((r) => [{ departmentId, relatedId: r }, { departmentId: r, relatedId: departmentId }]))
-    .onConflictDoNothing();
 }
 
 export function registerDepartmentRoutes(app: Hono<AuthEnv>, db: Db) {
@@ -94,7 +65,6 @@ export function registerDepartmentRoutes(app: Hono<AuthEnv>, db: Db) {
         .values({ spaceId: team.id, parentId: null, kind: "department", title: input.name, position: Number(next), createdBy: c.get("user").id })
         .returning({ id: kbPages.id });
       await tx.insert(kbDepartments).values({ pageId: page!.id, ownerId: input.ownerId });
-      await writeLinks(tx as unknown as Db, page!.id, await validRelated(tx as unknown as Db, page!.id, input.relatedIds));
       return page!.id;
     });
     await emit(db, { type: "kb.page_created", projectId: null, actorId: c.get("user").id, subjectType: "kb_page", subjectId: id, payload: { title: input.name } });
@@ -122,7 +92,6 @@ export function registerDepartmentRoutes(app: Hono<AuthEnv>, db: Db) {
       }
       await tx.update(kbPages).set({ title: input.name }).where(eq(kbPages.id, id.data));
       await tx.update(kbDepartments).set({ ownerId: input.ownerId }).where(eq(kbDepartments.pageId, id.data));
-      await writeLinks(tx as unknown as Db, id.data, await validRelated(tx as unknown as Db, id.data, input.relatedIds));
     });
     return c.json({ ok: true });
   });

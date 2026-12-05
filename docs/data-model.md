@@ -407,15 +407,16 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 | `config` | jsonb | `filter`（巢狀且／或）、`sorts`、`group`、`hidden`、`order`、`widths`、`wrap`、`frozen`、`calcs`、`dateProperty`、`cardSize`、`cardPreview`、`showRowNumbers`、`subItems`、`calendarMode`、`timelineZoom`、`dependencyProperty`、`formFields`、`formRequired`、`formDescription`；伺服器端只保留已知欄位 |
 | `position` | integer | 分頁順序 |
 
-### kb_departments、kb_department_links
+### kb_departments
 
-對應 KB-35、SYS-3。部門本身是 `kb_pages` 中 `kind = 'department'` 的一列（標題即部門名稱、`position` 即排序），這兩張表存它的額外資訊。**部門只能由系統設定的「部門」管理**（`/api/kb/departments`，需 `kb.departments.manage`）；知識庫團隊空間的頂層與任務的「相關部門」（`work_item_labels.name` 存部門名稱，改名時同步更新）都讀同一份。
+對應 KB-35、SYS-3。部門本身是 `kb_pages` 中 `kind = 'department'` 的一列（標題即部門名稱、`position` 即排序），這張表存它的額外資訊。**部門只能由系統設定的「部門」管理**（`/api/kb/departments`，需 `kb.departments.manage`）；知識庫團隊空間的頂層與任務的「相關部門」（`work_item_labels.name` 存部門名稱，改名時同步更新）都讀同一份。
 
 | 表 | 欄位 | 型別 | 說明 |
 |---|---|---|---|
 | `kb_departments` | `page_id` | FK → kb_pages，刪除時連帶刪除 | 主鍵 |
 | | `owner_id` | FK → users，可空 | 負責人；使用者刪除時設為空 |
-| `kb_department_links` | `department_id`、`related_id` | FK → kb_pages | 主鍵；「對應部門」，無方向，寫入時兩個方向各存一列；兩者不可相同 |
+
+原本的 `kb_department_links`（部門之間的「對應」）已於 2026/12 移除（遷移 0028）。
 
 ### kb_favorites
 
