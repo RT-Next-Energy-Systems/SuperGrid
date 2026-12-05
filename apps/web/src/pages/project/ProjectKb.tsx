@@ -19,11 +19,25 @@ import { KbLayout, PageView } from "../kb/KbWorkspace";
 import type { ProjectDetail } from "./types";
 
 // 沒選頁面時：專案內所有頁面的卡片（Issue #70），每張帶該頁自己的封面與圖示；沒有封面的用淡底。
-function PageCards({ pages, hrefFor }: { pages: PageNode[]; hrefFor: (id: string) => string }) {
+function PageCards({ pages, hrefFor, onAdd }: { pages: PageNode[]; hrefFor: (id: string) => string; /** 可編輯時：空白狀態的「新增頁面」，打開與頁面樹「＋」同一個選單。 */ onAdd?: (anchor: HTMLElement) => void }) {
   const list = pages.filter((p) => p.kind !== "department");
   // 網址的 page 參數是目前頁面，所以卡片的頁碼用 p。
   const pg = usePage(list.length, undefined, "p");
-  if (list.length === 0) return <EmptyState>{t("side.empty")}</EmptyState>;
+  if (list.length === 0)
+    return (
+      <EmptyState
+        action={
+          onAdd && (
+            <button type="button" className={button.sm.primary} onClick={(e) => onAdd(e.currentTarget)}>
+              <G.add size={16} aria-hidden />
+              {t("kb.newPage")}
+            </button>
+          )
+        }
+      >
+        {onAdd ? t("kb.emptyHint") : t("side.empty")}
+      </EmptyState>
+    );
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-3">
@@ -94,7 +108,7 @@ function Workspace({ project, me, spaceId }: { project: ProjectDetail; me: Me; s
       {pageId ? (
         <PageView key={pageId} embedded pageId={pageId} me={me} hrefFor={hrefFor} spaces={[{ id: spaceId, label: project.name, kind: "project", rootHref: `/projects/${project.id}?tab=kb` }]} onTreeChanged={() => void reload()} />
       ) : (
-        <PageCards pages={tree.pages} hrefFor={hrefFor} />
+        <PageCards pages={tree.pages} hrefFor={hrefFor} onAdd={tree.canEdit ? (el) => setAddEl(el) : undefined} />
       )}
     </KbLayout>
   );

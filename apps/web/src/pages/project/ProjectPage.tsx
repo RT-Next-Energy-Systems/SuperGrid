@@ -1,13 +1,13 @@
 // 專案詳情（PRJ-1）：專案標題 + 分頁列 + 分頁內容。被隱藏的分頁不顯示，設定分頁固定顯示（design.md 第 7 節）。
 import { G } from "../../components/app/glyphs";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { button } from "../../components/app/styles";
 import { Badge, Link, LoadError, PROJECT_STATUS_TONE, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { formatFullDate } from "../../lib/format";
-import { useSearch } from "../../lib/router";
+import { navigate, useSearch } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import { ActivityList } from "../OverviewPage";
 import { ProjectInfoDrawer } from "./ProjectInfo";
@@ -45,6 +45,12 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
   const [infoOpen, setInfoOpen] = useState(false);
   // 分頁可以用路徑（/projects/:id/kb）或查詢參數（/projects/:id?tab=kb&item=…）指定；總覽與指令面板用後者。
   const wantedTab = tab ?? search.get("tab") ?? undefined;
+  // 網址指到這個專案沒有的分頁（例如被隱藏的 /mechanical）時，把網址改成實際顯示的分頁，重新整理與分享連結才會一致。
+  const shownTabs = state.status === "ready" ? [...state.data.tabs, "settings"] : null;
+  const fallbackTab = shownTabs && tab && !shownTabs.includes(tab) ? shownTabs[0] : null;
+  useEffect(() => {
+    if (fallbackTab) navigate(`/projects/${projectId}/${fallbackTab}${window.location.search}`, { replace: true });
+  }, [fallbackTab, projectId]);
 
   if (state.status === "loading") {
     return (

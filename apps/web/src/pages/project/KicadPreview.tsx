@@ -47,8 +47,21 @@ interface Report {
 type View = "schematic" | "board" | "erc" | "drc";
 
 let scriptPromise: Promise<void> | null = null;
+
+/**
+ * KiCanvas 在載入途中被移出畫面（快速切分頁）時，它的繪圖迴圈會讀到已釋放的 canvas，丟出
+ * 「reading 'setTransform'」這類未捕捉錯誤。只吞掉「KiCanvas 腳本丟的、而且頁面上已經沒有 KiCanvas」的錯誤；
+ * 有預覽在畫面上時的錯誤照常出現。shortcut: 依賴錯誤的 filename，KiCanvas 上游修好後可以拿掉。
+ */
+export function isKicanvasTeardownError(filename: string | undefined, src: string, embedsOnPage: number) {
+  return Boolean(filename) && filename!.split("?")[0] === src.split("?")[0] && embedsOnPage === 0;
+}
+
 function loadKicanvas() {
   if (!scriptPromise) {
+    window.addEventListener("error", (e) => {
+      if (isKicanvasTeardownError(e.filename, new URL(KICANVAS_SRC, window.location.href).href, document.querySelectorAll("kicanvas-embed").length)) e.preventDefault();
+    });
     scriptPromise = new Promise((resolve, reject) => {
       // Grid 的觀察：theme 屬性無效，需在載入前寫入偏好（docs/references/grid-kicad.md 第 3 節第 6 項）。
       try {
