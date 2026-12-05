@@ -99,10 +99,11 @@ function TaskTargetPreview({ projectId, tab, itemId }: { projectId: string; tab:
           label={t("task.status")}
           value={item.status}
           disabled={!editable}
+          wide
           options={statusOptions}
           onSelect={(v) => void quickPatch({ status: v })}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-card border bg-card px-2 py-1 text-xs font-medium">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-card border bg-card px-2 py-1 text-xs font-medium">
             <StatusIcon status={item.status} />
             {t(`task.status.${item.status}`)}
           </span>
@@ -111,10 +112,11 @@ function TaskTargetPreview({ projectId, tab, itemId }: { projectId: string; tab:
           label={t("task.priority")}
           value={item.priority ?? "none"}
           disabled={!editable}
+          wide
           options={priorityOptions}
           onSelect={(v) => void quickPatch({ priority: v === "none" ? null : v })}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-card border bg-card px-2 py-1 text-xs font-medium">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-card border bg-card px-2 py-1 text-xs font-medium">
             <PriorityIcon priority={item.priority} />
             {t(`task.priority.${item.priority ?? "none"}`)}
           </span>
