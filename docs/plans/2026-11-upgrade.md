@@ -29,7 +29,7 @@
 |---|---|
 | `docs/requirements.md` | 2.2 移除「知識庫的嵌入式內容同步」非目標，改寫為明確排除項（留言、公開分享、重型服務）；新增 UX-1 至 UX-3、TSK-5 至 TSK-8、NTF-7、OVR-5、KB-41 至 KB-55，每條附驗收標準；第 4 節模組表更新；NFR 加上「Pi 5 4GB 輕量」對新功能的檢查（Mermaid、KaTeX、lowlight 一律懶載入） |
 | `docs/data-model.md` | 新增資料表與欄位（2.2），含索引、保留期、權限規則 |
-| `docs/design.md` | 新增第 7.2 節「單一能力唯一 UI」對照表與規則；第 7 節與 8.x 依盤點結果回寫；第 15 節完成定義加一條「同能力複用共用元件」 |
+| `docs/design-system/design.md` | 新增第 7.2 節「單一能力唯一 UI」對照表與規則；第 7 節與 8.x 依盤點結果回寫；第 15 節完成定義加一條「同能力複用共用元件」 |
 | `CLAUDE.md` | 工作規則加第 15 條（單一能力唯一 UI）；先讀表加 `docs/plans/` |
 | `docs/adr/` | 0032 頁面鎖定與單頁權限；0033 同步區塊（Yjs 片段與權限）；0034 收件匣與搜尋（`pg_trgm`、輪詢而非 WebSocket）；視需要 0035 全站表單選擇器統一；README 索引更新 |
 | `THIRD_PARTY_NOTICES.md` | 登記新套件授權（ADR 0005）：`lowlight`／`highlight.js`、`katex`、`mermaid`，均為 MIT 或 BSD-3，實作前再對官方 package 確認 |

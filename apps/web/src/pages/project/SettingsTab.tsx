@@ -370,7 +370,7 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
             <tbody>
               {events.map((e) => (
                 <tr key={e} className="border-b border-border last:border-b-0">
-                  <td className="sticky left-0 z-10 max-w-44 truncate whitespace-nowrap bg-card py-2 pr-3 sm:max-w-none">{tx(`event.${e}`, e)}</td>
+                  <td className="sticky left-0 z-10 bg-card py-2 pr-3 whitespace-nowrap">{tx(`event.${e}`, e)}</td>
                   {list.map((c) => (
                     <td key={c.id} className="text-center">
                       <label className="flex h-9 items-center justify-center pointer-coarse:h-11">

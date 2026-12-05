@@ -1,6 +1,6 @@
 # 三種顯示模式規範（display-modes）
 
-SuperGrid 在**電腦（Desktop）、平板（Tablet 直式／橫式）、手機（Phone）**三種顯示模式下的版型、導覽、元件適配、密度、互動與不變條件的**唯一規範**。新增或修改任何頁面、元件、浮層或工具列前先讀本文件；與 [design.md](design.md)（視覺與語意 token）、[component-sizing.md](component-sizing.md)（控制項尺寸階層 L／M／S／XS）、[motion.md](motion.md)（開合分類）互補。決策見 [ADR 0050](adr/0050-three-mode-display-standard.md)（統整並延伸 [ADR 0016](adr/0016-device-modes.md)、[0017](adr/0017-foldable-devices.md)、[0044](adr/0044-ux-engineering-guidelines.md)、[0046](adr/0046-component-size-hierarchy.md)、[0047](adr/0047-mobile-tablet-standard.md)、[0048](adr/0048-calendar-and-tablet-nav.md)）。
+SuperGrid 在**電腦（Desktop）、平板（Tablet 直式／橫式）、手機（Phone）**三種顯示模式下的版型、導覽、元件適配、密度、互動與不變條件的**唯一規範**。新增或修改任何頁面、元件、浮層或工具列前先讀本文件；與 [design.md](design.md)（視覺與語意 token）、[component-sizing.md](component-sizing.md)（控制項尺寸階層 L／M／S／XS）、[motion.md](motion.md)（開合分類）互補。決策見 [ADR 0050](../adr/0050-three-mode-display-standard.md)（統整並延伸 [ADR 0016](../adr/0016-device-modes.md)、[0017](../adr/0017-foldable-devices.md)、[0044](../adr/0044-ux-engineering-guidelines.md)、[0046](../adr/0046-component-size-hierarchy.md)、[0047](../adr/0047-mobile-tablet-standard.md)、[0048](../adr/0048-calendar-and-tablet-nav.md)）。
 
 自動檢查：`apps/web/src/responsive-guard.test.ts`、`apps/web/src/overlay-guard.test.ts`、`apps/web/src/ui-guard.test.ts`。要放寬任何一條不變條件，先改本文件並寫出理由，再更新對應測試。
 
@@ -197,3 +197,40 @@ M1–M14 承襲原 [mobile-tablet.md](mobile-tablet.md) 第 8 節並擴充 M15�
 | **768×1024**（觸控模擬） | 平板直式（Tablet Portrait） | 底部 7 格膠囊限寬 `40rem` 置中（僅目前頁顯示文字）；抽屜寬 `min(60vw,360px)` 且頂端有關閉鈕；篩選為錨定浮層；日曆月格下方當日清單無多餘底空白；設定左側 `SideNav` 清晰 |
 | **1180×820**（觸控模擬） | 平板橫式（Tablet Landscape） | `data-tablet-layout="landscape"` 生效；底部 7 格膠囊限寬 `48rem` 且**每格顯示文字**；日曆右側 `w-80` 當日清單、元件庫左右並排、專案知識庫並排頁面樹 |
 | **1440×900**（滑鼠鍵盤） | 電腦（Desktop） | 52px rail／244px 覆蓋／`≥1280` 釘選皆不破版；`Ctrl/Cmd+K` 與 `Ctrl/Cmd+\` 與 `Esc` 行為正確；頂列篩選內嵌、控制項維持緊湊 32/36px 密度；釘選側欄時 `@container` 欄位優雅收斂 |
+
+---
+
+## 9. 元件排列（手機與平板，issue #75）
+
+同一份元件在三種模式的**排列方式**。尺寸看 [component-sizing.md](component-sizing.md)，不變條件看第 6 節。
+
+### 9.1 單一元件怎麼排
+
+| 元件 | 電腦 | 平板 | 手機 |
+|---|---|---|---|
+| 按鈕列（確認／取消） | 靠右、同列，取消在左、確認在右 | 同電腦（置中對話框） | 底部面板、**由上而下全寬**：確認在上、取消在下 |
+| 篩選與排序 | 頂列內嵌 | 頂列「篩選」按鈕→錨定浮層 | 頂列「篩選」按鈕→底部面板，一次一層 |
+| 清單列的快速動作 | hover 顯示 | 常顯（最多 2 個）其餘進「⋯」 | 只留「⋯」；主要動作靠滑動或進入細節 |
+| 多欄表格 | 全欄 | 隱藏次要欄（`@container`） | 卡片列表，或首欄凍結加橫向捲動（有淡出提示，`ScrollStrip`） |
+| 分頁（Tabs）、切換器（Segmented） | 全部顯示 | 全部顯示 | 放不下時橫向捲動，目前項目捲進畫面 |
+| 摺疊群組 | 預設展開主要群組 | 同電腦 | 預設只展開第一個群組；群組列高 44px |
+| 卡片網格 | 3–4 欄 | 2–3 欄 | 單欄（`minmax(min(280px,100%),1fr)`） |
+| 表單 | 標籤在左（設定列）或上 | 同電腦 | 一律標籤在上、單欄、輸入框滿寬 16px |
+| 浮動按鈕、批次操作列 | 內容底部 | 同電腦 | 貼底並墊 `--bottom-nav-h` 與安全區 |
+| 狀態與優先級圖示 | 16px | 16px | 16px，**不縮**（全站 `svg { flex-shrink: 0 }`，標題文字才截斷） |
+
+### 9.2 排列原則
+
+1. **可橫移的東西必須看得出能橫移**：用 `ScrollStrip`（邊緣淡出），包住表格、切換器、按鈕列；外層卡片要有 `min-w-0`，否則捲動容器會被內容撐開而無法捲動（issue #72：專案設定的通知設定表）。
+2. **圖示不被擠壓**：圖示是 `svg`，全站預設不縮；文字側用 `min-w-0 truncate`。新增圖示容器不要寫 `w-*` 但沒有 `shrink-0` 的 `span`（issue #71、#72：手機的任務狀態圖示被標題擠掉）。
+3. **主要動作在拇指區**：手機的確認、新增放底部或貼底；頂列只留標題與最多兩個動作。
+4. **一次一層**：手機的面板、選單、確認不堆疊；開第二層時先關第一層。
+5. **內容優先**：手機隱藏重複或次要資訊（無意義的空值、重複頭像、通過的 CI 標章），不是縮小。
+6. **不靠 hover**；所有動作都有可點的按鈕。
+
+### 9.3 排查「手機上看不到／捲不動」的步驟
+
+1. 375×812 開頁面，用 Console 找橫向溢出：`[...document.querySelectorAll("*")].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "visible")`。
+2. 找出被壓成 0 寬的圖示：`[...document.querySelectorAll("svg")].filter(s => s.getBoundingClientRect().width < 8)`。
+3. 可橫移的表格要確認：捲動容器的祖先每一層都是 `min-w-0`（flex／grid 子項）。
+4. 改完在 375、768、1180、1440 四種視窗各看一次（第 8 節）。

@@ -12,7 +12,7 @@ import type { KbService } from "./service.js";
 const { db, pool } = createTestDb();
 
 // 假的 GitHub：一個 repo，目前最新提交 sha 與檔案內容可以在測試裡改。
-const remote = { sha: "sha1", files: { "docs/design.md": "# 設計筆記\n\n第一版 **內容**", "README.md": "# 說明\n\n- a\n- b" } as Record<string, string> };
+const remote = { sha: "sha1", files: { "docs/design-system/design.md": "# 設計筆記\n\n第一版 **內容**", "README.md": "# 說明\n\n- a\n- b" } as Record<string, string> };
 const github = {
   enabled: true,
   listFiles: vi.fn(async (_repo: unknown, filter: (path: string, size: number) => boolean) => ({
@@ -53,7 +53,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   remote.sha = "sha1";
   history = {};
-  remote.files = { "docs/design.md": "# 設計筆記\n\n第一版 **內容**", "README.md": "# 說明\n\n- a\n- b" };
+  remote.files = { "docs/design-system/design.md": "# 設計筆記\n\n第一版 **內容**", "README.md": "# 說明\n\n- a\n- b" };
   ann = await createUser("Ann");
   bob = await createUser("Bob");
   admin = await createUser("Admin");
@@ -113,15 +113,15 @@ describe("同步 repo 的 Markdown（KB-55）", () => {
     const list = await call(admin, "GET", `/kb/spaces/${projectSpace}/repo-markdown`);
     expect(list.status).toBe(200);
     expect(list.json.repos[0].name).toBe("acme/docs");
-    expect(list.json.repos[0].files.map((f: any) => f.path)).toEqual(["docs/design.md", "README.md"]);
+    expect(list.json.repos[0].files.map((f: any) => f.path)).toEqual(["docs/design-system/design.md", "README.md"]);
     const repoId = list.json.repos[0].id;
-    const made = await call(admin, "POST", `/kb/spaces/${projectSpace}/import-repo`, { repoId, paths: ["docs/design.md"] });
+    const made = await call(admin, "POST", `/kb/spaces/${projectSpace}/import-repo`, { repoId, paths: ["docs/design-system/design.md"] });
     expect(made.status).toBe(201);
     expect(made.json.pages[0].title).toBe("設計筆記");
     const row = await textOf(made.json.pages[0].id);
-    expect(row.importSource).toMatchObject({ kind: "github", path: "docs/design.md", sha: "sha1" });
+    expect(row.importSource).toMatchObject({ kind: "github", path: "docs/design-system/design.md", sha: "sha1" });
     const detail = await call(admin, "GET", `/kb/pages/${row.id}`);
-    expect(detail.json.importSource).toEqual({ path: "docs/design.md" });
+    expect(detail.json.importSource).toEqual({ path: "docs/design-system/design.md" });
   });
 
   it("不信任瀏覽器送來的路徑：清單外的檔案被拒絕", async () => {
@@ -136,11 +136,11 @@ describe("同步 repo 的 Markdown（KB-55）", () => {
 
   it("重新同步：沒變不動作；有新提交就走協作服務覆蓋內容並更新 sha", async () => {
     const repoId = (await call(admin, "GET", `/kb/spaces/${projectSpace}/repo-markdown`)).json.repos[0].id;
-    const id = (await call(admin, "POST", `/kb/spaces/${projectSpace}/import-repo`, { repoId, paths: ["docs/design.md"] })).json.pages[0].id;
+    const id = (await call(admin, "POST", `/kb/spaces/${projectSpace}/import-repo`, { repoId, paths: ["docs/design-system/design.md"] })).json.pages[0].id;
     expect((await call(admin, "POST", `/kb/pages/${id}/resync`)).json).toEqual({ changed: false });
     expect(restore).not.toHaveBeenCalled();
     remote.sha = "sha2";
-    remote.files["docs/design.md"] = "# 設計筆記 v2\n\n第二版";
+    remote.files["docs/design-system/design.md"] = "# 設計筆記 v2\n\n第二版";
     expect((await call(admin, "POST", `/kb/pages/${id}/resync`)).json).toEqual({ changed: true });
     expect(restore).toHaveBeenCalledTimes(1);
     const row = await textOf(id);
@@ -150,10 +150,10 @@ describe("同步 repo 的 Markdown（KB-55）", () => {
 
   it("推送（#65）：寫回 repo 並更新 sha；repo 在同步後被改過時回 409", async () => {
     const repoId = (await call(admin, "GET", `/kb/spaces/${projectSpace}/repo-markdown`)).json.repos[0].id;
-    const id = (await call(admin, "POST", `/kb/spaces/${projectSpace}/import-repo`, { repoId, paths: ["docs/design.md"] })).json.pages[0].id;
+    const id = (await call(admin, "POST", `/kb/spaces/${projectSpace}/import-repo`, { repoId, paths: ["docs/design-system/design.md"] })).json.pages[0].id;
     const pushed = await call(admin, "POST", `/kb/pages/${id}/push`, { markdown: "# 設計筆記\n\n改過\n" });
     expect(pushed.json).toEqual({ sha: "sha1+push" });
-    expect(remote.files["docs/design.md"]).toBe("# 設計筆記\n\n改過\n");
+    expect(remote.files["docs/design-system/design.md"]).toBe("# 設計筆記\n\n改過\n");
     expect((await textOf(id)).importSource?.sha).toBe("sha1+push");
     // 別人改了其他檔案：這個檔案沒變，可以推送。
     history[remote.sha] = { ...remote.files };
@@ -163,9 +163,9 @@ describe("同步 repo 的 Markdown（KB-55）", () => {
     // 有人在 repo 改了這個檔案：拒絕，要先重新同步。
     history[remote.sha] = { ...remote.files };
     remote.sha = "sha5";
-    remote.files["docs/design.md"] = "repo 上的修改";
+    remote.files["docs/design-system/design.md"] = "repo 上的修改";
     expect((await call(admin, "POST", `/kb/pages/${id}/push`, { markdown: "第四版" })).json.error).toBe("source_changed");
-    expect(remote.files["docs/design.md"]).toBe("repo 上的修改");
+    expect(remote.files["docs/design-system/design.md"]).toBe("repo 上的修改");
     const plain = (await call(admin, "POST", `/kb/spaces/${projectSpace}/pages`, { title: "x", parentId: null })).json.id;
     expect((await call(admin, "POST", `/kb/pages/${plain}/push`, { markdown: "x" })).status).toBe(400);
   });

@@ -1,7 +1,7 @@
 # DESIGN.md
 
 SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在動手前先讀**（ADR 0044）。
-這份是「匯出的速查」，不是第二份真相：完整規範與理由在 [docs/design.md](docs/design.md)，三種顯示模式（電腦、平板、手機）在 [docs/display-modes.md](docs/display-modes.md)（統整原 [docs/mobile-tablet.md](docs/mobile-tablet.md)），控制項尺寸在 [docs/component-sizing.md](docs/component-sizing.md)，開合動畫在 [docs/motion.md](docs/motion.md)，互動與狀態規範在 [.claude/rules/ux-guidelines.md](.claude/rules/ux-guidelines.md)。數值以 `apps/web/src/index.css` 為準；兩邊不一致時改 `index.css` 與 `design.md`，再更新這裡。
+這份是「匯出的速查」，不是第二份真相：完整規範與理由在 [docs/design-system/design.md](docs/design-system/design.md)，三種顯示模式（電腦、平板、手機）在 [docs/design-system/display-modes.md](docs/design-system/display-modes.md)（統整原 [docs/design-system/mobile-tablet.md](docs/design-system/mobile-tablet.md)），控制項尺寸在 [docs/design-system/component-sizing.md](docs/design-system/component-sizing.md)，開合動畫在 [docs/design-system/motion.md](docs/design-system/motion.md)，互動與狀態規範在 [.claude/rules/ux-guidelines.md](.claude/rules/ux-guidelines.md)。數值以 `apps/web/src/index.css` 為準；兩邊不一致時改 `index.css` 與 `design.md`，再更新這裡。
 
 ## 1. 來源與元件策略
 
@@ -52,12 +52,12 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 - **圓角：** `--radius: 0.625rem`；`rounded-sm` 6、`rounded-md` 8（按鈕、輸入框、卡片）、`rounded-lg` 10（浮層、對話框）、`rounded-xl` 14（底部面板上緣）、`rounded-full`（頭像、狀態燈）。
 - **版心：** `max-w-page`（1200）、`max-w-settings`（1100）、`max-w-board`（1000）、`max-w-list`（900）、`max-w-doc`（860）、`max-w-reading`（760）、`max-w-narrow`（720）。
 - **側邊欄：** `--sidebar-w`（244）、`--sidebar-rail-w`（52）。
-- **控制項高度：** 依階層 L／M／S／XS 取 token（`--control-h*`），觸控時 M 40、S 32、L 48 可見；**點擊區一律 ≥ 44px**（`--touch-min`，不夠的用 `.hit-ext` 補；文字欄位與下拉本身 40px 是唯一放寬）。完整規範：[docs/component-sizing.md](docs/component-sizing.md)。
+- **控制項高度：** 依階層 L／M／S／XS 取 token（`--control-h*`），觸控時 M 40、S 32、L 48 可見；**點擊區一律 ≥ 44px**（`--touch-min`，不夠的用 `.hit-ext` 補；文字欄位與下拉本身 40px 是唯一放寬）。完整規範：[docs/design-system/component-sizing.md](docs/design-system/component-sizing.md)。
 - 層級靠邊框，不靠陰影；只有浮層與對話框用單層陰影。焦點環：`focus-visible:ring-2 ring-ring`。
 
 ## 5. 響應式與三種顯示模式
 
-**完整規範在 [docs/display-modes.md](docs/display-modes.md)**（ADR 0050，依 Circle、shadcn/ui、GitHub Primer、big-calendar、Apple HIG、Material 3、WCAG 2.2 查證）；這裡只留速查。用 `lib/device.ts` 的 `useDevice()` 判斷裝置與平板方向（不是只縮小桌面版）；樣式用 `sm:`／`md:`／`lg:`／`pointer-coarse:`；內容欄數用容器查詢（`@container`）。
+**完整規範在 [docs/design-system/display-modes.md](docs/design-system/display-modes.md)**（ADR 0050，依 Circle、shadcn/ui、GitHub Primer、big-calendar、Apple HIG、Material 3、WCAG 2.2 查證）；這裡只留速查。用 `lib/device.ts` 的 `useDevice()` 判斷裝置與平板方向（不是只縮小桌面版）；樣式用 `sm:`／`md:`／`lg:`／`pointer-coarse:`；內容欄數用容器查詢（`@container`）。
 
 | 裝置 | 導覽 | 次要操作、篩選、確認 |
 |---|---|---|
@@ -67,7 +67,7 @@ SuperGrid 的設計系統摘要，給 Claude Code 與任何改介面的人**在�
 
 - 點擊區 ≥ 44×44px（可見尺寸依 component-sizing.md，`a.ctl` 與 `button.ctl` 同規）；貼底 `fixed` 元素留 `env(safe-area-inset-bottom)` 與 `--bottom-nav-h`，橫放時左右讓出 `env(safe-area-inset-left/right)`；不用 `100vh`；不靠 hover；全畫面禁止縮放。
 - 多欄資料表在手機：矩陣用 `ScrollStrip`（可捲一側淡出）加首欄凍結（`sticky left-0`）；看板採橫向貼齊捲動；列表改為卡片或單欄列。
-- 不變條件 D1–D5 與 M1–M16（有自動檢查）在 `docs/display-modes.md` 第 6 節。
+- 不變條件 D1–D5 與 M1–M16（有自動檢查）在 `docs/design-system/display-modes.md` 第 6 節。
 
 ## 6. 狀態與回饋（每個頁面都要有）
 

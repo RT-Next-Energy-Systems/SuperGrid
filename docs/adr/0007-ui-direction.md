@@ -15,7 +15,7 @@
 
 - 風格流派：Linear 風格為主，知識庫編輯區採 Notion 式。
 - 前端技術：React、TypeScript、Tailwind CSS；元件基礎為 shadcn/ui，底層使用 Base UI。
-- 視覺與互動規格以 `docs/design.md` 為準。
+- 視覺與互動規格以 `docs/design-system/design.md` 為準。
 
 ## 後果
 

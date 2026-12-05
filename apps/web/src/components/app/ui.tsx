@@ -180,7 +180,7 @@ export function Field({ label, children, hint, htmlFor, required = false }: { la
 
 export function SectionCard({ id, title, children, actions }: { id?: string; title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <section id={id} className="flex scroll-mt-[calc(var(--pagebar-h,44px)+48px)] flex-col gap-3 rounded-card border bg-card p-4">
+    <section id={id} className="flex min-w-0 scroll-mt-[calc(var(--pagebar-h,44px)+48px)] flex-col gap-3 rounded-card border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-medium">{title}</h2>
         {actions}

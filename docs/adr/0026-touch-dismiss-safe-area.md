@@ -5,7 +5,7 @@
 | 狀態 | 已採納 |
 | 日期 | 2026/11/15 |
 | 決策者 | 郭又寧 |
-| 相關需求 | NFR-5（裝置版面）、docs/mobile-tablet.md、design.md 6.3 |
+| 相關需求 | NFR-5（裝置版面）、docs/design-system/mobile-tablet.md、design.md 6.3 |
 | 取代 | 無（補充 ADR 0016）；決定 1（`useOutsidePress`）與決定 2（原生 `<dialog>` 的 `closeOnBackdrop`）的實作已被 ADR 0045（Radix）取代，決定 3、4（安全區、觸控細節）仍有效 |
 
 ## 背景
@@ -39,4 +39,4 @@
 
 ## 補充（2026/12/05，Issue #67）
 
-iOS／iPadOS 26.1 起，`black-translucent` 的狀態列會被系統畫上半透明漸層遮罩，蓋住頁面頂端（iPad 上的 KiVo 專案頁可見）。依本 ADR 預留的退路改為不透明狀態列：`index.html` 直接拿掉 `apple-mobile-web-app-status-bar-style`（改成 `black` 在 iPadOS 上仍有遮罩），狀態列取頁面底色、頂端安全區為 0，`Shell` 與 `body::before` 的安全區 CSS 不需要改。規則寫在 docs/display-modes.md 3.3。
+iOS／iPadOS 26.1 起，`black-translucent` 的狀態列會被系統畫上半透明漸層遮罩，蓋住頁面頂端（iPad 上的 KiVo 專案頁可見）。依本 ADR 預留的退路改為不透明狀態列：`index.html` 直接拿掉 `apple-mobile-web-app-status-bar-style`（改成 `black` 在 iPadOS 上仍有遮罩），狀態列取頁面底色、頂端安全區為 0，`Shell` 與 `body::before` 的安全區 CSS 不需要改。規則寫在 docs/design-system/display-modes.md 3.3。

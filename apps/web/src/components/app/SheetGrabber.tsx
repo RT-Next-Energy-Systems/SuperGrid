@@ -1,6 +1,6 @@
-// 手機與平板底部面板頂端的「把手」與整張面板下拉關閉手勢（docs/display-modes.md M13、ADR 0047）：
+// 手機與平板底部面板頂端的「把手」與整張面板下拉關閉手勢（docs/design-system/display-modes.md M13、ADR 0047）：
 // 對齊 Apple HIG（可調整的面板要有 grabber、支援向下滑關閉）與 NN/g（不能只靠手勢，要有看得見、可點的關閉方式）。
-// - 在面板內任意位置（處於捲動頂端時）或把手上往下拖，面板 1:1 跟著手指走（沒有補間，docs/motion.md 3.4「拖曳」）；
+// - 在面板內任意位置（處於捲動頂端時）或把手上往下拖，面板 1:1 跟著手指走（沒有補間，docs/design-system/motion.md 3.4「拖曳」）；
 //   放開時拖過 80px 或夠快就關閉，否則彈回原位；向上滑仍維持內容正常捲動。
 // - 點一下把手也會關閉（鍵盤與螢幕閱讀器用 Esc 或這顆按鈕）。
 // - 把手外觀 36×4px，點擊區用 .hit-ext 補到 44px（component-sizing.md）。
@@ -242,7 +242,7 @@ function inHorizontalScroller(target: EventTarget | null, root: HTMLElement): bo
 }
 
 /**
- * 右側抽屜的「向右滑動關閉」手勢（手機與平板，docs/display-modes.md M13）：
+ * 右側抽屜的「向右滑動關閉」手勢（手機與平板，docs/design-system/display-modes.md M13）：
  * 面板 1:1 跟著手指往右移，放開時超過 96px 或夠快就關閉，否則彈回；垂直捲動、輸入框與橫向捲動區不受影響。
  * 手勢只是捷徑，標題列的關閉鈕仍在。
  */

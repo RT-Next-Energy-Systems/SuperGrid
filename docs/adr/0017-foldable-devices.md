@@ -5,7 +5,7 @@
 | 狀態 | 已採納 |
 | 日期 | 2026/11/14 |
 | 決策者 | 郭又寧 |
-| 相關需求 | docs/mobile-tablet.md 第 7 節（ADR 0047 整併，原 design.md 6.2）；延伸 ADR 0016 |
+| 相關需求 | docs/design-system/mobile-tablet.md 第 7 節（ADR 0047 整併，原 design.md 6.2）；延伸 ADR 0016 |
 
 ## 背景
 

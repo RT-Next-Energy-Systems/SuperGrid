@@ -44,7 +44,7 @@ function SheetOverlay({
   )
 }
 
-// 開合種類（docs/motion.md 3.1）：右側抽屜 drawer、底部面板 sheet；其他方向沒有動畫。
+// 開合種類（docs/design-system/motion.md 3.1）：右側抽屜 drawer、底部面板 sheet；其他方向沒有動畫。
 const MOTION = { right: "drawer", bottom: "sheet" } as const
 
 function SheetContent({

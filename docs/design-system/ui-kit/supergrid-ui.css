@@ -188,3 +188,31 @@
 }
 /* 縱向選取的 2px 圓角要贏過 .sg-navitem 的 8px（後寫的同層級類別會贏，這就是「改了圓角卻沒變」的典型原因）。 */
 .sg-navitem.sg-nav-active { border-radius: var(--sg-radius-nav); color: var(--sg-foreground); font-weight: 500; }
+
+/* ── 5. 版面與摺疊（patterns.md；寫法取自 SuperGrid 知識庫總覽頁） ───────────────── */
+
+/* 頂列 PageBar：44px 黏頂，標題在左、動作靠右（ml-auto 的第一個動作之後全部靠右） */
+.sg-pagebar { position: sticky; top: 0; z-index: 14; display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1rem; background: var(--sg-container); border-bottom: 1px solid var(--sg-border); }
+.sg-pagebar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 500; }
+.sg-pagebar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+
+/* 按鈕列：同一列的順序 = 次要 → 主要（主要靠最右）；危險動作離開主要動作、放最左 */
+.sg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.sg-actions > .sg-btn--danger { margin-right: auto; }
+
+/* 摺疊群組 Collapsible：群組列（箭頭＋標題＋摘要＋「＋」）加縮排導線 */
+.sg-group { display: flex; flex-direction: column; }
+.sg-grouprow { display: flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.5rem; border-radius: var(--sg-radius-md); color: var(--sg-foreground); font-size: 0.875rem; font-weight: 500; text-align: left; }
+.sg-grouprow:hover { background-color: color-mix(in oklab, var(--sg-accent) 50%, transparent); }
+.sg-grouprow svg { width: var(--sg-icon-s); height: var(--sg-icon-s); flex-shrink: 0; color: var(--sg-muted-foreground); transition: transform 150ms ease-out; }
+.sg-grouprow[aria-expanded="true"] > svg:first-child { transform: rotate(90deg); }
+.sg-grouprow > .sg-grouprow-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 400; color: var(--sg-muted-foreground); }
+.sg-groupbody { margin-left: 0.75rem; padding-left: 0.25rem; border-left: 1px solid var(--sg-border); }
+@media (pointer: coarse) { .sg-grouprow { min-height: var(--sg-touch-min); } }
+@media (prefers-reduced-motion: reduce) { .sg-grouprow svg { transition: none; } }
+
+/* 卡片式摺疊 CollapsibleCard：整張卡片可收合，標題在左、摘要在右 */
+.sg-card--collapsible > .sg-grouprow { width: 100%; padding: 0 1rem; min-height: 2.75rem; }
+
+/* 空狀態：一句說明加一個引導動作 */
+.sg-empty { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 2rem 1rem; color: var(--sg-muted-foreground); font-size: 0.875rem; text-align: center; }

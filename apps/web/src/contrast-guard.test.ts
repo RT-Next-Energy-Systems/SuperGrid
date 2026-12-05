@@ -1,4 +1,4 @@
-// WCAG AA 對比度守門（DESIGN.md、docs/design.md 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
+// WCAG AA 對比度守門（DESIGN.md、docs/design-system/design.md 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
 // 文字 4.5:1；表單邊框與焦點環（非文字）3:1。不通過就調 token，不要在元件裡打補丁。
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -73,7 +73,7 @@ describe("深色模式邊框線清晰度", () => {
   });
 });
 
-// 「目前所在」只用 --selected（docs/design.md 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
+// 「目前所在」只用 --selected（docs/design-system/design.md 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
 describe("選取色（design.md 3.3）", () => {
   const files = ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx", "components/app/Segmented.tsx"];
   it.each(files)("%s 用 bg-selected（側欄與頁面樹用 .nav-active）表示目前所在，不用灰底 accent", (f) => {

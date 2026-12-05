@@ -28,7 +28,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* 設計 token：docs/design.md 第 3 節（ADR 0014）。
+/* 設計 token：docs/design-system/design.md 第 3 節（ADR 0014）。
  * shadcn 標準變數的數值取自 Circle 的 app/globals.css（MIT，見 THIRD_PARTY_NOTICES.md）。
  * 元件只用下方 @theme 映射出的語意名稱，不寫色碼。 */
 @custom-variant dark (&:is(.dark *));
@@ -52,7 +52,7 @@
   --popover-foreground: oklch(0.141 0.005 285.823);
   --primary: oklch(0.21 0.006 285.885);
   --primary-foreground: oklch(0.985 0 0);
-  /* 「目前所在」的選取色（導覽、分頁、切換器、側邊欄、頁面樹）：全站唯一一組，實心高對比，淺色深底淺字、深色淺底深字。見 docs/design.md 3.3。 */
+  /* 「目前所在」的選取色（導覽、分頁、切換器、側邊欄、頁面樹）：全站唯一一組，實心高對比，淺色深底淺字、深色淺底深字。見 docs/design-system/design.md 3.3。 */
   --selected: var(--primary);
   --selected-foreground: var(--primary-foreground);
   --secondary: oklch(0.967 0.001 286.375);
@@ -70,7 +70,7 @@
 
   /* 遮罩、PWA 狀態列、圖面深色底、側邊欄寬度：也是 token，元件不寫色碼與像素（DESIGN.md、ADR 0044）。 */
   --touch-min: 44px;
-  /* 元件尺寸階層（docs/component-sizing.md）：控制項的「可見」尺寸；觸控裝置的覆寫在下面的 @media 與 html:not([data-device="desktop"])。 */
+  /* 元件尺寸階層（docs/design-system/component-sizing.md）：控制項的「可見」尺寸；觸控裝置的覆寫在下面的 @media 與 html:not([data-device="desktop"])。 */
   --control-h: 2.25rem; /* M 標準：按鈕、輸入框、下拉、分頁 */
   --control-h-lg: 2.5rem; /* L 主要行動 */
   --control-h-s: 1.75rem; /* S 緊湊：切換器、列內小選單（觸控時點擊區由偽元素補到 44px） */
@@ -239,7 +239,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* 語意圓角（docs/component-sizing.md 第 4.1 節）：控制項 md 8、小控制項 sm 6、卡片 12、底部面板頂角 16。 */
+  /* 語意圓角（docs/design-system/component-sizing.md 第 4.1 節）：控制項 md 8、小控制項 sm 6、卡片 12、底部面板頂角 16。 */
   --radius-card: 0.75rem;
   --radius-sheet: 1rem;
 
@@ -276,6 +276,12 @@
 }
 
 /* 圖示：同一套（Carbon，實心路徑，不使用線寬；design.md 第 7 節）。 */
+/* Solar 圖示（現行）與舊 Carbon 圖示：在 flex 列裡文字太長時不被壓縮（#71、#72）；要縮的地方明寫 shrink。 */
+@layer base {
+  svg {
+    flex-shrink: 0;
+  }
+}
 svg.cds--icon {
   flex-shrink: 0;
 }
@@ -333,7 +339,7 @@ html:not([data-device="desktop"]) {
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 
-/* 元件尺寸階層（docs/component-sizing.md、ADR 0046）：觸控裝置（pointer: coarse，或手機與平板顯示模式）把同一組 token 換成觸控的值。
+/* 元件尺寸階層（docs/design-system/component-sizing.md、ADR 0046）：觸控裝置（pointer: coarse，或手機與平板顯示模式）把同一組 token 換成觸控的值。
    可見尺寸與 44px 點擊區分開：M 40、S 32、L 48、勾選框 20、開關 42×24；按鈕類的點擊區用 ::after 補到 --touch-min。
    控制項文字 16px（與輸入框一致，避免同一列出現 14 與 16 兩種字級）。 */
 @media (pointer: coarse) {
@@ -446,7 +452,7 @@ button:not(:disabled),
   cursor: pointer;
 }
 
-/* 動畫時間與換頁轉場（docs/motion.md、ADR 0028、ADR 0031）。動態只用來說明「狀態改變了」，
+/* 動畫時間與換頁轉場（docs/design-system/motion.md、ADR 0028、ADR 0031）。動態只用來說明「狀態改變了」，
    三種裝置用同一組很短的時間，不做位移推移、不做彈跳或回彈。 */
 :root {
   --sg-dur: 150ms;
@@ -458,7 +464,7 @@ button:not(:disabled),
   --sg-ease-slide: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* ===== 開合（docs/motion.md 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫（種類見 motion.md 3.1） =====
+/* ===== 開合（docs/design-system/motion.md 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫（種類見 motion.md 3.1） =====
    元件只掛 data-motion="<種類>" 與 data-state="open|closed"，不自己寫動畫；浮層（float）沒有動畫，所以沒有這個屬性。
    @keyframes 只允許出現在這一區，名稱一律 sg- 開頭（motion-guard.test.ts 檢查）。 */
 @keyframes sg-fade-in { from { opacity: 0; } }
@@ -521,6 +527,13 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
   }
+}
+/* 偏好設定「減少動態」：和系統設定同效果。 */
+[data-reduce-motion] *,
+[data-reduce-motion] *::before,
+[data-reduce-motion] *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
 }
 
 /* 知識庫編輯區（design.md 4、8.5）：editor 字級 15/26，單行寬度上限 760px。 */
@@ -952,7 +965,7 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
   --toolbox-max-w: 48rem;
 }
 
-/* 不准出現點擊後的灰色框框（Issue #68，docs/design.md 7.4）：焦點框只給鍵盤操作。
+/* 不准出現點擊後的灰色框框（Issue #68，docs/design-system/design.md 7.4）：焦點框只給鍵盤操作。
    main.tsx 依最後一次輸入寫 html[data-input]（pointer／keyboard）；滑鼠、觸控、手寫筆點下去之後，
    即使 Radix 或程式把焦點移到按鈕、分頁、樹節點，瀏覽器判定 :focus-visible，也一律不畫框。
    文字輸入框保留焦點樣式（告訴使用者現在打字會打到哪裡）。不分層，所以贏過 Tailwind 的 focus-visible:ring-*。 */
@@ -967,13 +980,13 @@ html[data-input="pointer"] :is([data-slot="tabs-trigger"], [data-slot="switch"],
 
 /* 選取底色（--selected）上的次要文字與圖示：元件內常有 text-muted-foreground 的小圖示、計數與標籤，
    在實心選取底上會看不見（深色模式是白底淺灰字）。凡是掛 .on-selected 的選取項，裡面的 muted 一律改成選取字色的 78%。
-   不分層（unlayered）所以一定贏過 Tailwind 的 utilities；docs/design.md 3.3。 */
+   不分層（unlayered）所以一定贏過 Tailwind 的 utilities；docs/design-system/design.md 3.3。 */
 .on-selected .text-muted-foreground {
   color: color-mix(in oklab, var(--selected-foreground) 78%, transparent);
 }
 
 /* 電腦側欄「目前所在」（照 GridZero components/sidebar.tsx 的 NavActiveHighlight）：往右緣漸層的淡底 + 右緣 2px 色條。
-   顏色只用 --primary（單色，淺色近黑、深色白）；不分層所以贏過 Tailwind 的 hover:bg-sidebar-accent；docs/design.md 3.3。 */
+   顏色只用 --primary（單色，淺色近黑、深色白）；不分層所以贏過 Tailwind 的 hover:bg-sidebar-accent；docs/design-system/design.md 3.3。 */
 .nav-active {
   position: relative;
   border-radius: 2px;

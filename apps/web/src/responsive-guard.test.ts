@@ -201,7 +201,7 @@ describe("側邊欄導覽列不被壓扁（mobile-tablet.md 第 8 節）", () =>
   });
 });
 
-describe("元件尺寸階層（mobile-tablet.md M11、docs/component-sizing.md）", () => {
+describe("元件尺寸階層（mobile-tablet.md M11、docs/design-system/component-sizing.md）", () => {
   const css = read("index.css");
   it("階層的 token 在桌面與觸控兩處都有定義，且觸控的 M 可見 40px、S 32px、L 48px（ADR 0046）", () => {
     for (const t of ["--control-h", "--control-h-lg", "--control-h-s", "--control-fs", "--control-icon", "--check-size", "--switch-w", "--switch-h", "--switch-thumb"]) {
@@ -257,10 +257,10 @@ describe("元件尺寸階層（mobile-tablet.md M11、docs/component-sizing.md�
       if (f.endsWith(".test.ts") || f.endsWith(".test.tsx")) continue;
       if (/pointer-coarse:h-1[2-9]\b/.test(strip(read(f)))) bad.push(f);
     }
-    expect(bad, "高度改用 docs/component-sizing.md 的階層 token").toEqual([]);
+    expect(bad, "高度改用 docs/design-system/component-sizing.md 的階層 token").toEqual([]);
   });
 });
-describe("手機的底部面板（docs/mobile-tablet.md M13、ADR 0047）", () => {
+describe("手機的底部面板（docs/design-system/mobile-tablet.md M13、ADR 0047）", () => {
   it("選單與篩選的底部面板有把手（可向下滑關閉、可點）、橫放時左右讓出安全區", () => {
     const pop = read("components/app/Popover.tsx");
     expect(pop).toContain("<SheetGrabber");
@@ -356,7 +356,7 @@ describe("手機與平板的底部分頁列與工具箱（display-modes.md 第 3
   });
 });
 
-describe("三種顯示模式統一規範（docs/display-modes.md D1–D5、M15–M16、ADR 0050）", () => {
+describe("三種顯示模式統一規範（docs/design-system/display-modes.md D1–D5、M15–M16、ADR 0050）", () => {
   it("D1：主要多欄頁面主容器使用 @container 容器查詢", () => {
     for (const f of ["pages/OverviewPage.tsx", "pages/ProjectsPage.tsx", "pages/project/ProjectPage.tsx", "pages/settings/SettingsNav.tsx"]) {
       expect(read(f), f).toContain("@container");

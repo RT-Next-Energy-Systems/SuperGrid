@@ -11,11 +11,11 @@
 
 維護者提出一份「UI/UX 與前端工程規範」，要求：改介面前先讀 `DESIGN.md` 與 `ux-guidelines`，優先複用 shadcn/ui 與 shadcn-admin，禁止寫死色碼與任意像素值，深淺色都用語意變數，三種裝置各自適配（含底部面板、44px 觸控、安全區域、資料表轉卡片），清單分頁與網址同步，破壞性操作要確認並寫出影響範圍，骨架 400ms 後才顯示，要有空白、錯誤（重試）與離線橫幅。
 
-盤點當時的狀況：專案已有同等的設計文件（docs/design.md）與 Circle 衍生的 shadcn 變數，但沒有根目錄 `DESIGN.md` 與 `ux-guidelines`；元件裡還有 71 處 `ring-[3px]`、34 處任意像素、`bg-[#001023]`、`bg-black/30`、`dark:bg-white/[0.07]` 等寫死值；觸控目標 40px；骨架立即顯示；錯誤狀態沒有重試；沒有離線橫幅；手機的確認視窗與選單仍是置中對話框與錨定浮層；清單沒有分頁；淺色主題有 8 組文字對比度低於 4.5:1，表單邊框與焦點環低於 3:1（design.md 3.2 本來就標註「尚未驗證」）。
+盤點當時的狀況：專案已有同等的設計文件（docs/design-system/design.md）與 Circle 衍生的 shadcn 變數，但沒有根目錄 `DESIGN.md` 與 `ux-guidelines`；元件裡還有 71 處 `ring-[3px]`、34 處任意像素、`bg-[#001023]`、`bg-black/30`、`dark:bg-white/[0.07]` 等寫死值；觸控目標 40px；骨架立即顯示；錯誤狀態沒有重試；沒有離線橫幅；手機的確認視窗與選單仍是置中對話框與錨定浮層；清單沒有分頁；淺色主題有 8 組文字對比度低於 4.5:1，表單邊框與焦點環低於 3:1（design.md 3.2 本來就標註「尚未驗證」）。
 
 ## 決策
 
-1. **新增 `DESIGN.md`（根目錄）與 `.claude/rules/ux-guidelines.md`**，作為改介面前必讀的速查；真相仍在 docs/design.md 與 `apps/web/src/index.css`，DESIGN.md 只匯出數值與對照，不另立規則。CLAUDE.md 的「先讀這些」加入兩者。
+1. **新增 `DESIGN.md`（根目錄）與 `.claude/rules/ux-guidelines.md`**，作為改介面前必讀的速查；真相仍在 docs/design-system/design.md 與 `apps/web/src/index.css`，DESIGN.md 只匯出數值與對照，不另立規則。CLAUDE.md 的「先讀這些」加入兩者。
 2. **shadcn/ui 與 shadcn-admin 當參考，不當相依。** 專案的 token 本來就是 shadcn 變數命名（取自 Circle），`components/app/` 已有等價元件，且 ADR 0035 要求同一種能力全站只有一套。新增 shadcn 或 Radix 套件會造成第二套元件與樣式衝突，也違反 NFR-6（Pi 5 4GB 的前端體積）。DESIGN.md 第 7 節列出能力對照；缺少的能力先補共用元件（本次補了 `Pager`、`OfflineBanner`）。
 3. **Token 與任意值。** 色碼、`bg-white`／`text-black`、調色盤色階與 `text-[13px]` 這類任意像素一律不准；用 `index.css` 的變數與 Tailwind 刻度。新增 token：`--scrim`、`--statusbar`、`--drawing-dark`、`--touch-min`、`--sidebar-w`、`--sidebar-rail-w`、版心 `--container-*`、`--text-2xs`、`--tracking-brand`。例外：第三方品牌標誌（Google「G」）與瀏覽器要求字面值的 `theme-color`／manifest。`design-token-guard.test.ts` 檢查。
 4. **對比度 WCAG AA。** 文字 ≥ 4.5:1，表單邊框與焦點環 ≥ 3:1，淺色與深色都算；調深淺色的 `--muted-foreground`、`--progress`、`--ok`、`--warn`、`--danger`、`--input`、`--ring`，深色的 `--input`、`--ring`。焦點環由 `ring-[3px] ring-ring/50` 改為 `ring-2 ring-ring`（半透明會讓對比度掉到 3:1 以下）。`contrast-guard.test.ts` 讀 `index.css` 實算。

@@ -3,6 +3,7 @@
 // https://github.com/lramos33/big-calendar：src/calendar/helpers.ts 的 getCalendarCells、calculateMonthEventPositions、
 // groupEvents、getEventBlockStyle）。改寫：週一為一週開始、不限三列（溢出改「還有 N 項」）、全天事件以日期字串比較（不受時區影響）、
 // 顏色改用 SuperGrid 的分類（personal／team／project／task／google）。資料模型與 API 是 SuperGrid 自己定義的。
+import { getPrefs } from "../../lib/prefs";
 import { addDays, addMonths, addWeeks, differenceInCalendarDays, endOfMonth, endOfWeek, format, isSameDay, parseISO, startOfDay, startOfMonth, startOfWeek, subDays, subMonths, subWeeks } from "date-fns";
 
 export const LAYERS = ["personal", "team", "project", "task", "google"] as const;
@@ -44,7 +45,12 @@ export const LAYER_COLOR: Record<Layer, string> = {
   google: "gray",
 };
 
-export const WEEK = { weekStartsOn: 1 as const };
+// 每週起點讀偏好設定（getter：date-fns 每次呼叫時才讀）。
+export const WEEK = {
+  get weekStartsOn(): 0 | 1 {
+    return getPrefs().weekStart;
+  },
+};
 
 /** YYYY-MM-DD（本地）。 */
 export const ymd = (d: Date) => format(d, "yyyy-MM-dd");
@@ -111,7 +117,7 @@ export function rangeLabel(view: View, date: Date, short = false): string {
 // 中文星期縮寫；只用到這一項，所以不載入 date-fns 的整份語系。
 const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
 export const weekdayShort = (d: Date) => WEEKDAY[d.getDay()]!;
-export const WEEKDAY_HEADERS = [1, 2, 3, 4, 5, 6, 0].map((n) => WEEKDAY[n]!);
+export const weekdayHeaders = () => (getPrefs().weekStart === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]).map((n) => WEEKDAY[n]!);
 
 /** 月格：從週一開始，補滿前後月的日子成整週（big-calendar 的 getCalendarCells，改為週一開頭）。 */
 export function monthCells(date: Date): { date: Date; current: boolean }[] {

@@ -2,7 +2,7 @@ import { t } from "../../i18n";
 import { useOnline } from "../../lib/online";
 import { G } from "./glyphs";
 
-/** 離線橫幅：只在離線時出現，貼在內容區頂端，不遮住操作；恢復連線後即消失（docs/design.md 第 9 節）。 */
+/** 離線橫幅：只在離線時出現，貼在內容區頂端，不遮住操作；恢復連線後即消失（docs/design-system/design.md 第 9 節）。 */
 export function OfflineBanner() {
   const online = useOnline();
   if (online) return null;

@@ -19,7 +19,7 @@ import {
   monthCells,
   timeLabel,
   WEEK,
-  WEEKDAY_HEADERS,
+  weekdayHeaders,
   weekdayShort,
   weekSlots,
 } from "./model";
@@ -86,7 +86,7 @@ export function MonthView({
   return (
     <div className="flex min-h-0 flex-1 flex-col" role="grid" aria-label={format(date, "yyyy-MM")}>
       <div role="row" className="grid grid-cols-7 border-b border-border text-center text-xs text-muted-foreground">
-        {WEEKDAY_HEADERS.map((w) => (
+        {weekdayHeaders().map((w) => (
           <div key={w} role="columnheader" className="py-1.5">
             {w}
           </div>
@@ -489,7 +489,7 @@ export function MiniCalendar({
         </div>
       </div>
       <div className="grid grid-cols-7 text-center text-2xs text-muted-foreground">
-        {WEEKDAY_HEADERS.map((w) => (
+        {weekdayHeaders().map((w) => (
           <span key={w} className="py-0.5">
             {w}
           </span>

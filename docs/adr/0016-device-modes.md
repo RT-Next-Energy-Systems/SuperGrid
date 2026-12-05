@@ -5,7 +5,7 @@
 | 狀態 | 已採納 |
 | 日期 | 2026/11/14 |
 | 決策者 | 郭又寧 |
-| 相關需求 | NFR（小螢幕可用）；規範全文在 docs/mobile-tablet.md（ADR 0047 整併，原 design.md 6.2） |
+| 相關需求 | NFR（小螢幕可用）；規範全文在 docs/design-system/mobile-tablet.md（ADR 0047 整併，原 design.md 6.2） |
 
 ## 背景
 
@@ -27,7 +27,7 @@
 
 - 裝置分三類：phone、tablet、desktop。偵測放在 `lib/device.ts`：寬度（< 640 手機、< 1024 平板）加主要輸入方式（`pointer: coarse`），結果寫在 `<html data-device>`，元件用 `useDevice()`。
 - 個人設定提供「顯示模式」：自動、手機、平板、電腦。選擇存在該裝置的 `localStorage`，不存伺服器，因為它描述的是「這台裝置」，不是「這個人」。
-- 版型規則寫在 docs/mobile-tablet.md（原 design.md 6.2，ADR 0047 移出），新頁面必須遵守；`CLAUDE.md` 工作規則第 9 點要求之。
+- 版型規則寫在 docs/design-system/mobile-tablet.md（原 design.md 6.2，ADR 0047 移出），新頁面必須遵守；`CLAUDE.md` 工作規則第 9 點要求之。
 - 手動指定只改變導覽、密度與按鈕常駐這類與輸入方式有關的行為，頁面內容的欄數仍用 Tailwind 斷點（視窗寬度）。
 
 ## 後果

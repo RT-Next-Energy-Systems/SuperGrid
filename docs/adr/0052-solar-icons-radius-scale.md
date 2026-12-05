@@ -2,7 +2,7 @@
 
 - 狀態：提議中
 - 日期：2026-11-30
-- 取代：docs/design.md 7 節原先的圖示庫（Carbon）
+- 取代：docs/design-system/design.md 7 節原先的圖示庫（Carbon）
 
 ## 背景
 

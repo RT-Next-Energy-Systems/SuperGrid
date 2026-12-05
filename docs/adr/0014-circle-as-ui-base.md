@@ -24,8 +24,8 @@ ADR 0007 以 navy、cream、coral 的自訂視覺為方向，並指定 shadcn/ui
 
 ## 決策
 
-1. **設計新介面時先採用 Circle。** 做任何畫面或元件前，先查 Circle 有沒有對應的版型或元件；有就依它的結構、尺寸與樣式實作，沒有才依 `docs/design.md` 自行設計，並把新增的規則回寫 design.md。
-2. **視覺 token 以 Circle 為準。** `docs/design.md` 的色彩、字級、圓角、列高、控制項高度、側邊欄寬度改為 Circle 的數值；原本的 navy、cream、coral 色盤停用。Circle 沒有的部分（狀態燈、Git 分支顏色、中文字型、知識庫編輯器）由 SuperGrid 補充，仍以 design.md 為準。
+1. **設計新介面時先採用 Circle。** 做任何畫面或元件前，先查 Circle 有沒有對應的版型或元件；有就依它的結構、尺寸與樣式實作，沒有才依 `docs/design-system/design.md` 自行設計，並把新增的規則回寫 design.md。
+2. **視覺 token 以 Circle 為準。** `docs/design-system/design.md` 的色彩、字級、圓角、列高、控制項高度、側邊欄寬度改為 Circle 的數值；原本的 navy、cream、coral 色盤停用。Circle 沒有的部分（狀態燈、Git 分支顏色、中文字型、知識庫編輯器）由 SuperGrid 補充，仍以 design.md 為準。
 3. **允許複製 Circle 的程式碼**（依 ADR 0005）。複製時：
    - 保留 MIT 授權聲明，記錄在專案根目錄的 `THIRD_PARTY_NOTICES.md`（第一次複製時建立），並在變更說明中註明來源檔案路徑與 commit。
    - 移除 Next.js、Zustand、nuqs、`mock-data` 的耦合，改成 props 與 SuperGrid 的資料層。

@@ -309,7 +309,7 @@ SuperGrid 要從乾淨的資料模型重新建立一套系統，整合專案追�
 | NFR-1 | 以 Docker 部署，目標硬體為 Raspberry Pi 5（4GB 記憶體） | 全部服務啟動後可穩定運行 | 【已確認】 |
 | NFR-2 | 10 人同時編輯單頁時，記憶體與延遲在目標硬體可承受的範圍內 | 實測：10 個模擬連線同時編輯、含斷線重連，未發生資料遺失或記憶體持續增長 | 【預設】 |
 | NFR-3 | 預設語言為繁體中文，所有字串可被翻譯，不寫死在程式中 | 新增一種語言只需新增字串表，不需改元件 | 【預設】 |
-| NFR-5 | 全畫面禁止縮放（原生 App 體感）：viewport 鎖定 `maximum-scale=1.0,user-scalable=no`，`html, body` 設 `touch-action: pan-x pan-y` 與 `overscroll-behavior: none`，控制項設 `touch-action: manipulation`，手機與平板的輸入框字級 ≥16px（iOS／iPadOS 聚焦不放大），並阻擋 `gesturestart` 與 Ctrl＋滾輪縮放；觸控點擊區 ≥44px（可見尺寸依 component-sizing.md 的階層；文字欄位與下拉本身 40px）；手機與平板的規範見 docs/mobile-tablet.md。介面一致性與裝置：同語意的操作全站使用固定圖示（design.md 7.1「語意→圖示」對照表）；手機（375×812）、平板（768×1024）、電腦（1280×800）都沒有水平溢出、元件重疊或文字直立擠壓；個人設定的「顯示」在自動模式下標示偵測到的裝置類型 | 三種尺寸以瀏覽器逐頁檢查，0 重疊、0 水平溢出、無 Console 與 Page 錯誤 | 【已確認】2026/11/14 |
+| NFR-5 | 全畫面禁止縮放（原生 App 體感）：viewport 鎖定 `maximum-scale=1.0,user-scalable=no`，`html, body` 設 `touch-action: pan-x pan-y` 與 `overscroll-behavior: none`，控制項設 `touch-action: manipulation`，手機與平板的輸入框字級 ≥16px（iOS／iPadOS 聚焦不放大），並阻擋 `gesturestart` 與 Ctrl＋滾輪縮放；觸控點擊區 ≥44px（可見尺寸依 component-sizing.md 的階層；文字欄位與下拉本身 40px）；手機與平板的規範見 docs/design-system/mobile-tablet.md。介面一致性與裝置：同語意的操作全站使用固定圖示（design.md 7.1「語意→圖示」對照表）；手機（375×812）、平板（768×1024）、電腦（1280×800）都沒有水平溢出、元件重疊或文字直立擠壓；個人設定的「顯示」在自動模式下標示偵測到的裝置類型 | 三種尺寸以瀏覽器逐頁檢查，0 重疊、0 水平溢出、無 Console 與 Page 錯誤 | 【已確認】2026/11/14 |
 | NFR-6 | 新功能不得拖垮目標硬體（Pi 5、4GB）：重型前端函式庫（Mermaid、KaTeX、語法高亮語言包）一律動態載入且只在需要時載入；搜尋與收件匣有索引與筆數上限；不新增常駐服務與 WebSocket 通道 | 首頁的 JS 體積不因這些函式庫增加；搜尋與收件匣查詢有 `LIMIT` 與索引；`docker stats` 在新功能啟用後記憶體不顯著增加 | 【預設】2026/11/15 |
 | NFR-4 | 安全：與外部服務的授權採最小權限；OAuth 與 API token 加密儲存；密鑰不進版本控制 | 程式庫掃描不到明文密鑰 | 【預設】 |
 

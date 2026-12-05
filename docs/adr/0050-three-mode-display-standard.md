@@ -1,4 +1,4 @@
-# 0050. 三種顯示模式統一規範（docs/display-modes.md）與跨模式深度優化
+# 0050. 三種顯示模式統一規範（docs/design-system/display-modes.md）與跨模式深度優化
 
 | 項目 | 內容 |
 |---|---|
@@ -10,9 +10,9 @@
 
 ## 背景
 
-ADR 0047 把手機與平板規範整併進 `docs/mobile-tablet.md`，隨後 ADR 0048 又把平板導覽從 52px rail 改成與手機一致的浮動膠囊與工具箱，但產生了三個問題：
+ADR 0047 把手機與平板規範整併進 `docs/design-system/mobile-tablet.md`，隨後 ADR 0048 又把平板導覽從 52px rail 改成與手機一致的浮動膠囊與工具箱，但產生了三個問題：
 
-1. **缺乏三模式統一脈絡**：電腦模式的版型與互動散在 `docs/design.md`、`DESIGN.md`、`Shell.tsx`，手機與平板寫在 `docs/mobile-tablet.md`，缺少一份能同時對照**電腦、平板（直式／橫式）、手機**三種顯示模式與典型版面（List-Detail、Supporting Pane、Feed）的單一規範，導致新頁面在平板橫式或手動切換模式時行為不一致。
+1. **缺乏三模式統一脈絡**：電腦模式的版型與互動散在 `docs/design-system/design.md`、`DESIGN.md`、`Shell.tsx`，手機與平板寫在 `docs/design-system/mobile-tablet.md`，缺少一份能同時對照**電腦、平板（直式／橫式）、手機**三種顯示模式與典型版面（List-Detail、Supporting Pane、Feed）的單一規範，導致新頁面在平板橫式或手動切換模式時行為不一致。
 2. **既有文件漂移**：`DESIGN.md` 第 5 節與 `.claude/rules/ux-guidelines.md` 第 3 節仍寫著舊的「平板：52px 圖示欄，展開時蓋在內容上，可左右滑動」，與 ADR 0048 實作矛盾。
 3. **跨模式實作細節缺口**：全站盤點發現多處影響三模式體驗的結構問題：
    - 平板橫式在 JS（`useMinWidth(1024)`）與 CSS（`@media (orientation: landscape)`）使用不同條件，在 900×700 橫平板或手動指定平板模式時膠囊寬度與標籤會脫節。
@@ -34,8 +34,8 @@ ADR 0047 把手機與平板規範整併進 `docs/mobile-tablet.md`，隨後 ADR 
 
 ## 決策
 
-1. **建立 [docs/display-modes.md](../display-modes.md) 為三種顯示模式（電腦、平板直／橫、手機）的唯一規範來源**，定義參考來源、裝置模型、三大典型版面（List-Detail、Supporting Pane、Feed／Board）的跨模式對照、頂列與篩選一致性，以及自動守門不變條件 **D1–D5** 與 **M1–M16**。
-2. **同步全站文件消除漂移**：更新 `CLAUDE.md`、`DESIGN.md`、`.claude/rules/ux-guidelines.md`、`docs/design.md` 與 `docs/mobile-tablet.md`（保留連結相容並指向 `docs/display-modes.md`），清除過時的「平板 52px rail」敘述。
+1. **建立 [docs/design-system/display-modes.md](../design-system/display-modes.md) 為三種顯示模式（電腦、平板直／橫、手機）的唯一規範來源**，定義參考來源、裝置模型、三大典型版面（List-Detail、Supporting Pane、Feed／Board）的跨模式對照、頂列與篩選一致性，以及自動守門不變條件 **D1–D5** 與 **M1–M16**。
+2. **同步全站文件消除漂移**：更新 `CLAUDE.md`、`DESIGN.md`、`.claude/rules/ux-guidelines.md`、`docs/design-system/design.md` 與 `docs/design-system/mobile-tablet.md`（保留連結相容並指向 `docs/design-system/display-modes.md`），清除過時的「平板 52px rail」敘述。
 3. **統一平板直／橫單一真相（D2）**：由 `lib/device.ts` 依 `device === "tablet"` 與 `width >= 1024` 寫出 `html[data-tablet-layout="portrait|landscape"]` 並透過 `useDevice().isTabletLandscape` 暴露給元件；`index.css` 改以該屬性控制平板膠囊寬度與工具箱欄數，不再用 `@media (orientation: landscape)` 另猜。
 4. **修復跨模式架構與逐頁深度優化**：
    - `Shell.tsx`：抽屜頂端統一提供可點關閉鈕（移除無效的 rail 收合鈕）；修正手機頂端列品牌與未讀收件匣位置；修正平板雙重底部安全區；`Esc` 檢查改為 Radix `[role="dialog"], [role="alertdialog"]` 並支援 `Esc` 關閉觸控抽屜；電腦版新增 `Ctrl/Cmd+\` 切換側欄。
@@ -46,15 +46,15 @@ ADR 0047 把手機與平板規範整併進 `docs/mobile-tablet.md`，隨後 ADR 
 ## 後果
 
 ### 正面
-- 電腦、平板（直／橫）、手機的規格與設計決策收斂到單一文件 `docs/display-modes.md`，日後開發與審查可沿同一脈絡推進。
+- 電腦、平板（直／橫）、手機的規格與設計決策收斂到單一文件 `docs/design-system/display-modes.md`，日後開發與審查可沿同一脈絡推進。
 - 消除 JS 與 CSS 對平板橫式的分歧，手動切換顯示模式與真實平板的行為完全一致。
 - 修復多項實測痛點（平板抽屜死鈕、手機品牌錯位、日曆底部空白、軟鍵盤遮擋搜尋與抽屜表單、連結與按鈕觸控高度不齊）。
 
 ### 負面與風險
-- `docs/mobile-tablet.md` 轉為指引摘要頁，引用既有章節編號的外部連結需透過索引對應至 `docs/display-modes.md`（保留不變條件 M1–M16 編號以維持相容）。
+- `docs/design-system/mobile-tablet.md` 轉為指引摘要頁，引用既有章節編號的外部連結需透過索引對應至 `docs/design-system/display-modes.md`（保留不變條件 M1–M16 編號以維持相容）。
 - 手機看板改為橫向貼齊捲動後，需在真機確認觸控捲動與系統邊緣返回手勢沒有衝突（卡片列保留左右邊距與 `overscroll-x-contain`）。
 
 ## 考慮過的替代方案
 
-- **只修補 `docs/mobile-tablet.md`，不另立三模式文件**：電腦模式的規則仍與手機／平板割裂，無法形成統一的三模式與典型版面系統。
+- **只修補 `docs/design-system/mobile-tablet.md`，不另立三模式文件**：電腦模式的規則仍與手機／平板割裂，無法形成統一的三模式與典型版面系統。
 - **直接引入第三方響應式元件庫（如 Vaul 或 Primer React）**：違反 ADR 0035（單一 UI）、ADR 0045（shadcn/ui 基底）與 NFR-6（Pi 5 4GB 體積），不採用。

@@ -13,6 +13,7 @@ SuperGrid 的視覺由兩個互補的部分組成，給 KiVo 等外部前端直�
 |---|---|
 | [`supergrid-ui.css`](supergrid-ui.css) | token（淺色、深色、觸控）、選取類別、元件樣式；只依賴這一個檔案 |
 | [`SuperGridUI.tsx`](SuperGridUI.tsx) | React 元件：`Button`、`ToggleButton`、`Input`、`Card`、`Tabs`、`Segmented`、`SideNav`、`BottomNav`、`ToolTile`、`DayCell`、`Badge` |
+| [`patterns.md`](patterns.md) | **版面、摺疊、按鈕排列順序**（頂列、按鈕列、`Collapsible`、空狀態、移植步驟） |
 | [`preview.html`](preview.html) | 用瀏覽器直接打開，淺色與深色並排的所有元件（圖示位置用圓圈示意） |
 
 值與 SuperGrid 主程式一致（`apps/web/src/index.css`、[component-sizing.md](../component-sizing.md)、ADR 0052）；改主程式的 token 時同步改這裡。

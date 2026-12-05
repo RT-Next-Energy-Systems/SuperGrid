@@ -21,8 +21,8 @@
 | [0013](./0013-integration-implementation.md) | 整合的實作方式：自建事件分發器、webhook 推播、最小權限的日曆、協作服務與 API 同行程 | 提議中 |
 | [0014](./0014-circle-as-ui-base.md) | 以 Circle 作為介面的視覺與元件基礎 | 已採納 |
 | [0015](./0015-notion-style-databases.md) | 知識庫的資料庫：架構、功能與操作對齊 Notion，以頁面為基礎自行實作 | 提議中 |
-| [0016](./0016-device-modes.md) | 依裝置類型（手機、平板、電腦）換版型，裝置偵測自建，開源專案只參考結構（規範全文移到 docs/mobile-tablet.md，0047） | 已採納 |
-| [0017](./0017-foldable-devices.md) | 摺疊裝置：用網頁標準直接偵測，不引入現成程式庫（規範全文移到 docs/mobile-tablet.md 第 7 節，0047） | 已採納 |
+| [0016](./0016-device-modes.md) | 依裝置類型（手機、平板、電腦）換版型，裝置偵測自建，開源專案只參考結構（規範全文移到 docs/design-system/mobile-tablet.md，0047） | 已採納 |
+| [0017](./0017-foldable-devices.md) | 摺疊裝置：用網頁標準直接偵測，不引入現成程式庫（規範全文移到 docs/design-system/mobile-tablet.md 第 7 節，0047） | 已採納 |
 | [0018](./0018-zulip-integration.md) | Zulip 整合：REST API 與機器人，不引入 zulip-js | 已採納 |
 | [0019](./0019-invitations.md) | 邀請連結：自動給角色，不改變登入限制 | 已採納 |
 | [0020](./0020-pi-auto-update.md) | Pi 的自動更新：stable 標籤加每日排程腳本，先備份、失敗換回 | 已採納 |
@@ -36,7 +36,7 @@
 | [0028](./0028-transitions.md) | 轉場動畫（進退場與換頁轉場已被 0031 取代；僅指示器、側邊欄手指滑動與減少動態仍有效） | 已採納 |
 | [0029](./0029-server-status-workbench.md) | 伺服器狀態改版：分類頁籤與即時圖表、4 檔位風扇曲線、版本與建置狀態（部分取代 0021、0023） | 已採納 |
 | [0030](./0030-kb-editor-notion-parity.md) | 知識庫編輯器對齊 Notion：浮動工具列、區塊把手、右側目錄軌 | 已採納 |
-| [0031](./0031-motion-restraint.md) | 動態規範：收斂過度動畫（docs/motion.md；對話框、抽屜、通知、遮罩、側邊欄寬度的部分被 0043 取代） | 已採納 |
+| [0031](./0031-motion-restraint.md) | 動態規範：收斂過度動畫（docs/design-system/motion.md；對話框、抽屜、通知、遮罩、側邊欄寬度的部分被 0043 取代） | 已採納 |
 | [0032](./0032-kb-page-lock-and-access.md) | 知識庫頁面鎖定與單頁權限：只收緊不放寬、一個權限函式 | 已採納 |
 | [0033](./0033-kb-synced-blocks.md) | 知識庫同步區塊：獨立 Yjs 文件，權限看來源頁（取代需求文件的 transclusion 非目標） | 已採納 |
 | [0034](./0034-inbox-and-search.md) | 站內收件匣與全站搜尋：輪詢與 pg_trgm，書籤抓取的 SSRF 防護，不新增服務 | 已採納 |
@@ -48,14 +48,14 @@
 | [0040](./0040-erc-drc-from-rpt.md) | ERC 與 DRC 改讀 repo 內提交的 .rpt 報告，取代 CI | 已採納 |
 | [0041](./0041-ai-access.md) | AI 存取：MCP 伺服器、成員的受限分身、三級動作與人工核准（連線方式部分被 0042 取代） | 提議中 |
 | [0042](./0042-mcp-oauth-connector.md) | AI 連線改成標準 MCP OAuth：SuperGrid 自己當授權伺服器，跟 Notion、GitHub 連接器同一種方式 | 提議中 |
-| [0043](./0043-open-close-by-purpose.md) | 開合規範：依展示目的分類的展開與收合（原地展開、對話框、邊緣面板、側邊欄、專注展開、提示；docs/motion.md 第 3 節） | 已採納 |
+| [0043](./0043-open-close-by-purpose.md) | 開合規範：依展示目的分類的展開與收合（原地展開、對話框、邊緣面板、側邊欄、專注展開、提示；docs/design-system/motion.md 第 3 節） | 已採納 |
 | [0044](./0044-ux-engineering-guidelines.md) | UX 與前端工程規範：DESIGN.md 與 ux-guidelines、token 禁止寫死值、WCAG AA、44px 觸控、手機底部面板、400ms 骨架、重試與離線橫幅、清單分頁 | 已採納 |
 | [0045](./0045-adopt-shadcn-ui.md) | 全站基礎元件改用 shadcn/ui（Radix、cmdk、sonner）；共用元件對外介面不變；取代 0035 的自家實作與 0043 的原生 dialog | 已採納 |
-| [0046](./0046-component-size-hierarchy.md) | 元件尺寸階層：可見尺寸與 44px 點擊區分開（L／M／S／XS；docs/component-sizing.md；修訂 0044 第 5 點） | 已採納 |
-| [0047](./0047-mobile-tablet-standard.md) | 手機與平板規範整併：依 Apple HIG、Material 3、WCAG 2.2、NN/g 校正，單一文件 docs/mobile-tablet.md；底部面板把手（整併 0016、0017、0026、0044 的手機規則）；平板導覽的部分由 0048 取代 | 已採納 |
+| [0046](./0046-component-size-hierarchy.md) | 元件尺寸階層：可見尺寸與 44px 點擊區分開（L／M／S／XS；docs/design-system/component-sizing.md；修訂 0044 第 5 點） | 已採納 |
+| [0047](./0047-mobile-tablet-standard.md) | 手機與平板規範整併：依 Apple HIG、Material 3、WCAG 2.2、NN/g 校正，單一文件 docs/design-system/mobile-tablet.md；底部面板把手（整併 0016、0017、0026、0044 的手機規則）；平板導覽的部分由 0048 取代 | 已採納 |
 | [0048](./0048-calendar-and-tablet-nav.md) | 日曆頁（參考 big-calendar，MIT）：個人、團隊、專案、任務、Google 分類；平板改用與手機相同的膠囊導覽、搜尋格改工具箱；AI 範圍可在設定頁調整；裁切容器改 overflow: clip | 提議中 |
 | [0049](./0049-overview-workspace-hub.md) | 總覽升級為團隊與專案總控台：團隊視角（工作負載、待分派、趨勢與風險）、待我處理、置頂公告、專案釘選／近況／里程碑；首屏只查本地資料庫、日程與環境警示拆成獨立端點；AI 不碰個人與環境資料 | 提議中 |
-| [0050](./0050-three-mode-display-standard.md) | 三種顯示模式統一規範（docs/display-modes.md）：整合電腦、平板（直／橫）、手機的版面、導覽、典型版面與不變條件（D1–D5、M1–M16），統一平板方向真相並深化跨模式 UI/UX | 提議中 |
+| [0050](./0050-three-mode-display-standard.md) | 三種顯示模式統一規範（docs/design-system/display-modes.md）：整合電腦、平板（直／橫）、手機的版面、導覽、典型版面與不變條件（D1–D5、M1–M16），統一平板方向真相並深化跨模式 UI/UX | 提議中 |
 | [0051](./0051-external-integration-api.md) | 外部自架系統整合 API 架構（`/api/ext/v1`、Service Token、冪等、Webhook 簽章） | 已採納 |
 | [0052](./0052-solar-icons-radius-scale.md) | 圖示改用 Solar、圓角與卡片階層 | 提議中 |
 | [0053](./0053-resource-policy.md) | 資源政策：記憶體守衛與快取登記、定時壓縮與清理（版本快照、過期資料、垃圾桶 30 天）、新功能檢查清單（docs/operations/resource-policy.md） | 提議中 |

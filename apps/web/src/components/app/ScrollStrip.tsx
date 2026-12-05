@@ -7,7 +7,7 @@ export function ScrollStrip({ active, className = "", children }: { active?: unk
   const ref = useScrollStrip<HTMLDivElement>(active);
   return (
     // overflow-y-hidden：只橫向捲，內容比列高時直向滑動不會推動這一條（見 Tabs.tsx）；overscroll-x-contain：滑到底不連動整頁。
-    <div ref={ref} className={`no-scrollbar max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain ${className}`}>
+    <div ref={ref} className={`no-scrollbar max-w-full touch-pan-x touch-pan-y overflow-x-auto overflow-y-hidden overscroll-x-contain ${className}`}>
       {children}
     </div>
   );

@@ -147,3 +147,72 @@ export function Badge({ icon, selected, children }: { icon?: Icon; selected?: bo
     </span>
   );
 }
+
+/** 頂列：標題在左，actions 靠右（patterns.md 第 2 節）。 */
+export function PageBar({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="sg-pagebar">
+      <h1 className="sg-pagebar-title">{title}</h1>
+      {children && <div className="sg-pagebar-actions">{children}</div>}
+    </header>
+  );
+}
+
+/** 按鈕列：依「危險 → 次要 → 主要」排（CSS 會把危險按鈕推到最左），主要動作放最右（patterns.md 第 3 節）。 */
+export function Actions({ children }: { children: ReactNode }) {
+  return <div className="sg-actions">{children}</div>;
+}
+
+/**
+ * 摺疊群組（知識庫總覽的「團隊知識」「專案知識」）：箭頭在左，點整列展開／收合；內容有縮排導線。
+ * 受控：open 與 onToggle 由呼叫端管（收合狀態要記住時存 localStorage 或網址）。
+ * variant="card" 時整組包成卡片（對應 SuperGrid 的 CollapsibleCard）。展開動畫在主程式用 Reveal；這裡直接顯示／隱藏。
+ */
+export function Collapsible({
+  title,
+  summary,
+  open,
+  onToggle,
+  onAdd,
+  addLabel,
+  addIcon,
+  chevron,
+  variant = "group",
+  children,
+}: {
+  title: string;
+  summary?: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  onAdd?: () => void;
+  addLabel?: string;
+  addIcon?: Icon;
+  /** 向右的箭頭（例：Solar 的 AltArrowRightIcon）；展開時 CSS 轉 90°。 */
+  chevron: Icon;
+  variant?: "group" | "card";
+  children: ReactNode;
+}) {
+  return (
+    <section className={join("sg-group", variant === "card" && "sg-card sg-card--collapsible")}>
+      <div style={{ display: "flex", alignItems: "center" }}>
+        <button type="button" aria-expanded={open} className="sg-btn sg-btn--ghost sg-grouprow" style={{ flex: 1, justifyContent: "flex-start" }} onClick={onToggle}>
+          {chevron}
+          <span>{title}</span>
+          {summary && <span className="sg-grouprow-summary">{summary}</span>}
+        </button>
+        {onAdd && <Button variant="ghost" size="s" icon={addIcon} label={addLabel} onClick={onAdd} />}
+      </div>
+      {open && <div className={variant === "group" ? "sg-groupbody" : undefined}>{children}</div>}
+    </section>
+  );
+}
+
+/** 空狀態：說明一句，動作最多一個。 */
+export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="sg-empty">
+      <p>{children}</p>
+      {action}
+    </div>
+  );
+}

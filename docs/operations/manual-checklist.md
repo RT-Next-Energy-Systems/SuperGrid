@@ -11,7 +11,7 @@
 | 5 | **Slack、Discord 真實推送** | 需要真實的 webhook | 新增連線後按「傳送測試訊息」，並在專案通知規則選這個頻道，觸發事件確認收到 |
 | 6 | **登入裝置的 IP（Cloudflare Tunnel）** | 本機沒有 Cloudflare | 部署到 Pi 後，用手機在行動網路登入，到「設定 › 個人 › 登入的裝置」確認 IP 是手機的公網 IP，不是 Docker 的內部位址（程式依序採用 `CF-Connecting-IP`、`X-Forwarded-For`） |
 | 7 | **PWA 安裝與視窗控制列覆蓋** | 需要 HTTPS 網址與實機瀏覽器 | 用 Cloudflare Tunnel 的 HTTPS 網址安裝，確認「個人 › 安裝為應用程式」的狀態；iOS Safari 與 Android Chrome 依畫面說明安裝 |
-| 8 | **摺疊與雙螢幕裝置** | 沒有實機 | 見 docs/mobile-tablet.md 第 7 節 |
+| 8 | **摺疊與雙螢幕裝置** | 沒有實機 | 見 docs/design-system/mobile-tablet.md 第 7 節 |
 | 9 | **Circle、Docmost、Notion、Linear、Plane、Kaneo 的逐頁對照** | 這次沒有重新 clone 這些專案（沒有網路下載授權），版型依既有的 Circle 規格（design.md）與對 Notion 的認識實作 | 需要時依 CLAUDE.md 規則 7 在專案目錄外 clone Circle 與 Docmost，逐頁對照差異，並把差異回寫 design.md |
 | 10 | ~~對比度驗證~~ **已完成 2026/11/26** | 需要工具量測 | `contrast-guard.test.ts` 讀 `index.css` 實算，涵蓋文字、狀態色、表單邊框、焦點環與資料庫選項標籤（淺色與深色），`npm test` 會跑 |
 | 11 | ~~登入裝置的所在地（城市）~~ **已完成 2026/11/15** | Cloudflare 的 `CF-IPCity` 標頭預設不送 | 已在 Cloudflare › Rules › Transform Rules › Managed Transforms 開啟「新增訪客位置標頭」，已驗證 Pi 上新的登入工作階段會記錄城市。注意：顯示的是 Cloudflare 對你的 IP 判斷的位置（例如經 VPN 或電信業者出口時可能不是你實際所在地） |

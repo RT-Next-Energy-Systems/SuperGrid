@@ -18,9 +18,13 @@ export interface Prefs {
   sidebarPinned: boolean;
   /** 側邊欄專案清單最多顯示幾個。 */
   sidebarProjectCount: 4 | 8 | 12;
+  /** 行事曆每週從週一或週日開始。 */
+  weekStart: 0 | 1;
+  /** 關閉動畫與轉場（在系統的「減少動態」之外，使用者也能自行關閉）。 */
+  reduceMotion: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { rememberFilters: true, startPage: "/", textSize: "default", sidebarProjectsOpen: true, sidebarPinned: true, sidebarProjectCount: 8 };
+export const DEFAULT_PREFS: Prefs = { rememberFilters: true, startPage: "/", textSize: "default", sidebarProjectsOpen: true, sidebarPinned: false, sidebarProjectCount: 8, weekStart: 1, reduceMotion: false };
 
 const KEY = "sg:prefs";
 const TEXT_SCALE: Record<TextSize, string> = { small: "93.75%", default: "100%", large: "112.5%" };
@@ -48,6 +52,7 @@ export function getPrefs(): Prefs {
 
 function paint() {
   document.documentElement.style.fontSize = current.textSize === "default" ? "" : TEXT_SCALE[current.textSize];
+  document.documentElement.toggleAttribute("data-reduce-motion", current.reduceMotion);
 }
 
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {

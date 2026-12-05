@@ -302,6 +302,20 @@ function Preferences() {
           ))}
         </Select>
       </SettingRow>
+      <SettingRow label={t("account.prefs.weekStart")} hint={t("account.prefs.weekStart.hint")}>
+        <Segmented
+          label={t("account.prefs.weekStart")}
+          value={String(prefs.weekStart)}
+          onChange={(v: string) => setPref("weekStart", Number(v) as 0 | 1)}
+          options={[
+            { value: "1", label: t("account.prefs.weekStart.mon") },
+            { value: "0", label: t("account.prefs.weekStart.sun") },
+          ]}
+        />
+      </SettingRow>
+      <SettingRow label={t("account.prefs.reduceMotion")} hint={t("account.prefs.reduceMotion.hint")}>
+        <Switch checked={prefs.reduceMotion} onChange={(v) => setPref("reduceMotion", v)} label={t("account.prefs.reduceMotion")} />
+      </SettingRow>
       <SettingRow label={t("account.prefs.startPage")} hint={t("account.prefs.startPage.hint")}>
         <Select value={prefs.startPage} onChange={(e) => setPref("startPage", e.target.value as StartPage)} aria-label={t("account.prefs.startPage")} className="w-40">
           {startPages.map((o) => (
