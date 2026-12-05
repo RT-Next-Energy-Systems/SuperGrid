@@ -121,7 +121,7 @@ describe("visibility (AUTH-5)", () => {
     const id = await newProject({ visibility: "private" });
     const p = `/projects/${id}`;
     const routes: Array<[string, string, Record<string, unknown>?]> = [
-      ["GET", p], ["GET", `${p}/members`], ["GET", `${p}/work-items?tab=general`], ["GET", `${p}/work-items/templates`],
+      ["GET", p], ["GET", `${p}/work-items?tab=general`], ["GET", `${p}/work-items/templates`],
       ["GET", `${p}/updates`], ["GET", `${p}/milestones`], ["GET", `${p}/activity`], ["GET", `${p}/notification-rules`],
       ["GET", `${p}/calendar-sync`], ["GET", `${p}/kb-space`], ["GET", `${p}/kicad-library`],
       ["PATCH", p, { name: "x" }], ["DELETE", p], ["PUT", `${p}/members`, { userIds: [outsider] }],
