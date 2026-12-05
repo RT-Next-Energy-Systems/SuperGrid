@@ -4,11 +4,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { externalInboundEvents } from "../db/schema-external.js";
-import { projectMembers, projects, repos, users, workItems, PRIORITIES } from "../db/schema.js";
+import { projectGroupMembers, projectGroups, projectMembers, projects, repos, users, workItems, PRIORITIES } from "../db/schema.js";
 import { emit } from "../events/emit.js";
 import { GitHubError } from "../github/client.js";
 import { GitHubDisabledError, type GitHubService } from "../github/service.js";
-import { uuidParam } from "../http.js";
+import { isUniqueViolation, uuidParam } from "../http.js";
 import { type ExternalEnv, extError, requireExternalClient, requireScope, withIdempotency } from "./middleware.js";
 import { clientCanAccessProject, createExternalRateLimiter } from "./tokens.js";
 
@@ -295,13 +295,18 @@ export function externalV1Routes(db: Db, options: ExternalV1Options | ReturnType
     if (!uuidParam.safeParse(id).success) return extError(c, 400, "invalid_input", "Invalid project id.");
     if (!clientCanAccessProject(client, id)) return extError(c, 403, "forbidden", "Project outside client scope.");
 
-    const [project] = await db.select({ id: projects.id, visibility: projects.visibility }).from(projects).where(eq(projects.id, id));
+    const [project] = await db.select({ id: projects.id, visibility: projects.visibility, ownerId: projects.ownerId }).from(projects).where(eq(projects.id, id));
     if (!project) return extError(c, 404, "not_found", "Project not found.");
     if (project.visibility === "private" && !client.projectIds) {
       return extError(c, 403, "forbidden", "Private project requires explicit projectIds allowlist.");
     }
 
-    const members = await db
+    const groupRows = await db
+      .select({ userId: projectGroupMembers.userId, kind: projectGroups.kind })
+      .from(projectGroupMembers)
+      .innerJoin(projectGroups, eq(projectGroups.id, projectGroupMembers.groupId))
+      .where(eq(projectGroups.projectId, id));
+    const rows = await db
       .select({
         userId: users.id,
         name: users.name,
@@ -312,8 +317,14 @@ export function externalV1Routes(db: Db, options: ExternalV1Options | ReturnType
       .from(projectMembers)
       .innerJoin(users, eq(users.id, projectMembers.userId))
       .where(eq(projectMembers.projectId, id));
+    // 角色：負責人為 lead，其餘為 member；groups 是所屬分組（circuit、code…），KiVo 用來決定誰該收 BOM 相關任務。
+    const items = rows.map((m) => ({
+      ...m,
+      role: m.userId === project.ownerId ? "lead" : "member",
+      groups: [...new Set(groupRows.filter((g) => g.userId === m.userId).map((g) => g.kind))].sort(),
+    }));
 
-    return c.json({ items: members });
+    return c.json({ items });
   });
 
   /** 在專案建立工作項目（需 work_items:write，支援 Idempotency-Key）。 */
@@ -422,7 +433,7 @@ export function externalV1Routes(db: Db, options: ExternalV1Options | ReturnType
     const known = (SUPPORTED_INBOUND_EVENTS as readonly string[]).includes(evt.event_type);
     const recordStatus = known ? "processed" : "ignored";
 
-    const [inserted] = await db.transaction(async (tx) => {
+    const inserted = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(externalInboundEvents)
         .values({
@@ -458,10 +469,15 @@ export function externalV1Routes(db: Db, options: ExternalV1Options | ReturnType
           },
         });
       }
-      return [row!];
+      return row!;
+    }).catch((err: unknown) => {
+      // 同一事件被並行重送：第二個請求撞到唯一索引，視為重複而不是 500（否則 KiVo 會一直重試）。
+      if (isUniqueViolation(err)) return null;
+      throw err;
     });
+    if (!inserted) return c.json({ status: "duplicate", eventId: evt.event_id });
 
-    return c.json({ id: inserted!.id, eventId: evt.event_id, status: inserted!.status }, 202);
+    return c.json({ id: inserted.id, eventId: evt.event_id, status: inserted.status }, 202);
   });
 
   return app;

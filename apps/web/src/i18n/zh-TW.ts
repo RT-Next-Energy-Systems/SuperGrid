@@ -69,7 +69,7 @@ export const zhTW = {
 
   "perm.system.roles.manage": "管理角色與成員的角色",
   "perm.system.members.manage": "停用與啟用成員帳號",
-  "perm.system.integrations.manage": "管理外部整合（通知與 GitHub App）",
+  "perm.system.integrations.manage": "管理外部整合（通知、外部系統與 GitHub App）",
   "perm.system.server.view": "查看伺服器狀態",
   "perm.system.invitations.manage": "管理邀請連結",
   "perm.project.create": "建立專案",

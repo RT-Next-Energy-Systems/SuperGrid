@@ -15,6 +15,7 @@ import {
   serviceTokenStatus,
   SVC_TOKEN_PREFIX,
 } from "./tokens.js";
+import { shouldTouch } from "./middleware.js";
 import { externalPublicRoutes } from "./routes.js";
 import { externalWebhookAdapter, resolveWebhookEvent } from "./webhook-adapter.js";
 
@@ -183,6 +184,44 @@ describe("external v1 routes", () => {
       expiresAt: "2026-11-29T14:00:00.000Z",
     });
     expect(delegatedToken).toHaveBeenCalledOnce();
+  });
+
+  it("answers duplicate instead of 500 when a concurrent retry hits the unique index", async () => {
+    const base = mockAuthDb(["events:write"]) as unknown as Record<string, unknown>;
+    const db = {
+      ...base,
+      select: () => ({
+        from: () => ({
+          innerJoin: (base.select as () => { from: () => { innerJoin: () => unknown } })().from().innerJoin,
+          where: async () => [],
+        }),
+      }),
+      transaction: async () => {
+        throw Object.assign(new Error("duplicate key"), { cause: { code: "23505" } });
+      },
+    } as unknown as Db;
+    const res = await externalPublicRoutes(db).request("/ext/v1/events", {
+      method: "POST",
+      headers: { Authorization: "Bearer sg_svc_testtoken", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        event_id: "evt_1",
+        event_type: "bom.shortage",
+        aggregate_type: "bom",
+        aggregate_id: "bom-1",
+        occurred_at: "2026-12-05T00:00:00Z",
+        source_system: "kivo",
+        idempotency_key: "k1",
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "duplicate", eventId: "evt_1" });
+  });
+
+  it("touches lastUsedAt at most once a minute", () => {
+    const now = Date.parse("2026-12-05T00:00:00Z");
+    expect(shouldTouch(null, now)).toBe(true);
+    expect(shouldTouch(new Date(now - 59_000), now)).toBe(false);
+    expect(shouldTouch(new Date(now - 60_000), now)).toBe(true);
   });
 });
 

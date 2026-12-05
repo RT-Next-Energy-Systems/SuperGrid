@@ -161,4 +161,19 @@ export const r6Messages = {
   "activity.calendar_event.changed": "更新了日曆事件「{title}」",
 
   "perm.overview.notices.manage": "管理總覽公告",
+
+  // 外部系統（ADR 0051）：KiVo 等以 service token 連線的系統
+  "external.title": "外部系統",
+  "external.none": "還沒有外部系統。以 API 註冊，見 docs/api/external-v1.md。",
+  "external.status.active": "啟用中",
+  "external.status.suspended": "已暫停",
+  "external.tokens": "Token",
+  "external.webhook": "推播",
+  "external.webhook.none": "未設定推播",
+  "external.webhook.unsigned": "未簽章",
+  "external.webhook.health": "近 7 天送達 {delivered}・待重試 {pending}・失敗 {failed}",
+  "external.webhook.lastDelivered": "最後送達 {time}",
+  "external.token.unusedHint": "這把 token 很久沒用了，確認沒有系統在用就撤銷。",
+  "external.revokeConfirm": "撤銷「{name}」後，用這把 token 的系統立即無法連線。這無法復原。",
+  "error.encryption_unavailable": "伺服器沒有設定加密金鑰，無法保存推播密鑰",
 } as const;

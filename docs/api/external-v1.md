@@ -161,7 +161,7 @@
 回傳專案完整摘要、綁定的 GitHub repos（含 `category`: `circuit` / `code` / `library`）與分頁設定。
 
 ### 6.5 專案成員：`GET /api/ext/v1/projects/:id/members`（需 `projects:read`）
-回傳該專案成員清單與角色（`lead` / `member` / `viewer`）。
+回傳該專案成員清單：`{ userId, name, email, isActive, joinedAt, role, groups }`。`role` 為 `lead`（專案負責人）或 `member`；`groups` 為所屬分組（`circuit`、`code`、`mechanical` 等），可用來決定 BOM 相關任務該通知誰。
 
 ### 6.6 在專案建立工作項目：`POST /api/ext/v1/projects/:id/work-items`（需 `work_items:write`）
 供外部系統在偵測到缺料、待審查或採購需求時建立 SuperGrid 任務。建議帶入 `Idempotency-Key`。
@@ -170,7 +170,6 @@
 {
   "title": "[採購] STM32G431CBU6 庫存低於安全水位",
   "description": "目前可用庫存 4 顆，BOM 需求 20 顆。",
-  "tab": "circuit",
   "priority": "high",
   "dueDate": "2026-12-05",
   "externalRef": {
@@ -180,7 +179,7 @@
   }
 }
 ```
-回傳 `201 Created`：`{ id, projectId, title, status, priority, tab, createdAt }`。
+回傳 `201 Created`：`{ id, projectId, title, status, priority, dueDate, createdAt }`。工作項目屬於專案、不分分頁；`externalRef` 會附在描述最後一行（`Source: kivo (part:PART-00142)`）。
 
 ### 6.7 接收外部標準事件：`POST /api/ext/v1/events`（需 `events:write`）
 標準事件信封（與 KiVo 事件格式 / `component-platform-claude-code-prompt-v0.2.md` 第 6.3 節相容）：
@@ -203,7 +202,7 @@
 }
 ```
 處理保證：
-- 以 `(client_id, event_id)` 與 `(client_id, idempotency_key)` 雙重去重，重複送達回傳 `200 OK`（`{ status: "duplicate", eventId }`）。
+- 以 `(client_id, event_id)` 與 `(client_id, idempotency_key)` 雙重去重，重複送達回傳 `200 OK`（`{ status: "duplicate", eventId }`）；同一事件被並行重送時也回 `duplicate`，不會回 500。
 - 驗證 `payload.project_id` 是否在 client 的 `projectIds` 權限內。
 - 記錄於 `external_inbound_events` 並寫入 SuperGrid 內部活動／事件管線；若 `version` 高於已知版本，未知欄位保留於 `payload` 不報錯，確保向前／向後相容。
 - 收件匣通知派送（`external.event_received`）：
@@ -249,7 +248,8 @@
 ## 8. 管理端點（SuperGrid 內部管理員專用）
 
 需登入且具備 `system.integrations.manage` 權限（不開放給外部 Token 或 MCP）：
-- `GET /api/external-clients`：列出已註冊外部系統、可用 `supportedScopes`／`supportedWebhookEvents` 與 Token 摘要（僅顯示前綴，不回傳雜湊）
+- `GET /api/external-clients`：列出已註冊外部系統、可用 `supportedScopes`／`supportedWebhookEvents`、Token 摘要（僅顯示前綴，不回傳雜湊），以及近 7 天的 Webhook 投遞狀況 `webhook: { delivered, pending, failed, lastDeliveredAt, lastError }` 與 `webhookSigned`。介面在「設定 › 外部整合 › 外部系統」。Token 的 `lastUsedAt` 每分鐘最多更新一次（避免輪詢時每個請求都寫資料庫）。
+- 伺服器沒有設定加密金鑰時，設定 `webhookUrl` 會回 `503 encryption_unavailable`（存不了 secret 就不發）。
 - `POST /api/external-clients`：註冊新外部系統（自動產生 Webhook Secret，僅回傳一次）。例如註冊 KiVo：
   `{ "name": "KiVo", "slug": "kivo", "kind": "component_platform", "scopes": ["users:read", "projects:read", "work_items:write", "events:write", "github:token"], "webhookUrl": "https://kivo.example.com/webhooks/supergrid" }`
 - `PATCH /api/external-clients/:id`：更新名稱、狀態（`active` / `suspended`）、`scopes`、`projectIds`、`webhookUrl`

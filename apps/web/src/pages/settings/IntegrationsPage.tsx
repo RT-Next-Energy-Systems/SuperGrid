@@ -1,4 +1,4 @@
-// 設定 › 外部整合（SYS-1、NTF-3、NTF-6）：通知整合（Slack、Discord、Zulip）。GitHub App 的憑證只放在伺服器的 .env，介面看不到也不能改。
+// 設定 › 外部整合（SYS-1、NTF-3、NTF-6、ADR 0051）：通知整合（Slack、Discord、Zulip）與外部系統（KiVo）。GitHub App 的憑證只放在伺服器的 .env，介面看不到也不能改。
 // 個人的 Google 日曆在個人設定；全組織共用的 Google Calendar 已移除（ADR 0022）。
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { button } from "../../components/app/styles";
 import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
+import { formatRelative } from "../../lib/format";
 import type { Me } from "../../lib/auth-client";
 import { useApi } from "../../lib/use-api";
 import { SettingsPage } from "./SettingsNav";
@@ -102,6 +103,101 @@ function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   );
 }
 
+interface ExternalToken {
+  id: string;
+  name: string;
+  prefix: string;
+  status: "active" | "revoked" | "expired";
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+interface ExternalClient {
+  id: string;
+  name: string;
+  slug: string;
+  status: "active" | "suspended";
+  scopes: string[];
+  webhookUrl: string | null;
+  webhookSigned: boolean;
+  webhook: { delivered: number; pending: number; failed: number; lastDeliveredAt: string | null; lastError: string | null } | null;
+  tokens: ExternalToken[];
+}
+
+const STALE_MS = 14 * 86_400_000;
+/** 兩週以上沒用的有效 token：多半是輪替後忘了撤銷的舊 token。 */
+const isStale = (tk: ExternalToken, now = Date.now()) => tk.status === "active" && now - Date.parse(tk.lastUsedAt ?? tk.createdAt) > STALE_MS;
+
+/** 外部系統（ADR 0051）：KiVo 等以 service token 連線的系統。註冊與核發仍走 API；這裡看連線狀況、撤銷 token。 */
+function ExternalClients() {
+  const { state, reload } = useApi<{ clients: ExternalClient[] }>("/external-clients");
+  const [revoking, setRevoking] = useState<{ client: ExternalClient; token: ExternalToken } | null>(null);
+
+  return (
+    <SectionCard title={t("external.title")}>
+      {state.status === "loading" && <Skeleton rows={2} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
+      {state.status === "ready" && state.data.clients.length === 0 && <p className="text-sm text-muted-foreground">{t("external.none")}</p>}
+      <ul className="flex flex-col">
+        {state.status === "ready" &&
+          state.data.clients.map((cl) => {
+            const live = cl.tokens.filter((tk) => tk.status === "active");
+            const hook = cl.webhook;
+            return (
+              <li key={cl.id} className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0" data-testid={`ext-${cl.slug}`}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 truncate text-sm font-medium">{cl.name}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{cl.slug}</span>
+                  <StatusDot tone={cl.status === "active" ? "ok" : "warn"}>{t(`external.status.${cl.status}`)}</StatusDot>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span className="shrink-0 font-medium text-foreground">{t("external.webhook")}</span>
+                  {!cl.webhookUrl || !hook ? (
+                    <span>{t("external.webhook.none")}</span>
+                  ) : (
+                    <>
+                      <span className="min-w-0 truncate font-mono">{cl.webhookUrl.replace(/^https?:\/\//, "")}</span>
+                      <StatusDot tone={hook.failed > 0 ? "danger" : hook.pending > 0 ? "warn" : "ok"}>{t("external.webhook.health", { delivered: hook.delivered, pending: hook.pending, failed: hook.failed })}</StatusDot>
+                      {hook.lastDeliveredAt && <span>{t("external.webhook.lastDelivered", { time: formatRelative(hook.lastDeliveredAt) })}</span>}
+                      {!cl.webhookSigned && <span className="text-warn">{t("external.webhook.unsigned")}</span>}
+                      {hook.lastError && (hook.failed > 0 || hook.pending > 0) && <span className="min-w-0 break-all text-danger">{hook.lastError}</span>}
+                    </>
+                  )}
+                </div>
+                <ul className="flex flex-col">
+                  {live.map((tk) => (
+                    <li key={tk.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
+                      <span className="shrink-0 text-xs font-medium">{t("external.tokens")}</span>
+                      <span className="min-w-0 truncate text-sm">{tk.name}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{tk.prefix}…</span>
+                      <span className="text-xs text-muted-foreground">{tk.lastUsedAt ? t("ai.lastUsed", { time: formatRelative(tk.lastUsedAt) }) : t("ai.neverUsed")}</span>
+                      {isStale(tk) && <span className="text-xs text-warn">{t("external.token.unusedHint")}</span>}
+                      <button type="button" className={`${button.sm.danger} ml-auto`} onClick={() => setRevoking({ client: cl, token: tk })}>
+                        {t("ai.revoke")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+      </ul>
+      <ConfirmDialog
+        open={Boolean(revoking)}
+        message={t("external.revokeConfirm", { name: revoking?.token.name ?? "" })}
+        confirmLabel={t("ai.revoke")}
+        onCancel={() => setRevoking(null)}
+        onConfirm={async () => {
+          const target = revoking!;
+          setRevoking(null);
+          await api("DELETE", `/external-clients/${target.client.id}/tokens/${target.token.id}`);
+          await reload();
+        }}
+      />
+    </SectionCard>
+  );
+}
+
 export function IntegrationsPage({ me }: { me: Me }) {
   const allowed = me.permissions.includes("system.integrations.manage");
   const { state, reload } = useApi<{ connections: Connection[] }>(allowed ? "/integrations" : null);
@@ -180,6 +276,8 @@ export function IntegrationsPage({ me }: { me: Me }) {
           })}
         </ul>
       </SectionCard>
+
+      <ExternalClients />
 
       <Drawer open={adding} title={t("integrations.addConnection")} onClose={() => setAdding(false)}>
         {adding && <AddConnection onClose={() => setAdding(false)} onSaved={reload} />}

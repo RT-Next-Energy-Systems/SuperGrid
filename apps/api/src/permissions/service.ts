@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { rolePermissions, roles, userRoles, users } from "../db/schema.js";
 import { emit } from "../events/emit.js";
+import { isUniqueViolation } from "../http.js";
 import { countActiveAdmins, loadAccess } from "./access.js";
 import { MAX_LEVEL, PERMISSION_KEYS, type PermissionKey } from "./keys.js";
 import { type Access, canManageLevel, type Effect, forbiddenPermissionChanges } from "./rules.js";
@@ -77,11 +78,6 @@ export async function listRoles(db: Db): Promise<RoleView[]> {
       ),
       memberCount: countByRole.get(r.id) ?? 0,
     }));
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  const cause = (err as { cause?: { code?: string }; code?: string }) ?? {};
-  return cause.code === "23505" || cause.cause?.code === "23505";
 }
 
 export async function createRole(db: Db, actor: Actor, input: CreateRoleInput): Promise<Result<{ id: string }>> {

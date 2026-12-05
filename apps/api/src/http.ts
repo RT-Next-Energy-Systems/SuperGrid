@@ -68,3 +68,9 @@ export function clientIp(headers: Headers, remote?: string | null): string | nul
   // IPv4-mapped IPv6（::ffff:172.18.0.1）還原成 IPv4。
   return ip.startsWith("::ffff:") ? ip.slice(7) : ip;
 }
+
+/** PostgreSQL 唯一索引衝突（23505）；drizzle 會把原始錯誤包在 cause 裡。 */
+export function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23505" || e?.cause?.code === "23505";
+}

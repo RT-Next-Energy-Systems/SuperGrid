@@ -31,6 +31,9 @@ export function extError(
 }
 
 const DEFAULT_LIMITER = createExternalRateLimiter();
+const TOUCH_INTERVAL_MS = 60_000;
+
+export const shouldTouch = (lastUsedAt: Date | null, now = Date.now()) => !lastUsedAt || now - lastUsedAt.getTime() >= TOUCH_INTERVAL_MS;
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60_000;
 const MAX_IDEMPOTENCY_KEY_LEN = 128;
 
@@ -55,8 +58,8 @@ export function requireExternalClient(
       return extError(c, 429, "rate_limited", "External client rate limit exceeded.", { retryAfter });
     }
     c.set("external", auth);
-    // 非同步更新 lastUsedAt，不阻塞請求。
-    void touchServiceToken(db, auth.token.id).catch(() => {});
+    // 非同步更新 lastUsedAt，不阻塞請求；一分鐘內只寫一次（KiVo 會輪詢，避免 Pi 的 SD 卡每個請求都寫一次）。
+    if (shouldTouch(auth.token.lastUsedAt)) void touchServiceToken(db, auth.token.id).catch(() => {});
     await next();
   };
 }
