@@ -124,6 +124,15 @@ describe("team scope (OVR-6)", () => {
 });
 
 
+describe("activity feed", () => {
+  it("records who deleted a task, with its title (OVR-3)", async () => {
+    const item = (await call(member, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "要刪的任務" })).json;
+    expect((await call(member, "DELETE", `/projects/${projectId}/work-items/${item.id}`)).status).toBe(200);
+    const row = (await call(member, "GET", "/overview")).json.activity.find((a: any) => a.type === "work_item.deleted");
+    expect(row).toMatchObject({ title: "要刪的任務" });
+  });
+});
+
 describe("project updates and milestones (OVR-9, OVR-10)", () => {
   it("lets members post updates, shows the latest one in the list, and emits an activity event", async () => {
     const res = await call(member, "POST", `/projects/${projectId}/updates`, { health: "at_risk", summary: "供應商延遲兩週" });

@@ -160,6 +160,7 @@ export const zhTW = {
   "activity.project.created": "建立了專案",
   "activity.project.member_added": "將 {user} 加入專案",
   "activity.work_item.created": "新增「{title}」",
+  "activity.work_item.deleted": "刪除「{title}」",
   "activity.task.assigned": "將「{title}」指派給{user}",
   "activity.task.status_changed": "將「{title}」改為{status}",
   "activity.pr.review_requested": "要求 {login} 審查「{title}」",

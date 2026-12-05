@@ -64,6 +64,8 @@ const ACTIVITY_TYPES = [
   "project.created",
   "project.member_added",
   "work_item.created",
+  // 刪除也要留下「誰刪了什麼」（標題存在 payload，任務本身已不存在）。
+  "work_item.deleted",
   "task.assigned",
   "task.status_changed",
   "pr.review_requested",
