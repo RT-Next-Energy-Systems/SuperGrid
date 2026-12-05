@@ -105,7 +105,10 @@ export function AiActivityPage({ me }: { me: Me }) {
               <li key={a.id} className="flex items-center gap-3 border-b border-border py-2.5 last:border-b-0">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-sm">{a.summary || a.tool}</span>
+                    {/* 失敗時 summary 存的是錯誤代碼，標題改用工具名，代碼放到提示裡 */}
+                    <span className="truncate text-sm" title={a.outcome === "error" ? a.summary : undefined}>
+                      {a.outcome === "error" ? a.tool : a.summary || a.tool}
+                    </span>
                     {a.level === 3 && <Badge tone="warn">{t("ai.level.3")}</Badge>}
                     {a.outcome !== "ok" && <span className="shrink-0 text-xs text-danger">{tx(`ai.outcome.${a.outcome}`, a.outcome)}</span>}
                   </div>

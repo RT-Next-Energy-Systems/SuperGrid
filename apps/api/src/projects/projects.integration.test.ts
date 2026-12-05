@@ -117,6 +117,46 @@ describe("visibility (AUTH-5)", () => {
     expect((await call(circuitMember, "GET", `/projects/${id}`)).status).toBe(200);
   });
 
+  it("returns 404 to non-members on every route of a private project (AUTH-5 matrix)", async () => {
+    const id = await newProject({ visibility: "private" });
+    const p = `/projects/${id}`;
+    const routes: Array<[string, string, Record<string, unknown>?]> = [
+      ["GET", p], ["GET", `${p}/members`], ["GET", `${p}/work-items?tab=general`], ["GET", `${p}/work-items/templates`],
+      ["GET", `${p}/updates`], ["GET", `${p}/milestones`], ["GET", `${p}/activity`], ["GET", `${p}/notification-rules`],
+      ["GET", `${p}/calendar-sync`], ["GET", `${p}/kb-space`], ["GET", `${p}/kicad-library`],
+      ["PATCH", p, { name: "x" }], ["DELETE", p], ["PUT", `${p}/members`, { userIds: [outsider] }],
+      ["PUT", `${p}/groups/circuit`, { userIds: [outsider] }], ["POST", `${p}/repos`, { category: "code", owner: "a", name: "b" }],
+      ["POST", `${p}/work-items`, { tab: "general", title: "x" }], ["POST", `${p}/updates`, { body: "x", health: "on_track" }],
+      ["POST", `${p}/milestones`, { name: "x" }], ["PUT", `${p}/notification-rules`, { rules: [] }],
+    ];
+    // 先確認這些 GET 路由對成員存在，免得打錯路徑而以 404 誤判通過
+    for (const [method, path] of routes.filter(([m, r]) => m === "GET" && !r.endsWith("/kicad-library"))) {
+      expect([method, path, (await call(circuitMember, method, path)).status]).toEqual([method, path, 200]);
+    }
+    const leaks = [];
+    for (const [method, path, body] of routes) {
+      const res = await call(outsider, method, path, body);
+      if (res.status !== 404) leaks.push(`${method} ${path} → ${res.status}`);
+    }
+    expect(leaks).toEqual([]);
+  });
+
+  it("keeps project management to owners and managers on internal projects", async () => {
+    const id = await newProject();
+    const p = `/projects/${id}`;
+    const writes: Array<[string, string, Record<string, unknown>?]> = [
+      ["PATCH", p, { name: "x" }], ["DELETE", p], ["PUT", `${p}/members`, { userIds: [outsider] }],
+      ["PUT", `${p}/groups/circuit`, { userIds: [outsider] }], ["POST", `${p}/repos`, { category: "code", owner: "a", name: "b" }],
+    ];
+    const allowed = [];
+    for (const [method, path, body] of writes) {
+      const res = await call(outsider, method, path, body);
+      if (res.status < 400) allowed.push(`${method} ${path} → ${res.status}`);
+    }
+    expect(allowed).toEqual([]);
+    expect((await call(director, "GET", p)).json.name).toBe("主控板");
+  });
+
   it("lets everyone see internal projects", async () => {
     const id = await newProject();
     expect((await call(outsider, "GET", `/projects/${id}`)).status).toBe(200);
