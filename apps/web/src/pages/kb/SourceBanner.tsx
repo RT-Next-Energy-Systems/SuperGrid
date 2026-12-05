@@ -1,4 +1,4 @@
-// 頁面頂端的來源說明（KB-54、KB-55）：連結的頁面（雙向同步或複製）與從 repo 匯入的 Markdown。
+// 頁面頂端的來源說明（KB-54、KB-55）：連結的頁面（雙向同步或複製）與從 repo 匯入的 Markdown（可重新同步或推送回 repo，#65）。
 import { useState } from "react";
 import { projectKbHref } from "../../components/app/PageSidebar";
 import { button } from "../../components/app/styles";
@@ -14,17 +14,17 @@ interface BannerPage {
   importSource: { path: string } | null;
 }
 
-export function SourceBanner({ page, onChanged }: { page: BannerPage; hrefFor: (id: string) => string; onChanged: () => void | Promise<void> }) {
+export function SourceBanner({ page, onChanged, markdown }: { page: BannerPage; hrefFor: (id: string) => string; onChanged: () => void | Promise<void>; markdown?: () => string | null }) {
   const [error, setError] = useState<ApiError | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const link = page.link;
 
-  async function call(path: string, after: (data: any) => string | null) {
+  async function call(path: string, after: (data: any) => string | null, body?: unknown) {
     setBusy(true);
     setError(null);
     setNote(null);
-    const res = await api("POST", `/kb/pages/${page.id}/${path}`);
+    const res = await api("POST", `/kb/pages/${page.id}/${path}`, body);
     setBusy(false);
     if (!res.ok) return setError(res.error);
     setNote(after(res.data));
@@ -65,6 +65,19 @@ export function SourceBanner({ page, onChanged }: { page: BannerPage; hrefFor: (
           {page.canEdit && (
             <button type="button" className={button.sm.ghost} disabled={busy} onClick={() => void call("resync", (d) => t(d.changed ? "kb.import.resynced" : "kb.import.upToDate"))}>
               {t("kb.import.resync")}
+            </button>
+          )}
+          {page.canEdit && markdown && (
+            <button
+              type="button"
+              className={button.sm.ghost}
+              disabled={busy}
+              onClick={() => {
+                const md = markdown();
+                if (md !== null) void call("push", () => t("kb.import.pushed"), { markdown: md });
+              }}
+            >
+              {t("kb.import.push")}
             </button>
           )}
         </div>

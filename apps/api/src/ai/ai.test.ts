@@ -52,6 +52,7 @@ describe("aiRouteAllowed (AI-3, AI-7)", () => {
       ["PUT", `/kb/pages/${PAGE}/access`],
       ["PUT", `/kb/pages/${PAGE}/lock`],
       ["DELETE", `/kb/pages/${PAGE}/permanent`],
+      ["POST", `/kb/pages/${PAGE}/push`],
       ["PUT", "/kb/settings"],
     ] as const) {
       expect(aiRouteAllowed(all, m, p).ok, `${m} ${p}`).toBe(false);

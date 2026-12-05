@@ -1,5 +1,5 @@
 // 知識庫的匯入與連結（KB-54、KB-55、ADR 0036）：
-// 匯入：從本機選 Markdown 檔，或同步專案 repo 裡的 .md（可再「重新同步」）；
+// 匯入：從本機選 Markdown 檔，或同步專案 repo 裡的 .md（可再「重新同步」，也可把改過的內容「推送」回 repo，#65）；
 // 連結：把其他知識庫的頁面連進這個空間，可選「雙向同步」（共用同一份內容）或「不同步」（複製一份）。
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -35,6 +35,8 @@ const repoImportInput = z.object({
   repoId: z.uuid(),
   paths: z.array(z.string().min(1).max(500)).min(1).max(MAX_REPO_IMPORT_FILES),
 });
+
+const pushInput = z.object({ markdown: z.string().max(MAX_IMPORT_BYTES) });
 
 const linkInput = z.object({
   sourcePageId: z.uuid(),
@@ -179,6 +181,34 @@ export function kbImportRoutes(db: Db, kb: KbService | undefined, github: GitHub
       }
       await db.update(kbPages).set({ importSource: { ...source, sha: listed.sha }, ...(parsed.title ? { title: parsed.title } : {}) }).where(eq(kbPages.id, p.page.id));
       return c.json({ changed: true });
+    } catch (err) {
+      return githubFailure(c, err);
+    }
+  });
+
+  // 推送（#65）：把這一頁（前端轉好的 Markdown）提交回 repo 的預設分支。
+  // repo 上的檔案在上次同步後被改過時拒絕（409），先重新同步，避免蓋掉別人的修改。
+  app.post("/kb/pages/:pageId/push", async (c) => {
+    const id = uuidParam.safeParse(c.req.param("pageId"));
+    const p = id.success ? await pageWithAccess(db, id.data, actor(c)) : null;
+    if (!p?.access.canView) return c.json({ error: "not_found" }, 404);
+    if (!p.access.canEdit) return c.json({ error: p.access.locked ? "page_locked" : "tab_forbidden", tab: "kb" }, p.access.locked ? 423 : 403);
+    const input = await parseBody(c, pushInput);
+    if (!input) return c.json({ error: "invalid_input" }, 400);
+    const source = p.page.importSource;
+    if (!source) return c.json({ error: "invalid_input", field: "importSource" }, 400);
+    if (!github?.enabled) return c.json({ error: "github_unavailable" }, 503);
+    const [repo] = await db.select().from(repos).where(eq(repos.id, source.repoId));
+    if (!repo || repo.projectId !== p.space.projectId) return c.json({ error: "not_found" }, 404);
+    try {
+      const listed = await github.listFiles(repo, (path) => path === source.path);
+      if (listed.sha !== source.sha && listed.files.length > 0) {
+        const [before, now] = await Promise.all([github.readFileAt(repo, source.sha, source.path).catch(() => null), github.readFileAt(repo, listed.sha, source.path)]);
+        if (!before || !before.equals(now)) return c.json({ error: "source_changed" }, 409);
+      }
+      const sha = await github.commitFile(repo, source.path, input.markdown, `docs: update ${source.path} from SuperGrid`);
+      await db.update(kbPages).set({ importSource: { ...source, sha } }).where(eq(kbPages.id, p.page.id));
+      return c.json({ sha });
     } catch (err) {
       return githubFailure(c, err);
     }

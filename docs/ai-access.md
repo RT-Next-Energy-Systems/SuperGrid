@@ -98,6 +98,7 @@
 | 核准 | `get_approval` | L1 | 只限同一把 token | 已實作 |
 | 全站搜尋（OVR-5） | `search` | L1 | 依各結果的權限，再依 token 範圍過濾（缺 `projectId`／`spaceId` 的結果一律丟掉） | 已實作 |
 | 系統（SYS）、成員、部門、風扇、釋放記憶體、伺服器狀態、整合、邀請 | 不提供 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |
+| 知識庫推送到 repo（KB-55、#65） | 不提供 | — | `aiRouteAllowed` 拒絕 `/kb/pages/:id/push`：寫到外部 GitHub repo，不能在 SuperGrid 復原 | 不提供 |
 | token 管理、核准、復原 | 不提供（只能由本人在介面操作） | — | `aiRouteAllowed` 拒絕 `/ai/*` | 不提供 |
 | 電路、程式、Git（CKT、COD、GIT） | `list_repo_pulls`、`get_repo_ci`、`list_repo_releases`、`list_repo_commits`、`get_repo_kicad`、`list_kicad_components`、`get_kicad_component` | L1 | `withProject`＋token 範圍；repo 管理（增刪改）仍由 `aiRouteAllowed` 拒絕 | 已實作 |
 | MCP 協定（Prompts / Resources） | `prompts/list`、`prompts/get`、`resources/list`、`resources/templates/list`、`resources/read` | L1 | 內部走 `runtime.callTool`，完全沿用 token 範圍與成員權限 | 已實作 |

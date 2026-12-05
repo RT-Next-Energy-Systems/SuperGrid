@@ -46,7 +46,8 @@ const DENIED = [
   /^\/kb\/departments/,
   // 總覽（OVR-11、OVR-12，ADR 0049）：公告由成員管理；日程含成員的 Google 日曆（CAL-9）、警示含伺服器狀態，AI 都不碰。
   /^\/overview\/(notices|agenda|alerts)(\/|$)/,
-  new RegExp(`^/kb/pages/${UUID}/(access|lock|permanent)$`, "i"),
+  // 推送（#65）寫到外部 repo，不能在 SuperGrid 復原。
+  new RegExp(`^/kb/pages/${UUID}/(access|lock|permanent|push)$`, "i"),
 ];
 const PROJECT_DENIED = /^\/(members|groups|convert|integrations|notification-rules|pin)(\/|$)/;
 const REPO_VIEW_GET = new RegExp(`^/repos/${UUID}/(pulls|ci|releases|graph|kicad)$`, "i");

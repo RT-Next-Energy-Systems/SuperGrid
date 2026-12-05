@@ -34,7 +34,7 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App（
 | 權限 | 等級 | 用途 |
 |---|---|---|
 | Issues | Read and write | 讀取 Issue；在 SuperGrid 建立與修改 Issue（TSK-3） |
-| Contents | Read-only | 提交、分支、tag、KiCad 檔案（GIT、CKT） |
+| Contents | Read and write | 提交、分支、tag、KiCad 檔案（GIT、CKT）；寫入只用在知識庫把匯入的 Markdown 推送回 repo（KB-55、#65） |
 | Metadata | Read-only | 必要 |
 | Pull requests | Read-only | PR 清單與審查者（COD-1） |
 | Actions | Read-only | CI 結果與失敗的 job（COD-2） |

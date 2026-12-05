@@ -487,6 +487,7 @@ export function PageView({
           <SourceBanner
             page={p}
             hrefFor={hrefFor}
+            markdown={() => pageMarkdown(p.title)}
             onChanged={async () => {
               setEditorKey((k) => k + 1);
               await changed();

@@ -20,8 +20,16 @@ const github = {
     files: Object.entries(remote.files).filter(([p, c]) => filter(p, c.length)).map(([path, c]) => ({ path, size: c.length })).sort((a, b) => a.path.localeCompare(b.path)),
     truncated: false,
   })),
-  readFileAt: vi.fn(async (_repo: unknown, _sha: string, path: string) => Buffer.from(remote.files[path] ?? "")),
+  readFileAt: vi.fn(async (_repo: unknown, sha: string, path: string) => Buffer.from((history[sha] ?? remote.files)[path] ?? "")),
+  commitFile: vi.fn(async (_repo: unknown, path: string, content: string) => {
+    history[remote.sha] = { ...remote.files };
+    remote.files[path] = content;
+    remote.sha = `${remote.sha}+push`;
+    return remote.sha;
+  }),
 } as unknown as GitHubService;
+/** 舊提交的檔案內容（推送前留下快照，讓「上次同步後有沒有被改」比得出來）。 */
+let history: Record<string, Record<string, string>> = {};
 const restore = vi.fn(async () => {});
 const kb = { restore } as unknown as KbService;
 const { call, createUser, giveRole } = createHarness(db, { github, kb });
@@ -44,6 +52,7 @@ beforeEach(async () => {
   await seedPermissions(db);
   vi.clearAllMocks();
   remote.sha = "sha1";
+  history = {};
   remote.files = { "docs/design.md": "# 設計筆記\n\n第一版 **內容**", "README.md": "# 說明\n\n- a\n- b" };
   ann = await createUser("Ann");
   bob = await createUser("Bob");
@@ -137,6 +146,28 @@ describe("同步 repo 的 Markdown（KB-55）", () => {
     const row = await textOf(id);
     expect(row.importSource?.sha).toBe("sha2");
     expect(row.title).toBe("設計筆記 v2");
+  });
+
+  it("推送（#65）：寫回 repo 並更新 sha；repo 在同步後被改過時回 409", async () => {
+    const repoId = (await call(admin, "GET", `/kb/spaces/${projectSpace}/repo-markdown`)).json.repos[0].id;
+    const id = (await call(admin, "POST", `/kb/spaces/${projectSpace}/import-repo`, { repoId, paths: ["docs/design.md"] })).json.pages[0].id;
+    const pushed = await call(admin, "POST", `/kb/pages/${id}/push`, { markdown: "# 設計筆記\n\n改過\n" });
+    expect(pushed.json).toEqual({ sha: "sha1+push" });
+    expect(remote.files["docs/design.md"]).toBe("# 設計筆記\n\n改過\n");
+    expect((await textOf(id)).importSource?.sha).toBe("sha1+push");
+    // 別人改了其他檔案：這個檔案沒變，可以推送。
+    history[remote.sha] = { ...remote.files };
+    remote.sha = "sha4";
+    remote.files["README.md"] = "# 改了別的";
+    expect((await call(admin, "POST", `/kb/pages/${id}/push`, { markdown: "第三版" })).status).toBe(200);
+    // 有人在 repo 改了這個檔案：拒絕，要先重新同步。
+    history[remote.sha] = { ...remote.files };
+    remote.sha = "sha5";
+    remote.files["docs/design.md"] = "repo 上的修改";
+    expect((await call(admin, "POST", `/kb/pages/${id}/push`, { markdown: "第四版" })).json.error).toBe("source_changed");
+    expect(remote.files["docs/design.md"]).toBe("repo 上的修改");
+    const plain = (await call(admin, "POST", `/kb/spaces/${projectSpace}/pages`, { title: "x", parentId: null })).json.id;
+    expect((await call(admin, "POST", `/kb/pages/${plain}/push`, { markdown: "x" })).status).toBe(400);
   });
 
   it("來源檔案被刪除時回 410；不是匯入的頁面回 400", async () => {

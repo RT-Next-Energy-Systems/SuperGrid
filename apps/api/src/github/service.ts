@@ -428,6 +428,26 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     return cachedFile(repo, await installation(repo), sha, filePath);
   }
 
+  /** KB-55（#65）：把檔案寫回預設分支（需要 Contents 讀寫權限）。回傳新提交的 sha。 */
+  async function commitFile(repo: RepoRow, filePath: string, content: string, message: string) {
+    const inst = await installation(repo);
+    const encoded = filePath.split("/").map(encodeURIComponent).join("/");
+    const branch = encodeURIComponent(repo.defaultBranch);
+    let blobSha: string | undefined;
+    try {
+      blobSha = (await gh().request<{ sha: string }>(inst, "GET", path(repo, `/contents/${encoded}?ref=${branch}`))).sha;
+    } catch (err) {
+      if (!(err instanceof GitHubError && err.status === 404)) throw err;
+    }
+    const res = await gh().request<{ commit: { sha: string } }>(inst, "PUT", path(repo, `/contents/${encoded}`), {
+      message,
+      content: Buffer.from(content, "utf8").toString("base64"),
+      branch: repo.defaultBranch,
+      ...(blobSha ? { sha: blobSha } : {}),
+    });
+    return res.commit.sha;
+  }
+
   /** 取得 GitHub App installation token 供外部系統委派使用（使用既有快取機制）。 */
   async function delegatedToken(installationId?: number): Promise<{ token: string; expiresAt: string | null }> {
     const c = gh();
@@ -455,6 +475,7 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     kicadSources,
     listFiles,
     readFileAt,
+    commitFile,
     delegatedToken,
     installUrl: config.GITHUB_APP_SLUG ? `https://github.com/apps/${config.GITHUB_APP_SLUG}/installations/new` : null,
   };
