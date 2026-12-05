@@ -149,6 +149,14 @@ export function invitationRoutes({ db, config, cipher }: { db: Db; config: Confi
     return res.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
   });
 
+  // 停用可復原（UX-2）：撤銷後的「復原」把連結恢復為有效
+  app.post("/invitations/:id/restore", manage, async (c) => {
+    const id = uuidParam.safeParse(c.req.param("id"));
+    if (!id.success || !(await manageableInvitation(id.data, c.get("user").id, c.get("access")))) return c.json({ error: "not_found" }, 404);
+    const res = await db.update(invitations).set({ revokedAt: null }).where(and(eq(invitations.id, id.data), sql`${invitations.revokedAt} is not null`)).returning({ id: invitations.id });
+    return res.length ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404);
+  });
+
   app.delete("/invitations/:id", manage, async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success || !(await manageableInvitation(id.data, c.get("user").id, c.get("access")))) return c.json({ error: "not_found" }, 404);

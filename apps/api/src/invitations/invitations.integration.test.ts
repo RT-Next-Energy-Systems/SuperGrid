@@ -71,6 +71,10 @@ describe("invitations (AUTH-7)", () => {
     const revoked = (await call(admin, "POST", "/invitations", {})).json;
     expect((await call(admin, "POST", `/invitations/${revoked.id}/revoke`)).status).toBe(200);
     expect((await call(member, "POST", `/invites/${token(revoked.link)}/accept`)).json).toMatchObject({ reason: "revoked" });
+    // 停用可復原（UX-2）
+    expect((await call(admin, "POST", `/invitations/${revoked.id}/restore`)).status).toBe(200);
+    expect((await call(admin, "POST", `/invitations/${revoked.id}/restore`)).status).toBe(404);
+    expect((await call(admin, "POST", `/invitations/${revoked.id}/revoke`)).status).toBe(200);
 
     const expired = await mk({});
     await db.update(invitations).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(invitations.tokenHash, (await import("./routes.js")).hashToken(expired)));

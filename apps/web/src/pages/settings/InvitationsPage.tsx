@@ -12,6 +12,7 @@ import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { formatDate, formatFullDate } from "../../lib/format";
+import { showToast } from "../../lib/toast";
 import { useApi } from "../../lib/use-api";
 import { SettingsPage } from "./SettingsNav";
 
@@ -144,8 +145,13 @@ export function InvitationsPage({ me }: { me: Me }) {
                           type="button"
                           className={button.sm.ghost}
                           onClick={async () => {
-                            await api("POST", `/invitations/${i.id}/revoke`);
+                            const res = await api("POST", `/invitations/${i.id}/revoke`);
                             await reload();
+                            if (!res.ok) return showToast({ tone: "error", message: t("invite.revokeFailed") });
+                            showToast({
+                              message: t("invite.revoked"),
+                              action: { label: t("invite.undo"), run: async () => { await api("POST", `/invitations/${i.id}/restore`); await reload(); } },
+                            });
                           }}
                         >
                           {t("invite.revoke")}
