@@ -304,7 +304,7 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
   }
 
   const newLabel = isNative ? t("task.new") : t("task.newIssue");
-  const quickAddForm = canQuickAdd ? (
+  const quickAddForm = canQuickAdd && isNative ? (
     <form
       className="flex h-11 items-center gap-2 px-3"
       onSubmit={(e) => {
@@ -393,7 +393,8 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
       const key = e.key.toLowerCase();
       if (key === "c" && canQuickAdd) {
         e.preventDefault();
-        quickInputRef.current?.focus();
+        if (quickInputRef.current) quickInputRef.current.focus();
+        else setCreating(true);
         return;
       }
       if (e.key === "Escape") {
