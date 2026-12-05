@@ -36,3 +36,7 @@
 
 - **把 meta 改成 `black`（狀態列不透明）：** 最簡單，但手機版頂列已經依 translucent 設計，且之後 iOS 對這個值的行為不一定穩定，沒採用。
 - **引入 Radix UI 的 DismissableLayer：** 新增相依與樣式整合成本，只為了一個 hook，沒採用。
+
+## 補充（2026/12/05，Issue #67）
+
+iOS／iPadOS 26.1 起，`black-translucent` 的狀態列會被系統畫上半透明漸層遮罩，蓋住頁面頂端（iPad 上的 KiVo 專案頁可見）。依本 ADR 預留的退路改為不透明狀態列：`index.html` 直接拿掉 `apple-mobile-web-app-status-bar-style`（改成 `black` 在 iPadOS 上仍有遮罩），狀態列取頁面底色、頂端安全區為 0，`Shell` 與 `body::before` 的安全區 CSS 不需要改。規則寫在 docs/display-modes.md 3.3。
