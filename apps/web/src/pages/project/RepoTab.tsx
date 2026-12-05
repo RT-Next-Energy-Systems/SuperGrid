@@ -139,31 +139,38 @@ function Releases({ base }: { base: string }) {
   );
   if (state.status === "loading") return <Skeleton rows={5} />;
   if (state.status === "error") return <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />;
+  const { releases, tags } = state.data;
+  if (releases.length === 0 && tags.length === 0) return <EmptyState>{t("release.none")}</EmptyState>;
+  // #63：沒有 release 時不留空白的左欄，tag 清單佔滿寬度。
   return (
-    <div className="grid gap-4 @3xl:grid-cols-2">
-      <ul className="rounded-card border border-border bg-card">
-        {state.data.releases.map((r) => (
-          <li key={r.tag} className="border-b border-border last:border-b-0">
-            <a href={r.url} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-3 px-4 hover:bg-muted">
-              <span className="font-mono text-sm">{r.tag}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.name}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">{formatFullDate(r.publishedAt)}</span>
-              <G.external size={16} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-base font-medium">{t("release.tags")}</h3>
-        <ul className="rounded-card border border-border bg-card">
-          {state.data.tags.map((tag) => (
-            <li key={tag.name} className="flex h-9 items-center gap-3 border-b border-border px-4 last:border-b-0">
-              <span className="font-mono text-sm">{tag.name}</span>
-              <span className="ml-auto font-mono text-xs text-muted-foreground">{tag.sha.slice(0, 7)}</span>
+    <div className={`grid gap-4 ${releases.length > 0 && tags.length > 0 ? "@3xl:grid-cols-2" : ""}`}>
+      {releases.length > 0 && (
+        <ul className="self-start rounded-card border border-border bg-card">
+          {releases.map((r) => (
+            <li key={r.tag} className="border-b border-border last:border-b-0">
+              <a href={r.url} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-3 px-4 hover:bg-muted">
+                <span className="font-mono text-sm">{r.tag}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.name}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{formatFullDate(r.publishedAt)}</span>
+                <G.external size={16} strokeWidth={1.5} aria-hidden className="text-muted-foreground" />
+              </a>
             </li>
           ))}
         </ul>
-      </section>
+      )}
+      {tags.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-base font-medium">{t("release.tags")}</h3>
+          <ul className="rounded-card border border-border bg-card">
+            {tags.map((tag) => (
+              <li key={tag.name} className="flex h-9 items-center gap-3 border-b border-border px-4 last:border-b-0">
+                <span className="font-mono text-sm">{tag.name}</span>
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{tag.sha.slice(0, 7)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -306,6 +306,7 @@ export const zhTW = {
   "ci.failedJobs": "失敗的 job",
   "ci.none": "沒有 CI 記錄。",
   "release.tags": "版本 tag",
+  "release.none": "這個 repo 還沒有 release 或 tag。",
 
   "mechanical.placeholder": "機構分頁之後會整合 Onshape。",
 
