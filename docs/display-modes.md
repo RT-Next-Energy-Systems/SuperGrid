@@ -81,6 +81,8 @@ SuperGrid 在**電腦（Desktop）、平板（Tablet 直式／橫式）、手機
 ### 3.3 視窗、螢幕鍵盤、安全區與摺疊裝置
 - **禁止 `100vh`／`h-screen`**：全高一律用 `Shell` 的 `fixed` + `--app-height` 或 `dvh`（M4）。
 - **四邊安全區**：`Shell` 處理頂／左／右（桌面另加底）；貼邊浮層、底部面板、右側 `Drawer`、全螢幕 `ExpandPanel` 橫放時左右與底部均須讓出 `env(safe-area-inset-*)`。
+- **頁內捲動清單的高度跟著視窗，不寫死像素（Issue #69）**：需要自己捲動的清單（Git 樹狀圖的提交記錄等虛擬捲動清單）不得用 `height={600}`、`h-[480px]` 這類固定高度——大螢幕下方留一大片空白、小螢幕又超出視窗。一律用 `lib/viewport.ts` 的 `useFillHeight(ref, min)`：高度從清單頂端填到可見區域底部（扣掉 `--bottom-nav-h` 與 16px 留白），跟著視窗大小、旋轉、螢幕鍵盤與上方內容變化，空間不夠時不低於 `min`（清單下方還有其他內容時給較大的 `min`，例如電路預覽下的提交記錄 360）。不需要自己捲動的清單直接交給頁面捲動，不要包固定高度的捲動框。浮層與選單內的清單用 `max-h-[min(Npx,Xdvh)]`（已跟著視窗）。新增後在 375×812、768×1024、1180×820、1440×900 確認清單底部貼近視窗底部、沒有雙重捲軸。
+- **iOS／iPadOS 狀態列不用 `black-translucent`（Issue #67）**：iOS／iPadOS 26.1 起，安裝到主畫面的網頁 App 若設 `apple-mobile-web-app-status-bar-style: black-translucent`，系統會在狀態列與頁面頂端畫一層半透明漸層遮罩（WebKit bug 317153），頂列的標題與分頁被蓋暗；改成 `black` 只會換遮罩顏色。做法是**完全不設這個 meta**：狀態列改為不透明、取頁面底色，`env(safe-area-inset-top)` 變成 0，內容不再畫進狀態列底下。其他網頁 App（例如 KiVo）照做；改完要從主畫面刪除再重新「加入主畫面」才會生效。不要再為了「沉浸式」加回 `black-translucent`，也不要在頂端放自製的漸層或 `backdrop-blur` 遮罩。
 - **螢幕鍵盤避讓**：浮層用 `lib/viewport.ts` 的 `placeFloating()`、`keyboardInset()`、`onVisibleAreaChange()`（M5）；`Drawer` 捲動區底部與 `CommandPalette` 列表上限同步吃 `keyboardInset()`，確保輸入框、結果清單與底部送出鈕不被軟鍵盤遮住。
 - **摺疊與雙螢幕**：外螢幕 `<640px` 為手機、展開 `640–1023px` 即時切換為平板、雙螢幕並排（`data-fold="spanned"`）由左螢幕常駐完整側欄、右螢幕顯示內容，鉸鏈不切到內容（`env(viewport-segment-*)`）。
 

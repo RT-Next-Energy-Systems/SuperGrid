@@ -7,6 +7,7 @@ import { ErrorText, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { formatRelative } from "../../lib/format";
+import { useFillHeight } from "../../lib/viewport";
 
 export interface GraphRow {
   sha: string;
@@ -81,13 +82,14 @@ export function GitGraph({
   repoId,
   selectedSha,
   onSelect,
-  height = 480,
+  minHeight = 240,
 }: {
   projectId: string;
   repoId: string;
   selectedSha?: string | null;
   onSelect?: (row: GraphRow) => void;
-  height?: number;
+  /** 清單高度填滿到視窗底部（Issue #69），空間不夠時不低於這個值。 */
+  minHeight?: number;
 }) {
   const [branch, setBranch] = useState("");
   const [rows, setRows] = useState<GraphRow[]>([]);
@@ -98,6 +100,7 @@ export function GitGraph({
   const loading = useRef(false);
   const seq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
+  const height = useFillHeight(scroller, minHeight, meta !== null);
 
   const load = useCallback(
     async (offset: number) => {
@@ -183,7 +186,7 @@ export function GitGraph({
             }
           }}
           style={{ height }}
-          className="relative overflow-y-auto rounded-card border border-border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="group relative overflow-y-auto rounded-card border border-border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <div style={{ height: rows.length * ROW }} className="relative">
             {rows.slice(first, last).map((row, i) => {
@@ -199,7 +202,7 @@ export function GitGraph({
                   onClick={() => choose(index)}
                   style={{ top: index * ROW, height: ROW }}
                   className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 border-b border-border pr-3 text-sm ${
-                    selected ? "bg-accent" : "hover:bg-accent/50"} ${index === active ? "ring-1 ring-inset ring-ring" : ""
+                    selected ? "bg-accent" : "hover:bg-accent/50"} ${index === active ? "group-focus-visible:ring-1 group-focus-visible:ring-inset group-focus-visible:ring-ring" : ""
                   }`}
                 >
                   <RowGraph row={row} width={graphWidth} />

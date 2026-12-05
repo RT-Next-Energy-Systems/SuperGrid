@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeFloating, visibleArea } from "./viewport";
+import { fillHeight, placeFloating, visibleArea } from "./viewport";
 
 const phone = { top: 0, left: 0, width: 390, height: 844 };
 // iPhone 叫出螢幕鍵盤：版面視窗仍是 844，看得到的只剩上面 500。
@@ -33,5 +33,18 @@ describe("placeFloating", () => {
   });
   it("頂端讓出視窗控制列（WCO）", () => {
     expect(placeFloating({ top: 10, bottom: 20, left: 0 }, { w: 100, h: 900 }, phone, 40).top).toBe(44);
+  });
+});
+
+describe("fillHeight（Issue #69）", () => {
+  it("填到可見區域底部，扣掉底部分頁列與留白", () => {
+    expect(fillHeight({ top: 240, scrollTop: 0, viewBottom: 800, bottomInset: 0 }, 240)).toBe(544);
+    expect(fillHeight({ top: 240, scrollTop: 0, viewBottom: 812, bottomInset: 80 }, 240)).toBe(476);
+  });
+  it("頁面捲動過也以未捲動時的位置計，不會隨捲動長高", () => {
+    expect(fillHeight({ top: 40, scrollTop: 200, viewBottom: 800, bottomInset: 0 }, 240)).toBe(544);
+  });
+  it("空間不夠時不低於 min", () => {
+    expect(fillHeight({ top: 700, scrollTop: 0, viewBottom: 800, bottomInset: 0 }, 360)).toBe(360);
   });
 });

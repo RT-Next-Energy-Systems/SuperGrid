@@ -266,10 +266,10 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
             </div>
           )}
           <KicadPreview projectId={project.id} repoId={repo.id} sha={sha} toolbarSlot={previewSlot} />
-          <GitGraph projectId={project.id} repoId={repo.id} selectedSha={sha} onSelect={(row) => setSha(row.sha)} height={360} />
+          <GitGraph projectId={project.id} repoId={repo.id} selectedSha={sha} onSelect={(row) => setSha(row.sha)} minHeight={360} />
         </div>
       )}
-      {view === "graph" && <GitGraph projectId={project.id} repoId={repo.id} height={600} />}
+      {view === "graph" && <GitGraph projectId={project.id} repoId={repo.id} />}
       {view === "pulls" && <Pulls base={base} />}
       {view === "ci" && <Ci base={base} />}
       {view === "releases" && <Releases base={base} />}
