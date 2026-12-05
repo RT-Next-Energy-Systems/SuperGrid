@@ -280,9 +280,8 @@ svg.cds--icon {
   flex-shrink: 0;
 }
 
-/* 安裝成 PWA 後（iOS／iPadOS 的 black-translucent 狀態列）內容會畫到時間、電量底下：
-   外框用 env(safe-area-inset-*) 讓出空間，上方那一條固定深色，白色的狀態列文字在淺色與深色主題都看得見。
-   顏色與 manifest 的 theme_color 一致。瀏覽器分頁與桌面沒有安全區，高度為 0，不顯示（ADR 0026）。 */
+/* 頂端安全區的底色：index.html 已不用 black-translucent（iOS 26.1 起會畫漸層遮罩，Issue #67），iOS 的狀態列不透明、
+   safe-area-inset-top 為 0，這一條不顯示；只在其他會把內容畫進頂端安全區的環境補一條不透明底色（ADR 0026）。 */
 body::before {
   content: "";
   position: fixed;
@@ -951,6 +950,19 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
   --bottom-nav-max-w: 48rem;
   --toolbox-cols: repeat(7, minmax(0, 1fr));
   --toolbox-max-w: 48rem;
+}
+
+/* 不准出現點擊後的灰色框框（Issue #68，docs/design.md 7.4）：焦點框只給鍵盤操作。
+   main.tsx 依最後一次輸入寫 html[data-input]（pointer／keyboard）；滑鼠、觸控、手寫筆點下去之後，
+   即使 Radix 或程式把焦點移到按鈕、分頁、樹節點，瀏覽器判定 :focus-visible，也一律不畫框。
+   文字輸入框保留焦點樣式（告訴使用者現在打字會打到哪裡）。不分層，所以贏過 Tailwind 的 focus-visible:ring-*。 */
+html[data-input="pointer"] :focus-visible:not(input, textarea, select, [contenteditable="true"], [role="combobox"]) {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 transparent !important;
+  --tw-ring-offset-shadow: 0 0 transparent !important;
+}
+html[data-input="pointer"] :is([data-slot="tabs-trigger"], [data-slot="switch"], [data-slot="badge"]):focus-visible {
+  border-color: transparent !important;
 }
 
 /* 選取底色（--selected）上的次要文字與圖示：元件內常有 text-muted-foreground 的小圖示、計數與標籤，

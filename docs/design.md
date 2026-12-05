@@ -364,6 +364,17 @@ SuperGrid 是 PWA，可安裝成桌面或主畫面的應用程式。實作：`pu
 
 自動檢查：`apps/web/src/scrollbar-guard.test.ts`。
 
+### 7.4 點擊後不得出現灰色框框（焦點框只給鍵盤，Issue #68）
+
+用滑鼠、觸控或手寫筆點了分頁、按鈕、頁面樹節點之後，元件外圍出現一圈灰色圓角框（`focus-visible:ring`／`border-ring`／`outline`）——**全站禁止**。成因：Radix 的分頁、選單與頁面樹會在點擊時用程式移動焦點，瀏覽器常把這種焦點判定為 `:focus-visible`，於是畫出鍵盤用的焦點框。規則：
+
+1. `main.tsx` 依最後一次輸入在 `<html>` 寫 `data-input="pointer"`（`pointerdown`）或 `"keyboard"`（`keydown`）；`index.css` 在 `pointer` 時把所有 `:focus-visible` 的 `outline` 與 ring 清掉，分頁、開關、標籤的焦點邊框改回透明。**不要在元件裡另外處理**，也不要為了去框而刪掉 `focus-visible:ring-*`（鍵盤使用者需要它，WCAG 2.4.7）。
+2. 文字輸入框（`input`、`textarea`、`select`、`contenteditable`、`combobox`）保留焦點樣式：那是「現在打字會打到哪裡」的提示，不是灰框。
+3. 焦點樣式一律寫 `focus-visible:`，**不寫 `focus:ring-*`**（`focus:` 在滑鼠點擊與對話框自動聚焦時也會畫框；shadcn 的 Dialog／Sheet 關閉鈕原本是 `focus:ring-2`，已改）。
+4. 選中狀態用 `bg-selected` 指示器或 `nav-active` 表示，不用外框。
+
+自動檢查：`apps/web/src/ui-guard.test.ts`（禁止 `focus:ring-`、`main.tsx` 要寫 `data-input`）。
+
 ## 8. 專屬元件規格
 
 這一節的元件 Circle 沒有對應（或只有部分相似），以本文件為準。

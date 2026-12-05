@@ -66,6 +66,12 @@ describe("同一種能力只有一套 UI", () => {
   it("Select 沿用共用樣式：styles.ts 不再匯出 select 樣式", () => {
     expect(readFileSync(join(SRC, "components/app/styles.ts"), "utf8")).not.toMatch(/export const select\b/);
   });
+
+  it("點擊後不畫灰色焦點框：只用 focus-visible，且滑鼠／觸控後清掉（design.md 7.4、Issue #68）", () => {
+    expect(offenders((t) => /\bfocus:ring-/.test(t))).toEqual([]);
+    expect(readFileSync(join(SRC, "main.tsx"), "utf8")).toMatch(/dataset\.input/);
+    expect(readFileSync(join(SRC, "index.css"), "utf8")).toMatch(/html\[data-input="pointer"\] :focus-visible/);
+  });
 });
 
 // ===== UX 規範（.claude/rules/ux-guidelines.md、ADR 0044）：狀態、分頁、手機底部面板 =====

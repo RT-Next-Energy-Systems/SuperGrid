@@ -20,6 +20,13 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
 }
 document.addEventListener("wheel", (e) => e.ctrlKey && e.preventDefault(), { passive: false });
 
+// 焦點框只給鍵盤（Issue #68）：index.css 依 html[data-input] 在滑鼠／觸控之後不畫 :focus-visible 的框。
+const setInput = (mode: "pointer" | "keyboard") => () => {
+  document.documentElement.dataset.input = mode;
+};
+document.addEventListener("pointerdown", setInput("pointer"), true);
+document.addEventListener("keydown", setInput("keyboard"), true);
+
 const root = document.getElementById("root");
 if (!root) throw new Error("#root not found");
 
