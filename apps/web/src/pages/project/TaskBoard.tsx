@@ -215,7 +215,7 @@ export function TaskBoard({
                 onClick={() => onOpen(item)}
                 className={`flex cursor-pointer flex-col gap-2 rounded-card border bg-card p-3 text-sm hover:border-foreground/30 ${dragId === item.id ? "opacity-50" : ""}`}
               >
-                <div className="flex items-start gap-1">
+                <div className="flex items-start gap-3">
                   {/* 觸控沒有拖曳：分欄依據的欄位（狀態或優先級）與另一個欄位都有快速選單，不開抽屜就能換欄。 */}
                   <PickerMenu label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onSelect={(v) => onPatch(item, { status: v })}>
                     <StatusIcon status={item.status} />

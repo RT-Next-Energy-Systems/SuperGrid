@@ -8,6 +8,7 @@ import { viewablePageIds } from "../kb/task-links.js";
 import { parseBody, parseQuery, respond, uuidParam } from "../http.js";
 import { createAttachmentStore, isImageUpload } from "../storage.js";
 import { type ProjectEnv, withProject } from "../projects/routes.js";
+import { signAttachment, verifyAttachmentSig } from "./attachment-urls.js";
 import {
   createInput,
   createWorkItem,
@@ -26,8 +27,36 @@ import {
   updateTemplateInput,
 } from "./templates.js";
 
+async function serveAttachmentFile(db: Db, projectId: string, attachmentId: string, cacheControl: string) {
+  const [row] = await db
+    .select()
+    .from(attachments)
+    .where(and(eq(attachments.id, attachmentId), eq(attachments.projectId, projectId)));
+  const content = row ? await readFile(row.storagePath).catch(() => null) : null;
+  if (!row || !content) return null;
+  return { content, headers: { "content-type": row.mimeType, "cache-control": cacheControl, "x-content-type-options": "nosniff" } };
+}
+
+/** 帶有效 HMAC 簽章的任務附件讀取端點（不需 session cookie，供 GitHub Camo 代理抓圖）。無 sig 時交回受保護路由檢查權限。 */
+export function publicWorkItemAttachmentRoute(db: Db, signingSecret: string) {
+  const app = new Hono();
+  app.get("/projects/:projectId/work-items/attachments/:id", async (c, next) => {
+    const sig = c.req.query("sig");
+    if (!sig) return await next();
+    const projectId = uuidParam.safeParse(c.req.param("projectId"));
+    const id = uuidParam.safeParse(c.req.param("id"));
+    if (!projectId.success || !id.success || !verifyAttachmentSig(signingSecret, projectId.data, id.data, sig)) {
+      return c.json({ error: "not_found" }, 404);
+    }
+    const served = await serveAttachmentFile(db, projectId.data, id.data, "public, max-age=86400, immutable");
+    if (!served) return c.json({ error: "not_found" }, 404);
+    return c.body(served.content, 200, served.headers);
+  });
+  return app;
+}
+
 // TSK-6：通用任務內文可貼圖，存本機磁碟（與知識庫圖片同一個目錄與儲存方式，ADR 0003）。
-export function workItemRoutes(db: Db, dataDir = "./data") {
+export function workItemRoutes(db: Db, dataDir = "./data", signingSecret?: string) {
   const store = createAttachmentStore(dataDir);
   const app = new Hono<ProjectEnv>();
   app.use("*", withProject(db));
@@ -41,7 +70,9 @@ export function workItemRoutes(db: Db, dataDir = "./data") {
     if (!isImageUpload(file)) return c.json({ error: "invalid_input", field: "file" }, 400);
     const { id, storagePath } = await store.saveImage(file);
     await db.insert(attachments).values({ id, projectId: ctx.project.id, uploadedBy: c.get("user").id, storagePath, mimeType: file.type, sizeBytes: file.size });
-    return c.json({ id, url: `/api/projects/${ctx.project.id}/work-items/attachments/${id}` }, 201);
+    const url = `/api/projects/${ctx.project.id}/work-items/attachments/${id}`;
+    const signedUrl = signingSecret ? `${url}?sig=${signAttachment(signingSecret, ctx.project.id, id)}` : url;
+    return c.json({ id, url, signedUrl }, 201);
   });
 
   // 下載：withProject 已檢查專案檢視權限；附件必須屬於這個專案，不能用別的專案的網址讀。
@@ -123,13 +154,9 @@ export function workItemRoutes(db: Db, dataDir = "./data") {
   app.get("/attachments/:id", async (c) => {
     const id = uuidParam.safeParse(c.req.param("id"));
     if (!id.success) return c.json({ error: "not_found" }, 404);
-    const [row] = await db
-      .select()
-      .from(attachments)
-      .where(and(eq(attachments.id, id.data), eq(attachments.projectId, c.get("project").project.id)));
-    const content = row ? await readFile(row.storagePath).catch(() => null) : null;
-    if (!row || !content) return c.json({ error: "not_found" }, 404);
-    return c.body(content, 200, { "content-type": row.mimeType, "cache-control": "private, max-age=86400, immutable", "x-content-type-options": "nosniff" });
+    const served = await serveAttachmentFile(db, c.get("project").project.id, id.data, "private, max-age=86400, immutable");
+    if (!served) return c.json({ error: "not_found" }, 404);
+    return c.body(served.content, 200, served.headers);
   });
 
   app.get("/", async (c) => {

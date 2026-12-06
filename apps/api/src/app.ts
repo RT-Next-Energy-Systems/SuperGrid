@@ -33,7 +33,7 @@ import { serverStatusRoutes } from "./server-status/routes.js";
 import { createFanService, type FanService } from "./server-status/fan.js";
 import { createMemoryService, type MemoryService } from "./server-status/memory.js";
 import { createServerStatusService, type ServerStatusService } from "./server-status/service.js";
-import { workItemRoutes } from "./work-items/routes.js";
+import { publicWorkItemAttachmentRoute, workItemRoutes } from "./work-items/routes.js";
 import { mcpRoutes } from "./ai/mcp.js";
 import { aiRoutes } from "./ai/routes.js";
 import { createAiRuntime } from "./ai/runtime.js";
@@ -104,6 +104,10 @@ export function createApp(deps: AppDeps) {
   // 外部自架系統整合 API（ADR 0051）：以 sg_svc_ Bearer token 驗證，獨立於瀏覽器 session。
   app.route("/", externalPublicRoutes(db, { github }));
 
+  // 任務附件（GitHub Issue 圖片）：帶有效 HMAC 簽章時不需 session cookie，供 GitHub Camo 代理讀取。
+  const attachmentSecret = config?.BETTER_AUTH_SECRET ?? "test-attachment-signing-secret";
+  app.route("/", publicWorkItemAttachmentRoute(db, attachmentSecret));
+
   // 其餘 route 都需要登入（AUTH-1、ADR 0008）。
   const protectedRoutes = new Hono<AuthEnv>();
   protectedRoutes.use("*", requireUser(auth, load));
@@ -123,7 +127,7 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/", permissionRoutes(db));
   protectedRoutes.route("/", invitationRoutes({ db, config, cipher }));
   protectedRoutes.route("/", projectRoutes(db, config?.APP_TIMEZONE ?? "Asia/Taipei"));
-  protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db, config?.DATA_DIR));
+  protectedRoutes.route("/projects/:projectId/work-items", workItemRoutes(db, config?.DATA_DIR, attachmentSecret));
   protectedRoutes.route("/projects/:projectId/repos", repoViewRoutes(db, github));
   protectedRoutes.route("/projects/:projectId/kicad-library", kicadLibraryRoutes(db, github));
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));

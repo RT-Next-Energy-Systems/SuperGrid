@@ -8,6 +8,7 @@ import type { Db } from "../db/client.js";
 import { kicadFileCache } from "../db/schema-integrations.js";
 import { repos, users, workItemAssignees, workItems } from "../db/schema.js";
 import { MAX_REPORT_BYTES, type ParsedReport, parseReport, reportKindOf } from "../kicad/reports.js";
+import { rewriteAttachmentUrlsForGithub } from "../work-items/attachment-urls.js";
 import { GitHubClient, GitHubError } from "./client.js";
 import {
   deleteRelease,
@@ -271,9 +272,11 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     const labelRows = await db.execute<{ name: string }>(sql`select name from work_item_labels where work_item_id = ${itemId}`);
     // ADR 0002：GitHub 上的作者是 App，內文註記實際建立者。
     const footer = `\n\n---\n由 ${row.creator ?? "SuperGrid 成員"} 在 SuperGrid 建立`;
+    const publicOrigin = config.BETTER_AUTH_URL ? new URL(config.BETTER_AUTH_URL).origin : "";
+    const issueBody = rewriteAttachmentUrlsForGithub(row.item.body, publicOrigin, config.BETTER_AUTH_SECRET);
     let issue = await gh().request<GhIssue>(inst, "POST", `/repos/${row.repo.owner}/${row.repo.name}/issues`, {
       title: row.item.title,
-      body: `${row.item.body}${footer}`,
+      body: `${issueBody}${footer}`,
       assignees,
       labels: labelRows.rows.map((l) => l.name),
     });
@@ -298,7 +301,10 @@ export function createGitHubService(db: Db, config: Config, fetchFn: typeof fetc
     const inst = await installation(row.repo);
     const body: Record<string, unknown> = {};
     if (typeof changes.title === "string") body.title = changes.title;
-    if (typeof changes.body === "string") body.body = changes.body;
+    if (typeof changes.body === "string") {
+      const publicOrigin = config.BETTER_AUTH_URL ? new URL(config.BETTER_AUTH_URL).origin : "";
+      body.body = rewriteAttachmentUrlsForGithub(changes.body, publicOrigin, config.BETTER_AUTH_SECRET);
+    }
     if (changes.status === "open" || changes.status === "closed") body.state = changes.status;
     if (Array.isArray(changes.assigneeIds)) body.assignees = await githubLogins(changes.assigneeIds as string[]);
     if (Array.isArray(changes.labels)) body.labels = changes.labels;

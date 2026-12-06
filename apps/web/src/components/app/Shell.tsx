@@ -212,7 +212,11 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           </div>
         )}
         <nav aria-label={t("app.name")} className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden overscroll-contain py-1 ${rail ? (touch ? "px-0.5" : "px-1.5") : "px-2"}`}>
-          {/* 收件匣在最上方（NTF-7）：未讀數在文字旁；收合的 rail 只留圖示與右上角的小圓點。 */}
+          {/* 總覽在最上方，收件匣緊接在後（NTF-7）：未讀數在文字旁；收合的 rail 只留圖示與右上角的小圓點。 */}
+          <Link href="/" aria-current={homeActive ? "page" : undefined} title={rail ? t("nav.home") : undefined} onClick={again(homeActive)} className={item(homeActive)}>
+            <G.overview size={16} aria-hidden className="shrink-0" />
+            {label(t("nav.home"))}
+          </Link>
           <Link
             href="/inbox"
             aria-current={inboxActive ? "page" : undefined}
@@ -225,10 +229,6 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
             {unread > 0 && !rail && <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-medium tabular-nums text-primary-foreground">{unread > 99 ? "99+" : unread}</span>}
             {unread > 0 && rail && <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary" />}
             {unread > 0 && <span className="sr-only">{t("inbox.unreadCount", { n: unread })}</span>}
-          </Link>
-          <Link href="/" aria-current={homeActive ? "page" : undefined} title={rail ? t("nav.home") : undefined} onClick={again(homeActive)} className={item(homeActive)}>
-            <G.overview size={16} aria-hidden className="shrink-0" />
-            {label(t("nav.home"))}
           </Link>
           {rail || projectList.length === 0 ? (
             <Link

@@ -1,6 +1,6 @@
 // SuperGrid 共用的小元件（design.md 第 7、9 節）。顏色只用語意 token。
 import { G } from "./glyphs";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
 import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
 import { useDevice } from "../../lib/device";
@@ -111,11 +111,18 @@ export function LoadError({ error, httpStatus, onRetry }: { error: ApiError; htt
   );
 }
 
+const DrawerHeaderSlotContext = createContext<HTMLElement | null>(null);
+
+export function useDrawerHeaderSlot() {
+  return useContext(DrawerHeaderSlotContext);
+}
+
 /** 抽屜：用於檢視與編輯詳情（design.md 第 7 節、display-modes.md D5、ADR 0045）：shadcn/ui 的 Sheet（Radix Dialog），焦點鎖定與 Esc 由 Radix 處理；開合走 data-motion="drawer"。 */
 export function Drawer({ open, title, onClose, dirty = false, headerAction, children }: { open: boolean; title: string; onClose: () => void; /** 有未儲存的修改時，關閉前先確認。 */ dirty?: boolean; /** 標題列右側、關閉鈕左邊的動作（例如「前往專案」）。 */ headerAction?: ReactNode; children: ReactNode }) {
   const { isPhone, isTablet } = useDevice();
   const [asking, setAsking] = useState(false);
   const [inset, setInset] = useState(0);
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const sync = () => setInset(keyboardInset());
@@ -139,6 +146,7 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
             <SheetTitle className="min-w-0 flex-1 truncate text-base font-medium">{title}</SheetTitle>
             {headerAction}
+            <div ref={setHeaderSlot} className="contents" />
             <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={requestClose}>
               <G.close size={16} strokeWidth={1.5} aria-hidden />
             </button>
@@ -147,7 +155,9 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
             style={inset > 0 ? { paddingBottom: inset + 16 } : undefined}
             className="min-h-0 flex-1 overflow-y-auto p-4 pb-[max(16px,env(safe-area-inset-bottom))]"
           >
-            {open ? children : null}
+            <DrawerHeaderSlotContext.Provider value={headerSlot}>
+              {open ? children : null}
+            </DrawerHeaderSlotContext.Provider>
           </div>
         </SheetContent>
       </Sheet>
@@ -168,7 +178,7 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
 export function Field({ label, children, hint, htmlFor, required = false }: { label: string; children: ReactNode; hint?: string; htmlFor?: string; required?: boolean }) {
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={htmlFor} className="text-xs font-normal text-muted-foreground">
+      <Label htmlFor={htmlFor} className="w-fit text-xs font-normal text-muted-foreground">
         {label}
         {required && <span aria-hidden className="ml-0.5 text-danger">*</span>}
       </Label>

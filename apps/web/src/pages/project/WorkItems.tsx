@@ -10,6 +10,7 @@ import { shrinkImage } from "../kb/images";
 import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { ExpandChevron, Reveal } from "../../components/app/Reveal";
@@ -18,7 +19,7 @@ import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
 import { PickerMenu } from "../../components/app/PickerMenu";
-import { Drawer, ErrorText, Field, LoadError, Skeleton } from "../../components/app/ui";
+import { Drawer, ErrorText, Field, LoadError, Skeleton, useDrawerHeaderSlot } from "../../components/app/ui";
 import { MenuItem, Popover } from "../../components/app/Popover";
 import { errorMessage, t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -688,7 +689,7 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
                 setActiveId(item.id);
                 setOpen(item.id);
               }}
-              className={`flex min-h-11 cursor-pointer items-center gap-1 border-b px-3 transition-colors duration-120 ease-out last:border-b-0 hover:bg-accent/50 ${isActive ? "bg-accent/40 ring-1 ring-inset ring-ring" : ""} ${isSelected ? "bg-accent/30" : ""}`}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 border-b px-3 transition-colors duration-120 ease-out last:border-b-0 hover:bg-accent/50 ${isActive ? "bg-accent/40 ring-1 ring-inset ring-ring" : ""} ${isSelected ? "bg-accent/30" : ""}`}
             >
               {editable && !isPhone && (
                 <span
@@ -1021,6 +1022,9 @@ export function WorkItemForm({
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [manageTemplates, setManageTemplates] = useState(false);
   const [templateDraft, setTemplateDraft] = useState<TemplateDraft | null>(null);
+  const headerSlot = useDrawerHeaderSlot();
+  const [templateMenuEl, setTemplateMenuEl] = useState<HTMLButtonElement | null>(null);
+  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const templatesApi = useApi<{ templates: WorkItemTemplate[] }>(`/projects/${project.id}/work-items/templates`);
   const templates = templatesApi.state.status === "ready" ? templatesApi.state.data.templates : [];
 
@@ -1138,16 +1142,95 @@ export function WorkItemForm({
       form.append("file", small);
       const res = await fetch(`/api/projects/${project.id}/work-items/attachments`, { method: "POST", body: form, credentials: "same-origin" });
       if (!res.ok) return null;
-      const url = ((await res.json()) as { url: string }).url;
-      // GitHub Issue 的內文會同步到 GitHub，需用絕對網址（登入 SuperGrid 的人才看得到圖）。
-      return isNative ? url : `${window.location.origin}${url}`;
+      const data = (await res.json()) as { url: string; signedUrl?: string };
+      // GitHub Issue 的內文會同步到 GitHub，需用帶簽章的絕對網址，讓 GitHub Camo 代理在沒有 cookie 的情況下也能讀取圖片。
+      return isNative ? data.url : `${window.location.origin}${data.signedUrl ?? data.url}`;
     } catch {
       return null;
     }
   }
 
+  function applyTemplate(id: string) {
+    setSelectedTemplateId(id);
+    const tpl = templates.find((x) => x.id === id);
+    if (!tpl) return;
+    if (tpl.title) setTitle(tpl.title);
+    setBody(tpl.body);
+    setPriority(tpl.priority ?? "");
+    const names = tpl.labels.map((l) => l.name);
+    if (isNative) setDepts(names);
+    else setLabels(names.join(", "));
+  }
+
+  const templateMenu = editable ? (
+    <>
+      <button
+        ref={setTemplateMenuEl}
+        type="button"
+        className={button.ghost}
+        aria-haspopup="menu"
+        aria-expanded={templateMenuOpen}
+        aria-label={t("side.more")}
+        title={t("side.more")}
+        onClick={() => setTemplateMenuOpen((v) => !v)}
+      >
+        <G.more size={16} strokeWidth={1.5} aria-hidden />
+      </button>
+      <Popover anchor={templateMenuEl} open={templateMenuOpen} onClose={() => setTemplateMenuOpen(false)} width={220} label={t("task.template")}>
+        {!item && (
+          <>
+            <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{t("task.template")}</p>
+            {templates.length === 0 ? (
+              <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("task.template.empty")}</p>
+            ) : (
+              templates.map((tpl) => (
+                <MenuItem
+                  key={tpl.id}
+                  icon={selectedTemplateId === tpl.id ? <G.check size={16} aria-hidden /> : <span className="size-4 shrink-0" aria-hidden />}
+                  onClick={() => {
+                    applyTemplate(tpl.id);
+                    setTemplateMenuOpen(false);
+                  }}
+                >
+                  <span className="truncate">{tpl.name}</span>
+                </MenuItem>
+              ))
+            )}
+            <div className="my-1 border-t border-border" />
+            <MenuItem
+              icon={<G.settings size={16} aria-hidden />}
+              onClick={() => {
+                setTemplateMenuOpen(false);
+                setTemplateDraft(null);
+                setManageTemplates(true);
+              }}
+            >
+              {t("task.template.manage")}
+            </MenuItem>
+          </>
+        )}
+        <MenuItem
+          icon={<G.saveTemplate size={16} aria-hidden />}
+          onClick={() => {
+            setTemplateMenuOpen(false);
+            setTemplateDraft({
+              title,
+              body,
+              priority,
+              labels: isNative ? depts.join(", ") : labels,
+            });
+            setManageTemplates(true);
+          }}
+        >
+          {t("task.template.saveAs")}
+        </MenuItem>
+      </Popover>
+    </>
+  ) : null;
+
   return (
     <>
+    {templateMenu && headerSlot ? createPortal(templateMenu, headerSlot) : null}
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
@@ -1171,46 +1254,6 @@ export function WorkItemForm({
               </option>
             ))}
           </Select>
-        </Field>
-      )}
-      {!item && editable && (
-        <Field label={t("task.template")} htmlFor="wi-template">
-          <div className="flex items-center gap-2">
-            <Select
-              id="wi-template"
-              className="flex-1"
-              value={selectedTemplateId}
-              onChange={(e) => {
-                const id = e.target.value;
-                setSelectedTemplateId(id);
-                const tpl = templates.find((x) => x.id === id);
-                if (!tpl) return;
-                if (tpl.title) setTitle(tpl.title);
-                setBody(tpl.body);
-                setPriority(tpl.priority ?? "");
-                const names = tpl.labels.map((l) => l.name);
-                if (isNative) setDepts(names);
-                else setLabels(names.join(", "));
-              }}
-            >
-              <option value="">{t("task.template.none")}</option>
-              {templates.map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {tpl.name}
-                </option>
-              ))}
-            </Select>
-            <button
-              type="button"
-              className={button.sm.secondary}
-              onClick={() => {
-                setTemplateDraft(null);
-                setManageTemplates(true);
-              }}
-            >
-              {t("task.template.manage")}
-            </button>
-          </div>
         </Field>
       )}
       <Field label={t("task.title")} htmlFor="wi-title" required>
@@ -1369,21 +1412,6 @@ export function WorkItemForm({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
             {item ? t("task.save") : t("task.create")}
-          </button>
-          <button
-            type="button"
-            className={`${button.secondary} w-full sm:w-auto`}
-            onClick={() => {
-              setTemplateDraft({
-                title,
-                body,
-                priority,
-                labels: isNative ? depts.join(", ") : labels,
-              });
-              setManageTemplates(true);
-            }}
-          >
-            {t("task.template.saveAs")}
           </button>
           {item && autoSaveState !== "idle" && (
             <span className="text-xs text-muted-foreground" aria-live="polite">

@@ -225,7 +225,7 @@ export function TaskRow({ item: serverItem, today, onChanged, onOpen, showAssign
   const sourceLabel = item.repo ? `${item.repo.displayName}${item.number ? `#${item.number}` : ""}` : t("overview.sourceNative");
 
   return (
-    <li className="flex min-h-12 items-center gap-1.5 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-muted">
+    <li className="flex min-h-12 items-center gap-3 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-muted">
       {!isPhone && (
         <PickerMenu
           label={t("task.priority")}

@@ -33,16 +33,26 @@ function upload(userId: string, project: string, file: File) {
 }
 
 describe("task images (TSK-6)", () => {
-  it("uploads an image and serves it back with the right type", async () => {
+  it("uploads an image and serves it back with the right type (and via signedUrl without session)", async () => {
     const res = await upload(admin, projectId, new File([PNG], "a.png", { type: "image/png" }));
     expect(res.status).toBe(201);
-    const { id, url } = (await res.json()) as { id: string; url: string };
+    const { id, url, signedUrl } = (await res.json()) as { id: string; url: string; signedUrl: string };
     expect(url).toBe(`/api/projects/${projectId}/work-items/attachments/${id}`);
+    expect(signedUrl).toMatch(new RegExp(`^/api/projects/${projectId}/work-items/attachments/${id}\\?sig=`));
     const got = await app.request(url, { headers: { "x-test-user": admin } });
     expect(got.status).toBe(200);
     expect(got.headers.get("content-type")).toBe("image/png");
     expect(got.headers.get("x-content-type-options")).toBe("nosniff");
     expect(new Uint8Array(await got.arrayBuffer())).toEqual(PNG);
+
+    // GitHub Camo 代理沒有 session cookie，靠 signedUrl 讀取；竄改簽章或跨專案須拒絕
+    const pub = await app.request(signedUrl);
+    expect(pub.status).toBe(200);
+    expect(pub.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await pub.arrayBuffer())).toEqual(PNG);
+    expect((await app.request(`${url}?sig=tampered`)).status).toBe(404);
+    expect((await app.request(`/api/projects/${otherProjectId}/work-items/attachments/${id}?sig=${signedUrl.split("sig=")[1]}`)).status).toBe(404);
+    expect((await app.request(url)).status).toBe(401);
   });
 
   it("rejects non-images, empty files and oversized files", async () => {
