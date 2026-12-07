@@ -678,7 +678,27 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
           />
         </>
       )}
-      {list.status === "ready" && view === "list" && (canQuickAdd || visibleItems.length > 0) && (() => {
+      {list.status === "ready" && view === "list" && (() => {
+        const hasNarrowFilter = mine || Boolean(deptFilter && tab === "general") || Boolean(priorityFilter) || state !== "open";
+        const emptyNode = visibleItems.length === 0 && (
+          <EmptyState
+            action={
+              hasNarrowFilter ? (
+                <button type="button" className={button.sm.secondary} onClick={clearTaskFilters}>
+                  {t("overview.clearFilter")}
+                </button>
+              ) : editable && (isNative || repos.length > 0) ? (
+                <button type="button" className={button.sm.primary} onClick={() => setCreating(true)}>
+                  <G.add size={16} aria-hidden />
+                  {newLabel}
+                </button>
+              ) : undefined
+            }
+          >
+            {hasNarrowFilter ? t(isNative ? "task.emptyFiltered" : "task.issues.emptyFiltered") : t(isNative ? "task.empty" : "task.issues.empty")}
+          </EmptyState>
+        );
+
         const renderRow = (item: WorkItem) => {
           const isSelected = selectedIds.has(item.id);
           const isActive = activeId === item.id;
@@ -789,7 +809,8 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
         if (groupedList) {
           return (
             <div className="flex flex-col gap-3">
-              {canQuickAdd && <div className="rounded-card border bg-card">{quickAddForm}</div>}
+              {quickAddForm && <div className="rounded-card border bg-card">{quickAddForm}</div>}
+              {emptyNode}
               {groupedList.map((g) => {
                 const isOpen = !collapsedGroups.has(g.key);
                 return (
@@ -822,13 +843,17 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
           );
         }
 
+        if (visibleItems.length === 0 && !quickAddForm) return emptyNode;
         return (
-          <ul className="rounded-card border bg-card [&>li:first-child]:rounded-t-md [&>li:last-child]:rounded-b-md">
-            {canQuickAdd && (
-              <li className="border-b last:border-b-0">{quickAddForm}</li>
-            )}
-            {visibleItems.slice(pg.from, pg.to).map(renderRow)}
-          </ul>
+          <>
+            <ul className="rounded-card border bg-card [&>li:first-child]:rounded-t-md [&>li:last-child]:rounded-b-md">
+              {quickAddForm && (
+                <li className="border-b last:border-b-0">{quickAddForm}</li>
+              )}
+              {visibleItems.slice(pg.from, pg.to).map(renderRow)}
+            </ul>
+            {emptyNode}
+          </>
         );
       })()}
       {list.status === "ready" && view === "list" && !groupedList && <Pager {...pg} total={visibleItems.length} />}

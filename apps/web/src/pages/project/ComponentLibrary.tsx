@@ -201,24 +201,28 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
     <div className="flex min-w-0 flex-col gap-2">
       <Input type="search" placeholder={t("kicad.search")} aria-label={t("kicad.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
       <p className="text-xs text-muted-foreground">{t("kicad.count", { count: list.length })}</p>
-      <ul className="flex flex-col gap-0.5">
-        {list.map((c) => (
-          <li key={c.name}>
-            <button
-              type="button"
-              aria-current={c.name === selected ? "true" : undefined}
-              onClick={() => open(c.name)}
-              className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.name === selected ? "on-selected nav-active" : "hover:bg-accent"}`}
-            >
-              <G.component size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{c.name}</span>
-                {c.description && <span className="block truncate text-xs text-muted-foreground">{c.description}</span>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {list.length === 0 ? (
+        <EmptyState compact>{t("kb.noMatch")}</EmptyState>
+      ) : (
+        <ul className="flex flex-col gap-0.5">
+          {list.map((c) => (
+            <li key={c.name}>
+              <button
+                type="button"
+                aria-current={c.name === selected ? "true" : undefined}
+                onClick={() => open(c.name)}
+                className={`flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-120 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${c.name === selected ? "on-selected nav-active" : "hover:bg-accent"}`}
+              >
+                <G.component size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{c.name}</span>
+                  {c.description && <span className="block truncate text-xs text-muted-foreground">{c.description}</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 

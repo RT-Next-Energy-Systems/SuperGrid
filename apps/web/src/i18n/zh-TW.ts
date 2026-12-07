@@ -256,6 +256,10 @@ export const zhTW = {
   "task.calendar.failed": "日曆同步失敗",
   "task.calendar.retry": "重試",
   "task.readOnly": "需要屬於「{tab}」分組才能編輯。",
+  "task.empty": "目前沒有任務。",
+  "task.emptyFiltered": "沒有符合條件的任務。",
+  "task.issues.empty": "目前沒有 Issue。",
+  "task.issues.emptyFiltered": "沒有符合條件的 Issue。",
 
   "repo.switch": "Repo",
   "repo.none": "新增 Repo",
@@ -275,6 +279,7 @@ export const zhTW = {
   "graph.latest": "回到最新版本",
   "graph.viewing": "正在檢視 {sha}",
   "graph.empty": "重新同步",
+  "graph.noCommits": "沒有提交記錄。",
 
   "kicad.schematic": "原理圖",
   "kicad.board": "PCB",
@@ -303,6 +308,7 @@ export const zhTW = {
   "pr.ciFailed": "CI 失敗",
   "pr.ciRunning": "CI 執行中",
   "pr.showAll": "顯示已關閉",
+  "pr.none": "沒有 Pull request。",
   "ci.latest": "最新 CI",
   "ci.failedJobs": "失敗的 job",
   "ci.none": "沒有 CI 記錄。",

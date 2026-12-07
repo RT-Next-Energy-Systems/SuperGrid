@@ -4,6 +4,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useMemo, useState } from "react";
+import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
 import { Avatar } from "../../components/app/Avatar";
 import { ScrollStrip } from "../../components/app/ScrollStrip";
@@ -347,7 +348,9 @@ function NotificationSettings({ project }: { project: ProjectDetail }) {
 
   return (
     <SectionCard id="notifications" title={t("settings.notifications")}>
-      {list.length === 0 ? null : (
+      {list.length === 0 ? (
+        <EmptyState compact>{t("integrations.noConnections")}</EmptyState>
+      ) : (
         <ScrollStrip>
           <table className="w-full min-w-120 text-sm">
             <thead>

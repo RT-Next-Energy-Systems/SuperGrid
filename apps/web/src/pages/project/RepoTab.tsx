@@ -51,6 +51,7 @@ function Pulls({ base }: { base: string }) {
       </label>
       {state.status === "loading" && <Skeleton rows={5} height="h-12" />}
       {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />}
+      {state.status === "ready" && state.data.pulls.length === 0 && <EmptyState>{t("pr.none")}</EmptyState>}
       {state.status === "ready" && state.data.pulls.length > 0 && (
         <ul className="rounded-card border border-border bg-card">
           {state.data.pulls.map((pr) => (

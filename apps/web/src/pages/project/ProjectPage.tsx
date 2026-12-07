@@ -12,6 +12,7 @@ import { useApi } from "../../lib/use-api";
 import { ActivityList } from "../OverviewPage";
 import { ProjectInfoDrawer } from "./ProjectInfo";
 import { RepoTab } from "./RepoTab";
+import { EmptyState } from "../../components/app/StateView";
 import { Tabs } from "../../components/app/Tabs";
 import { SettingsTab } from "./SettingsTab";
 import type { ProjectDetail, Tab } from "./types";
@@ -29,6 +30,8 @@ function GeneralTab({ project }: { project: ProjectDetail }) {
       <aside className="flex flex-col gap-2">
         <h2 className="text-base font-medium">{t("overview.activity")}</h2>
         {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
+        {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />}
+        {state.status === "ready" && state.data.activity.length === 0 && <EmptyState>{t("overview.noActivity")}</EmptyState>}
         {state.status === "ready" && state.data.activity.length > 0 && (
           <div className="rounded-card border border-border bg-card">
             <ActivityList items={state.data.activity.slice(0, 15)} />

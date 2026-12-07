@@ -2,6 +2,7 @@
 // 虛擬捲動：只畫可見的列；捲到底部附近自動載入下一批約 100 筆（design.md 第 12 節）。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "../../components/app/Select";
+import { EmptyState } from "../../components/app/StateView";
 
 import { ErrorText, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
@@ -163,6 +164,8 @@ export function GitGraph({
       </div>
       {!meta ? (
         <Skeleton rows={8} />
+      ) : rows.length === 0 ? (
+        <EmptyState>{t("graph.noCommits")}</EmptyState>
       ) : (
         <div
           ref={scroller}
