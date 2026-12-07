@@ -480,6 +480,13 @@ button:not(:disabled),
    3) 選項文字不會截斷（沒有 min-width:0），長標籤把選項、清單、面板一路撐寬。
    所以：橫向一律不捲、grid 欄寬鎖在容器內、選項文字超出時用刪節號；捲動不傳到底下的頁面。 */
 .ui-sheet, .ui-popover, .ui-drawer-body, .ui-listselect-list, .ui-cmd-list { overflow-x: hidden; overscroll-behavior: contain; }
+/* 只該橫向捲動的 kit 容器（分段控制、分頁列、捲動列、麵包屑，Issue #90）：它們只設 overflow-x:auto，
+   另一軸被算成 auto；每個按鈕的 44px 觸控延伸區（.ui-hit-ext::after）又超出容器幾 px，
+   所以控制項右側和底下就冒出多餘的灰色捲軸（手機實機截圖）。縱向不捲、捲軸隱藏（kit 已用 data-overflow 漸層提示可橫向捲動）。
+   表格容器同理，只保留橫向。 */
+.ui-segmented, .ui-tabs, .ui-scrollstrip, .ui-breadcrumbs, .ui-table-wrap { overflow-y: hidden; }
+.ui-segmented, .ui-tabs, .ui-scrollstrip, .ui-breadcrumbs { scrollbar-width: none; }
+.ui-segmented::-webkit-scrollbar, .ui-tabs::-webkit-scrollbar, .ui-scrollstrip::-webkit-scrollbar, .ui-breadcrumbs::-webkit-scrollbar { display: none; }
 .ui-sheet { grid-template-columns: minmax(0, 1fr); }
 .ui-sheet > *, .ui-listselect-list, .ui-listselect-option { min-width: 0; }
 .ui-listselect-option > span:not(.ui-listselect-check) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
