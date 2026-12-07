@@ -90,7 +90,7 @@ export function InvitationsPage({ me }: { me: Me }) {
               }}
             >
               <Field label={t("invite.label")} htmlFor="iv-label">
-                <Input id="iv-label" className="w-full sm:w-44" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={100} />
+                <Input id="iv-label" className="w-full sm:w-44!" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} maxLength={100} />
               </Field>
               <Field label={t("invite.role")} htmlFor="iv-role">
                 <Select id="iv-role" value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
@@ -112,7 +112,7 @@ export function InvitationsPage({ me }: { me: Me }) {
                 </Select>
               </Field>
               <Field label={t("invite.maxUses")} htmlFor="iv-max">
-                <Input id="iv-max" type="number" min={1} max={1000} placeholder={t("invite.unlimited")} className="w-full sm:w-24" value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
+                <Input id="iv-max" type="number" min={1} max={1000} placeholder={t("invite.unlimited")} className="w-full sm:w-24!" value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
               </Field>
               <button type="submit" className={button.sm.primary}>
                 {t("invite.create")}

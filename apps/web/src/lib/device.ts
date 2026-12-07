@@ -1,4 +1,4 @@
-// 裝置偵測與顯示模式（docs/design-system/mobile-tablet.md）。
+// 裝置偵測與顯示模式（舊版 mobile-tablet.md（已由 RTnexen UI Kit 取代，ADR 0055））。
 // 裝置分三類：phone（手機）、tablet（平板）、desktop（電腦）。預設「自動」，依螢幕寬度與觸控判斷；
 // 使用者可在個人設定強制指定。結果寫在 <html data-device>，版面與密度都依它決定，不要各處自己猜。
 import { useSyncExternalStore } from "react";

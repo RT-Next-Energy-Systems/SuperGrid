@@ -1,14 +1,13 @@
-// 指令面板（Ctrl/Cmd+K，design.md 第 7 節、ADR 0045）：shadcn/ui 的 Command（cmdk）放在 Dialog（Radix）裡，
-// 跳轉專案、知識庫頁面與我的任務。搜尋由後端過濾（OVR-5），所以 cmdk 的內建過濾關掉。
+// 指令面板（Ctrl/Cmd+K，ADR 0055）：RTnexen UI Kit 的 CommandPalette（原生 dialog）。
+// 跳轉專案、知識庫頁面與我的任務。搜尋由後端過濾（OVR-5），所以 kit 的內建過濾關掉（filter 恆為 true）；
+// 手機與觸控的全高底部面板、避開螢幕鍵盤都由 kit 處理。
 import { G } from "./glyphs";
 import { useEffect, useMemo, useState } from "react";
-import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { CommandPalette as KitCommandPalette, type CommandItem } from "@kit/UI";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
-import { useDevice } from "../../lib/device";
 import { navigate } from "../../lib/router";
 import { notifyTreeChanged } from "../../lib/tree-events";
-import { keyboardInset, onVisibleAreaChange } from "../../lib/viewport";
 
 interface Item {
   id: string;
@@ -30,8 +29,6 @@ interface SearchResult {
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { isPhone, isTablet, touch } = useDevice();
-  const [inset, setInset] = useState(0);
   const [query, setQuery] = useState("");
   const [projects, setProjects] = useState<Item[]>([]);
   const [tasks, setTasks] = useState<Item[]>([]);
@@ -39,12 +36,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [found, setFound] = useState<SearchResult | null>(null);
   const [teamSpace, setTeamSpace] = useState<string | null>(null);
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    if (!open) return;
-    const sync = () => setInset(keyboardInset());
-    sync();
-    return onVisibleAreaChange(sync);
-  }, [open]);
   // 常用動作（design.md 第 7 節）：新增知識庫頁面。團隊空間最上層只能放部門（KB-35），
   // 所以每個部門各一個「新增頁面」，頁面一定歸屬在明確的部門底下，不產生孤兒頁。
   const actions = useMemo<Item[]>(
@@ -146,6 +137,19 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return [...withGroup(filter(actions), "actions"), ...withGroup(filter(projects).slice(0, 6), "projects"), ...withGroup(filter(tasks).slice(0, 6), "tasks"), ...pages];
   }, [actions, projects, tasks, pages, found, query]);
 
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const commandItems = useMemo<CommandItem[]>(
+    () =>
+      items.map((i) => ({
+        id: i.id,
+        label: i.label,
+        subtitle: i.hint,
+        group: i.group ? t(`palette.group.${i.group}` as "palette.group.tasks") : undefined,
+        icon: <i.icon size={16} strokeWidth={1.5} aria-hidden />,
+      })),
+    [items],
+  );
+
   function go(item: Item | undefined) {
     if (!item) return;
     onClose();
@@ -153,54 +157,22 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     else if (item.href) navigate(item.href);
   }
 
-  // 連續同組的項目放進同一個 CommandGroup（換組時顯示一次標題）。
-  const groups = items.reduce<{ group: Item["group"]; items: Item[] }[]>((acc, item) => {
-    const last = acc[acc.length - 1];
-    if (last && last.group === item.group) last.items.push(item);
-    else acc.push({ group: item.group, items: [item] });
-    return acc;
-  }, []);
-
-  // 三模式位置與鍵盤避讓（display-modes.md D5）：手機靠上貼齊安全區並留出軟鍵盤空間，平板與電腦避開 WCO 標題列；觸控模式附關閉鈕。
-  const dialogCls = isPhone
-    ? "top-[max(12px,env(safe-area-inset-top))] w-[calc(100vw-24px)] translate-y-0 gap-0 sm:max-w-none"
-    : isTablet
-      ? "top-[max(8dvh,calc(var(--titlebar-h)+16px))] w-[min(600px,calc(100vw-48px))] translate-y-0 gap-0 sm:max-w-none"
-      : "top-[max(12dvh,calc(var(--titlebar-h)+24px))] w-[min(580px,calc(100vw-32px))] translate-y-0 gap-0 sm:max-w-none";
-
   return (
-    <CommandDialog
+    <KitCommandPalette
       open={open}
       onOpenChange={(next) => !next && onClose()}
-      title={t("nav.search")}
-      description={t("nav.searchPlaceholder")}
-      showCloseButton={touch}
-      shouldFilter={false}
-      className={dialogCls}
-    >
-      <CommandInput value={query} onValueChange={setQuery} placeholder={t("nav.searchPlaceholder")} aria-label={t("nav.search")} className={touch ? "pr-10" : undefined} />
-      <CommandList
-        style={inset > 0 ? { maxHeight: `max(120px, calc(100dvh - ${inset}px - 116px))` } : undefined}
-        className={isPhone ? "max-h-[55dvh]" : "max-h-[50dvh]"}
-      >
-        {query.trim() && found && items.length === 0 && <CommandEmpty>{t("palette.noResults")}</CommandEmpty>}
-        {groups.map((g, gi) => {
-          const entries = g.items.map((item) => (
-            <CommandItem key={item.id} value={item.id} onSelect={() => go(item)} className="h-9 gap-3 px-2 pointer-coarse:h-11">
-              <item.icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />
-              <span className="truncate">{item.label}</span>
-              {item.hint && <span className="ml-auto max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{item.hint}</span>}
-            </CommandItem>
-          ));
-          return g.group ? (
-            <CommandGroup key={`${g.group}-${gi}`} heading={t(`palette.group.${g.group}` as "palette.group.tasks")}>
-              {entries}
-            </CommandGroup>
-          ) : (
-            <CommandGroup key={`none-${gi}`}>{entries}</CommandGroup>
-          );
-        })}
-      </CommandList>
-    </CommandDialog>
+      items={commandItems}
+      onSelect={(c) => go(byId.get(c.id))}
+      filter={() => true}
+      enableShortcut={false}
+      placeholder={t("nav.searchPlaceholder")}
+      emptyText={query.trim() && found ? t("palette.noResults") : ""}
+      closeLabel={t("task.close")}
+      aria-label={t("nav.search")}
+      // kit 沒有 onQueryChange：輸入框的 input 事件會冒泡到 dialog，從這裡取得關鍵字去後端搜尋。
+      onInput={(e) => {
+        if (e.target instanceof HTMLInputElement) setQuery(e.target.value);
+      }}
+    />
   );
 }

@@ -112,14 +112,21 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   useLayoutEffect(() => {
     const el = bottomNav.current;
     const root = document.documentElement;
-    if (!touchNav || !el) return void root.style.removeProperty("--bottom-nav-h");
-    const set = () => root.style.setProperty("--bottom-nav-h", `${el.offsetHeight}px`);
+    const clear = () => {
+      root.style.removeProperty("--bottom-nav-h");
+      root.style.removeProperty("--ui-bottom-nav-h");
+    };
+    if (!touchNav || !el) return void clear();
+    const set = () => {
+      root.style.setProperty("--bottom-nav-h", `${el.offsetHeight}px`);
+      root.style.setProperty("--ui-bottom-nav-h", `${el.offsetHeight}px`); // kit 的 Toaster 等讀這個
+    };
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
     return () => {
       ro.disconnect();
-      root.style.removeProperty("--bottom-nav-h");
+      clear();
     };
   }, [touchNav]);
 
@@ -146,7 +153,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     const box = navItems.find((n) => n.key === "toolbox");
     if (box) box.real = true;
   }
-  // 底部膠囊：目前項目的底色藥丸滑到新項目（切換條指示器，docs/design-system/motion.md 3.4：180ms、不回彈）。
+  // 底部膠囊：目前項目的底色藥丸滑到新項目（切換條指示器，舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055） 3.4：180ms、不回彈）。
   const navTab = navItems.find((n) => n.real)?.key ?? "";
   // 橫向滑動底部列：藥丸跟著手指，放開才切換；落在「工具箱」就打開工具箱。
   const { drag: navDrag, x: navX, handlers: navSwipe } = useBarSwipe((i) => {
@@ -376,7 +383,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       {!touchNav && !spanned && (
         <div className={`relative shrink-0 print:hidden ${docked ? "w-(--sidebar-w)" : "w-(--sidebar-rail-w)"}`}>
           {!docked && sidebarScrim.mounted && <button type="button" tabIndex={-1} aria-label={t("nav.collapse")} data-motion="scrim" data-state={sidebarScrim.state} className="touch-pan-y fixed inset-0 z-20 cursor-default bg-scrim" onClick={() => setCollapsed(true)} />}
-          {/* 側邊欄寬度（rail）：外框寬度 180ms 展開或收起，裡面的內容固定在目標寬度排好，像「揭開」而不是被擠壓（docs/design-system/motion.md 第 3 節）。 */}
+          {/* 側邊欄寬度（rail）：外框寬度 180ms 展開或收起，裡面的內容固定在目標寬度排好，像「揭開」而不是被擠壓（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節）。 */}
           <aside
             className={`touch-pan-y absolute inset-y-0 left-0 z-30 overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-(--sg-dur-slide) ease-(--sg-ease-slide) ${docked ? "w-(--sidebar-w)" : collapsed ? "w-(--sidebar-rail-w)" : "w-(--sidebar-w) shadow-lg"}`}
           >

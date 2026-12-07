@@ -1,9 +1,7 @@
+import { Toaster as KitToaster } from "@kit/UI";
 import { t } from "../../i18n";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 
-/** 右下角提示（shadcn/ui 的 Sonner）。不搶焦點，用 aria-live 通知螢幕閱讀器（WCAG）。手機停在底部分頁列上方（--bottom-nav-h，mobile-tablet.md M6）。 */
+/** 右下角提示（RTnexen UI Kit 的 Toaster，ADR 0055）。不搶焦點，用 aria-live 通知螢幕閱讀器（WCAG）。手機停在底部分頁列上方（kit 讀 --ui-bottom-nav-h，由 Shell 寫入）。 */
 export function Toaster() {
-  const bottom = "max(16px, env(safe-area-inset-bottom), calc(var(--bottom-nav-h, 0px) + 8px))";
-  const right = "max(16px, env(safe-area-inset-right))";
-  return <Sonner containerAriaLabel={t("toast.region")} toastOptions={{ closeButtonAriaLabel: t("task.close") }} position="bottom-right" visibleToasts={3} offset={{ bottom, right }} mobileOffset={{ bottom, right, left: right }} className="print:hidden" />;
+  return <KitToaster aria-label={t("toast.region")} closeLabel={t("task.close")} className="print:hidden" />;
 }

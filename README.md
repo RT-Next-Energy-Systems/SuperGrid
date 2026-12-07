@@ -11,12 +11,8 @@
 | 文件 | 內容 |
 |---|---|
 | [docs/requirements.md](./docs/requirements.md) | 需求、驗收標準、待決事項 |
-| [docs/design-system/](docs/design-system/README.md) | 設計資料夾：所有介面規範與元件庫，與 KiVo 共用（改介面前先讀） |
-| [docs/design-system/design.md](./docs/design-system/design.md) | 視覺與互動規格 |
-| [docs/design-system/mobile-tablet.md](./docs/design-system/mobile-tablet.md) | 手機與平板規範 |
-| [docs/design-system/component-sizing.md](./docs/design-system/component-sizing.md) | 控制項尺寸階層 |
-| [docs/design-system/motion.md](./docs/design-system/motion.md) | 動態與開合規範 |
 | [docs/ai-access.md](./docs/ai-access.md) | AI 存取：能力登記表與操作守則 |
+| [docs/design-system/](docs/design-system/README.md) | RTnexen UI Kit（逐位元組同步自 [RTnexen_UI_Kit](https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit)，不准手改；更新用 `node scripts/ui-kit-sync.mjs`，ADR 0055） |
 | [docs/data-model.md](./docs/data-model.md) | 資料表、欄位與關聯 |
 | [docs/adr/](./docs/adr/README.md) | 架構決策紀錄 |
 | [docs/references/](./docs/references/README.md) | 外部專案的整理資料 |

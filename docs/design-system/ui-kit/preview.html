@@ -3,70 +3,403 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SuperGrid UI 預覽</title>
-<link rel="stylesheet" href="supergrid-ui.css" />
+<title>RTnexen UI Kit 預覽</title>
+<link rel="stylesheet" href="ui.css" />
 <style>
-  body { margin: 0; font-family: system-ui, sans-serif; }
-  .pane { padding: 1.5rem; background: var(--sg-background); color: var(--sg-foreground); display: grid; gap: 1rem; align-content: start; }
-  h2 { margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--sg-muted-foreground); font-weight: 500; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--ui-background); color: var(--ui-foreground); }
+  .toolbar {
+    position: sticky; top: 0; z-index: 90;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+    padding: 0.625rem 1.25rem;
+    background: var(--ui-container); border-bottom: 1px solid var(--ui-border);
+  }
+  .toolbar-title { font-size: 0.9375rem; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(28rem, 100%), 1fr)); }
+  .pane { padding: 1.5rem; background: var(--ui-background); color: var(--ui-foreground); display: grid; gap: 1rem; align-content: start; }
+  .pane-head { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ui-muted-foreground); }
+  h2 { margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--ui-muted-foreground); font-weight: 500; }
   .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .col-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; }
+  .static-overlay { position: static !important; transform: none !important; inset: auto !important; width: 100% !important; max-width: 100% !important; height: auto !important; }
+  .preview-force-hover-primary { background-color: color-mix(in oklab, var(--ui-primary) 90%, transparent); }
+  .preview-force-hover-secondary { background-color: var(--ui-accent); }
+  .preview-force-focus { outline: 2px solid var(--ui-ring); outline-offset: 1px; }
 </style>
 </head>
 <body>
-<!-- 淺色與深色並排。圖示位置的圓圈只是示意，實際放 @solar-icons/react 的 Linear 圖示。 -->
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(24rem,100%),1fr))">
+<header class="toolbar">
+  <span class="toolbar-title">RTnexen UI Kit 預覽（淺色／深色並排）</span>
+  <div class="row">
+    <button type="button" id="touch-toggle" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext" aria-pressed="false">
+      觸控模式（pointer: coarse）
+    </button>
+  </div>
+</header>
+
+<!-- 淺色與深色並排。SVG 圖示為示意，實際可傳入 @solar-icons/react 的 Linear 圖示。 -->
+<div class="grid" id="preview-root">
   <template id="demo">
-    <h2>按鈕 Button、輸入框 Input</h2>
+    <h2>頂列 PageBar（麵包屑 → 標題 → 搜尋 → 切換器 → 次要 → 主要）</h2>
+    <header class="ui-pagebar" style="position:static;border:1px solid var(--ui-border);border-radius:var(--ui-radius-md)">
+      <div class="ui-pagebar-left">
+        <nav class="ui-breadcrumbs" aria-label="麵包屑">
+          <span class="ui-breadcrumb-item"><a href="#" class="ui-hit-ext">系統</a></span>
+          <span aria-hidden="true">/</span>
+        </nav>
+        <h1 class="ui-pagebar-title">元件</h1>
+        <div class="ui-search ui-search--compact">
+          <span class="ui-search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </span>
+          <input class="ui-search-input" placeholder="搜尋 IPN、名稱" aria-label="搜尋" value="RT-" />
+          <button type="button" class="ui-search-clear ui-hit-ext" aria-label="清除搜尋">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="ui-segmented" role="radiogroup" aria-label="檢視">
+          <button type="button" class="ui-segment ui-hit-ext ui-selected" role="radio" aria-checked="true">表格</button>
+          <button type="button" class="ui-segment ui-hit-ext" role="radio" aria-checked="false">看板</button>
+          <button type="button" class="ui-segment ui-segment--danger ui-hit-ext" role="radio" aria-checked="false">停機</button>
+          <button type="button" class="ui-segment ui-hit-ext" role="radio" aria-checked="false" disabled>停用</button>
+        </div>
+      </div>
+      <div class="ui-pagebar-actions">
+        <span class="ui-tooltip-wrap">
+          <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-btn--icon ui-hit-ext" aria-label="設定">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </button>
+          <span role="tooltip" class="ui-tooltip">設定 <kbd class="ui-kbd">⌘,</kbd></span>
+        </span>
+        <button type="button" class="ui-btn ui-btn--primary ui-btn--s ui-hit-ext">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          新增
+        </button>
+      </div>
+    </header>
+
+    <h2>按鈕 Button（變體、尺寸 S/M/L、狀態 disabled / hover / focus）</h2>
     <div class="row">
-      <button class="sg-btn sg-btn--primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/></svg>新增</button>
-      <button class="sg-btn sg-btn--secondary">取消</button>
-      <button class="sg-btn sg-btn--ghost sg-btn--icon" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/></svg></button>
-      <button class="sg-btn sg-btn--danger sg-btn--s">刪除</button>
-      <input class="sg-input" placeholder="搜尋" aria-label="搜尋" />
+      <button type="button" class="ui-btn ui-btn--primary ui-hit-ext">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        Primary M
+      </button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-hit-ext">Secondary M</button>
+      <button type="button" class="ui-btn ui-btn--ghost ui-hit-ext">Ghost</button>
+      <button type="button" class="ui-btn ui-btn--danger ui-btn--s ui-hit-ext">Danger S</button>
+      <button type="button" class="ui-btn ui-btn--danger-solid ui-btn--s ui-hit-ext">Danger Solid</button>
+      <button type="button" class="ui-btn ui-btn--primary ui-btn--l ui-hit-ext">Large L</button>
     </div>
-    <h2>分頁 Tabs（橫向：實心圓角）</h2>
-    <div class="sg-tabs" role="tablist" aria-label="分頁">
-      <button class="sg-tab sg-selected" role="tab" aria-selected="true">總覽</button>
-      <button class="sg-tab" role="tab" aria-selected="false">任務</button>
-      <button class="sg-tab" role="tab" aria-selected="false">知識庫</button>
+    <div class="row">
+      <button type="button" class="ui-btn ui-btn--primary ui-btn--s ui-hit-ext preview-force-hover-primary">Hover Primary</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext preview-force-hover-secondary">Hover Secondary</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext preview-force-focus">Focus Ring</button>
+      <button type="button" class="ui-btn ui-btn--primary ui-btn--s" disabled>Disabled Primary</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s" disabled>Disabled Secondary</button>
     </div>
-    <h2>切換器 Segmented（橫向）</h2>
-    <div class="sg-segmented" role="radiogroup" aria-label="檢視">
-      <button class="sg-segment sg-selected" role="radio" aria-checked="true">原理圖</button>
-      <button class="sg-segment" role="radio" aria-checked="false">PCB</button>
+
+    <h2>表單欄位 Field（Helper 與 Error 並列）、Input、Select、Textarea、Checkbox、Switch</h2>
+    <div class="ui-card" style="display:grid;gap:0.75rem">
+      <div class="col-2">
+        <div class="ui-field">
+          <label class="ui-label" for="f-name">元件名稱<span class="ui-required" aria-hidden="true">*</span></label>
+          <input id="f-name" class="ui-input" value="儲能模組 A1" placeholder="請輸入名稱" />
+          <p class="ui-helper">請使用英文或中文正式命名</p>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-code">料號 IPN<span class="ui-required" aria-hidden="true">*</span></label>
+          <input id="f-code" class="ui-input" aria-invalid="true" value="" placeholder="例如 RT-1001" />
+          <p class="ui-error-text" role="alert">此欄位為必填</p>
+        </div>
+      </div>
+      <div class="col-2">
+        <div class="ui-field">
+          <label class="ui-label" for="f-select">狀態篩選（含下拉箭頭）</label>
+          <select id="f-select" class="ui-select">
+            <option value="all">全部狀態</option>
+            <option value="active">運行中</option>
+            <option value="warn">警示中</option>
+          </select>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-readonly">唯讀與停用狀態</label>
+          <div class="row">
+            <input id="f-readonly" class="ui-input" readonly value="唯讀數值" style="flex:1;min-width:6rem" />
+            <input class="ui-input" disabled value="停用欄位" aria-label="停用欄位" style="flex:1;min-width:6rem" />
+          </div>
+        </div>
+      </div>
+      <div class="ui-field">
+        <label class="ui-label" for="f-note">備註（Textarea）</label>
+        <textarea id="f-note" class="ui-textarea" placeholder="輸入維護紀錄或補充說明…"></textarea>
+      </div>
+      <div class="row">
+        <label class="ui-check-row"><input type="checkbox" class="ui-checkbox ui-hit-ext" checked /><span>啟用追蹤</span></label>
+        <label class="ui-check-row"><input type="checkbox" class="ui-checkbox ui-hit-ext js-indeterminate" /><span>部分選取</span></label>
+        <label class="ui-check-row"><input type="checkbox" class="ui-checkbox ui-hit-ext" disabled checked /><span>停用勾選</span></label>
+        <label class="ui-check-row"><input type="checkbox" role="switch" class="ui-switch ui-hit-ext" checked /><span>自動同步</span></label>
+        <label class="ui-check-row"><input type="checkbox" role="switch" class="ui-switch ui-hit-ext" disabled /><span>停用開關</span></label>
+      </div>
     </div>
-    <h2>分組導覽 SideNav（縱向：與左側導覽相同的漸層）</h2>
-    <nav class="sg-sidenav" aria-label="設定">
-      <div class="sg-sidenav-title">個人</div>
-      <a class="sg-navitem sg-nav-active" href="#" aria-current="page">帳號</a>
-      <a class="sg-navitem" href="#">通知</a>
+
+    <h2>導覽與選取：Tabs、SideNav、BottomNav、ToolTile、DayCell、Badge、Avatar</h2>
+    <div class="ui-tabs" role="tablist" aria-label="分頁">
+      <button type="button" class="ui-tab ui-hit-ext ui-selected" role="tab" aria-selected="true">總覽</button>
+      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">任務</button>
+      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">知識庫</button>
+    </div>
+    <nav class="ui-sidenav" aria-label="設定">
+      <div class="ui-sidenav-title">個人</div>
+      <a class="ui-navitem ui-nav-active" href="#" aria-current="page">帳號</a>
+      <a class="ui-navitem" href="#">通知</a>
     </nav>
-    <h2>底部分頁 BottomNav（橫向）</h2>
-    <nav aria-label="主選單"><div class="sg-bottomnav">
-      <a class="sg-bottomnav-item sg-selected" href="#" aria-label="總覽" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/></svg></a>
-      <a class="sg-bottomnav-item" href="#" aria-label="專案"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="16" height="16"/></svg></a>
-      <a class="sg-bottomnav-item" href="#" aria-label="收件匣"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h16"/></svg></a>
+    <nav aria-label="主選單"><div class="ui-bottomnav">
+      <a class="ui-bottomnav-item ui-selected" href="#" aria-label="總覽" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/></svg></a>
+      <a class="ui-bottomnav-item" href="#" aria-label="專案"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></a>
+      <a class="ui-bottomnav-item" href="#" aria-label="收件匣"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h16"/></svg></a>
     </div></nav>
-    <h2>工具箱方格 ToolTile、開關鈕、日期、標籤</h2>
-    <div class="sg-tiles">
-      <a class="sg-tile sg-selected" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/></svg><span>日曆</span></a>
-      <a class="sg-tile" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/></svg><span>搜尋</span></a>
+    <div class="ui-tiles">
+      <a class="ui-tile ui-selected" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span>日曆</span></a>
+      <a class="ui-tile" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>搜尋</span></a>
     </div>
     <div class="row">
-      <button class="sg-btn sg-btn--secondary sg-btn--s sg-selected" aria-pressed="true">指派給我</button>
-      <button class="sg-day sg-selected" aria-pressed="true">12</button>
-      <button class="sg-day" aria-pressed="false">13</button>
-      <span class="sg-badge sg-selected">團隊</span>
-      <span class="sg-badge">草稿</span>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext ui-selected" aria-pressed="true">指派給我</button>
+      <button type="button" class="ui-day ui-hit-ext ui-selected" aria-pressed="true">12</button>
+      <button type="button" class="ui-day ui-hit-ext" aria-pressed="false">13</button>
+      <span class="ui-badge ui-selected">團隊</span>
+      <span class="ui-badge ui-badge--ok">正常</span>
+      <span class="ui-badge ui-badge--warn">警示</span>
+      <span class="ui-badge ui-badge--danger">異常</span>
+      <span class="ui-avatar ui-avatar--s" role="img" aria-label="K">K</span>
+      <span class="ui-avatar" role="img" aria-label="KY">KY</span>
+      <span class="ui-avatar ui-avatar--l" role="img" aria-label="⚡電池">⚡電</span>
     </div>
-    <h2>卡片 Card</h2>
-    <section class="sg-card">卡片內容；裡面的控制項用 8px 圓角。</section>
+
+    <h2>摺疊群組 Collapsible（群組版與卡片版）</h2>
+    <div class="col-2">
+      <section class="ui-group">
+        <div class="ui-grouprow-wrap">
+          <button type="button" aria-expanded="true" class="ui-btn ui-btn--ghost ui-grouprow ui-grouprow-btn js-collapse">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+            <span>儲能站點</span>
+            <span class="ui-grouprow-summary">2 站</span>
+          </button>
+          <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-btn--icon ui-hit-ext" aria-label="新增站點">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="ui-groupbody">
+          <div class="ui-sidenav">
+            <a href="#" class="ui-navitem ui-nav-active">台南一廠</a>
+            <a href="#" class="ui-navitem">新竹二廠</a>
+          </div>
+        </div>
+      </section>
+      <section class="ui-group ui-card ui-card--collapsible">
+        <div class="ui-grouprow-wrap">
+          <button type="button" aria-expanded="true" class="ui-btn ui-btn--ghost ui-grouprow ui-grouprow-btn js-collapse">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>
+            <span>進階參數（卡片版）</span>
+            <span class="ui-grouprow-summary">已展開</span>
+          </button>
+        </div>
+        <div style="padding:0.5rem 0.5rem 0;font-size:var(--ui-text-s)" class="ui-muted-text">卡片版摺疊內容區，最多一層。</div>
+      </section>
+    </div>
+
+    <h2>客製下拉 ListSelect、指令面板 CommandPalette（Ctrl/Cmd+K）</h2>
+    <div class="col-2">
+      <div style="display:grid;gap:0.5rem">
+        <button type="button" class="ui-listselect-trigger" role="combobox" aria-expanded="true">
+          <span class="ui-listselect-value">台南一廠（運行中）</span>
+          <span class="ui-listselect-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></span>
+        </button>
+        <div class="ui-popover" role="listbox">
+          <div class="ui-listselect-list">
+            <button type="button" role="option" aria-selected="true" data-active="true" class="ui-listselect-option ui-hit-ext">
+              <span>台南一廠（運行中）</span>
+              <span class="ui-listselect-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></span>
+            </button>
+            <button type="button" role="option" aria-selected="false" class="ui-listselect-option ui-hit-ext"><span>新竹二廠（待機）</span></button>
+            <button type="button" role="option" aria-selected="false" disabled class="ui-listselect-option ui-hit-ext"><span>高雄三廠（維護中）</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="ui-cmd static-overlay" style="border:1px solid var(--ui-border)">
+        <div class="ui-cmd-head">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="ui-cmd-input" placeholder="輸入指令或搜尋…" aria-label="指令面板" />
+          <kbd class="ui-kbd">Esc</kbd>
+        </div>
+        <div class="ui-cmd-list" role="listbox">
+          <div class="ui-cmd-group">
+            <div class="ui-cmd-group-title">快速導覽</div>
+            <button type="button" role="option" data-active="true" class="ui-cmd-item ui-hit-ext"><span class="ui-cmd-item-label">前往站點總覽</span><kbd class="ui-kbd">G S</kbd></button>
+            <button type="button" role="option" class="ui-cmd-item ui-hit-ext"><span class="ui-cmd-item-label">切換深色模式</span><kbd class="ui-kbd">⌘D</kbd></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>資料表 Table、清單 List、分頁 Pager（按鈕與連結版）、批次操作 BulkActionBar</h2>
+    <div class="ui-table-wrap">
+      <table class="ui-table">
+        <thead>
+          <tr><th>料號</th><th>名稱</th><th>容量 (kWh)</th><th>狀態</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>RT-1001</td><td>主儲能櫃 A</td><td>1,250.0</td><td><span class="ui-badge ui-badge--ok">正常</span></td></tr>
+          <tr><td>RT-1002</td><td>備援櫃 B</td><td>840.5</td><td><span class="ui-badge ui-badge--warn">警示</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="ui-list">
+      <div class="ui-list-row"><span>每日巡檢排程</span><span class="ui-muted-text">09:00</span></div>
+      <div class="ui-list-row"><span>異常告警通知</span><span class="ui-muted-text">即時</span></div>
+    </div>
+    <div class="ui-pager">
+      <span class="ui-muted-text">第 1–20 筆，共 84 筆</span>
+      <div class="ui-pager-actions">
+        <a aria-disabled="true" tabindex="-1" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext">上一頁</a>
+        <a href="#page-2" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext">下一頁</a>
+      </div>
+    </div>
+    <div class="ui-bulkbar" style="position:static">
+      <span>已選取 3 項</span>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext">匯出</button>
+      <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext">取消選取</button>
+    </div>
+
+    <h2>雙欄版面 SplitPane</h2>
+    <div class="ui-split">
+      <aside class="ui-split-side">
+        <div class="ui-sidenav">
+          <div class="ui-sidenav-title">分類</div>
+          <a href="#" class="ui-navitem ui-nav-active">全部</a>
+          <a href="#" class="ui-navitem">電池模組</a>
+        </div>
+      </aside>
+      <div class="ui-split-main">
+        <section class="ui-card">右側主視圖內容區</section>
+      </div>
+    </div>
+
+    <h2>空狀態 EmptyState（empty / no-results）與 Skeleton</h2>
+    <div class="col-2">
+      <div class="ui-card">
+        <div class="ui-empty" data-variant="empty">
+          <p>尚無任何設備資料</p>
+          <button type="button" class="ui-btn ui-btn--primary ui-btn--s ui-hit-ext">新增設備</button>
+        </div>
+      </div>
+      <div class="ui-card">
+        <div class="ui-empty" data-variant="no-results">
+          <p>找不到符合條件的結果</p>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext">清除篩選</button>
+        </div>
+      </div>
+    </div>
+    <div class="ui-card" style="display:grid;gap:0.5rem">
+      <div class="ui-skeleton" style="width:40%;height:1rem"></div>
+      <div class="ui-skeleton" style="width:100%;height:0.875rem"></div>
+      <div class="ui-skeleton" style="width:75%;height:0.875rem"></div>
+    </div>
+
+    <h2>狀態回饋 Banner、ProgressBar、Toast、Dropzone</h2>
+    <div class="ui-banner ui-banner--info"><div class="ui-banner-body">已有新版本可用</div><button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext">重新整理</button></div>
+    <div class="ui-banner ui-banner--ok"><div class="ui-banner-body">設定已儲存</div></div>
+    <div class="ui-banner ui-banner--warn"><div class="ui-banner-body">即將達到配額上限</div></div>
+    <div class="ui-banner ui-banner--danger"><div class="ui-banner-body">無法連線至遠端站點</div></div>
+    <div class="ui-progress" role="progressbar" aria-label="上傳進度" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100"><div class="ui-progress-bar" style="width:65%"></div></div>
+    <div class="row">
+      <div class="ui-toast"><span>已移至垃圾桶</span><button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext">復原</button></div>
+      <div class="ui-toast ui-toast--danger"><span>同步失敗，請稍後重試</span></div>
+    </div>
+    <div class="col-2">
+      <div class="ui-dropzone">拖放檔案至此，或點擊選擇檔案</div>
+      <div class="ui-dropzone" data-active="true">放開以開始上傳（active）</div>
+    </div>
+
+    <h2>浮層 Popover / MenuItem、Tooltip（固定顯示）、Dialog / ConfirmDialog / Drawer / BottomSheet</h2>
+    <div class="row" style="align-items:flex-start;gap:1rem">
+      <div class="ui-popover" role="menu">
+        <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext">編輯項目</button>
+        <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext">複製連結</button>
+        <div role="separator" class="ui-menusep"></div>
+        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--danger ui-hit-ext">刪除項目</button>
+      </div>
+      <div style="padding-top:2rem">
+        <span class="ui-tooltip-wrap">
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext">固定 Tooltip</button>
+          <span role="tooltip" class="ui-tooltip" data-open="true">快速搜尋 <kbd class="ui-kbd">⌘K</kbd></span>
+        </span>
+      </div>
+    </div>
+    <div class="col-2">
+      <div class="ui-dialog ui-dialog--confirm static-overlay" role="alertdialog" aria-label="確認刪除示意">
+        <h3 class="ui-dialog-title">刪除站點？</h3>
+        <p class="ui-dialog-desc">此動作無法復原，站點內所有紀錄將一併移除。</p>
+        <div class="ui-actions">
+          <button type="button" class="ui-btn ui-btn--secondary ui-hit-ext">取消</button>
+          <button type="button" class="ui-btn ui-btn--danger-solid ui-hit-ext">確認刪除</button>
+        </div>
+      </div>
+      <div class="ui-drawer static-overlay" style="border:1px solid var(--ui-border);border-radius:var(--ui-radius-lg)">
+        <header class="ui-drawer-head">
+          <h3 class="ui-drawer-title">側邊抽屜 Drawer（含 headerAction）</h3>
+          <div class="ui-drawer-head-actions">
+            <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext">重設</button>
+            <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-btn--icon ui-hit-ext" aria-label="關閉">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="ui-drawer-body">抽屜內容區（支援 left/right、beforeClose、觸控側滑關閉與鍵盤避讓）</div>
+      </div>
+    </div>
+    <div class="ui-sheet static-overlay" style="border:1px solid var(--ui-border)">
+      <div class="ui-sheet-grabber" aria-hidden="true"></div>
+      <h3 class="ui-sheet-title">底部面板 BottomSheet</h3>
+      <button type="button" class="ui-btn ui-btn--primary ui-hit-ext" style="width:100%">套用篩選</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-hit-ext" style="width:100%">取消</button>
+    </div>
   </template>
-  <div class="pane" id="light"></div>
-  <div class="pane dark" id="dark"></div>
+
+  <div class="pane" id="light"><div class="pane-head">Light Mode</div></div>
+  <div class="pane dark" id="dark"><div class="pane-head">Dark Mode</div></div>
 </div>
+
 <script>
-  for (const id of ["light", "dark"]) document.getElementById(id).append(document.getElementById("demo").content.cloneNode(true));
+  const tpl = document.getElementById("demo");
+  for (const paneId of ["light", "dark"]) {
+    const pane = document.getElementById(paneId);
+    const frag = tpl.content.cloneNode(true);
+    // 確保淺色與深色兩欄的 label[for] 與 input[id] 互不衝突
+    frag.querySelectorAll("[id]").forEach((el) => {
+      el.id = `${paneId}-${el.id}`;
+    });
+    frag.querySelectorAll("label[for]").forEach((el) => {
+      el.setAttribute("for", `${paneId}-${el.getAttribute("for")}`);
+    });
+    pane.append(frag);
+    pane.querySelectorAll(".js-indeterminate").forEach((el) => { el.indeterminate = true; });
+    pane.querySelectorAll(".js-collapse").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const expanded = btn.getAttribute("aria-expanded") === "true";
+        btn.setAttribute("aria-expanded", String(!expanded));
+        const body = btn.closest("section").querySelector(".ui-groupbody, .ui-muted-text");
+        if (body) body.style.display = expanded ? "none" : "";
+      });
+    });
+  }
+
+  const touchToggle = document.getElementById("touch-toggle");
+  const root = document.getElementById("preview-root");
+  touchToggle.addEventListener("click", () => {
+    const active = root.getAttribute("data-ui-touch") === "true";
+    root.setAttribute("data-ui-touch", String(!active));
+    touchToggle.setAttribute("aria-pressed", String(!active));
+    touchToggle.classList.toggle("ui-selected", !active);
+  });
 </script>
 </body>
 </html>

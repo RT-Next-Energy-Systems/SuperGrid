@@ -86,8 +86,9 @@ describe("視窗與鍵盤（mobile-tablet.md 第 8 節）", () => {
 
   it("「/」指令、「@」提及經過 placeFloating；Popover（shadcn Popover）讓出視窗控制列與螢幕鍵盤，手機是貼底面板", () => {
     for (const f of ["pages/kb/SlashCommand.tsx", "pages/kb/PageMention.tsx"]) expect(read(f), f).toContain("placeFloating(");
+    // Popover 改用 kit 的 Popover（ADR 0055）：定位與避開螢幕鍵盤（visualViewport）由 kit 處理；手機（isPhone）才用底部面板
     const pop = read("components/app/Popover.tsx");
-    for (const needle of ["titlebarHeight()", "keyboardInset()", "collisionPadding", "isPhone"]) expect(pop, needle).toContain(needle);
+    for (const needle of ['from "@kit/UI"', "anchorRef", "sheetOnTouch={isPhone}"]) expect(pop, needle).toContain(needle);
   });
 });
 
@@ -99,7 +100,7 @@ describe("手機的底部分頁列（mobile-tablet.md 第 8 節）", () => {
   it("貼著視窗底部的 fixed 元素（提示等）要停在底部分頁列上方", () => {
     const bad = offenders((t, f) => f !== "components/app/Shell.tsx" && classStrings(t).some((c) => /\bfixed\b/.test(c) && /\bbottom-/.test(c) && !c.includes("--bottom-nav-h")));
     expect(bad, "這些元素在手機上會蓋住底部分頁列").toEqual([]);
-    expect(read("components/app/Toaster.tsx")).toContain("var(--bottom-nav-h");
+    expect(read("components/app/Toaster.tsx")).toContain('from "@kit/UI"'); // 底部位置由 kit 的 .ui-toaster 讀 --ui-bottom-nav-h（Shell 寫入）
   });
 });
 
@@ -168,17 +169,6 @@ describe("觸控尺寸規則不能把 Radix 勾選框與開關拉變形（mobile
   });
 });
 
-describe("第三方元件的小按鈕不能被全域觸控規則撐大（ADR 0044）", () => {
-  it("Sonner 的關閉鈕排除在「按鈕至少 44px」之外，點擊區改用 ::after 延伸", () => {
-    const css = read("index.css");
-    // 排除 role=switch 的那幾條全域觸控規則（min-height 與 min-width，@media 與 data-device 兩版）都要一併排除 [data-close-button]
-    const lines = css.split("\n").filter((l) => /^\s*(& :is\()?button:not\(/.test(l) && l.includes('[role="switch"]'));
-    expect(lines.length).toBeGreaterThanOrEqual(4);
-    for (const l of lines) expect(l, "按鈕的觸控規則要排除 [data-close-button]").toContain("[data-close-button]");
-    expect(css).toMatch(/\[data-sonner-toast\] \[data-close-button\]::after \{[^}]*inset: -12px/);
-  });
-});
-
 describe("下拉要有碰撞處理（mobile-tablet.md M5）", () => {
   it("不用沒有碰撞處理的 absolute top-full 下拉；用 Popover，或 useDropdownPlacement 翻轉", () => {
     const bad = offenders((t, f) => {
@@ -201,7 +191,7 @@ describe("側邊欄導覽列不被壓扁（mobile-tablet.md 第 8 節）", () =>
   });
 });
 
-describe("元件尺寸階層（mobile-tablet.md M11、docs/design-system/component-sizing.md）", () => {
+describe("元件尺寸階層（mobile-tablet.md M11、舊版 component-sizing.md（已由 RTnexen UI Kit 取代，ADR 0055））", () => {
   const css = read("index.css");
   it("階層的 token 在桌面與觸控兩處都有定義，且觸控的 M 可見 40px、S 32px、L 48px（ADR 0046）", () => {
     for (const t of ["--control-h", "--control-h-lg", "--control-h-s", "--control-fs", "--control-icon", "--check-size", "--switch-w", "--switch-h", "--switch-thumb"]) {
@@ -215,39 +205,40 @@ describe("元件尺寸階層（mobile-tablet.md M11、docs/design-system/compone
   });
 
   it("基礎元件掛 ctl 標記：按鈕、輸入框、文字框、下拉、選單項目", () => {
-    for (const f of ["components/ui/button.tsx", "components/ui/input.tsx", "components/ui/textarea.tsx", "components/ui/native-select.tsx"]) {
-      expect(read(f), f).toMatch(/"ctl[ "]/);
-    }
-    expect(read("components/app/Popover.tsx")).toMatch(/ctl ctl-row flex h-8/);
+    // 按鈕、輸入框、文字框的階層與觸控尺寸由 RTnexen UI Kit 的 .ui-btn／.ui-input／.ui-textarea 負責（ADR 0055）；下拉仍是 ctl。
+    expect(read("components/ui/button.tsx")).toMatch(/"ui-btn ui-hit-ext"/);
+    expect(read("components/ui/input.tsx")).toMatch(/"ui-input"/);
+    expect(read("components/ui/textarea.tsx")).toMatch(/"ui-textarea"/);
+    expect(read("components/app/Popover.tsx")).toMatch(/KitMenuItem[\s\S]*ctl-row/); // 選單項目是 kit 的 MenuItem（.ui-menuitem），保留 ctl-row 標記
   });
 
   it("切換器的外框高度由項目的 token 算出（不再用 pointer-coarse 各寫一個高度）", () => {
+    // 切換器與分頁的尺寸階層、觸控點擊區由 kit 的 .ui-segment／.ui-tab 負責（ADR 0055）
     const seg = read("components/app/Segmented.tsx");
-    expect(seg).toMatch(/\bseg\b/);
-    expect(seg).toMatch(/seg-item/);
+    expect(seg).toContain('from "@kit/UI"');
     expect(seg).not.toMatch(/pointer-coarse:h-1[0-9]/);
-    expect(css).toMatch(/\.seg \{ height: calc\(var\(--control-h-s\) \+ 0\.25rem\); \}/);
+    const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
+    expect(kitCss).toMatch(/\.ui-segment \{[^}]*height: var\(--ui-control-h-s\)/);
+    expect(kitCss).toMatch(/\.ui-tab \{[^}]*height: var\(--ui-control-h-s\)/);
   });
 
-  it("S 階層與 XS 標記的點擊區補到 44px：.hit-ext、.seg-item、勾選框與開關", () => {
+  it("S 階層與 XS 標記的點擊區補到 44px：.hit-ext、勾選框與開關", () => {
     expect(css).toMatch(/\.hit-ext::after \{[^}]*var\(--touch-min\)/);
-    expect(css).toMatch(/\.seg-item::after/);
     expect(css).toMatch(/\[data-slot="checkbox"\] \{ width: var\(--check-size\)/);
     expect(css).toMatch(/\[data-slot="switch"\] \{ width: var\(--switch-w\)/);
   });
 
-  it("可見尺寸小於 44px 的觸控目標不被全域 44px 規則撐大（.seg-item、.hit-ext 在排除清單）", () => {
-    expect((css.match(/\.seg-item, \.hit-ext, \.ctl, \.tab-item/g) ?? []).length).toBeGreaterThanOrEqual(4);
+  it("可見尺寸小於 44px 的觸控目標不被全域 44px 規則撐大（.hit-ext、kit 的 .ui-hit-ext 在排除清單）", () => {
+    expect((css.match(/\.hit-ext, \.ui-hit-ext, \.ctl/g) ?? []).length).toBeGreaterThanOrEqual(4);
   });
 
-  it("控制項在觸控時高度吃 token：.ctl 40、.ctl-lg 48、.ctl-xs 32、分頁 .tab-item 44（導覽目標，HIG／M3），選單列不補偽元素（.ctl-row）", () => {
+  it("控制項在觸控時高度吃 token：.ctl 40、.ctl-lg 48、.ctl-xs 32，選單列不補偽元素（.ctl-row）", () => {
     expect(css).toMatch(/\.ctl \{ min-height: var\(--control-h\);/);
     expect(css).toMatch(/\.ctl-lg \{ min-height: var\(--control-h-lg\);/);
     expect(css).toMatch(/\.ctl-xs \{ min-height: var\(--control-h-s\);/);
     expect(css).toMatch(/button\.ctl:not\(\.ctl-row\)::after \{[^}]*var\(--touch-min\)/);
-    expect(css).toMatch(/:is\(\.tab-item, \[data-slot="tabs-trigger"\]\) \{ min-height: var\(--touch-min\);/);
-    expect(read("components/ui/button.tsx")).toMatch(/ctl-lg/);
-    expect(read("components/app/Tabs.tsx")).toMatch(/tab-item/);
+    expect(read("components/ui/button.tsx")).toMatch(/ui-btn--l/);
+    expect(read("components/app/Tabs.tsx")).toMatch(/ui-tab ui-hit-ext/); // 分頁的 44px 點擊區是 kit 的 .ui-tab（觸控 min-height 44）
     expect(read("components/app/Popover.tsx")).toMatch(/ctl-row/);
   });
 
@@ -257,26 +248,26 @@ describe("元件尺寸階層（mobile-tablet.md M11、docs/design-system/compone
       if (f.endsWith(".test.ts") || f.endsWith(".test.tsx")) continue;
       if (/pointer-coarse:h-1[2-9]\b/.test(strip(read(f)))) bad.push(f);
     }
-    expect(bad, "高度改用 docs/design-system/component-sizing.md 的階層 token").toEqual([]);
+    expect(bad, "高度改用 舊版 component-sizing.md（已由 RTnexen UI Kit 取代，ADR 0055） 的階層 token").toEqual([]);
   });
 });
-describe("手機的底部面板（docs/design-system/mobile-tablet.md M13、ADR 0047）", () => {
+describe("手機的底部面板（舊版 mobile-tablet.md（已由 RTnexen UI Kit 取代，ADR 0055） M13、ADR 0047）", () => {
   it("選單與篩選的底部面板有把手（可向下滑關閉、可點）、橫放時左右讓出安全區", () => {
-    const pop = read("components/app/Popover.tsx");
-    expect(pop).toContain("<SheetGrabber");
-    expect(pop).toContain("env(safe-area-inset-left)");
-    expect(pop).toContain("env(safe-area-inset-right)");
-    const grab = read("components/app/SheetGrabber.tsx");
-    expect(grab, "把手點擊區要補到 44px").toContain("hit-ext");
-    expect(grab, "不能只靠手勢：要有可點、有名稱的關閉方式").toMatch(/aria-label=\{t\("task\.close"\)\}/);
-    expect(grab).toMatch(/touch-none/);
+    // 浮層的手機底部面板是 kit 的 BottomSheet（把手 .ui-sheet-grabber、安全區 padding 在 kit 的 .ui-sheet）
+    expect(read("components/app/Popover.tsx")).toContain("sheetOnTouch={isPhone}");
+    const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
+    expect(kitCss).toContain(".ui-sheet-grabber");
+    expect(kitCss).toContain("env(safe-area-inset-left");
+    expect(kitCss).toContain("env(safe-area-inset-right");
+    // 不能只靠手勢：kit 的底部面板可由遮罩點擊與 Esc 關閉（useModalDialog）
   });
 
   it("手機的確認視窗是貼底面板，按鈕滿版，左右與底部讓出安全區", () => {
-    const dlg = read("components/app/ConfirmDialog.tsx");
-    expect(dlg).toContain("env(safe-area-inset-left)");
-    expect(dlg).toContain("env(safe-area-inset-right)");
-    expect(dlg).toContain("env(safe-area-inset-bottom)");
+    // 確認視窗是 RTnexen UI Kit 的 ConfirmDialog：觸控或窄螢幕自動變成貼底面板、按鈕滿版，安全區由 kit 的 CSS 處理（ADR 0055）。
+    expect(read("components/app/ConfirmDialog.tsx")).toContain('from "@kit/UI"');
+    const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
+    expect(kitCss).toContain(".ui-dialog--confirm");
+    expect(kitCss).toContain("env(safe-area-inset-bottom");
   });
 
   it("手機底部分頁列（浮動膠囊）：目前項目的圖示加粗（不單靠顏色），每格 48px 高，其餘項目標籤保留給螢幕閱讀器", () => {
@@ -348,15 +339,13 @@ describe("手機與平板的底部分頁列與工具箱（display-modes.md 第 3
     const box = read("components/app/Toolbox.tsx");
     for (const href of ['"/inbox"', '"/"', '"/projects"', '"/kb"', '"/calendar"']) expect(box).toContain(`href: ${href}`);
     expect(box).toContain("useSettingsGroups");
-    expect(box).toContain("<SheetGrabber");
-    expect(box).toContain("useSheetSwipe");
-    expect(box).toContain("size-5.5 shrink-0");
-    expect(box).toContain("flex h-18 w-full flex-col");
-    expect(read("components/app/Popover.tsx")).toContain("useSheetSwipe");
+    // 工具箱是 kit 的 BottomSheet 加 ToolTile 方格（ADR 0055）：把手、方格與圖示尺寸統一由 kit 的 .ui-sheet／.ui-tile 負責
+    expect(box).toContain("<BottomSheet");
+    expect(box).toContain("<ToolTile");
   });
 });
 
-describe("三種顯示模式統一規範（docs/design-system/display-modes.md D1–D5、M15–M16、ADR 0050）", () => {
+describe("三種顯示模式統一規範（舊版 display-modes.md（已由 RTnexen UI Kit 取代，ADR 0055） D1–D5、M15–M16、ADR 0050）", () => {
   it("D1：主要多欄頁面主容器使用 @container 容器查詢", () => {
     for (const f of ["pages/OverviewPage.tsx", "pages/ProjectsPage.tsx", "pages/project/ProjectPage.tsx", "pages/settings/SettingsNav.tsx"]) {
       expect(read(f), f).toContain("@container");
@@ -394,14 +383,14 @@ describe("三種顯示模式統一規範（docs/design-system/display-modes.md D
     const css = read("index.css");
     expect(css).toContain("a.inline-flex:is(.h-8, .h-9):not(.ctl)");
     expect(css).toMatch(/a\.ctl:not\(\.ctl-row\)::after \{[^}]*var\(--touch-min\)/);
-    const palette = read("components/app/CommandPalette.tsx");
-    expect(palette).toContain("keyboardInset()");
-    expect(palette).toContain("--titlebar-h");
-    expect(palette).not.toMatch(/\b(top|max-h)-\[\d+vh\]/);
-    const ui = read("components/app/ui.tsx");
-    expect(ui).toContain("keyboardInset()");
-    expect(ui).toContain("env(safe-area-inset-right)");
-    expect(ui).toContain("env(safe-area-inset-left)");
+    // 指令面板改用 kit 的 CommandPalette（ADR 0055）：手機全高底部面板與避開螢幕鍵盤（--ui-kb-inset）由 kit 處理
+    expect(read("components/app/CommandPalette.tsx")).toContain('from "@kit/UI"');
+    expect(readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8")).toContain("--ui-kb-inset");
+    // 抽屜是 kit 的 Drawer（ADR 0055）：避開螢幕鍵盤（--ui-kb-inset）、安全區與視窗按鈕（--ui-titlebar-h）都在 kit 的 .ui-drawer
+    expect(read("components/app/ui.tsx")).toContain("<KitDrawer");
+    const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
+    expect(kitCss).toMatch(/\.ui-drawer \{[^}]*env\(safe-area-inset-right/);
+    expect(kitCss).toMatch(/\.ui-drawer \{[^}]*var\(--ui-titlebar-h/);
     const exp = read("components/app/ExpandPanel.tsx");
     expect(exp).toContain("env(safe-area-inset-right)");
     expect(exp).toContain("env(safe-area-inset-left)");

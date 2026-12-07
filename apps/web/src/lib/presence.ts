@@ -1,4 +1,4 @@
-// 開合動畫的共用邏輯（docs/design-system/motion.md 第 3 節「開合依展示目的分類」、ADR 0043）。
+// 開合動畫的共用邏輯（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節「開合依展示目的分類」、ADR 0043）。
 // 元件掛上 data-motion="<種類>" 與 data-state="open" | "closed"，index.css 依這兩個屬性播動畫；
 // 退場要等動畫播完才移除元素，所以這裡先保留元素一小段時間（時間讀同一組 CSS 變數，JS 與 CSS 不會各說各話）。
 import { useEffect, useState } from "react";

@@ -1,5 +1,5 @@
 // 可摺疊的區塊（design.md 7.2、ADR 0035）：全站唯一的摺疊元件。標題列整列是按鈕（觸控 ≥40px），
-// 展開與收合是「原地展開」（Reveal，docs/design-system/motion.md 第 3 節）。
+// 展開與收合是「原地展開」（Reveal，舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節）。
 // variant="card"（預設）：與 SectionCard 同外觀，標題是 h2，右側可放一行摘要（設定頁的次要內容）。
 // variant="inline"：細框與小字，嵌在內容之間的補充區塊（例如資料庫的「未排程」清單）。
 import { type ReactNode, useId, useState } from "react";

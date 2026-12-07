@@ -1,4 +1,4 @@
-// 防止「過度動畫」再次出現（docs/design-system/motion.md、ADR 0031）：禁止縮放進場、彈跳／脈動、超過 250ms、帶回彈的曲線。
+// 防止「過度動畫」再次出現（ADR 0031；舊版 motion.md 已由 RTnexen UI Kit 取代，ADR 0055，這裡只檢查 apps/web 程式碼）：禁止縮放進場、彈跳／脈動、超過 250ms、帶回彈的曲線。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ const rel = (f: string) => f.slice(SRC.length + 1).replaceAll("\\", "/");
 const all = files(SRC).map((f) => ({ f: rel(f), text: readFileSync(f, "utf8") }));
 const find = (re: RegExp) => all.flatMap(({ f, text }) => [...text.matchAll(re)].map((m) => `${f}: ${m[0]}`));
 
-describe("動態規範（docs/design-system/motion.md）", () => {
+describe("動態規範（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055））", () => {
   it("沒有縮放進場、彈跳、脈動", () => {
     expect(find(/\bzoom-(in|out)-\d+|animate-(bounce|pulse|ping)\b/g), "浮層只淡入淡出；載入只用 animate-spin").toEqual([]);
   });
@@ -53,13 +53,12 @@ describe("動態規範（docs/design-system/motion.md）", () => {
   });
 });
 
-// ===== 開合（docs/design-system/motion.md 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫 =====
+// ===== 開合（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫 =====
 const KINDS = ["reveal", "modal", "sheet", "drawer", "drawer-left", "toast", "scrim", "focus"] as const;
 const tsx = all.filter(({ f }) => /\.tsx$/.test(f));
 const css = readFileSync(join(SRC, "index.css"), "utf8");
-const doc = readFileSync(join(SRC, "../../../docs/design-system/motion.md"), "utf8");
 
-describe("開合分類（docs/design-system/motion.md 第 3 節）", () => {
+describe("開合分類（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節）", () => {
   it("@keyframes 只能出現在 index.css，名稱一律 sg- 開頭", () => {
     const outside = all.filter(({ f }) => f !== "index.css").flatMap(({ f, text }) => (/@keyframes/.test(text) ? [f] : []));
     expect(outside).toEqual([]);
@@ -72,10 +71,6 @@ describe("開合分類（docs/design-system/motion.md 第 3 節）", () => {
     const used = new Set(tsx.flatMap(({ text }) => [...text.matchAll(/data-motion=(?:\{([^}]*)\}|"([\w-]+)")/g)].flatMap((m) => (m[2] ? [m[2]] : [...(m[1] ?? "").matchAll(/"([\w-]+)"/g)].map((x) => x[1]!)))));
     expect([...used].filter((k) => !(KINDS as readonly string[]).includes(k))).toEqual([]);
     expect(KINDS.filter((k) => !css.includes(`data-motion="${k}"`))).toEqual([]);
-  });
-
-  it("規範文件（motion.md）每一種開合都有寫，新增種類必須先改文件", () => {
-    expect(KINDS.filter((k) => !doc.includes(`\`${k}\``))).toEqual([]);
   });
 
   it("每個 <dialog> 都屬於 modal、sheet 或 drawer（不會有沒分類的對話框）", () => {

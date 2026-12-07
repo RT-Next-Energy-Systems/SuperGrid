@@ -1,6 +1,6 @@
-// 提示（design.md 第 7 節、ADR 0045）：只用於失敗與可復原的操作。成功不顯示；失敗類提示不自動消失，可復原的提示 5 秒後消失。
-// 顯示由 shadcn/ui 的 Sonner 負責（components/app/Toaster.tsx）；這裡保留全站既有的呼叫方式，不必改幾十處呼叫端。
-import { toast } from "sonner";
+// 提示（ADR 0055）：只用於失敗與可復原的操作。成功不顯示；失敗類提示不自動消失，可復原的提示 5 秒後消失。
+// 顯示由 RTnexen UI Kit 的 Toaster／toast() 負責（components/app/Toaster.tsx）；這裡保留全站既有的呼叫方式，不必改幾十處呼叫端。
+import { dismissToast as kitDismiss, toast } from "@kit/UI";
 
 export interface Toast {
   message: string;
@@ -10,14 +10,19 @@ export interface Toast {
   persist?: boolean;
 }
 
-export function dismissToast(id: string | number) {
-  toast.dismiss(id);
+export function dismissToast(id: string) {
+  kitDismiss(id);
 }
 
 export function showToast(input: Omit<Toast, "tone"> & { tone?: Toast["tone"] }) {
   const tone = input.tone ?? "info";
-  const action = input.action && { label: input.action.label, onClick: () => void input.action!.run() };
   const stay = tone === "error" || input.persist;
-  const options = { action, duration: stay ? Number.POSITIVE_INFINITY : 5000, closeButton: true };
-  return tone === "error" ? toast.error(input.message, options) : toast(input.message, options);
+  const action = input.action;
+  return toast({
+    message: input.message,
+    tone: tone === "error" ? "danger" : "neutral",
+    actionLabel: action?.label,
+    onAction: action ? () => void action.run() : undefined,
+    duration: stay ? Number.POSITIVE_INFINITY : 5000,
+  }).id;
 }

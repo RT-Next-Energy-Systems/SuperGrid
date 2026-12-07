@@ -23,7 +23,7 @@ function offenders(test: (text: string, file: string) => boolean, allow: string[
 
 describe("同一種能力只有一套 UI", () => {
   it("原生 <select> 只出現在 components/app/Select.tsx", () => {
-    expect(offenders((t) => /<select\b/.test(t.replace(/\/\/.*$/gm, "")), ["components/app/Select.tsx", "components/ui/native-select.tsx"])).toEqual([]);
+    expect(offenders((t) => /<select\b/.test(t.replace(/\/\/.*$/gm, "")), ["components/app/Select.tsx"])).toEqual([]);
   });
 
   it("不使用 window.prompt、window.confirm、window.alert", () => {
@@ -74,7 +74,7 @@ describe("同一種能力只有一套 UI", () => {
   });
 });
 
-// ===== UX 規範（docs/design-system/ux-guidelines.md、ADR 0044）：狀態、分頁、手機底部面板 =====
+// ===== UX 規範（舊版 ux-guidelines.md（已由 RTnexen UI Kit 取代，ADR 0055）、ADR 0044）：狀態、分頁、手機底部面板 =====
 describe("狀態與回饋（ux-guidelines）", () => {
   const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 
@@ -97,14 +97,13 @@ describe("狀態與回饋（ux-guidelines）", () => {
   });
 
   it("手機的確認視窗與浮層是底部面板", () => {
-    expect(read("components/app/ConfirmDialog.tsx")).toMatch(/isPhone \? "sheet" : "modal"/);
-    expect(read("components/app/Popover.tsx")).toMatch(/if \(isPhone\)/);
-    expect(read("components/app/Popover.tsx")).toContain("keyboardInset()");
+    expect(read("components/app/ConfirmDialog.tsx")).toContain("@kit/UI"); // 手機的底部面板版面由 kit 的 CSS 處理（ADR 0055）
+    expect(read("components/app/Popover.tsx")).toContain("sheetOnTouch={isPhone}"); // 手機的底部面板由 kit 的 Popover 處理（ADR 0055）
   });
 
   it("頁面外層有錯誤邊界；確認視窗處理中停用按鈕；資料庫表格有 aria-sort 與分頁", () => {
     expect(read("App.tsx")).toContain("<ErrorBoundary");
-    expect(read("components/app/ConfirmDialog.tsx")).toContain("disabled={busy}");
+    expect(read("components/app/ConfirmDialog.tsx")).toContain("loading={busy}");
     expect(read("pages/kb/database/TableView.tsx")).toContain("aria-sort=");
     expect(read("pages/kb/database/DatabaseView.tsx")).toContain("<Pager ");
   });
@@ -120,16 +119,16 @@ describe("基礎元件是 shadcn/ui", () => {
   const read = (f: string) => readFileSync(join(SRC, f), "utf8");
   const uses: [string, string][] = [
     ["components/app/styles.ts", "@/components/ui/button"],
-    ["components/app/ConfirmDialog.tsx", "@/components/ui/alert-dialog"],
-    ["components/app/ui.tsx", "@/components/ui/sheet"],
-    ["components/app/Popover.tsx", "@/components/ui/popover"],
-    ["components/app/Toaster.tsx", "@/components/ui/sonner"],
-    ["components/app/CommandPalette.tsx", "@/components/ui/command"],
-    ["components/app/Select.tsx", "./Popover"],
-    ["components/app/Switch.tsx", "@/components/ui/switch"],
-    ["components/app/Segmented.tsx", "@/components/ui/toggle-group"],
-    ["components/app/Tabs.tsx", "@/components/ui/tabs"],
-    ["components/app/Pager.tsx", "@/components/ui/pagination"],
+    ["components/app/ConfirmDialog.tsx", "@kit/UI"],
+    ["components/app/ui.tsx", "@kit/UI"],
+    ["components/app/Popover.tsx", "@kit/UI"],
+    ["components/app/Toaster.tsx", "@kit/UI"],
+    ["components/app/CommandPalette.tsx", "@kit/UI"],
+    ["components/app/Select.tsx", "@kit/UI"],
+    ["components/app/Switch.tsx", "@kit/UI"],
+    ["components/app/Segmented.tsx", "@kit/UI"],
+    ["components/app/Tabs.tsx", "@kit/UI"],
+    ["components/app/Pager.tsx", "@kit/UI"],
   ];
   it.each(uses)("%s 使用 %s", (file, mod) => {
     expect(read(file)).toContain(mod);

@@ -1,5 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog as KitDialog } from "@kit/UI";
 import { useDevice } from "../../../lib/device";
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
 import { InlineRename } from "../../../components/app/InlineRename";
@@ -640,15 +640,9 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
       {/* 列的預覽：側邊（Drawer）或置中（Notion 的 Center peek，手機一律用側邊的全螢幕抽屜） */}
       {view.config.openAs === "center" && !isPhone ? (
-        <Dialog open={peek !== null} onOpenChange={(next) => !next && closePeek()}>
-          <DialogContent aria-describedby={undefined} className="flex max-h-[calc(100dvh-var(--titlebar-h)-4rem)] w-full max-w-[min(64rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(64rem,calc(100%-2rem))]" showCloseButton={false}>
-            <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
-              <DialogTitle className="min-w-0 flex-1 truncate text-base font-medium">{peekTitle}</DialogTitle>
-              <button type="button" className={button.ghost} aria-label={t("task.close")} onClick={closePeek}><G.close size={16} strokeWidth={1.5} aria-hidden /></button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-6">{peekBody}</div>
-          </DialogContent>
-        </Dialog>
+        <KitDialog open={peek !== null} title={peekTitle} onClose={closePeek} closeLabel={t("task.close")} className="w-[min(64rem,calc(100vw-2rem))]! max-w-none!">
+          {peekBody}
+        </KitDialog>
       ) : (
         <Drawer open={peek !== null} title={peekTitle} onClose={closePeek}>{peekBody}</Drawer>
       )}

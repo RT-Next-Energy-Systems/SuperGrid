@@ -1,8 +1,8 @@
+// 文字框：樣式來自 RTnexen UI Kit 的 .ui-textarea（docs/design-system/ui-kit/ui.css，ADR 0055）。
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-export const textareaClassName =
-  "ctl flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-foreground/5 dark:aria-invalid:ring-destructive/40"
+export const textareaClassName = "ui-textarea"
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (

@@ -401,7 +401,7 @@ function MembersSection({
           {t("settings.members")}
           <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">{t("member.count", { count: shown.length })}</span>
         </h2>
-        <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className="w-full sm:w-44" value={q} onChange={(e) => setQuery(e.target.value)} />
+        <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className="w-full sm:w-44!" value={q} onChange={(e) => setQuery(e.target.value)} />
         {roles && (
           <Select size="sm" className="min-w-0 flex-1 sm:flex-none" aria-label={t("member.col.roles")} value={roleFilter} onChange={(e) => setParams({ role: e.target.value || null })}>
             <option value="">{t("member.filter.allRoles")}</option>

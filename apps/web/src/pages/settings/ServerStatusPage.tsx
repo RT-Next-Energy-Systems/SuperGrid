@@ -162,7 +162,7 @@ function Chart({ history, label, series, format, max, min }: { history: Sample[]
 }
 
 function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
-  return <Tabs label={t("server.tabs")} value={tab} onChange={onChange} items={TABS.map((k) => ({ value: k, label: tx(`server.tab.${k}`), id: `server-tab-${k}`, controls: "server-panel" }))} />;
+  return <Tabs label={t("server.tabs")} value={tab} onChange={onChange} idPrefix="server" panelId="server-panel" items={TABS.map((k) => ({ value: k, label: tx(`server.tab.${k}`) }))} />;
 }
 
 export function ServerStatusPage({ me }: { me: Me }) {

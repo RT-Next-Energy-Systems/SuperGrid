@@ -28,7 +28,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* 設計 token：docs/design-system/design.md 第 3 節（ADR 0014）。
+/* 設計 token：舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節（ADR 0014）。
  * shadcn 標準變數的數值取自 Circle 的 app/globals.css（MIT，見 THIRD_PARTY_NOTICES.md）。
  * 元件只用下方 @theme 映射出的語意名稱，不寫色碼。 */
 @custom-variant dark (&:is(.dark *));
@@ -52,7 +52,7 @@
   --popover-foreground: oklch(0.141 0.005 285.823);
   --primary: oklch(0.21 0.006 285.885);
   --primary-foreground: oklch(0.985 0 0);
-  /* 「目前所在」的選取色（導覽、分頁、切換器、側邊欄、頁面樹）：全站唯一一組，實心高對比，淺色深底淺字、深色淺底深字。見 docs/design-system/design.md 3.3。 */
+  /* 「目前所在」的選取色（導覽、分頁、切換器、側邊欄、頁面樹）：全站唯一一組，實心高對比，淺色深底淺字、深色淺底深字。見 舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 3.3。 */
   --selected: var(--primary);
   --selected-foreground: var(--primary-foreground);
   --secondary: oklch(0.967 0.001 286.375);
@@ -68,9 +68,9 @@
   --ring: oklch(0.55 0.02 286.286);
   --radius: 0.625rem;
 
-  /* 遮罩、PWA 狀態列、圖面深色底、側邊欄寬度：也是 token，元件不寫色碼與像素（docs/design-system/quick-reference.md、ADR 0044）。 */
+  /* 遮罩、PWA 狀態列、圖面深色底、側邊欄寬度：也是 token，元件不寫色碼與像素（舊版 quick-reference.md（已由 RTnexen UI Kit 取代，ADR 0055）、ADR 0044）。 */
   --touch-min: 44px;
-  /* 元件尺寸階層（docs/design-system/component-sizing.md）：控制項的「可見」尺寸；觸控裝置的覆寫在下面的 @media 與 html:not([data-device="desktop"])。 */
+  /* 元件尺寸階層（舊版 component-sizing.md（已由 RTnexen UI Kit 取代，ADR 0055））：控制項的「可見」尺寸；觸控裝置的覆寫在下面的 @media 與 html:not([data-device="desktop"])。 */
   --control-h: 2.25rem; /* M 標準：按鈕、輸入框、下拉、分頁 */
   --control-h-lg: 2.5rem; /* L 主要行動 */
   --control-h-s: 1.75rem; /* S 緊湊：切換器、列內小選單（觸控時點擊區由偽元素補到 44px） */
@@ -239,7 +239,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* 語意圓角（docs/design-system/component-sizing.md 第 4.1 節）：控制項 md 8、小控制項 sm 6、卡片 12、底部面板頂角 16。 */
+  /* 語意圓角（舊版 component-sizing.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 4.1 節）：控制項 md 8、小控制項 sm 6、卡片 12、底部面板頂角 16。 */
   --radius-card: 0.75rem;
   --radius-sheet: 1rem;
 
@@ -322,24 +322,24 @@ html {
 /* 觸控尺寸（ADR 0044）：真正的觸控裝置（pointer: coarse），以及手機與平板顯示模式（用滑鼠把視窗縮窄、或在個人設定強制指定時也一樣）。
    按鈕、輸入框、選單至少 44px；圖示按鈕至少 44 寬；勾選框與單選的整個標籤（含文字）至少 44 高。 */
 @media (pointer: coarse) {
-  button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item),
+  button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl),
   select:not(.ctl),
   a.inline-flex:is(.h-8, .h-9):not(.ctl),
   a[data-slot="pagination-link"],
   input:not([type="checkbox"]):not([type="radio"], .ctl) { min-height: var(--touch-min); }
-  button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item, .touch-compact),
+  button:not([role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl, .touch-compact),
   a[data-slot="pagination-link"] { min-width: var(--touch-min); }
   label:has(> input[type="checkbox"]),
   label:has(> [role="checkbox"]),
   label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 html:not([data-device="desktop"]) {
-  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item), select:not(.ctl), a.inline-flex:is(.h-8, .h-9):not(.ctl), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"], .ctl)) { min-height: var(--touch-min); }
-  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .seg-item, .hit-ext, .ctl, .tab-item, .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
+  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl), select:not(.ctl), a.inline-flex:is(.h-8, .h-9):not(.ctl), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"], .ctl)) { min-height: var(--touch-min); }
+  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl, .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 
-/* 元件尺寸階層（docs/design-system/component-sizing.md、ADR 0046）：觸控裝置（pointer: coarse，或手機與平板顯示模式）把同一組 token 換成觸控的值。
+/* 元件尺寸階層（舊版 component-sizing.md（已由 RTnexen UI Kit 取代，ADR 0055）、ADR 0046）：觸控裝置（pointer: coarse，或手機與平板顯示模式）把同一組 token 換成觸控的值。
    可見尺寸與 44px 點擊區分開：M 40、S 32、L 48、勾選框 20、開關 42×24；按鈕類的點擊區用 ::after 補到 --touch-min。
    控制項文字 16px（與輸入框一致，避免同一列出現 14 與 16 兩種字級）。 */
 @media (pointer: coarse) {
@@ -359,7 +359,6 @@ html .ctl:not(.ctl-xs) svg:not([data-keep-size]) { width: var(--control-icon); h
 html .ctl { min-height: var(--control-h); min-width: var(--control-h); }
 html .ctl-lg { min-height: var(--control-h-lg); }
 html .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
-html :is(.tab-item, [data-slot="tabs-trigger"]) { min-height: var(--touch-min); }
   [data-slot="tabs-list"] { height: auto; }
 html button.ctl:not(.ctl-row, .absolute, .fixed, .sticky),
 html a.ctl:not(.ctl-row, .absolute, .fixed, .sticky) { position: relative; }
@@ -370,7 +369,6 @@ html [data-slot="checkbox"] svg { width: calc(var(--check-size) - 0.25rem); heig
 html [data-slot="switch"] { width: var(--switch-w); height: var(--switch-h); }
 html [data-slot="switch-thumb"] { width: var(--switch-thumb); height: var(--switch-thumb); }
 html [data-slot="native-select-icon"] { width: var(--control-icon); height: var(--control-icon); }
-html .seg-item::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 }
 html:not([data-device="desktop"]) {
   --control-h: 2.5rem;
@@ -388,7 +386,6 @@ html:not([data-device="desktop"]) .ctl:not(.ctl-xs) svg:not([data-keep-size]) { 
 html:not([data-device="desktop"]) .ctl { min-height: var(--control-h); min-width: var(--control-h); }
 html:not([data-device="desktop"]) .ctl-lg { min-height: var(--control-h-lg); }
 html:not([data-device="desktop"]) .ctl-xs { min-height: var(--control-h-s); min-width: var(--control-h-s); }
-html:not([data-device="desktop"]) :is(.tab-item, [data-slot="tabs-trigger"]) { min-height: var(--touch-min); }
 /* shadcn 的 TabsList 固定 h-9：觸控時改由 44px 的分頁撐高，否則分頁會溢出外框。 */
 html:not([data-device="desktop"]) [data-slot="tabs-list"] { height: auto; }
 html:not([data-device="desktop"]) button.ctl:not(.ctl-row, .absolute, .fixed, .sticky),
@@ -400,7 +397,6 @@ html:not([data-device="desktop"]) [data-slot="checkbox"] svg { width: calc(var(-
 html:not([data-device="desktop"]) [data-slot="switch"] { width: var(--switch-w); height: var(--switch-h); }
 html:not([data-device="desktop"]) [data-slot="switch-thumb"] { width: var(--switch-thumb); height: var(--switch-thumb); }
 html:not([data-device="desktop"]) [data-slot="native-select-icon"] { width: var(--control-icon); height: var(--control-icon); }
-html:not([data-device="desktop"]) .seg-item::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 /* 點擊區延伸 .hit-ext（S 階層的圖示鈕與列內小選單）：可見尺寸維持 --control-h-s，觸控裝置的點擊區用偽元素向外補到 --touch-min（44px）；已經夠大就不動。 */
 /* 放在 components 層：元件自己寫的 absolute／fixed（utilities 層）優先，否則會被這條蓋成 relative 而跑位。 */
 @layer components { .hit-ext { position: relative; } }
@@ -410,9 +406,6 @@ html:not([data-device="desktop"]) .seg-item::after { content: ""; position: abso
   .hit-ext::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
 }
 html:not([data-device="desktop"]) .hit-ext::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--touch-min)) / 2)); inset-inline: min(0px, calc((100% - var(--touch-min)) / 2)); }
-/* S 緊湊階層：切換器與分頁的可見高度（--control-h-s），共用元素 .seg（外框，內距 2px）與 .seg-item（項目）；不吃全域的 44px 最小高，點擊區用偽元素補足。 */
-.seg { height: calc(var(--control-h-s) + 0.25rem); }
-.seg-item { height: var(--control-h-s); font-size: var(--control-fs-s); }
 
 /* 純文字的小連結（例如區塊標題旁的「全部」）：觸控裝置與手機、平板顯示模式一律 44px 的點擊區（ADR 0044）。 */
 @media (pointer: coarse) {
@@ -442,17 +435,13 @@ html:not([data-device="desktop"]) .touch-compact::after { content: ""; position:
   [role="checkbox"]::after { content: ""; position: absolute; inset: -14px; }
 }
 html:not([data-device="desktop"]) :is([role="switch"], [role="checkbox"])::after { content: ""; position: absolute; inset: -14px; }
-/* Sonner 的提示放在 body 下；Radix 的對話框開著時 body 是 pointer-events: none，提示裡的「復原」要仍可點。 */
-[data-sonner-toast] { pointer-events: auto; }
-/* Sonner 的關閉鈕是 20px 的小圓，浮在提示左上角；不吃「按鈕至少 44px」的全域規則（否則會變成蓋住訊息的大圓），點擊區改用偽元素向外延伸到 44px（ADR 0044）。 */
-[data-sonner-toast] [data-close-button]::after { content: ""; position: absolute; inset: -12px; }
 
 button:not(:disabled),
 [role="button"] {
   cursor: pointer;
 }
 
-/* 動畫時間與換頁轉場（docs/design-system/motion.md、ADR 0028、ADR 0031）。動態只用來說明「狀態改變了」，
+/* 動畫時間與換頁轉場（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055）、ADR 0028、ADR 0031）。動態只用來說明「狀態改變了」，
    三種裝置用同一組很短的時間，不做位移推移、不做彈跳或回彈。 */
 :root {
   --sg-dur: 150ms;
@@ -464,7 +453,7 @@ button:not(:disabled),
   --sg-ease-slide: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* ===== 開合（docs/design-system/motion.md 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫（種類見 motion.md 3.1） =====
+/* ===== 開合（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節、ADR 0043）：依展示目的分類，每種只有一套動畫（種類見 motion.md 3.1） =====
    元件只掛 data-motion="<種類>" 與 data-state="open|closed"，不自己寫動畫；浮層（float）沒有動畫，所以沒有這個屬性。
    @keyframes 只允許出現在這一區，名稱一律 sg- 開頭（motion-guard.test.ts 檢查）。 */
 @keyframes sg-fade-in { from { opacity: 0; } }
@@ -878,7 +867,7 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 html:not([data-device="desktop"]) [data-pagebar] {
   padding-block: 4px;
 }
-html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .seg-item, .ctl, .tab-item) {
+html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .ui-hit-ext, .ctl) {
   min-height: var(--touch-min);
 }
 /* 頂列的標題連結是 block（為了 truncate）：被撐到 44px 時文字會貼頂，用行高置中，寬度也補到 44px。 */
@@ -917,6 +906,8 @@ html:not([data-device="desktop"]) .page-slot {
    pwa.ts 在 WCO 狀態變動時設定 html[data-wco]。 */
 :root {
   --titlebar-h: 0px;
+  /* kit 的 Drawer／Dialog 讀 --ui-titlebar-h（ADR 0055）；與 --titlebar-h 同值。 */
+  --ui-titlebar-h: var(--titlebar-h);
 }
 html[data-wco="on"] {
   --titlebar-h: max(40px, env(titlebar-area-height, 40px));
@@ -951,21 +942,15 @@ html[data-wco="on"] {
 /* 平板的底部膠囊與工具箱（display-modes.md 第 2、3 節、D2）：平板與手機同一種浮動膠囊，但格數較多，
    直式限寬 40rem、橫式 48rem 置中；橫式條件與 JS（useDevice().isTabletLandscape）共用 data-tablet-layout="landscape"，
    不再各自用 @media (orientation: landscape) 猜測，確保手動切換模式與實機一致。 */
-:root { --toolbox-cols: repeat(4, minmax(0, 1fr)); --toolbox-max-w: 100%; }
-@media (min-width: 480px) { :root { --toolbox-cols: repeat(5, minmax(0, 1fr)); } }
 html[data-device="tablet"] {
   --bottom-nav-max-w: 40rem;
   --bottom-nav-gap-x: 24px;
-  --toolbox-cols: repeat(6, minmax(0, 1fr));
-  --toolbox-max-w: 40rem;
 }
 html[data-device="tablet"][data-tablet-layout="landscape"] {
   --bottom-nav-max-w: 48rem;
-  --toolbox-cols: repeat(7, minmax(0, 1fr));
-  --toolbox-max-w: 48rem;
 }
 
-/* 不准出現點擊後的灰色框框（Issue #68，docs/design-system/design.md 7.4）：焦點框只給鍵盤操作。
+/* 不准出現點擊後的灰色框框（Issue #68，舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 7.4）：焦點框只給鍵盤操作。
    main.tsx 依最後一次輸入寫 html[data-input]（pointer／keyboard）；滑鼠、觸控、手寫筆點下去之後，
    即使 Radix 或程式把焦點移到按鈕、分頁、樹節點，瀏覽器判定 :focus-visible，也一律不畫框。
    文字輸入框保留焦點樣式（告訴使用者現在打字會打到哪裡）。不分層，所以贏過 Tailwind 的 focus-visible:ring-*。 */
@@ -980,13 +965,13 @@ html[data-input="pointer"] :is([data-slot="tabs-trigger"], [data-slot="switch"],
 
 /* 選取底色（--selected）上的次要文字與圖示：元件內常有 text-muted-foreground 的小圖示、計數與標籤，
    在實心選取底上會看不見（深色模式是白底淺灰字）。凡是掛 .on-selected 的選取項，裡面的 muted 一律改成選取字色的 78%。
-   不分層（unlayered）所以一定贏過 Tailwind 的 utilities；docs/design-system/design.md 3.3。 */
+   不分層（unlayered）所以一定贏過 Tailwind 的 utilities；舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 3.3。 */
 .on-selected .text-muted-foreground {
   color: color-mix(in oklab, var(--selected-foreground) 78%, transparent);
 }
 
 /* 電腦側欄「目前所在」（照 GridZero components/sidebar.tsx 的 NavActiveHighlight）：往右緣漸層的淡底 + 右緣 2px 色條。
-   顏色只用 --primary（單色，淺色近黑、深色白）；不分層所以贏過 Tailwind 的 hover:bg-sidebar-accent；docs/design-system/design.md 3.3。 */
+   顏色只用 --primary（單色，淺色近黑、深色白）；不分層所以贏過 Tailwind 的 hover:bg-sidebar-accent；舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 3.3。 */
 .nav-active {
   position: relative;
   border-radius: 2px;
@@ -1024,3 +1009,6 @@ html[data-device="phone"] .phone-sr-only {
   white-space: nowrap;
   border-width: 0;
 }
+
+/* 專案進度逾期：kit 的 ProgressBar 沒有色調，這裡只依資料屬性換顏色（不修改 kit 檔）。 */
+.ui-progress[data-overdue="true"] > .ui-progress-bar { background: var(--ui-danger); }

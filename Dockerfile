@@ -10,6 +10,8 @@ COPY apps/web/package.json apps/web/
 RUN npm ci
 COPY tsconfig.base.json ./
 COPY apps ./apps
+# RTnexen UI Kit 的 ui.css 由前端直接引入（ADR 0055）。
+COPY docs/design-system docs/design-system
 RUN npm run build
 
 FROM node:24-alpine AS deps

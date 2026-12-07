@@ -1,30 +1,27 @@
-"use client"
-
+// 核取方塊：RTnexen UI Kit 的 Checkbox（原生 <input type="checkbox">，ADR 0055）。
+// 這裡只保留 shadcn／Radix 版的 API（checked 可為 "indeterminate"、onCheckedChange），讓既有的 18 個使用處不必改。
 import * as React from "react"
-import { cn } from "@/lib/utils"
-import { G } from "@/components/app/glyphs"
-import { Checkbox as CheckboxPrimitive } from "radix-ui"
+import { Checkbox as KitCheckbox } from "@kit/UI"
 
-function Checkbox({
-  className,
-  ...props
-}: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
+type Props = Omit<React.ComponentProps<"input">, "type" | "checked" | "defaultChecked" | "onChange"> & {
+  checked?: boolean | "indeterminate"
+  defaultChecked?: boolean
+  onCheckedChange?: (checked: boolean) => void
+}
+
+function Checkbox({ checked, onCheckedChange, ...props }: Props) {
+  const ref = React.useRef<HTMLInputElement>(null)
+  React.useEffect(() => {
+    if (ref.current) ref.current.indeterminate = checked === "indeterminate"
+  }, [checked])
   return (
-    <CheckboxPrimitive.Root
+    <KitCheckbox
+      ref={ref}
       data-slot="checkbox"
-      className={cn(
-        "peer size-4 shrink-0 rounded-sm border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-foreground/5 dark:aria-invalid:ring-destructive/40 dark:data-[state=checked]:bg-primary",
-        className
-      )}
+      {...(checked === undefined ? {} : { checked: checked === true })}
+      onChange={(e) => onCheckedChange?.(e.target.checked)}
       {...props}
-    >
-      <CheckboxPrimitive.Indicator
-        data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none"
-      >
-        <G.check className="size-3.5" />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+    />
   )
 }
 

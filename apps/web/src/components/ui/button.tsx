@@ -1,41 +1,37 @@
+// 按鈕：樣式完全來自 RTnexen UI Kit 的 .ui-btn 類別（docs/design-system/ui-kit/ui.css，ADR 0055），
+// 這裡只保留 shadcn 的 variant／size 名稱與 asChild，讓既有的幾百處呼叫不必改。
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
-const buttonVariants = cva(
-  "ctl inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors duration-120 ease-out outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
-        outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-foreground/5 dark:hover:bg-foreground/10",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-foreground/10",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "ctl-xs h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "ctl-lg h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
-        "icon-xs": "ctl-xs size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
-      },
+const buttonVariants = cva("ui-btn ui-hit-ext", {
+  variants: {
+    variant: {
+      default: "ui-btn--primary",
+      destructive: "ui-btn--danger-solid",
+      outline: "ui-btn--secondary",
+      secondary: "ui-btn--secondary",
+      ghost: "ui-btn--ghost",
+      danger: "ui-btn--danger",
+      link: "ui-btn--ghost",
     },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
+    size: {
+      default: "",
+      xs: "ui-btn--s",
+      sm: "ui-btn--s",
+      lg: "ui-btn--l",
+      icon: "ui-btn--icon",
+      "icon-xs": "ui-btn--icon ui-btn--s",
+      "icon-sm": "ui-btn--icon ui-btn--s",
+      "icon-lg": "ui-btn--icon ui-btn--l",
     },
-  }
-)
+  },
+  defaultVariants: {
+    variant: "default",
+    size: "default",
+  },
+})
 
 function Button({
   className,

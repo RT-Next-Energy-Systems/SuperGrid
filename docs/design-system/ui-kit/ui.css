@@ -1,0 +1,1112 @@
+/* RTnexen UI Kit：零外部相依的通用介面元件樣式（ui-kit/README.md）。
+   與 Solar Icons 互補：圖示可由呼叫端傳入 @solar-icons/react（Linear）或任意 SVG，本檔負責色彩、圓角、尺寸階層、選取狀態與元件樣式。
+
+   ⚠ 圖層：這個檔案必須「不分層」載入（<link>、import "./ui.css"、或 Tailwind 入口的 @import 不加 layer()）。
+   放進 @layer components 時，宿主元件身上的 rounded-*／bg-* utilities 會蓋掉這裡的圓角與選取底。
+   深色模式：在 <html> 或任一祖先加 class="dark"。
+   觸控模式預覽：在祖先加 data-ui-touch="true" 可強制套用 pointer: coarse 尺寸。 */
+
+/* ── 1. Token ─────────────────────────────────────────── */
+:root {
+  color-scheme: light;
+
+  --ui-background: oklch(0.975 0.001 286.375);
+  --ui-container: oklch(1 0 0);
+  --ui-card: oklch(1 0 0);
+  --ui-popover: oklch(1 0 0);
+  --ui-foreground: oklch(0.141 0.005 285.823);
+  --ui-muted: oklch(0.967 0.001 286.375);
+  --ui-muted-foreground: oklch(0.5 0.016 285.938);
+  --ui-accent: oklch(0.967 0.001 286.375);
+  --ui-border: oklch(0.92 0.004 286.32);
+  --ui-input: oklch(0.63 0.01 286.32);
+  --ui-ring: oklch(0.55 0.02 286.286);
+  --ui-primary: oklch(0.21 0.006 285.885);
+  --ui-primary-foreground: oklch(0.985 0 0);
+  --ui-scrim: oklch(0.141 0.005 285.823 / 45%);
+
+  /* 語意狀態色（只用於狀態、警示與橫幅；淺色與深色均通過 WCAG AA） */
+  --ui-ok: oklch(0.45 0.14 145);
+  --ui-ok-soft: oklch(0.95 0.04 145);
+  --ui-warn: oklch(0.52 0.15 70);
+  --ui-warn-soft: oklch(0.96 0.05 80);
+  --ui-danger: oklch(0.52 0.245 27.325);
+  --ui-danger-soft: oklch(0.95 0.04 25);
+  --ui-progress: oklch(0.48 0.16 255);
+  --ui-progress-soft: oklch(0.95 0.04 255);
+
+  /* 圓角階層 */
+  --ui-radius-xs: 4px;      /* 勾選框 */
+  --ui-radius-sm: 6px;      /* 小控制項：切換器項目、Tooltip、快捷鍵 */
+  --ui-radius-md: 8px;      /* 控制項：按鈕、輸入框、分頁、選單項目 */
+  --ui-radius-lg: 10px;     /* 工具箱方格、浮層、對話框 */
+  --ui-radius-card: 12px;   /* 卡片、資料表外框、拖放區 */
+  --ui-radius-sheet: 16px;  /* 底部面板頂角 */
+  --ui-radius-full: 9999px; /* 膠囊、頭像、日期格、標籤 */
+  --ui-radius-nav: 2px;     /* 縱向導覽的選取（與左側導覽相同） */
+
+  /* 尺寸階層：桌面值，觸控見下方 media query */
+  --ui-control-h-s: 1.75rem;  /* S 28px（觸控 32px） */
+  --ui-control-h: 2.25rem;    /* M 36px（觸控 40px） */
+  --ui-control-h-lg: 2.5rem;  /* L 40px（觸控 48px） */
+  --ui-touch-min: 2.75rem;    /* 觸控點擊區下限 44px */
+  --ui-bottom-nav-h: 4.5rem;  /* 手機底部分頁列預留高度（不含安全區） */
+
+  /* 圖示尺寸 */
+  --ui-icon-xs: 12px; /* 標籤 */
+  --ui-icon-s: 16px;  /* 按鈕、列內、分頁、搜尋 */
+  --ui-icon-m: 18px;  /* 頂列動作 */
+  --ui-icon-l: 22px;  /* 工具箱方格 */
+  --ui-icon-xl: 24px; /* 底部分頁 */
+
+  /* 字級階層 */
+  --ui-text-xs: 0.6875rem;    /* 11px：快捷鍵、小頭像 */
+  --ui-text-s: 0.75rem;       /* 12px：輔助說明、錯誤、標籤、表頭、Tooltip */
+  --ui-text-m: 0.875rem;      /* 14px：按鈕、輸入框、選單、內文 */
+  --ui-text-title: 0.9375rem; /* 15px：頂列標題 */
+  --ui-text-l: 1rem;          /* 16px：對話框、抽屜、底部面板標題 */
+
+  /* 陰影階層 */
+  --ui-shadow-sm: 0 1px 2px oklch(0 0 0 / 18%);
+  --ui-shadow-md: 0 4px 12px oklch(0 0 0 / 12%);
+  --ui-shadow-lg: 0 12px 32px oklch(0 0 0 / 20%);
+
+  /* 圖層順序（z-index） */
+  --ui-z-pagebar: 15;
+  --ui-z-bulkbar: 20;
+  --ui-z-bottomnav: 30;
+  --ui-z-scrim: 40;
+  --ui-z-dialog: 50;
+  --ui-z-popover: 60;
+  --ui-z-toast: 70;
+  --ui-z-tooltip: 80;
+
+  /* 動態時間與曲線 */
+  --ui-dur: 150ms;
+  --ui-dur-close: 100ms;
+  --ui-dur-slide: 180ms;
+  --ui-dur-tooltip-delay: 300ms;
+  --ui-ease: ease-out;
+  --ui-ease-slide: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 原生 Select 下拉箭頭 */
+  --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363636e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.dark {
+  color-scheme: dark;
+
+  --ui-background: oklch(0.141 0.005 285.823);
+  --ui-container: oklch(0.175 0.002 286);
+  --ui-card: oklch(0.141 0.005 285.823);
+  --ui-popover: oklch(0.19 0.004 286);
+  --ui-foreground: oklch(1 0 0);
+  --ui-muted: oklch(0.274 0.006 286.033);
+  --ui-muted-foreground: oklch(0.8 0.012 286.067);
+  --ui-accent: oklch(0.274 0.006 286.033);
+  --ui-border: oklch(0.4 0.006 286.033);
+  --ui-input: oklch(0.55 0.01 286.033);
+  --ui-ring: oklch(0.7 0.017 285.786);
+  --ui-primary: oklch(0.985 0 0);
+  --ui-primary-foreground: oklch(0.28 0.006 285.885);
+  --ui-scrim: oklch(0 0 0 / 60%);
+
+  --ui-ok: oklch(0.76 0.14 145);
+  --ui-ok-soft: oklch(0.26 0.05 145);
+  --ui-warn: oklch(0.8 0.14 75);
+  --ui-warn-soft: oklch(0.27 0.05 75);
+  --ui-danger: oklch(0.704 0.191 22.2);
+  --ui-danger-soft: oklch(0.26 0.06 25);
+  --ui-progress: oklch(0.74 0.14 255);
+  --ui-progress-soft: oklch(0.26 0.05 255);
+
+  --ui-shadow-sm: 0 1px 2px oklch(0 0 0 / 40%);
+  --ui-shadow-md: 0 4px 12px oklch(0 0 0 / 36%);
+  --ui-shadow-lg: 0 12px 32px oklch(0 0 0 / 50%);
+
+  --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23bdbdc7' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+@media (pointer: coarse) {
+  :root {
+    --ui-control-h-s: 2rem;   /* 32px */
+    --ui-control-h: 2.5rem;   /* 40px */
+    --ui-control-h-lg: 3rem;  /* 48px */
+  }
+}
+
+[data-ui-touch="true"] {
+  --ui-control-h-s: 2rem;
+  --ui-control-h: 2.5rem;
+  --ui-control-h-lg: 3rem;
+}
+
+/* 選取色是 primary 的別名；要在 .dark 上重新宣告，巢狀的 .dark 才會拿到深色值。 */
+:root, .dark {
+  --ui-selected: var(--ui-primary);
+  --ui-selected-foreground: var(--ui-primary-foreground);
+}
+
+/* ── 2. 選取（目前所在）：依排列方向只有兩種 ─────────────────
+   橫向（分頁、切換器、底部分頁、方格、開關鈕、日期、標籤）：.ui-selected，實心圓角，淺色近黑底白字、深色白底近黑字。
+   縱向（側欄、設定導覽、清單）：.ui-nav-active，與左側導覽完全相同：往右緣漸層的 22% 淡底 + 右緣 2px 實線、2px 圓角。 */
+.ui-selected {
+  background-color: var(--ui-selected);
+  color: var(--ui-selected-foreground);
+  font-weight: 500;
+}
+.ui-selected:hover { background-color: var(--ui-selected); }
+.ui-selected .ui-muted-text { color: color-mix(in oklab, var(--ui-selected-foreground) 78%, transparent); }
+
+.ui-nav-active {
+  position: relative;
+  border-radius: var(--ui-radius-nav);
+  background-color: transparent;
+  background-image: linear-gradient(to right, transparent 0%, color-mix(in oklab, var(--ui-primary) 22%, transparent) 100%);
+  color: var(--ui-foreground);
+  font-weight: 500;
+}
+.ui-nav-active:hover { background-color: transparent; }
+.ui-nav-active::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 2px;
+  border-radius: var(--ui-radius-nav);
+  background-color: var(--ui-primary);
+  pointer-events: none;
+}
+
+/* ── 3. 基礎與元件 ────────────────────────────────────── */
+.ui-muted-text { color: var(--ui-muted-foreground); }
+:where(.ui-btn, .ui-tab, .ui-segment, .ui-navitem, .ui-bottomnav-item, .ui-tile, .ui-day, .ui-input, .ui-textarea, .ui-select, .ui-card, .ui-search-input, .ui-menuitem, .ui-dialog, .ui-drawer, .ui-sheet, .ui-popover, .ui-list-row, .ui-cmd, .ui-cmd-input, .ui-cmd-item, .ui-listselect-trigger, .ui-listselect-option) {
+  box-sizing: border-box;
+}
+:where(.ui-btn, .ui-tab, .ui-segment, .ui-navitem, .ui-bottomnav-item, .ui-tile, .ui-day, .ui-menuitem, .ui-cmd-item, .ui-listselect-option) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 0;
+  background-color: transparent; /* 不用 background 簡寫，否則會清掉 .ui-nav-active 的漸層 */
+  color: inherit;
+  font: inherit;
+  font-size: var(--ui-text-m);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ui-dur) var(--ui-ease), color var(--ui-dur) var(--ui-ease), border-color var(--ui-dur) var(--ui-ease);
+}
+:where(.ui-btn, .ui-tab, .ui-segment, .ui-navitem, .ui-bottomnav-item, .ui-tile, .ui-day, .ui-input, .ui-textarea, .ui-select, .ui-search-input, .ui-search-clear, .ui-menuitem, .ui-checkbox, .ui-switch, .ui-breadcrumbs a, .ui-cmd-item, .ui-listselect-trigger, .ui-listselect-option):focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 1px;
+}
+:where(.ui-btn, .ui-tab, .ui-segment, .ui-navitem, .ui-tile, .ui-menuitem, .ui-cmd-item, .ui-listselect-trigger, .ui-listselect-option) svg {
+  width: var(--ui-icon-s);
+  height: var(--ui-icon-s);
+  flex-shrink: 0;
+}
+
+/* 細捲軸（僅作用於本元件庫捲動容器） */
+:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-border) transparent;
+}
+:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar-track {
+  background: transparent;
+}
+:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar-thumb {
+  border-radius: var(--ui-radius-full);
+  background-color: var(--ui-border);
+}
+
+/* 觸控點擊區延伸（44×44px，外觀尺寸不變） */
+.ui-hit-ext { position: relative; }
+@media (pointer: coarse) {
+  .ui-hit-ext::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    min-width: var(--ui-touch-min);
+    min-height: var(--ui-touch-min);
+  }
+}
+[data-ui-touch="true"] .ui-hit-ext::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  min-width: var(--ui-touch-min);
+  min-height: var(--ui-touch-min);
+}
+
+/* 按鈕 Button（S 28 / M 36 / L 40；觸控 S 32 / M 40 / L 48；--icon 只放圖示） */
+.ui-btn { min-height: var(--ui-control-h); padding: 0 1rem; border-radius: var(--ui-radius-md); font-weight: 500; }
+.ui-btn--s { min-height: var(--ui-control-h-s); padding: 0 0.75rem; }
+.ui-btn--l { min-height: var(--ui-control-h-lg); padding: 0 1.5rem; }
+.ui-btn--icon { min-width: var(--ui-control-h); padding: 0; }
+.ui-btn--icon.ui-btn--s { min-width: var(--ui-control-h-s); padding: 0; }
+.ui-btn--icon.ui-btn--l { min-width: var(--ui-control-h-lg); padding: 0; }
+.ui-btn--primary { background-color: var(--ui-primary); color: var(--ui-primary-foreground); }
+.ui-btn--primary:hover { background-color: color-mix(in oklab, var(--ui-primary) 90%, transparent); }
+.ui-btn--secondary { border: 1px solid var(--ui-border); background-color: var(--ui-background); }
+.ui-btn--secondary:hover, .ui-btn--ghost:hover { background-color: var(--ui-accent); }
+.ui-btn--danger { border: 1px solid var(--ui-border); background-color: var(--ui-background); color: var(--ui-danger); }
+.ui-btn--danger:hover { background-color: var(--ui-danger-soft); }
+.ui-btn--danger-solid { background-color: var(--ui-danger); color: var(--ui-primary-foreground); }
+.ui-btn--danger-solid:hover { background-color: color-mix(in oklab, var(--ui-danger) 90%, transparent); }
+.ui-btn:disabled, .ui-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+/* 開關鈕（例：「指派給我」）= 次要小按鈕；開啟時加 .ui-selected，邊框跟著消失 */
+.ui-btn.ui-selected { border-color: transparent; }
+
+/* 輸入框 Input、Textarea、Select、搜尋欄 SearchInput */
+.ui-input, .ui-textarea, .ui-select {
+  width: 100%;
+  min-height: var(--ui-control-h);
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-input);
+  border-radius: var(--ui-radius-md);
+  background-color: transparent;
+  color: var(--ui-foreground);
+  font: inherit;
+  font-size: var(--ui-text-m);
+  transition: border-color var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
+}
+.ui-input::placeholder, .ui-textarea::placeholder, .ui-search-input::placeholder {
+  color: var(--ui-muted-foreground);
+  opacity: 1;
+}
+.ui-textarea { min-height: 5.5rem; padding: 0.5rem 0.75rem; resize: vertical; }
+.ui-input[aria-invalid="true"], .ui-textarea[aria-invalid="true"], .ui-select[aria-invalid="true"] { border-color: var(--ui-danger); }
+.ui-input[readonly], .ui-textarea[readonly] { background-color: var(--ui-muted); cursor: default; }
+.ui-input:disabled, .ui-textarea:disabled, .ui-select:disabled, .ui-search-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--ui-muted);
+}
+.ui-select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  height: var(--ui-control-h);
+  padding-right: 2.25rem;
+  cursor: pointer;
+  background-image: var(--ui-select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: var(--ui-icon-s) var(--ui-icon-s);
+}
+@media (pointer: coarse) {
+  .ui-input, .ui-textarea, .ui-select, .ui-search-input { font-size: var(--ui-text-l); } /* 手機與平板 16px，避免 iOS 放大 */
+  .ui-input, .ui-select, .ui-search-input { min-height: var(--ui-touch-min); }
+  .ui-select { height: var(--ui-touch-min); }
+}
+[data-ui-touch="true"] :is(.ui-input, .ui-textarea, .ui-select, .ui-search-input) { font-size: var(--ui-text-l); }
+[data-ui-touch="true"] :is(.ui-input, .ui-select, .ui-search-input) { min-height: var(--ui-touch-min); }
+[data-ui-touch="true"] .ui-select { height: var(--ui-touch-min); }
+
+.ui-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 12rem;
+  max-width: 20rem;
+  flex: 1 1 14rem;
+}
+.ui-search--compact { min-height: var(--ui-control-h-s); }
+.ui-search-icon {
+  position: absolute;
+  left: 0.625rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ui-icon-s);
+  height: var(--ui-icon-s);
+  color: var(--ui-muted-foreground);
+  pointer-events: none;
+}
+.ui-search-icon svg { width: var(--ui-icon-s); height: var(--ui-icon-s); }
+.ui-search-input {
+  width: 100%;
+  min-height: var(--ui-control-h);
+  padding: 0 2.25rem 0 2rem;
+  border: 1px solid var(--ui-input);
+  border-radius: var(--ui-radius-md);
+  background-color: transparent;
+  color: var(--ui-foreground);
+  font: inherit;
+  font-size: var(--ui-text-m);
+  transition: border-color var(--ui-dur) var(--ui-ease);
+}
+.ui-search--compact .ui-search-input { min-height: var(--ui-control-h-s); }
+.ui-search-clear {
+  position: absolute;
+  right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-muted-foreground);
+  cursor: pointer;
+  transition: background-color var(--ui-dur) var(--ui-ease), color var(--ui-dur) var(--ui-ease);
+}
+.ui-search-clear svg { width: var(--ui-icon-s); height: var(--ui-icon-s); }
+.ui-search-clear:hover { background: var(--ui-accent); color: var(--ui-foreground); }
+.ui-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-muted);
+  color: var(--ui-muted-foreground);
+  font-size: var(--ui-text-xs);
+  line-height: 1.4;
+}
+
+/* 表單欄位 Field、Checkbox、Switch */
+.ui-field { display: flex; flex-direction: column; gap: 0.375rem; }
+.ui-label { font-size: var(--ui-text-m); font-weight: 500; color: var(--ui-foreground); }
+.ui-required { color: var(--ui-danger); margin-left: 0.125rem; }
+.ui-helper { font-size: var(--ui-text-s); color: var(--ui-muted-foreground); margin: 0; }
+.ui-error-text { font-size: var(--ui-text-s); color: var(--ui-danger); margin: 0; }
+
+.ui-check-row { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--ui-text-m); cursor: pointer; }
+.ui-check-row:has(:disabled) { opacity: 0.5; cursor: not-allowed; }
+.ui-checkbox {
+  appearance: none;
+  position: relative;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1px solid var(--ui-input);
+  border-radius: var(--ui-radius-xs);
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--ui-dur) var(--ui-ease), border-color var(--ui-dur) var(--ui-ease);
+}
+.ui-checkbox:checked, .ui-checkbox:indeterminate { border-color: var(--ui-primary); background-color: var(--ui-primary); }
+.ui-checkbox:checked::before {
+  content: "";
+  position: absolute;
+  left: 0.25rem;
+  top: 0.0625rem;
+  width: 0.3125rem;
+  height: 0.5625rem;
+  border: solid var(--ui-primary-foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ui-checkbox:indeterminate::before {
+  content: "";
+  position: absolute;
+  left: 0.1875rem;
+  right: 0.1875rem;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background-color: var(--ui-primary-foreground);
+  border-radius: 1px;
+}
+.ui-checkbox:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ui-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 2rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--ui-input);
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--ui-dur) var(--ui-ease), border-color var(--ui-dur) var(--ui-ease);
+}
+.ui-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.125rem;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-foreground);
+  transform: translateY(-50%);
+  box-shadow: var(--ui-shadow-sm);
+  transition: transform var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
+}
+.ui-switch:checked { border-color: var(--ui-primary); background: var(--ui-primary); }
+.ui-switch:checked::before { transform: translate(0.875rem, -50%); background: var(--ui-primary-foreground); }
+.ui-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (pointer: coarse) {
+  .ui-checkbox { width: 1.25rem; height: 1.25rem; }
+  .ui-checkbox:checked::before { left: 0.375rem; top: 0.125rem; width: 0.375rem; height: 0.6875rem; }
+  .ui-switch { width: 2.625rem; height: 1.5rem; }
+  .ui-switch::before { width: 1.125rem; height: 1.125rem; }
+  .ui-switch:checked::before { transform: translate(1.125rem, -50%); }
+}
+[data-ui-touch="true"] .ui-checkbox { width: 1.25rem; height: 1.25rem; }
+[data-ui-touch="true"] .ui-checkbox:checked::before { left: 0.375rem; top: 0.125rem; width: 0.375rem; height: 0.6875rem; }
+[data-ui-touch="true"] .ui-switch { width: 2.625rem; height: 1.5rem; }
+[data-ui-touch="true"] .ui-switch::before { width: 1.125rem; height: 1.125rem; }
+[data-ui-touch="true"] .ui-switch:checked::before { transform: translate(1.125rem, -50%); }
+
+/* 卡片 Card */
+.ui-card { border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); color: var(--ui-foreground); padding: 1rem; }
+
+/* 分頁 Tabs（橫向）與滑動指示器 */
+.ui-tabs { position: relative; display: flex; gap: 0.25rem; overflow-x: auto; }
+.ui-tab { position: relative; z-index: 1; height: var(--ui-control-h-s); padding: 0 0.75rem; border-radius: var(--ui-radius-md); color: var(--ui-muted-foreground); }
+.ui-tab:hover:not(.ui-selected):not(:disabled) { background-color: color-mix(in oklab, var(--ui-accent) 50%, transparent); color: var(--ui-foreground); }
+.ui-tab:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+@media (pointer: coarse) { .ui-tab { min-height: var(--ui-touch-min); } }
+[data-ui-touch="true"] .ui-tab { min-height: var(--ui-touch-min); }
+
+/* 切換器 Segmented（橫向）：外框 8、項目 6，內距 2px 同心，支援滑動指示器與 danger 語意 */
+.ui-segmented { position: relative; display: inline-flex; padding: 2px; border-radius: var(--ui-radius-md); background: var(--ui-muted); }
+.ui-segment { position: relative; z-index: 1; height: var(--ui-control-h-s); padding: 0 0.75rem; border-radius: var(--ui-radius-sm); color: var(--ui-muted-foreground); }
+.ui-segment:hover:not(.ui-selected):not(:disabled) { color: var(--ui-foreground); }
+.ui-segment:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+.ui-segment--danger:not(.ui-selected):hover:not(:disabled) { color: var(--ui-danger); }
+.ui-segment--danger.ui-selected { background-color: var(--ui-danger-soft); color: var(--ui-danger); }
+
+/* 滑動選取指示器（純 CSS 過渡，尊重 prefers-reduced-motion） */
+.ui-indicator {
+  position: absolute;
+  top: var(--ui-ind-y, 0px);
+  left: 0;
+  width: var(--ui-ind-w, 0px);
+  height: var(--ui-ind-h, 0px);
+  transform: translateX(var(--ui-ind-x, 0px));
+  border-radius: var(--ui-radius-md);
+  background-color: var(--ui-selected);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform var(--ui-dur-slide) var(--ui-ease-slide), width var(--ui-dur-slide) var(--ui-ease-slide), background-color var(--ui-dur) var(--ui-ease);
+}
+.ui-segmented > .ui-indicator { border-radius: var(--ui-radius-sm); }
+.ui-indicator--danger { background-color: var(--ui-danger-soft); }
+.ui-tabs--animated > .ui-tab.ui-selected,
+.ui-segmented--animated > .ui-segment.ui-selected { background-color: transparent; }
+
+/* 分組導覽 SideNav（縱向）：群組標題不可點，項目縮排 */
+.ui-sidenav { display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-sidenav-title { padding: 0.5rem 0.75rem 0.25rem; font-size: var(--ui-text-s); color: var(--ui-muted-foreground); }
+.ui-navitem { justify-content: flex-start; min-height: var(--ui-control-h-s); padding: 0 0.75rem 0 1.25rem; border-radius: var(--ui-radius-md); color: var(--ui-muted-foreground); }
+.ui-navitem:hover:not(.ui-nav-active) { background-color: color-mix(in oklab, var(--ui-accent) 50%, transparent); color: var(--ui-foreground); }
+@media (pointer: coarse) { .ui-navitem { min-height: var(--ui-touch-min); } }
+[data-ui-touch="true"] .ui-navitem { min-height: var(--ui-touch-min); }
+
+/* 底部分頁 BottomNav（橫向，手機與平板）：浮動膠囊與固定貼底容器 */
+.ui-bottomnav-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--ui-z-bottomnav);
+  padding: 0.5rem calc(1rem + env(safe-area-inset-right, 0px)) calc(0.75rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+.ui-bottomnav {
+  display: flex;
+  gap: 0.25rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-background);
+  box-shadow: var(--ui-shadow-md);
+  pointer-events: auto;
+}
+.ui-bottomnav-item { flex: 1; height: 3rem; min-width: 3rem; border-radius: var(--ui-radius-full); color: var(--ui-foreground); }
+.ui-bottomnav-item svg { width: var(--ui-icon-xl); height: var(--ui-icon-xl); }
+
+/* 工具箱方格 ToolTile（橫向排列的網格） */
+.ui-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(5rem, 100%), 1fr)); gap: 0.5rem; }
+.ui-tile { flex-direction: column; gap: 0.25rem; height: 4.5rem; padding: 0.375rem 0.25rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); background-color: var(--ui-card); color: var(--ui-foreground); font-size: var(--ui-text-s); white-space: normal; }
+.ui-tile svg { width: var(--ui-icon-l); height: var(--ui-icon-l); }
+.ui-tile.ui-selected { border-color: transparent; background-color: var(--ui-selected); }
+
+/* 日曆日期 DayCell */
+.ui-day { width: var(--ui-control-h-s); height: var(--ui-control-h-s); padding: 0; border-radius: var(--ui-radius-full); color: var(--ui-foreground); font-size: var(--ui-text-s); font-variant-numeric: tabular-nums; }
+
+/* 標籤 Badge 與頭像 Avatar */
+.ui-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.625rem; border-radius: var(--ui-radius-full); background: var(--ui-muted); font-size: var(--ui-text-s); }
+.ui-badge svg { width: var(--ui-icon-xs); height: var(--ui-icon-xs); }
+.ui-badge--ok { background: var(--ui-ok-soft); color: var(--ui-ok); }
+.ui-badge--warn { background: var(--ui-warn-soft); color: var(--ui-warn); }
+.ui-badge--danger { background: var(--ui-danger-soft); color: var(--ui-danger); }
+
+.ui-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: var(--ui-radius-full); background: var(--ui-muted); color: var(--ui-foreground); font-size: var(--ui-text-s); font-weight: 500; overflow: hidden; flex-shrink: 0; }
+.ui-avatar--s { width: 1.5rem; height: 1.5rem; font-size: var(--ui-text-xs); }
+.ui-avatar--l { width: 2.5rem; height: 2.5rem; font-size: var(--ui-text-m); }
+.ui-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 浮層 Popover、選單項目 MenuItem、對話框 Dialog、抽屜 Drawer、底部面板 BottomSheet、Tooltip */
+.ui-scrim { position: fixed; inset: 0; z-index: var(--ui-z-scrim); background: var(--ui-scrim); }
+.ui-popover {
+  position: relative;
+  z-index: var(--ui-z-popover);
+  min-width: 11rem;
+  padding: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-popover);
+  color: var(--ui-foreground);
+  box-shadow: var(--ui-shadow-md);
+}
+.ui-popover--floating { position: fixed; margin: 0; }
+.ui-menuitem { justify-content: flex-start; width: 100%; min-height: var(--ui-control-h); padding: 0 0.625rem; border-radius: var(--ui-radius-md); color: var(--ui-foreground); text-align: left; }
+.ui-menuitem:hover { background-color: var(--ui-accent); }
+.ui-menuitem--danger { color: var(--ui-danger); }
+.ui-menuitem--danger:hover { background-color: var(--ui-danger-soft); }
+.ui-menuitem:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+@media (pointer: coarse) { .ui-menuitem { min-height: var(--ui-touch-min); } }
+[data-ui-touch="true"] .ui-menuitem { min-height: var(--ui-touch-min); }
+.ui-menusep { height: 1px; margin: 0.25rem 0; background: var(--ui-border); }
+
+/* 原生 <dialog> 與相容容器共用樣式 */
+dialog.ui-dialog, dialog.ui-drawer, dialog.ui-sheet {
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  color: var(--ui-foreground);
+}
+dialog.ui-dialog::backdrop, dialog.ui-drawer::backdrop, dialog.ui-sheet::backdrop {
+  background: var(--ui-scrim);
+}
+dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not([open]) {
+  display: none;
+}
+
+.ui-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: var(--ui-z-dialog);
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-popover);
+  color: var(--ui-foreground);
+  box-shadow: var(--ui-shadow-lg);
+  display: grid;
+  gap: 0.75rem;
+}
+.ui-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ui-dialog-title { margin: 0; font-size: var(--ui-text-l); font-weight: 600; color: var(--ui-foreground); }
+.ui-dialog-desc { margin: 0; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
+.ui-dialog-body { display: grid; gap: 0.75rem; min-width: 0; }
+.ui-dialog-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+
+/* 手機或觸控裝置的 ConfirmDialog 改為底部面板版面（確認在上、取消在下、全寬） */
+@media (pointer: coarse), (max-width: 639px) {
+  .ui-dialog--confirm {
+    inset: auto 0 0 0;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: 85dvh;
+    border-bottom: 0;
+    border-inline: 0;
+    border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+    padding: 1rem calc(1rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+  }
+  .ui-dialog--confirm .ui-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .ui-dialog--confirm .ui-actions > .ui-btn {
+    width: 100%;
+    margin-right: 0;
+  }
+}
+[data-ui-touch="true"] .ui-dialog--confirm {
+  inset: auto 0 0 0;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  border-bottom: 0;
+  border-inline: 0;
+  border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+  padding: 1rem calc(1rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+}
+[data-ui-touch="true"] .ui-dialog--confirm .ui-actions {
+  flex-direction: column-reverse;
+  align-items: stretch;
+}
+[data-ui-touch="true"] .ui-dialog--confirm .ui-actions > .ui-btn {
+  width: 100%;
+  margin-right: 0;
+}
+
+.ui-drawer {
+  position: fixed;
+  inset: calc(var(--ui-titlebar-h, 0px) + env(safe-area-inset-top, 0px)) 0 0 auto;
+  z-index: var(--ui-z-dialog);
+  width: min(35rem, 100vw);
+  height: calc(100dvh - var(--ui-titlebar-h, 0px) - env(safe-area-inset-top, 0px));
+  max-height: calc(100dvh - var(--ui-titlebar-h, 0px) - env(safe-area-inset-top, 0px));
+  padding: 0 env(safe-area-inset-right, 0px) 0 0;
+  border: 0;
+  border-left: 1px solid var(--ui-border);
+  background: var(--ui-container);
+  color: var(--ui-foreground);
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--ui-shadow-lg);
+}
+.ui-drawer--left {
+  inset: calc(var(--ui-titlebar-h, 0px) + env(safe-area-inset-top, 0px)) auto 0 0;
+  padding: 0 0 0 env(safe-area-inset-left, 0px);
+  border-left: 0;
+  border-right: 1px solid var(--ui-border);
+}
+.ui-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 3rem; padding: 0 1rem; border-bottom: 1px solid var(--ui-border); flex-shrink: 0; }
+.ui-drawer-head-actions { display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+.ui-drawer-title { margin: 0; font-size: var(--ui-text-l); font-weight: 600; color: var(--ui-foreground); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-drawer-body { flex: 1; overflow-y: auto; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px) + var(--ui-kb-inset, 0px)); }
+
+.ui-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: var(--ui-z-dialog);
+  width: 100%;
+  max-height: 85dvh;
+  padding: 0.5rem calc(1rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px) + var(--ui-kb-inset, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+  background: var(--ui-popover);
+  color: var(--ui-foreground);
+  box-shadow: var(--ui-shadow-lg);
+  display: grid;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+.ui-sheet-grabber { width: 2.25rem; height: 0.25rem; margin: 0.25rem auto 0.25rem; border-radius: var(--ui-radius-full); background: var(--ui-border); }
+.ui-sheet-title { margin: 0; font-size: var(--ui-text-l); font-weight: 600; color: var(--ui-foreground); }
+
+/* 指令面板 CommandPalette（原生 <dialog>；手機為全高底部面板） */
+dialog.ui-cmd {
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  color: var(--ui-foreground);
+}
+dialog.ui-cmd::backdrop { background: var(--ui-scrim); }
+dialog.ui-cmd:not([open]) { display: none; }
+.ui-cmd {
+  position: fixed;
+  inset: min(14vh, 6rem) auto auto 50%;
+  transform: translateX(-50%);
+  z-index: var(--ui-z-dialog);
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(32rem, calc(100dvh - 8rem));
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-popover);
+  color: var(--ui-foreground);
+  box-shadow: var(--ui-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ui-cmd-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--ui-border);
+  flex-shrink: 0;
+}
+.ui-cmd-head > svg { width: var(--ui-icon-s); height: var(--ui-icon-s); color: var(--ui-muted-foreground); flex-shrink: 0; }
+.ui-cmd-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--ui-control-h);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-foreground);
+  font: inherit;
+  font-size: var(--ui-text-m);
+}
+.ui-cmd-input::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
+.ui-cmd-list { flex: 1; overflow-y: auto; padding: 0.375rem; display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-cmd-group { display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-cmd-group + .ui-cmd-group { margin-top: 0.375rem; }
+.ui-cmd-group-title { padding: 0.25rem 0.625rem; font-size: var(--ui-text-s); font-weight: 500; color: var(--ui-muted-foreground); }
+.ui-cmd-item {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: var(--ui-control-h);
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--ui-radius-md);
+  color: var(--ui-foreground);
+  text-align: left;
+}
+.ui-cmd-item[data-active="true"], .ui-cmd-item:hover:not(:disabled) { background-color: var(--ui-accent); }
+.ui-cmd-item:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+.ui-cmd-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-cmd-item-sub { font-size: var(--ui-text-s); color: var(--ui-muted-foreground); margin-left: 0.5rem; }
+.ui-cmd-empty { padding: 2rem 1rem; text-align: center; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
+@media (pointer: coarse), (max-width: 639px) {
+  .ui-cmd {
+    inset: auto 0 0 0;
+    transform: none;
+    width: 100%;
+    height: 90dvh;
+    max-height: 90dvh;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ui-kb-inset, 0px));
+  }
+  .ui-cmd-input { font-size: var(--ui-text-l); }
+  .ui-cmd-item { min-height: var(--ui-touch-min); }
+}
+[data-ui-touch="true"] .ui-cmd {
+  inset: auto 0 0 0;
+  transform: none;
+  width: 100%;
+  height: 90dvh;
+  max-height: 90dvh;
+  border-inline: 0;
+  border-bottom: 0;
+  border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ui-kb-inset, 0px));
+}
+[data-ui-touch="true"] .ui-cmd-input { font-size: var(--ui-text-l); }
+[data-ui-touch="true"] .ui-cmd-item { min-height: var(--ui-touch-min); }
+
+/* 客製清單選單 ListSelect */
+.ui-listselect-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--ui-control-h);
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-input);
+  border-radius: var(--ui-radius-md);
+  background-color: transparent;
+  color: var(--ui-foreground);
+  font: inherit;
+  font-size: var(--ui-text-m);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
+}
+.ui-listselect-trigger:hover:not(:disabled) { background-color: color-mix(in oklab, var(--ui-accent) 45%, transparent); }
+.ui-listselect-trigger[aria-invalid="true"] { border-color: var(--ui-danger); }
+.ui-listselect-trigger:disabled { opacity: 0.5; cursor: not-allowed; background-color: var(--ui-muted); }
+.ui-listselect-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-listselect-placeholder { color: var(--ui-muted-foreground); }
+.ui-listselect-caret { color: var(--ui-muted-foreground); flex-shrink: 0; }
+.ui-listselect-list { max-height: 16rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-listselect-option {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: var(--ui-control-h);
+  padding: 0 0.625rem;
+  border-radius: var(--ui-radius-md);
+  color: var(--ui-foreground);
+  text-align: left;
+}
+.ui-listselect-option[data-active="true"], .ui-listselect-option:hover:not(:disabled) { background-color: var(--ui-accent); }
+.ui-listselect-option[aria-selected="true"] { font-weight: 500; }
+.ui-listselect-option:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+.ui-listselect-check { margin-left: auto; color: var(--ui-primary); flex-shrink: 0; }
+@media (pointer: coarse) {
+  .ui-listselect-trigger { min-height: var(--ui-touch-min); font-size: var(--ui-text-l); }
+  .ui-listselect-option { min-height: var(--ui-touch-min); }
+}
+[data-ui-touch="true"] .ui-listselect-trigger { min-height: var(--ui-touch-min); font-size: var(--ui-text-l); }
+[data-ui-touch="true"] .ui-listselect-option { min-height: var(--ui-touch-min); }
+
+/* Tooltip：僅顯示時延遲 300ms，離開時立即淡出；可透過 data-open="true" 強制顯示（或程式控制） */
+.ui-tooltip-wrap { position: relative; display: inline-flex; }
+.ui-tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.375rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--ui-z-tooltip);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+  font-size: var(--ui-text-s);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--ui-dur-close) var(--ui-ease) 0ms, visibility 0ms linear var(--ui-dur-close);
+}
+.ui-tooltip--floating {
+  position: fixed;
+  bottom: auto;
+  transform: none;
+}
+.ui-tooltip-wrap:not([data-dismissed="true"]):hover > .ui-tooltip,
+.ui-tooltip-wrap:not([data-dismissed="true"]):focus-within > .ui-tooltip,
+.ui-tooltip[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--ui-dur) var(--ui-ease) var(--ui-dur-tooltip-delay), visibility 0ms linear var(--ui-dur-tooltip-delay);
+}
+.ui-tooltip[data-open="true"] {
+  transition-delay: 0ms;
+}
+@media (pointer: coarse) { .ui-tooltip { display: none; } }
+[data-ui-touch="true"] .ui-tooltip:not([data-open="true"]) { display: none; }
+
+/* 狀態與回饋：Skeleton、Banner、Progress、Toast、Dropzone */
+.ui-skeleton { border-radius: var(--ui-radius-md); background: var(--ui-muted); min-height: 1rem; }
+.ui-banner { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 0.875rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-muted); font-size: var(--ui-text-m); }
+.ui-banner-body { flex: 1; min-width: 0; }
+.ui-banner--info { background: var(--ui-progress-soft); color: var(--ui-progress); border-color: color-mix(in oklab, var(--ui-progress) 25%, transparent); }
+.ui-banner--ok { background: var(--ui-ok-soft); color: var(--ui-ok); border-color: color-mix(in oklab, var(--ui-ok) 25%, transparent); }
+.ui-banner--warn { background: var(--ui-warn-soft); color: var(--ui-warn); border-color: color-mix(in oklab, var(--ui-warn) 25%, transparent); }
+.ui-banner--danger { background: var(--ui-danger-soft); color: var(--ui-danger); border-color: color-mix(in oklab, var(--ui-danger) 25%, transparent); }
+
+.ui-progress { width: 100%; height: 0.375rem; border-radius: var(--ui-radius-full); background: var(--ui-muted); overflow: hidden; }
+.ui-progress-bar { height: 100%; border-radius: var(--ui-radius-full); background: var(--ui-primary); transition: width var(--ui-dur-slide) var(--ui-ease-slide); }
+
+.ui-toaster {
+  position: fixed;
+  right: calc(1rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: var(--ui-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: calc(100vw - 2rem);
+  pointer-events: none;
+}
+@media (max-width: 639px) {
+  .ui-toaster {
+    left: 1rem;
+    right: 1rem;
+    bottom: calc(var(--ui-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+    align-items: center;
+  }
+}
+.ui-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 16rem;
+  max-width: 24rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-popover);
+  color: var(--ui-foreground);
+  font-size: var(--ui-text-m);
+  box-shadow: var(--ui-shadow-md);
+  pointer-events: auto;
+}
+.ui-toast-actions { display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+.ui-toast--danger { border-color: color-mix(in oklab, var(--ui-danger) 40%, transparent); color: var(--ui-danger); }
+
+.ui-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-card);
+  background: transparent;
+  color: var(--ui-muted-foreground);
+  font-size: var(--ui-text-m);
+  text-align: center;
+  transition: border-color var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
+}
+.ui-dropzone[data-active="true"] { border-color: var(--ui-primary); background: color-mix(in oklab, var(--ui-primary) 6%, transparent); color: var(--ui-foreground); }
+
+/* 資料表 Table（僅 CSS 樣式：.ui-table-wrap / .ui-table）、分頁 Pager、批次浮動列 BulkActionBar */
+.ui-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-container); }
+.ui-table { width: 100%; border-collapse: collapse; font-size: var(--ui-text-m); text-align: left; }
+.ui-table th, .ui-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--ui-border); vertical-align: middle; font-variant-numeric: tabular-nums; }
+.ui-table th { font-size: var(--ui-text-s); font-weight: 500; color: var(--ui-muted-foreground); background: var(--ui-container); white-space: nowrap; }
+.ui-table tr:last-child td { border-bottom: 0; }
+.ui-table tbody tr:hover { background: color-mix(in oklab, var(--ui-accent) 45%, transparent); }
+.ui-pager { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: var(--ui-text-m); font-variant-numeric: tabular-nums; }
+.ui-pager-actions { display: flex; gap: 0.5rem; }
+.ui-bulkbar {
+  position: sticky;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: var(--ui-z-bulkbar);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-popover);
+  box-shadow: var(--ui-shadow-md);
+}
+
+/* ── 4. 選取要贏過上面各元件的預設字色與底色（同為單一類別時，後寫的贏） ── */
+:is(.ui-btn, .ui-tab, .ui-segment, .ui-bottomnav-item, .ui-tile, .ui-day, .ui-badge).ui-selected {
+  background-color: var(--ui-selected);
+  color: var(--ui-selected-foreground);
+  font-weight: 500;
+}
+.ui-segment.ui-segment--danger.ui-selected {
+  background-color: var(--ui-danger-soft);
+  color: var(--ui-danger);
+}
+.ui-tabs--animated > .ui-tab.ui-selected,
+.ui-segmented--animated > .ui-segment.ui-selected {
+  background-color: transparent;
+}
+/* 縱向選取的 2px 圓角要贏過 .ui-navitem 的 8px（後寫的同層級類別會贏，這就是「改了圓角卻沒變」的典型原因）。 */
+.ui-navitem.ui-nav-active { border-radius: var(--ui-radius-nav); color: var(--ui-foreground); font-weight: 500; }
+
+/* ── 5. 版面與摺疊（patterns.md） ────────────────────────────────────────── */
+
+/* 頂列 PageBar：44px 黏頂，固定順序 = 標題／麵包屑 → 搜尋 → 篩選／檢視切換 → ml-auto 次要動作 → 最右唯一 Primary */
+.ui-pagebar {
+  position: sticky;
+  top: 0;
+  z-index: var(--ui-z-pagebar);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 1rem;
+  background: var(--ui-container);
+  border-bottom: 1px solid var(--ui-border);
+}
+.ui-pagebar-left { display: flex; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+.ui-pagebar-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ui-text-title); font-weight: 500; }
+.ui-pagebar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-shrink: 0; }
+.ui-pagebar-actions .ui-btn svg { width: var(--ui-icon-m); height: var(--ui-icon-m); }
+.ui-pagebar-back { display: inline-flex; }
+.ui-breadcrumbs { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
+.ui-breadcrumb-item { display: inline-flex; align-items: center; gap: 0.25rem; }
+.ui-breadcrumbs a { color: inherit; text-decoration: none; }
+.ui-breadcrumbs a:hover { color: var(--ui-foreground); }
+/* 同時提供 breadcrumbs 與 onBack 時：桌面顯示麵包屑，窄螢幕摺疊為「返回上一層」按鈕 */
+.ui-pagebar--has-back .ui-pagebar-back { display: none; }
+@media (max-width: 639px) {
+  .ui-pagebar--has-back .ui-breadcrumbs { display: none; }
+  .ui-pagebar--has-back .ui-pagebar-back { display: inline-flex; }
+}
+
+/* 清單列 List（桌面 36px、觸控 44px）、設定頁 Settings、看板 Board（patterns.md 第 1 節） */
+.ui-list { display: flex; flex-direction: column; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); overflow: hidden; }
+.ui-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--ui-control-h);
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--ui-border);
+  font-size: var(--ui-text-m);
+  transition: background-color var(--ui-dur) var(--ui-ease);
+}
+.ui-list-row:last-child { border-bottom: 0; }
+.ui-list-row:hover { background-color: color-mix(in oklab, var(--ui-accent) 45%, transparent); }
+@media (pointer: coarse) { .ui-list-row { min-height: var(--ui-touch-min); } }
+[data-ui-touch="true"] .ui-list-row { min-height: var(--ui-touch-min); }
+
+.ui-settings { display: grid; gap: 1rem; }
+
+.ui-board {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: 0.5rem;
+  align-items: flex-start;
+}
+.ui-board-col {
+  flex: 0 0 18rem;
+  max-height: 75dvh;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-muted);
+}
+
+/* 雙欄版面 SplitPane（左樹狀/清單 + 右主內容） */
+.ui-split { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.ui-split-side { min-width: 0; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); padding: 0.75rem; }
+.ui-split-main { min-width: 0; display: grid; gap: 0.75rem; }
+@media (max-width: 767px) { .ui-split { grid-template-columns: minmax(0, 1fr); } }
+
+/* 按鈕列：同一列的順序 = 次要 → 主要（主要靠最右）；危險動作（.ui-btn--danger）離主要最遠、推到最左。
+   例外：ConfirmDialog 內的實心危險鈕（.ui-btn--danger-solid）本身即為主要確認動作，維持在最右。 */
+.ui-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+.ui-actions > .ui-btn--danger { margin-right: auto; }
+
+/* 摺疊群組 Collapsible：群組列（箭頭＋標題＋摘要＋「＋」）加縮排導線 */
+.ui-group { display: flex; flex-direction: column; }
+.ui-grouprow-wrap { display: flex; align-items: center; gap: 0.25rem; }
+.ui-grouprow { display: flex; align-items: center; gap: 0.5rem; min-height: var(--ui-control-h); padding: 0 0.5rem; border-radius: var(--ui-radius-md); color: var(--ui-foreground); font-size: var(--ui-text-m); font-weight: 500; text-align: left; }
+.ui-grouprow-btn { flex: 1; justify-content: flex-start; min-width: 0; }
+.ui-grouprow:hover { background-color: color-mix(in oklab, var(--ui-accent) 50%, transparent); }
+.ui-grouprow svg { width: var(--ui-icon-s); height: var(--ui-icon-s); flex-shrink: 0; color: var(--ui-muted-foreground); transition: transform var(--ui-dur) var(--ui-ease); }
+.ui-grouprow[aria-expanded="true"] > svg:first-child { transform: rotate(90deg); }
+.ui-grouprow > .ui-grouprow-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ui-text-s); font-weight: 400; color: var(--ui-muted-foreground); }
+.ui-groupbody { margin-left: 0.75rem; padding-left: 0.25rem; border-left: 1px solid var(--ui-border); }
+@media (pointer: coarse) { .ui-grouprow { min-height: var(--ui-touch-min); } }
+[data-ui-touch="true"] .ui-grouprow { min-height: var(--ui-touch-min); }
+
+/* 卡片式摺疊 CollapsibleCard：整張卡片可收合，標題在左、摘要在右 */
+.ui-card--collapsible > .ui-grouprow-wrap > .ui-grouprow { width: 100%; padding: 0 0.5rem; min-height: var(--ui-touch-min); }
+
+/* 空狀態：一句說明加一個引導動作 */
+.ui-empty { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 2rem 1rem; color: var(--ui-muted-foreground); font-size: var(--ui-text-m); text-align: center; }
+
+/* 動態節制：所有元件轉場遵守 prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  [class*="ui-"],
+  [class*="ui-"]::before,
+  [class*="ui-"]::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .ui-pagebar, .ui-bulkbar, .ui-bottomnav, .ui-bottomnav-dock, .ui-toaster { display: none !important; }
+}

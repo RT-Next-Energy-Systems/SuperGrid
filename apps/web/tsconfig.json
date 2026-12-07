@@ -16,6 +16,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@kit/*": [
+        "../../docs/design-system/ui-kit/*"
       ]
     }
   },

@@ -1,17 +1,12 @@
-// 浮層（ADR 0045）：shadcn/ui 的 Popover（Radix）。呼叫端傳 anchor 元素，內部用 PopoverAnchor 的 virtualRef 對位，
-// 空間不夠時 Radix 自動翻轉與位移；點外面、Esc、焦點回到錨點、巢狀浮層都由 Radix 處理。
-// 手機上改成貼底的底部面板（Sheet，ADR 0044、0047）：保留背後的畫面脈絡；頂端有把手（可向下滑關閉、可點），
-// 叫出螢幕鍵盤時停在鍵盤上方（keyboardInset），橫放時左右讓出瀏海的安全區。
-// 電腦與平板：頂端讓出視窗控制列（WCO，design.md 6.3），底部讓出螢幕鍵盤（mobile-tablet.md M5）。
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Popover as ShadPopover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
+// 浮層（ADR 0055）：RTnexen UI Kit 的 Popover。呼叫端傳 anchor 元素，內部包成 kit 要的 anchorRef；
+// kit 依錨點定位、空間不夠時翻到上方、避開螢幕鍵盤，並處理點外面關閉、Esc、關閉後焦點回到錨點。
+// 手機（isPhone）改成貼底的底部面板（kit 的 BottomSheet，ADR 0044、0047）；平板與電腦維持浮層。
+// 呼叫端 API 不變（anchor、open、onClose、width、label、onOpenAutoFocus）。
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { MenuItem as KitMenuItem, MenuSeparator as KitMenuSeparator, Popover as KitPopover } from "@kit/UI";
 import { useDevice } from "../../lib/device";
-import { titlebarHeight } from "../../lib/pwa";
-import { keyboardInset, onVisibleAreaChange } from "../../lib/viewport";
-import { SheetGrabber, useSheetSwipe } from "./SheetGrabber";
+
+const TABBABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 export function Popover({
   anchor,
@@ -30,77 +25,49 @@ export function Popover({
   className?: string;
   width?: number;
   label?: string;
-  /** 開啟後的初始焦點：preventDefault() 後自行 focus 浮層裡的元素（例如清單，上下鍵才收得到）。預設 Radix 會聚焦容器。 */
+  /** 開啟後的初始焦點：preventDefault() 後自行 focus 浮層裡的元素（例如清單，上下鍵才收得到）。預設聚焦第一個可聚焦的元素。 */
   onOpenAutoFocus?: (e: Event) => void;
 }) {
   const { isPhone } = useDevice();
-  const sheetSwipe = useSheetSwipe(onClose);
-  const [inset, setInset] = useState(0);
-
+  const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
+  const box = useRef<HTMLDivElement>(null);
+  // kit 的 Popover 不做初始聚焦（role="dialog"），這裡補上：先問呼叫端，沒有 preventDefault 才聚焦第一個可聚焦元素。
+  const shown = open && Boolean(anchor);
+  const autoFocus = useRef(onOpenAutoFocus);
+  autoFocus.current = onOpenAutoFocus;
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (!open) return;
-    const sync = () => setInset(keyboardInset());
-    sync();
-    return onVisibleAreaChange(sync);
-  }, [open]);
+    setReady(shown);
+  }, [shown]);
+  useEffect(() => {
+    if (!ready) return;
+    const ev = new Event("popover-open", { cancelable: true });
+    autoFocus.current?.(ev);
+    if (!ev.defaultPrevented) box.current?.querySelector<HTMLElement>(TABBABLE)?.focus();
+  }, [ready]);
 
-  if (!open || !anchor) return null;
-
-  if (isPhone) {
-    return (
-      <Sheet open onOpenChange={(next) => !next && onClose()}>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          aria-describedby={undefined}
-          onOpenAutoFocus={onOpenAutoFocus}
-          // 關閉後把焦點還給錨點（與桌面分支一致）；不然焦點會掉到 body，鍵盤與螢幕閱讀器的使用者要從頭找。
-          onCloseAutoFocus={(e) => {
-            e.preventDefault();
-            anchor.focus?.();
-          }}
-          style={{ bottom: inset }}
-          data-popover
-          {...sheetSwipe}
-          className="max-h-[min(70dvh,calc(100dvh-var(--titlebar-h)-env(safe-area-inset-top)-16px))] gap-0 overflow-y-auto rounded-t-xl border-x-0 border-b-0 bg-popover pt-1 pr-[max(8px,env(safe-area-inset-right))] pb-[max(8px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))] text-sm text-popover-foreground"
-        >
-          <SheetTitle className="sr-only">{label ?? ""}</SheetTitle>
-          <SheetGrabber onDismiss={onClose} />
-          {children}
-        </SheetContent>
-      </Sheet>
-    );
-  }
+  if (!shown) return null;
 
   return (
-    <ShadPopover open onOpenChange={(next) => !next && onClose()}>
-      <PopoverAnchor virtualRef={{ current: anchor }} />
-      <PopoverContent
-        data-popover
-        role="dialog"
-        aria-label={label}
-        align="start"
-        sideOffset={4}
-        collisionPadding={{ top: titlebarHeight() + 4, left: 8, right: 8, bottom: inset + 8 }}
-        style={{ width }}
-        onOpenAutoFocus={onOpenAutoFocus}
-        // 點到錨點本身（例如再按一次開關按鈕）交給按鈕自己的 onClick 切換，不要先被當成「點外面」關掉又重開。
-        onInteractOutside={(e) => {
-          if (anchor.contains(e.target as Node)) e.preventDefault();
-        }}
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          anchor.focus?.();
-        }}
-        className={cn("max-h-[min(480px,calc(100dvh-16px))] overflow-y-auto p-1 text-sm shadow-lg", className)}
-      >
-        {children}
-      </PopoverContent>
-    </ShadPopover>
+    <KitPopover
+      ref={box}
+      open
+      onClose={onClose}
+      anchorRef={anchorRef}
+      role="dialog"
+      aria-label={label}
+      sheetOnTouch={isPhone}
+      sheetTitle={label ?? ""}
+      data-popover
+      className={`max-h-[min(480px,calc(100dvh-16px))] text-sm ${className}`}
+      style={{ width }}
+    >
+      {children}
+    </KitPopover>
   );
 }
 
-/** 浮層裡的一般選單項目。 */
+/** 浮層裡的一般選單項目（kit 的 MenuItem；浮層是 role="dialog"，所以不掛 menuitem 角色）。 */
 export function MenuItem({
   icon,
   children,
@@ -128,24 +95,25 @@ export function MenuItem({
   keepFocus?: boolean;
 }) {
   return (
-    <button
-      type="button"
+    <KitMenuItem
+      role={undefined}
       disabled={disabled}
+      danger={danger}
       onClick={onClick}
       onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
       aria-current={current ? "location" : undefined}
       style={indent ? { paddingLeft: 8 + indent } : undefined}
-      className={`ctl ctl-row flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-120 ease-out hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50 pointer-coarse:h-(--control-h) ${danger ? "text-danger" : ""} ${active ? "bg-accent" : ""} ${current ? "font-medium" : ""}`}
+      icon={icon && <span className="inline-flex size-(--ui-icon-s) shrink-0 items-center justify-center text-muted-foreground">{icon}</span>}
+      className={`ctl-row ${active ? "bg-accent!" : ""} ${current ? "font-medium" : ""}`}
     >
-      {icon && <span className="inline-flex size-(--control-icon) shrink-0 items-center justify-center text-muted-foreground">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {trailing}
-    </button>
+    </KitMenuItem>
   );
 }
 
 export function MenuSeparator() {
-  return <div role="separator" className="my-1 h-px bg-border" />;
+  return <KitMenuSeparator />;
 }
 
 /** 選單最上面的「搜尋動作…」（Notion）：放在 Popover 的第一個子項目，打字時只留下名稱相符的 MenuItem，Enter 執行第一個。 */
@@ -175,7 +143,7 @@ export function MenuSearch({ placeholder }: { placeholder: string }) {
         }}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="ctl h-8 w-full rounded-md border border-input bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+        className="ui-input"
       />
     </div>
   );

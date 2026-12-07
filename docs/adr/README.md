@@ -59,7 +59,8 @@
 | [0051](./0051-external-integration-api.md) | 外部自架系統整合 API 架構（`/api/ext/v1`、Service Token、冪等、Webhook 簽章） | 已採納 |
 | [0052](./0052-solar-icons-radius-scale.md) | 圖示改用 Solar、圓角與卡片階層 | 提議中 |
 | [0053](./0053-resource-policy.md) | 資源政策：記憶體守衛與快取登記、定時壓縮與清理（版本快照、過期資料、垃圾桶 30 天）、新功能檢查清單（docs/operations/resource-policy.md） | 提議中 |
-| [0054](./0054-shared-design-folder.md) | SuperGrid 與 KiVo 共用設計資料夾：docs/design-system 為唯一來源、自成一體的連結、sync.mjs 同步與檢查、KiVo 補充文件（部分取代 0044） | 提議中 |
+| [0054](./0054-shared-design-folder.md) | SuperGrid 與 KiVo 共用設計資料夾：docs/design-system 為唯一來源、自成一體的連結、sync.mjs 同步與檢查、KiVo 補充文件（部分取代 0044） | 已被 0055 取代 |
+| [0055](./0055-rtnexen-ui-kit.md) | 以 RTnexen UI Kit 取代設計規範與元件套件：docs/design-system 逐位元組同步自 kit repo、scripts/ui-kit-sync.mjs 與鎖定檔、測試檢查未被手改（取代 0054） | 提議中 |
 
 ## 新增 ADR
 

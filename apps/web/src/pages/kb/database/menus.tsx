@@ -560,7 +560,7 @@ function FormSettings({ props, cfg, onChange }: { props: Property[]; cfg: ViewCo
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         {t("db.form.description")}
-        <Textarea className="min-h-16 py-1" maxLength={2000} defaultValue={cfg.formDescription ?? ""} onBlur={(e) => onChange({ formDescription: e.target.value })} />
+        <Textarea className="min-h-16! py-1!" maxLength={2000} defaultValue={cfg.formDescription ?? ""} onBlur={(e) => onChange({ formDescription: e.target.value })} />
       </label>
       <span className="text-xs text-muted-foreground">{t("db.form.fields")}</span>
       <ul className="flex max-h-56 flex-col overflow-y-auto">

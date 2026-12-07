@@ -39,13 +39,16 @@ describe("視窗控制列覆蓋（WCO）", () => {
       }
     }
     expect(offenders, "這些 dialog 貼著視窗頂端卻沒有讓出 var(--titlebar-h)，視窗按鈕會壓住右上角的內容").toEqual([]);
-    // 抽屜是 shadcn 的 Sheet（Radix，不是 <dialog>）：className 要讓出標題列與安全區。
-    const ui = readFileSync(join(SRC, "components/app/ui.tsx"), "utf8");
-    expect(ui.slice(ui.indexOf("<SheetContent"), ui.indexOf("</SheetContent>"))).toContain("--titlebar-h");
+    // 抽屜是 kit 的 Drawer（ADR 0055）：頂端讓出 --ui-titlebar-h，它在 index.css 與 --titlebar-h 同值。
+    expect(readFileSync(join(SRC, "components/app/ui.tsx"), "utf8")).toContain("<KitDrawer");
+    expect(readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8")).toMatch(/\.ui-drawer \{[^}]*var\(--ui-titlebar-h/);
+    expect(readFileSync(join(SRC, "index.css"), "utf8")).toMatch(/--ui-titlebar-h:\s*var\(--titlebar-h\)/);
   });
 
-  it("Popover 定位會避開標題列", () => {
-    expect(readFileSync(join(SRC, "components/app/Popover.tsx"), "utf8")).toContain("titlebarHeight()");
+  it("Popover 是 kit 的 Popover（ADR 0055）：依錨點定位、避開螢幕邊緣與鍵盤；頂端離視窗按鈕至少 8px 由 kit 的邊界處理", () => {
+    const pop = readFileSync(join(SRC, "components/app/Popover.tsx"), "utf8");
+    expect(pop).toContain('from "@kit/UI"');
+    expect(pop).toContain("anchorRef");
   });
 
   it("貼頂的 fixed 元素只能是外框本身或遮罩（Shell），其他要用 Drawer 或讓出 --titlebar-h", () => {
@@ -61,10 +64,12 @@ describe("視窗控制列覆蓋（WCO）", () => {
     expect(offenders, "貼著視窗頂端的 fixed 元素會被視窗按鈕壓住").toEqual([]);
   });
 
-  it("提示（Toaster，shadcn 的 Sonner）避開安全區與底部分頁列，並在對話框開著時仍可點", () => {
+  it("提示（Toaster，RTnexen UI Kit）由 kit 處理安全區與底部分頁列，Shell 要把分頁列高度寫進 kit 讀的 --ui-bottom-nav-h", () => {
     const toaster = readFileSync(join(SRC, "components/app/Toaster.tsx"), "utf8");
-    expect(toaster).toContain("env(safe-area-inset-bottom)");
-    expect(toaster).toContain("--bottom-nav-h");
-    expect(readFileSync(join(SRC, "index.css"), "utf8")).toMatch(/\[data-sonner-toast\]\s*\{\s*pointer-events:\s*auto/);
+    expect(toaster).toContain('from "@kit/UI"');
+    expect(readFileSync(join(SRC, "components/app/Shell.tsx"), "utf8")).toContain('setProperty("--ui-bottom-nav-h"');
+    const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
+    expect(kitCss).toContain("env(safe-area-inset-bottom");
+    expect(kitCss).toContain("var(--ui-bottom-nav-h)");
   });
 });

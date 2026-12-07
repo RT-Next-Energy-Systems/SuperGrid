@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./index.css";
+// RTnexen UI Kit（ADR 0055）：原封不動引入，不分層；更新 kit 時整個覆蓋 docs/design-system/。
+import "@kit/ui.css";
 import { initDevice } from "./lib/device";
 import { initPwa } from "./lib/pwa";
 import { initPrefs } from "./lib/prefs";

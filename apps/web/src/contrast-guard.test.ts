@@ -1,4 +1,4 @@
-// WCAG AA 對比度守門（quick-reference.md、docs/design-system/design.md 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
+// WCAG AA 對比度守門（quick-reference.md、舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 3.2、ADR 0044）：讀 index.css 的 token，換成 sRGB 算對比。
 // 文字 4.5:1；表單邊框與焦點環（非文字）3:1。不通過就調 token，不要在元件裡打補丁。
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -73,9 +73,9 @@ describe("深色模式邊框線清晰度", () => {
   });
 });
 
-// 「目前所在」只用 --selected（docs/design-system/design.md 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
+// 「目前所在」只用 --selected（舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
 describe("選取色（design.md 3.3）", () => {
-  const files = ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx", "components/app/Segmented.tsx"];
+  const files = ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]; // Segmented 改用 kit 的 .ui-segment／.ui-selected（ADR 0055），選取色由 kit 的 token 保證
   it.each(files)("%s 用 bg-selected（側欄與頁面樹用 .nav-active）表示目前所在，不用灰底 accent", (f) => {
     const t = readFileSync(join(import.meta.dirname, f), "utf8");
     expect(t).toMatch(/bg-selected|nav-active/);
@@ -94,13 +94,10 @@ describe("選取色（design.md 3.3）", () => {
 // dark:data-[state=active]:text-foreground，而選中底色是 --selected（深色模式是白色），兩者同色就看不見字。
 describe("選取底色上的文字不會被元件預設蓋掉", () => {
   const src = (f: string) => readFileSync(join(import.meta.dirname, f), "utf8");
-  it("Tabs 的 triggerReset 把淺色與深色的選中字色都設成 selected-foreground", () => {
-    const t = src("components/app/Tabs.tsx");
-    expect(t).toMatch(/data-\[state=active\]:text-selected-foreground/);
-    expect(t).toMatch(/dark:data-\[state=active\]:text-selected-foreground/);
-  });
-  it("Segmented 的選中字色用 selected-foreground（危險選項例外）", () => {
-    expect(src("components/app/Segmented.tsx")).toMatch(/data-\[state=on\]:text-selected-foreground/);
+  it("Tabs 的選中字色用 selected-foreground（連結分頁自己指定，按鈕分頁與 Segmented 由 kit 的 .ui-selected 指定）", () => {
+    expect(src("components/app/Tabs.tsx")).toMatch(/text-selected-foreground/);
+    const kitCss = readFileSync(join(import.meta.dirname, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
+    expect(kitCss).toMatch(/\.ui-selected \{[^}]*color: var\(--ui-selected-foreground\)/);
   });
   it("選取項掛 on-selected，裡面的 muted 小圖示與計數才不會在實心底上看不見", () => {
     for (const f of ["components/app/Shell.tsx", "components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]) {
@@ -116,7 +113,7 @@ describe("選取底色上的文字不會被元件預設蓋掉", () => {
       for (const e of readdirSync(join(import.meta.dirname, dir), { withFileTypes: true })) {
         const rel = `${dir}/${e.name}`;
         if (e.isDirectory()) walk(rel);
-        else if (/\.tsx$/.test(e.name) && rel !== "components/ui/tabs.tsx" && /data-\[state=(active|on)\]:text-(foreground|primary|accent-foreground)/.test(src(rel))) bad.push(rel);
+        else if (/\.tsx$/.test(e.name) && /data-\[state=(active|on)\]:text-(foreground|primary|accent-foreground)/.test(src(rel))) bad.push(rel);
       }
     };
     walk("components");

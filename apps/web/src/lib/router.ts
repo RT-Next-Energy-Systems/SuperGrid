@@ -77,7 +77,7 @@ export function navigate(path: string, { replace = false } = {}) {
   if (path === window.location.pathname + window.location.search) return;
   path = withRememberedFilters(path);
   if (path === window.location.pathname + window.location.search) return;
-  // 換頁沒有轉場動畫（docs/design-system/motion.md、ADR 0031）。
+  // 換頁沒有轉場動畫（舊版 motion.md（已由 RTnexen UI Kit 取代，ADR 0055）、ADR 0031）。
   if (replace) window.history.replaceState(null, "", path);
   else window.history.pushState(null, "", path);
   saveFilters();

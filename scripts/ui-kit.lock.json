@@ -1,0 +1,15 @@
+{
+  "source": "https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit",
+  "commit": "b1fb60da2554121ae2c141e0e76c049ff8dde0cd",
+  "files": {
+    "CHANGELOG.md": "2cc75f6c06e2812e8ca27f5c651c8fa380c585dafd82eb216627b07560e2a13f",
+    "LICENSE": "8133a13ba7a4dfe5029c5e517385db773baf50876e8c22620901462c1f0bc0b7",
+    "README.md": "2ca02c83238b89b68f156930244e6e491c7379e2456f108c034938bb44a3827b",
+    "ui-kit/README.md": "006316650738f908614f25a766482c3cfb6764d307662ac52dc3a687cb97811f",
+    "ui-kit/UI.tsx": "60329e5eb63257bcf09db82e924ae778e3fbee6560bbf3eb0e4048d767846cbb",
+    "ui-kit/VERSION": "d915cc95d6ca8f47ae297713ed46d4e5c5d99ddd29fc3c61e263bdf305f2b5b0",
+    "ui-kit/patterns.md": "6450a6e55646754e041f7345a463b1f237baa9d1c23b5ce7fc31fa5e28ea9d22",
+    "ui-kit/preview.html": "2c5e73bbd04ccb577fdc81275b6f970f0fcfba328fa825432c0d69cbcde2e256",
+    "ui-kit/ui.css": "6830f829b03ccd5b42dddc642105473f5970cf429d08a4d26334d96d82822201"
+  }
+}

@@ -1,9 +1,9 @@
-// 開關：用於「啟用／停用」類設定，立即改變狀態（shadcn/ui 的 Switch，Radix；design.md 第 7 節、ADR 0045）。
-// 外觀 32×18；觸控裝置的點擊區由 index.css 以偽元素向外延伸到 44px，不撐大軌道。
-import { Switch as ShadSwitch } from "@/components/ui/switch";
+// 開關：用於「啟用／停用」類設定，立即改變狀態（RTnexen UI Kit 的 Switch，原生 checkbox role="switch"，ADR 0055）。
+// 觸控裝置的點擊區由 kit 的 .ui-hit-ext 延伸到 44px，不撐大軌道。
+import { Switch as KitSwitch } from "@kit/UI";
 
 export function Switch({ checked, onChange, label, disabled = false }: { checked: boolean; onChange: (checked: boolean) => void; label: string; disabled?: boolean }) {
-  return <ShadSwitch checked={checked} onCheckedChange={onChange} aria-label={label} disabled={disabled} />;
+  return <KitSwitch checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} disabled={disabled} />;
 }
 
 /** 設定列：左邊名稱，右邊控制項；列與列之間以底線分隔。 */

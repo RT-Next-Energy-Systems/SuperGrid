@@ -9,7 +9,7 @@ function fakeWin(w: number, h: number, matches: Record<string, boolean> = {}) {
   };
 }
 
-describe("detectDevice（三種顯示模式自動偵測，docs/design-system/display-modes.md）", () => {
+describe("detectDevice（三種顯示模式自動偵測，舊版 display-modes.md（已由 RTnexen UI Kit 取代，ADR 0055））", () => {
   it("手機直放與手機橫放（觸控且短邊 < 600）一律判斷為 phone", () => {
     expect(detectDevice(fakeWin(375, 812, { "(pointer: coarse)": true }))).toBe("phone");
     expect(detectDevice(fakeWin(812, 375, { "(pointer: coarse)": true }))).toBe("phone");

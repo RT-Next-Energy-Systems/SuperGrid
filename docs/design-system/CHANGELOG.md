@@ -1,0 +1,62 @@
+# Changelog
+
+本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
+
+## [0.3.0] - 2026-12-07
+
+### 重大修正（P0）
+- **支援 `noUncheckedIndexedAccess: true`**：於 `tsconfig.json` 啟用 `noUncheckedIndexedAccess: true`，並修正 `Tabs`、`Segmented` 等陣列索引在嚴格索引檢查下的型別安全。
+
+### 新增元件與能力（P1）
+- **指令式 Toast 與佇列**：新增 `toast({ message, tone, actionLabel, onAction, duration })`（回傳 `{ id, dismiss }`）與 `dismissToast()`；`<Toaster />` 內建佇列管理（預設最多 3 則、一般 5 秒／附動作 8 秒自動消失、滑鼠懸停與鍵盤聚焦暫停計時、可覆寫關閉文字），並向下相容手動傳入 `children`。
+- **指令面板 `CommandPalette`**：支援 `Ctrl/Cmd+K` 開關、分組清單、自訂 `filter`、方向鍵／Home／End／Enter 導覽、原生 `<dialog>` 與手機全高底部面板。
+- **客製下拉選單 `ListSelect`**：非原生下拉選單，具備勾號標記、方向鍵／Home／End／字母跳選、Esc 還原焦點與觸控自動改 `BottomSheet`（原生 `Select` 保持不變）。
+- **`Popover` 觸控版與鍵盤避讓**：新增 `sheetOnTouch`、`sheetTitle`、`breakpoint`、`lockScroll`；`Popover`、`BottomSheet`、`Drawer`、`CommandPalette` 皆透過 `visualViewport` 避開螢幕鍵盤。
+- **`Tabs`／`Segmented` 滑動選取指示器**：以純 CSS 過渡（`--ui-dur-slide`、`--ui-ease-slide`、尊重 `prefers-reduced-motion`）實作滑動選取底；`Option` 新增 `disabled` 與 `tone?: "danger"`（`Segmented` 危險選中態改淡紅底與危險字色）。
+- **`Drawer` 補強**：新增 `headerAction`、`side?: "right" | "left"`、觸控側滑關閉（`swipeToClose`）、`beforeClose` 非同步關閉攔截、頂端自動讓出 `var(--ui-titlebar-h, 0px)` 與 `env(safe-area-inset-top)`。
+- **`Pager` 連結版與筆數範圍**：新增 `getHref`、`onNavigate`（渲染真實 `<a href>` 與 `aria-disabled`）、`total`／`pageSize`（「第 X–Y 筆，共 N 筆」）與 `hideWhenSingle`。
+- **全面支援語系與預設文字覆寫**：`SearchInput`、`Dialog`、`Drawer`、`ConfirmDialog`、`Pager`、`BulkActionBar`、`LoadError`、`Toaster`、`Toast`、`CommandPalette`、`ListSelect` 皆可透過 props 或 `labels` 物件覆寫預設文字。
+
+### 可能影響外觀或 API 的變更（升級請注意）
+- **`Tabs`／`Segmented` 結構**：元件內新增 `<span class="ui-indicator" aria-hidden="true" />` 作為滑動選取背景（容器加上 `.ui-tabs--animated` / `.ui-segmented--animated`），純 CSS 使用者不受影響。
+- **`Drawer` 頂端定位**：改以 `calc(var(--ui-titlebar-h, 0px) + env(safe-area-inset-top, 0px))` 計算頂端偏移，未定義 `--ui-titlebar-h` 時維持 `0px`。
+- **`Toaster` 自動訂閱佇列**：既有的 `<Toaster>{children}</Toaster>` 仍完全相容，同時會顯示 `toast()` 推入的佇列項目。
+
+## [0.2.0] - 2026-12-07
+
+### 重大修正（P0）
+- **修正 `UI.tsx` 編譯錯誤**：拆開第 3 行被註解吃掉的 `import type` 語句，恢復 TypeScript 嚴格模式編譯。
+- **加入型別與對比度 CI**：新增根目錄 `package.json`、`tsconfig.json`、`tools/check-contrast.mjs` 與 `.github/workflows/check.yml`。
+- **補齊授權與換行規範**：新增 MIT `LICENSE` 與 `.gitattributes`（`* text=auto eol=lf`），確保跨平台複製 SHA-256 一致。
+
+### 可能影響外觀或 API 的變更（升級請注意）
+- **尺寸階層統一（影響外觀）**：
+  - `.ui-btn--s`、`.ui-btn--icon.ui-btn--s`、`.ui-navitem`、`.ui-search--compact` 的桌面高度改由 `--ui-control-h-s`（`28px`／觸控 `32px`）控制（原寫死 `32px`）。
+  - `.ui-day` 改用 `--ui-control-h-s`（桌面 `28px`／觸控 `32px`）並補上 `.ui-hit-ext`（觸控點擊區 44px）。
+  - `.ui-input`、`.ui-select`、`.ui-search-input` 在觸控模式下改為 `min-height: var(--ui-touch-min)`（`44px`）。
+  - 頂列動作區按鈕圖示（`.ui-pagebar-actions .ui-btn svg`）正式套用 `--ui-icon-m`（`18px`）。
+- **對話框改用原生 `<dialog>`（影響 DOM 結構與樣式）**：
+  - `ConfirmDialog`、`Drawer`、`BottomSheet`（及新增的 `Dialog`）改由原生 `<dialog>` + `showModal()` 實作，取代原本手動渲染 `.ui-scrim` + `div`。
+  - `ConfirmDialog` 在 `destructive={true}` 時預設不允許點擊遮罩關閉（可透過選填 `closeOnBackdrop` 覆寫），且在觸控或窄螢幕（`<= 639px`）自動改為底部面板版面（確認在上、取消在下、全寬）。
+- **表單與狀態樣式補齊（影響外觀）**：
+  - `:root` / `.dark` 新增 `color-scheme: light` / `dark`。
+  - `.ui-select` 內建下拉箭頭背景圖示；`.ui-input` / `.ui-textarea` / `.ui-select` / `.ui-checkbox` / `.ui-switch` 補齊 `:disabled`、`[readonly]`、`::placeholder`、`:indeterminate` 樣式。
+  - 陰影、字級、圖層順序（`z-index`）與動態時間全數改由 `--ui-*` token 控制，`.ui-popover` 新增 `z-index`（`60`）、`.ui-tooltip` 提升至 `80`。
+  - 移除 `UI.tsx` 內所有靜態行內 `style`，搬移至 `ui.css` 類別。
+- **圖示預設值（影響視覺）**：
+  - `SearchInput` 清除鈕與 `Drawer` 關閉鈕預設由文字字元 `"×"` 改為內建純 SVG。
+
+### 新增功能與無障礙改善
+- 新增通用 `Dialog` 元件與 `Toaster` 堆疊容器（`aria-live="polite"`）。
+- `Popover` 新增 `onClose`、`anchorRef`（自動定位與邊緣翻轉）、`align`、`role`（非選單可設 `dialog`/`region`），支援點擊外部／`Esc` 關閉與 `MenuItem` 方向鍵導覽。
+- `Tabs` 與 `Segmented` 補齊 roving tabindex 與方向鍵／`Home`／`End` 導覽；`Tabs` 補齊 `aria-controls`、`idPrefix`、`getPanelId`。
+- `Tooltip` 補齊 `aria-describedby`、僅顯示延遲 300ms（離開立即淡出）、`Esc` 關閉、`open` prop 與固定定位防裁切。
+- 所有匯出元件支援 `ref` 轉傳（`forwardRef`）與對應 HTML 元素的其餘 props。
+- `Avatar` 改用 `Array.from()` 避免切斷 emoji／代理對，並修正 `role="img"`／`aria-label` 重複問題。
+- `PageBar` 修正麵包屑 `key` 並新增 `onBack`／`backLabel`／`backIcon`／`breadcrumbLabel`（窄螢幕自動摺疊為返回鈕）。
+- `BottomNav` 新增 `docked` prop 與 `.ui-bottomnav-dock` 安全區貼底容器；補齊 `--ui-bottom-nav-h` token。
+- 新增清單列（`.ui-list` / `.ui-list-row`）、設定頁（`.ui-settings`）、看板（`.ui-board` / `.ui-board-col`）與細捲軸樣式，`.ui-table td` 補上 `tabular-nums`，`prefers-reduced-motion: reduce` 擴展為全域 `.ui-*` 規則。
+
+## [0.1.0] - 2026-12-07
+
+- 初始發布 RTnexen UI Kit 元件庫、樣式、預覽頁與設計規範。

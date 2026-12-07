@@ -1,4 +1,4 @@
-// 防止元件裡寫死顏色、像素與調色盤（quick-reference.md、docs/design-system/design.md 第 3 節、ADR 0044）。
+// 防止元件裡寫死顏色、像素與調色盤（quick-reference.md、舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 第 3 節、ADR 0044）。
 // 顏色、間距、字級、圓角、寬度一律走 index.css 的 token 與 Tailwind 主題；要放寬先改 quick-reference.md 寫出原因，再改這裡的例外清單。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";

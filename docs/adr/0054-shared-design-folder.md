@@ -1,6 +1,6 @@
 # ADR 0054：SuperGrid 與 KiVo 共用設計資料夾
 
-- 狀態：提議中
+- 狀態：已被 [ADR 0055](./0055-rtnexen-ui-kit.md) 取代
 - 日期：2026-12-06
 - 相關 issue：#77、#78
 - 部分取代：[ADR 0044](./0044-ux-engineering-guidelines.md) 決策 1（`DESIGN.md` 放在根目錄、`ux-guidelines` 放在 `.claude/rules/`）
