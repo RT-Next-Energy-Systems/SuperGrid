@@ -469,11 +469,19 @@ button:not(:disabled),
 @keyframes sg-slide-out-down { to { transform: translateY(100%); } }
 /* 底部面板下拉關閉（Issue #84）：kit 放手時先把位移歸零再播「從原位滑出」，面板會彈回原位再滑一次。
    main.tsx 在放手瞬間把手指位置寫進 --sg-sheet-drag-y，關閉動畫改從那裡接著滑；沒有下拉時變數不存在，等同 kit 原本的動畫。 */
-@keyframes sg-sheet-drag-out { from { transform: translateY(var(--sg-sheet-drag-y, 0px)); } to { opacity: 0; transform: translateY(100%); } }
-.ui-sheet[data-state="closing"] { animation-name: sg-sheet-drag-out; }
-/* 工具箱等底部面板開合（Issue #85）：內容多（整排圖示方格）時，開合動畫與換頁渲染搶主執行緒會掉格；
-   先把面板升成自己的合成層，位移與淡出由 GPU 處理。 */
-.ui-sheet[data-state="open"], .ui-sheet[data-state="closing"] { will-change: transform, opacity; }
+@keyframes sg-sheet-drag-out { from { transform: translateY(var(--sg-sheet-drag-y, 0px)); } to { transform: translateY(100%); } }
+/* 下拉與底部面板的開合還原成導入 kit 之前的樣式（motion.md 3.1，Issue #85 之後的回報）：
+   - 桌面與平板的浮層（Popover、Select、日期選擇的下拉）沒有動畫：直接出現、直接消失。kit 的 140ms 滑入淡入，
+     關閉時還要把浮層留在畫面上等計時器（140～180ms）才移除，使用者感覺是「點了沒反應再慢慢消失」。
+   - 手機底部面板：開 180ms 快速減速滑入（--sg-ease-slide），關 100ms ease-out 滑出，只位移不淡出。
+     kit 的 220ms + ease-exit（起步慢再猛然加速）+ 淡出，關起來拖泥帶水。 */
+.ui-popover[data-state="open"] { animation: none; }
+.ui-popover[data-state="closing"] { display: none; animation: none; }
+.ui-sheet[data-state="open"] { animation: sg-slide-in-up var(--sg-dur-slide) var(--sg-ease-slide) both; }
+.ui-sheet[data-state="closing"] { animation: sg-sheet-drag-out var(--sg-dur-close) ease-out both; }
+dialog.ui-sheet[data-state="open"]::backdrop { animation: sg-fade-in var(--sg-dur) ease-out both; }
+dialog.ui-sheet[data-state="closing"]::backdrop { animation: sg-fade-out var(--sg-dur-close) ease-out both; }
+.ui-sheet[data-state="open"], .ui-sheet[data-state="closing"] { will-change: transform; }
 /* 浮層、底部面板與選擇器清單的橫向捲軸（Issue #85）。成因有三層，要一起處理：
    1) kit 的 .ui-sheet、.ui-popover、.ui-listselect-list 只設 overflow-y:auto，另一軸被瀏覽器算成 auto；
    2) .ui-sheet 是 display:grid，欄寬預設跟內容走（min-content），內容一寬整個面板就比螢幕寬；
