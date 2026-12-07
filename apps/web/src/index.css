@@ -474,9 +474,15 @@ button:not(:disabled),
 /* 工具箱等底部面板開合（Issue #85）：內容多（整排圖示方格）時，開合動畫與換頁渲染搶主執行緒會掉格；
    先把面板升成自己的合成層，位移與淡出由 GPU 處理。 */
 .ui-sheet[data-state="open"], .ui-sheet[data-state="closing"] { will-change: transform, opacity; }
-/* 浮層選單與選擇器清單（Issue #85）：kit 的浮層只設 overflow-y:auto，另一軸被瀏覽器算成 auto，
-   內容或縱向捲軸多出 1px 就冒出橫向捲軸，還能上下左右拖動；橫向一律不捲，捲動不傳到底下的頁面。 */
-.ui-popover, .ui-listselect-list, .ui-cmd-list { overflow-x: hidden; overscroll-behavior: contain; }
+/* 浮層、底部面板與選擇器清單的橫向捲軸（Issue #85）。成因有三層，要一起處理：
+   1) kit 的 .ui-sheet、.ui-popover、.ui-listselect-list 只設 overflow-y:auto，另一軸被瀏覽器算成 auto；
+   2) .ui-sheet 是 display:grid，欄寬預設跟內容走（min-content），內容一寬整個面板就比螢幕寬；
+   3) 選項文字不會截斷（沒有 min-width:0），長標籤把選項、清單、面板一路撐寬。
+   所以：橫向一律不捲、grid 欄寬鎖在容器內、選項文字超出時用刪節號；捲動不傳到底下的頁面。 */
+.ui-sheet, .ui-popover, .ui-drawer-body, .ui-listselect-list, .ui-cmd-list { overflow-x: hidden; overscroll-behavior: contain; }
+.ui-sheet { grid-template-columns: minmax(0, 1fr); }
+.ui-sheet > *, .ui-listselect-list, .ui-listselect-option { min-width: 0; }
+.ui-listselect-option > span:not(.ui-listselect-check) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 對話框、提示、遮罩：只淡入淡出（不縮放、不位移）。 */
 [data-motion="modal"][data-state="open"],
