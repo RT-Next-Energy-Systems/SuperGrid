@@ -484,10 +484,20 @@ describe("GitHub (TSK-3, GIT, COD, CKT-4)", () => {
 describe("overview (OVR)", () => {
   it("merges my native tasks and GitHub issues and lists upcoming items", async () => {
     await call(admin, "POST", `/projects/${projectId}/work-items`, { tab: "general", title: "我的任務", assigneeIds: [admin], dueDate: "2026-11-14" });
+    // 總覽只含「進行中」的專案（Issue #87）；專案預設是規劃中，所以先改成進行中。
+    await call(admin, "PATCH", `/projects/${projectId}`, { status: "active" });
     const res = await call(admin, "GET", "/overview");
     expect(res.json.myTasks.map((t: any) => [t.title, t.source, t.projectName])).toEqual([["我的任務", "native", "主控板"]]);
     expect(res.json.upcoming).toHaveLength(1);
     expect(res.json.activity.length).toBeGreaterThan(0);
+
+    // 暫停（任何非進行中）的專案：任務、日程、活動都不出現。
+    await call(admin, "PATCH", `/projects/${projectId}`, { status: "paused" });
+    const paused = await call(admin, "GET", "/overview");
+    expect(paused.json.myTasks).toEqual([]);
+    expect(paused.json.upcoming).toEqual([]);
+    expect(paused.json.activity).toEqual([]);
+    await call(admin, "PATCH", `/projects/${projectId}`, { status: "planning" });
   });
 
   it("hides private projects from overview of non-members", async () => {
