@@ -5,7 +5,7 @@ import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
 import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
-import { PickerMenu, type PickerOption } from "../../components/app/PickerMenu";
+import { PickerMenu, type Option as PickerOption } from "@kit/UI";
 import { EmptyState } from "../../components/app/StateView";
 import { t } from "../../i18n";
 import { useDevice } from "../../lib/device";
@@ -217,12 +217,8 @@ export function TaskBoard({
               >
                 <div className="flex items-start gap-3">
                   {/* 觸控沒有拖曳：分欄依據的欄位（狀態或優先級）與另一個欄位都有快速選單，不開抽屜就能換欄。 */}
-                  <PickerMenu label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onSelect={(v) => onPatch(item, { status: v })}>
-                    <StatusIcon status={item.status} />
-                  </PickerMenu>
-                  <PickerMenu label={t("task.priority")} value={item.priority ?? "none"} disabled={!editable} options={priorityOptions} onSelect={(v) => onPatch(item, { priority: v === "none" ? null : v })}>
-                    <PriorityIcon priority={item.priority} />
-                  </PickerMenu>
+                  <PickerMenu aria-label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onChange={(v) => onPatch(item, { status: v })} icon={<StatusIcon status={item.status} />} />
+                  <PickerMenu aria-label={t("task.priority")} value={item.priority ?? "none"} disabled={!editable} options={priorityOptions} onChange={(v) => onPatch(item, { priority: v === "none" ? null : v })} icon={<PriorityIcon priority={item.priority} />} />
                   <span className={`min-w-0 flex-1 break-words py-1 font-medium ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -1,5 +1,6 @@
 // 日曆事件的抽屜（CAL-6、CAL-8）：檢視、新增、編輯 SuperGrid 事件；任務、專案日期、Google 事件只能查看並前往來源。
 // 用全站唯一的 Drawer（design.md 7.2）；刪除可復原，所以直接刪並給「復原」提示（UX-2）。
+import { DatePicker } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { addHours, format, parseISO } from "date-fns";
@@ -258,13 +259,11 @@ export function EventDrawer({
       {(["start", "end"] as const).map((k) => (
         <div key={k} className={`grid grid-cols-1 gap-2 ${draft.allDay ? "" : "sm:grid-cols-2"}`}>
           <Field label={`${t(`cal.event.${k}`)}・${t("cal.event.date")}`} htmlFor={`cal-${k}-date`}>
-            <Input
+            <DatePicker
               id={`cal-${k}-date`}
-              type="date"
               required
               value={k === "start" ? draft.startDate : draft.endDate}
-              onChange={(e) => {
-                const v = e.target.value;
+              onChange={(v) => {
                 if (k === "start") set({ startDate: v, endDate: draft.endDate < v ? v : draft.endDate });
                 else set({ endDate: v });
               }}

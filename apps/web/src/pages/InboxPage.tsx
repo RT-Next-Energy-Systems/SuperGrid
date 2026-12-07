@@ -6,7 +6,7 @@ import { G } from "../components/app/glyphs";
 import { PriorityIcon, StatusIcon } from "../components/app/icons";
 import { PageBar, PageTitle } from "../components/app/PageBar";
 import { Pager, usePage } from "../components/app/Pager";
-import { PickerMenu } from "../components/app/PickerMenu";
+import { PickerMenu } from "@kit/UI";
 import { Segmented } from "../components/app/Segmented";
 import { EmptyState } from "../components/app/StateView";
 import { button } from "../components/app/styles";
@@ -95,32 +95,8 @@ function TaskTargetPreview({ projectId, tab, itemId }: { projectId: string; tab:
     <div className="flex flex-col gap-3 rounded-md border bg-background p-3.5">
       <div className="flex flex-wrap items-center gap-2">
         {project && <Badge>{project.name}</Badge>}
-        <PickerMenu
-          label={t("task.status")}
-          value={item.status}
-          disabled={!editable}
-          wide
-          options={statusOptions}
-          onSelect={(v) => void quickPatch({ status: v })}
-        >
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-card border bg-card px-2 py-1 text-xs font-medium">
-            <StatusIcon status={item.status} />
-            {t(`task.status.${item.status}`)}
-          </span>
-        </PickerMenu>
-        <PickerMenu
-          label={t("task.priority")}
-          value={item.priority ?? "none"}
-          disabled={!editable}
-          wide
-          options={priorityOptions}
-          onSelect={(v) => void quickPatch({ priority: v === "none" ? null : v })}
-        >
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-card border bg-card px-2 py-1 text-xs font-medium">
-            <PriorityIcon priority={item.priority} />
-            {t(`task.priority.${item.priority ?? "none"}`)}
-          </span>
-        </PickerMenu>
+        <PickerMenu aria-label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onChange={(v) => void quickPatch({ status: v })} label={t(`task.status.${item.status}`)} icon={<StatusIcon status={item.status} />} />
+        <PickerMenu aria-label={t("task.priority")} value={item.priority ?? "none"} disabled={!editable} options={priorityOptions} onChange={(v) => void quickPatch({ priority: v === "none" ? null : v })} label={t(`task.priority.${item.priority ?? "none"}`)} icon={<PriorityIcon priority={item.priority} />} />
         {item.dueDate && <DueBadge date={item.dueDate} />}
       </div>
       <h3 className={`text-sm font-medium ${item.isCompleted ? "text-muted-foreground line-through" : ""}`}>{item.title}</h3>

@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
-import { PickerMenu } from "../../components/app/PickerMenu";
+import { PickerMenu } from "@kit/UI";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Badge, Link, StatusDot } from "../../components/app/ui";
 import { type ApiError, api } from "../../lib/api";
@@ -227,23 +227,9 @@ export function TaskRow({ item: serverItem, today, onChanged, onOpen, showAssign
   return (
     <li className="flex min-h-12 items-center gap-3 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-muted">
       {!isPhone && (
-        <PickerMenu
-          label={t("task.priority")}
-          value={item.priority ?? "none"}
-          options={PRIORITIES.map((p) => ({ value: (p ?? "none") as string, label: t(`task.priority.${p ?? "none"}`), icon: <PriorityIcon priority={p} /> }))}
-          onSelect={(v) => void patch({ priority: v === "none" ? null : v })}
-        >
-          <PriorityIcon priority={item.priority} />
-        </PickerMenu>
+        <PickerMenu aria-label={t("task.priority")} value={item.priority ?? "none"} options={PRIORITIES.map((p) => ({ value: (p ?? "none") as string, label: t(`task.priority.${p ?? "none"}`), icon: <PriorityIcon priority={p} /> }))} onChange={(v) => void patch({ priority: v === "none" ? null : v })} icon={<PriorityIcon priority={item.priority} />} />
       )}
-      <PickerMenu
-        label={t("task.status")}
-        value={item.status}
-        options={statuses.map((st) => ({ value: st as WorkItem["status"], label: t(`task.status.${st}`), icon: <StatusIcon status={st} /> }))}
-        onSelect={(v) => void patch({ status: v }, v === "done" || v === "closed" ? { status: serverItem.status } : undefined)}
-      >
-        <StatusIcon status={item.status} />
-      </PickerMenu>
+      <PickerMenu aria-label={t("task.status")} value={item.status} options={statuses.map((st) => ({ value: st as WorkItem["status"], label: t(`task.status.${st}`), icon: <StatusIcon status={st} /> }))} onChange={(v) => void patch({ status: v }, v === "done" || v === "closed" ? { status: serverItem.status } : undefined)} icon={<StatusIcon status={item.status} />} />
       <button type="button" onClick={() => onOpen(serverItem)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 pl-0.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={`text-sm ${isPhone ? "line-clamp-2 font-medium" : "truncate"} ${item.isCompleted ? "font-normal text-muted-foreground line-through" : ""}`}>{item.title}</span>

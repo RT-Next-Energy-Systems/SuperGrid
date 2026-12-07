@@ -1,4 +1,5 @@
 // 表單檢視（KB-29）：依檢視設定的欄位組成表單，送出後新增一列。設定（欄位、必填、說明）在「版面」選單。
+import { DatePicker } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -62,7 +63,7 @@ export function FormView(p: ViewProps) {
     switch (f.type) {
       case "text": return <Textarea {...common} value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
       case "number": return <Input {...common} type="number" value={String(v ?? "")} onChange={(e) => set(f.id, e.target.value)} />;
-      case "date": return <Input {...common} type="date" className={`tabular-nums`} value={(v as { start?: string } | undefined)?.start ?? ""} onChange={(e) => set(f.id, e.target.value ? { start: e.target.value } : null)} />;
+      case "date": return <DatePicker {...common} required={required.has(f.id)} value={(v as { start?: string } | undefined)?.start ?? ""} onChange={(d) => set(f.id, d ? { start: d } : null)} />;
       case "checkbox": return <Checkbox {...common} className="size-4" checked={v === true} onCheckedChange={(checked) => set(f.id, (checked === true))} />;
       case "select": case "status":
         return (

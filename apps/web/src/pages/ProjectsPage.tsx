@@ -1,4 +1,5 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
+import { DatePicker } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -137,10 +138,10 @@ export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: s
       </Field>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label={t("project.startDate")} htmlFor="np-start">
-          <Input id="np-start" type="date" value={form.startDate} onChange={set("startDate")} />
+          <DatePicker id="np-start" value={form.startDate} onChange={(v) => setForm((f) => ({ ...f, startDate: v }))} />
         </Field>
         <Field label={t("project.dueDate")} htmlFor="np-due">
-          <Input id="np-due" type="date" value={form.dueDate} onChange={set("dueDate")} />
+          <DatePicker id="np-due" value={form.dueDate} onChange={(v) => setForm((f) => ({ ...f, dueDate: v }))} />
         </Field>
         <Field label={t("project.status")} htmlFor="np-status">
           <Select id="np-status" value={form.status} onChange={set("status")}>

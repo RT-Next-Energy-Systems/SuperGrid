@@ -1,8 +1,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog as KitDialog, useScrollStrip } from "@kit/UI";
+import { Dialog as KitDialog, InlineRename, useScrollStrip } from "@kit/UI";
 import { useDevice } from "../../../lib/device";
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
-import { InlineRename } from "../../../components/app/InlineRename";
 import { Select } from "../../../components/app/Select";
 import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -620,7 +619,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
           {panel === "viewMenu" && canEdit && (
             <Popover anchor={anchors.current.viewTab ?? null} open onClose={() => setPanel(null)} width={240} label={view.name}>
               <div className="flex flex-col gap-1 p-1">
-                <InlineRename value={view.name} label={t("db.viewName")} maxLength={100} onSave={async (name) => void (await patchView({ name }))} className="h-8 w-full rounded-md border border-input px-2" />
+                <InlineRename value={view.name} aria-label={t("db.viewName")} placeholder={t("db.viewName")} maxLength={100} defaultEditing onSave={async (name) => void (await patchView({ name }))} className="w-full" />
                 <label className="flex flex-col gap-1 px-1 text-xs text-muted-foreground">
                   {t("db.layout")}
                   <Select value={view.type} onChange={(e) => void patchView({ type: e.target.value as ViewType })} size="sm">

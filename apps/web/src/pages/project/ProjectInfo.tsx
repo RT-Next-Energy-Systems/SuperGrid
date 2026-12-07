@@ -1,5 +1,6 @@
 // 專案的近況與里程碑（OVR-9、OVR-10，ADR 0049）：專案頁頂列的按鈕開啟這個抽屜，所有專案都有（不受分頁隱藏影響）；
 // 特殊專案（PRJ-11）鎖定的是基本設定，近況與里程碑照常維護。近況是單向公告，沒有留言。
+import { DatePicker } from "@kit/UI";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -207,7 +208,7 @@ function Milestones({ project, canPost, onChanged }: { project: ProjectDetail; c
             <Input id="milestone-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
           </Field>
           <Field label={t("task.dueDate")} htmlFor="milestone-date">
-            <Input id="milestone-date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <DatePicker id="milestone-date" value={dueDate} onChange={setDueDate} />
           </Field>
           <ErrorText error={error} />
           <div>

@@ -6,7 +6,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
-import { PickerMenu } from "../../components/app/PickerMenu";
+import { PickerMenu } from "@kit/UI";
 import { MenuItem, Popover } from "../../components/app/Popover";
 import { Segmented } from "../../components/app/Segmented";
 import { EmptyState } from "../../components/app/StateView";
@@ -168,24 +168,8 @@ function EmbeddedProjectTasks({
               onClick={() => setOpenId(item.id)}
               className="flex min-h-10 cursor-pointer items-center gap-1 border-b px-2.5 transition-colors duration-120 ease-out last:border-b-0 hover:bg-accent/50"
             >
-              <PickerMenu
-                label={t("task.priority")}
-                value={item.priority ?? "none"}
-                disabled={!editable}
-                options={priorityOptions}
-                onSelect={(v) => void patch(item, { priority: v === "none" ? null : v })}
-              >
-                <PriorityIcon priority={item.priority} />
-              </PickerMenu>
-              <PickerMenu
-                label={t("task.status")}
-                value={item.status}
-                disabled={!editable}
-                options={statusOptions}
-                onSelect={(v) => void patch(item, { status: v }, v === "done" || v === "closed" ? { status: item.status } : undefined)}
-              >
-                <StatusIcon status={item.status} />
-              </PickerMenu>
+              <PickerMenu aria-label={t("task.priority")} value={item.priority ?? "none"} disabled={!editable} options={priorityOptions} onChange={(v) => void patch(item, { priority: v === "none" ? null : v })} icon={<PriorityIcon priority={item.priority} />} />
+              <PickerMenu aria-label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onChange={(v) => void patch(item, { status: v }, v === "done" || v === "closed" ? { status: item.status } : undefined)} icon={<StatusIcon status={item.status} />} />
               <button
                 type="button"
                 onClick={(e) => {

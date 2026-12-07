@@ -2,7 +2,7 @@
 // 共用同一組元件與邏輯：展開與收合（記住狀態）、拖曳排序與移階層、行內改名、⋯選單、新增頁面與資料庫、垃圾桶復原。
 // 沒有資料夾；任何頁面都可以有無限層子頁面。團隊空間最上層是部門，部門由「設定 › 部門」管理，這裡不能新增、改名或刪除。
 import { type DragEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { InlineRename } from "./InlineRename";
+import { InlineRename } from "@kit/UI";
 import { copyText } from "../../lib/clipboard";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
@@ -393,8 +393,11 @@ function Rows({
               {renaming === p.id ? (
                 <InlineRename
                   value={p.title}
-                  label={t("kb.titlePlaceholder")}
-                  onDone={() => setRenaming(null)}
+                  aria-label={t("kb.titlePlaceholder")}
+                  placeholder={t("kb.titlePlaceholder")}
+                  maxLength={200}
+                  editing
+                  onEditingChange={(editing) => !editing && setRenaming(null)}
                   onSave={async (title) => {
                     await api("PATCH", `/kb/pages/${p.id}`, { title });
                     onChanged();

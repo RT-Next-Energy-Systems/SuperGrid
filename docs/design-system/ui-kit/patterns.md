@@ -104,6 +104,7 @@
 | 能力 | 唯一指定元件 | 禁止混用／說明 |
 |---|---|---|
 | 動作選單（點一下彈出一組指令） | `MenuButton`（或 `Popover(role="menu")` + `MenuItem` + 可選 `MenuSearch`） | 不用 `ListSelect` 做動作選單 |
+| 單選切換選單（列內圖示或批次按鈕切換單一狀態／優先級） | `PickerMenu` | 支援純圖示或文字觸發、`role="listbox"` + `aria-selected`、點擊不冒泡至列 |
 | 單選下拉（固定少量選項） | `ListSelect`（需搜尋時改用 `Combobox`） | 非原生表單特殊需求不用裸 `<select>` 混搭客製浮層 |
 | 多選下拉 | `MultiSelect` | 不自己拼 Checkbox + Popover |
 | 日期／區間選擇 | `DatePicker` / `DateRangePicker` | 不混用原生 `<input type="date">` 與自訂月曆 |

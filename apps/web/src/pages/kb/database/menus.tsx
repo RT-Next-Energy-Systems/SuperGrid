@@ -1,4 +1,5 @@
 // 資料庫工具列的選單：篩選、排序、分組、屬性顯示、檢視設定（KB-14）。
+import { DatePicker } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,7 +71,7 @@ function ValueInput({ prop, cond, onChange }: { prop: Property; cond: FilterCond
           </Select>
         )}
         {mode === "exact" ? (
-          <Input aria-label={t("db.filter.value")} type="date" className={`h-8 min-w-0 flex-1 tabular-nums`} value={d.date ?? ""} onChange={(e) => onChange({ mode: "exact", date: e.target.value })} />
+          <DatePicker aria-label={t("db.filter.value")} size="s" className="min-w-0 flex-1" value={d.date ?? ""} onChange={(v) => onChange({ mode: "exact", date: v })} />
         ) : (
           <Select aria-label={t("db.filter.value")} size="sm" className="min-w-0 flex-1" value={d.preset ?? (isRange ? "thisWeek" : "today")} onChange={(e) => onChange({ mode: isRange ? "range" : "relative", preset: e.target.value })}>
             {(isRange ? RANGES : RELATIVE).map((p) => <option key={p} value={p}>{t(`db.date.${p}` as any)}</option>)}

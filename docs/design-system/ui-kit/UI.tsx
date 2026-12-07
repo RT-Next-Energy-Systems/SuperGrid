@@ -3718,6 +3718,185 @@ export const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(functio
   );
 });
 
+export interface PickerMenuProps<T extends string> extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> {
+  options: Option<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  /** 觸發鈕文字；省略時為純圖示觸發鈕（需提供 aria-label） */
+  label?: ReactNode;
+  icon?: Icon;
+  variant?: ButtonProps["variant"];
+  size?: ButtonProps["size"];
+  align?: "start" | "end";
+  sheetOnTouch?: boolean;
+  sheetTitle?: string;
+  closeLabel?: string;
+  breakpoint?: number;
+}
+
+function PickerMenuInner<T extends string>(
+  {
+    options,
+    value,
+    onChange,
+    label,
+    icon,
+    variant,
+    size = "m",
+    align = "start",
+    sheetOnTouch = true,
+    sheetTitle,
+    closeLabel = "關閉",
+    breakpoint = 640,
+    disabled,
+    className,
+    onClick,
+    onKeyDown,
+    ...rest
+  }: PickerMenuProps<T>,
+  ref: ForwardedRef<HTMLButtonElement>,
+) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listId = useId();
+  const resolvedVariant = variant ?? (label !== undefined ? "secondary" : "ghost");
+  const accessibleName = rest["aria-label"] ?? (typeof label === "string" ? label : sheetTitle ?? "選擇項目");
+
+  const closeAndFocus = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+
+  const selectOption = useCallback(
+    (opt: Option<T>) => {
+      if (opt.disabled) return;
+      if (opt.value !== value) onChange(opt.value);
+      closeAndFocus();
+    },
+    [value, onChange, closeAndFocus],
+  );
+
+  const handleTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented || disabled) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+      if (!open) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(true);
+      }
+    }
+  };
+
+  const handleOpenAutoFocus = useCallback((e: Event) => {
+    const container = (e.currentTarget as HTMLElement | null) ?? document.getElementById(listId);
+    if (!container) return;
+    const selectedEl = container.querySelector<HTMLElement>('[role="option"][aria-selected="true"]:not(:disabled)');
+    const firstEl = container.querySelector<HTMLElement>('[role="option"]:not(:disabled)');
+    const target = selectedEl ?? firstEl;
+    if (target) {
+      e.preventDefault();
+      target.focus();
+    }
+  }, [listId]);
+
+  const handlePopoverKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      closeAndFocus();
+      return;
+    }
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="option"]:not(:disabled)'));
+    if (items.length === 0) return;
+    const idx = items.indexOf(document.activeElement as HTMLElement);
+    let next = -1;
+    if (e.key === "ArrowDown") next = idx < 0 ? 0 : (idx + 1) % items.length;
+    else if (e.key === "ArrowUp") next = idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      items[next]?.focus();
+    }
+  };
+
+  return (
+    <>
+      <Button
+        ref={mergeRefs(ref, triggerRef)}
+        variant={resolvedVariant}
+        size={size}
+        icon={icon}
+        label={accessibleName}
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        className={className}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick?.(e);
+          if (!e.defaultPrevented && !disabled) setOpen((prev) => !prev);
+        }}
+        onKeyDown={handleTriggerKeyDown}
+        {...rest}
+      >
+        {label}
+      </Button>
+      <Popover
+        open={open}
+        onClose={closeAndFocus}
+        anchorRef={triggerRef}
+        align={align}
+        role="listbox"
+        id={listId}
+        aria-label={accessibleName}
+        autoFocus="first"
+        onOpenAutoFocus={handleOpenAutoFocus}
+        sheetOnTouch={sheetOnTouch}
+        sheetTitle={sheetTitle ?? accessibleName}
+        closeLabel={closeLabel}
+        breakpoint={breakpoint}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={handlePopoverKeyDown}
+      >
+        <div className="ui-listselect-list">
+          {options.map((opt) => {
+            const selected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                disabled={opt.disabled}
+                aria-selected={selected}
+                className="ui-listselect-option ui-hit-ext"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  selectOption(opt);
+                }}
+              >
+                {opt.icon}
+                <span>{opt.label}</span>
+                {selected && (
+                  <span className="ui-listselect-check" aria-hidden="true">
+                    <CheckSvg />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
+    </>
+  );
+}
+
+/** 單選浮層選單 PickerMenu：支援純圖示或文字觸發、已選標示與焦點落點，點擊不冒泡至列，手機轉 BottomSheet。 */
+export const PickerMenu = forwardRef(PickerMenuInner) as <T extends string>(
+  props: PickerMenuProps<T> & { ref?: ForwardedRef<HTMLButtonElement> },
+) => ReactElement;
+
 export interface ComboboxProps<T extends string> extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> {
   options: Option<T>[];
   value?: T;
@@ -3971,6 +4150,21 @@ function parseIsoDate(iso?: string): { year: number; month: number; day: number 
   return { year: y, month: m - 1, day: d };
 }
 
+function formatDisplayDate(iso: string): string {
+  const parsed = parseIsoDate(iso);
+  if (!parsed) return iso;
+  return `${parsed.year}/${String(parsed.month + 1).padStart(2, "0")}/${String(parsed.day).padStart(2, "0")}`;
+}
+
+const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+
+function formatAccessibleDate(iso: string): string {
+  const parsed = parseIsoDate(iso);
+  if (!parsed) return iso;
+  const wd = WEEKDAYS[new Date(parsed.year, parsed.month, parsed.day).getDay()];
+  return `${parsed.year} 年 ${parsed.month + 1} 月 ${parsed.day} 日 星期${wd}`;
+}
+
 interface CalendarGridProps {
   selected?: string;
   rangeStart?: string;
@@ -3978,11 +4172,11 @@ interface CalendarGridProps {
   min?: string;
   max?: string;
   onSelectDate: (iso: string) => void;
+  onClear?: () => void;
+  clearLabel?: string;
 }
 
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
-
-function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate }: CalendarGridProps) {
+function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate, onClear, clearLabel = "清除" }: CalendarGridProps) {
   const initial = parseIsoDate(selected ?? rangeStart) ?? (() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
@@ -4039,13 +4233,20 @@ function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate }
               day={c.day}
               selected={isSel}
               disabled={disabled}
-              label={c.iso}
+              label={formatAccessibleDate(c.iso)}
               className={inRange ? "ui-day--in-range" : undefined}
               onSelect={() => onSelectDate(c.iso)}
             />
           );
         })}
       </div>
+      {onClear && (
+        <div className="ui-calendar-foot">
+          <Button variant="ghost" size="s" onClick={onClear}>
+            {clearLabel}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -4057,11 +4258,16 @@ export interface DatePickerProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   max?: string;
   placeholder?: string;
   size?: "s" | "m";
+  name?: string;
+  required?: boolean;
+  clearable?: boolean;
+  clearLabel?: string;
+  formatDisplay?: (iso: string) => string;
   sheetOnTouch?: boolean;
   closeLabel?: string;
 }
 
-/** 日期選擇器 DatePicker：重用 DayCell 月曆網格，支援鍵盤與手機底部面板。 */
+/** 日期選擇器 DatePicker：重用 DayCell 月曆網格，支援清除、原生必填驗證、繁中日期顯示與手機底部面板。 */
 export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(function DatePicker(
   {
     value,
@@ -4070,6 +4276,11 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
     max,
     placeholder = "選擇日期",
     size = "m",
+    name,
+    required = false,
+    clearable,
+    clearLabel = "清除日期",
+    formatDisplay = formatDisplayDate,
     sheetOnTouch = true,
     closeLabel = "關閉",
     className,
@@ -4080,22 +4291,73 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
 ) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const canClear = clearable ?? !required;
+  const showClear = canClear && Boolean(value) && !disabled;
+
+  const handleClear = () => {
+    onChange("");
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
 
   return (
     <>
-      <button
-        ref={mergeRefs(ref, triggerRef)}
-        type="button"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={join("ui-listselect-trigger ui-hit-ext", size === "s" && "ui-listselect-trigger--s", className)}
-        onClick={() => !disabled && setOpen((p) => !p)}
-        {...rest}
-      >
-        <span className={!value ? "ui-listselect-placeholder" : undefined}>{value || placeholder}</span>
-        <ChevronDownSvg />
-      </button>
+      {(name !== undefined || required) && (
+        <input
+          type="text"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="ui-sr-only"
+          name={name}
+          required={required}
+          disabled={disabled}
+          value={value ?? ""}
+          onChange={() => {}}
+        />
+      )}
+      <div className="ui-datepicker-wrap">
+        <button
+          ref={mergeRefs(ref, triggerRef)}
+          type="button"
+          disabled={disabled}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-required={required || undefined}
+          className={join(
+            "ui-listselect-trigger ui-hit-ext",
+            size === "s" && "ui-listselect-trigger--s",
+            showClear && "ui-datepicker-trigger--clearable",
+            className,
+          )}
+          onClick={() => !disabled && setOpen((p) => !p)}
+          {...rest}
+        >
+          {value ? (
+            <span className="ui-listselect-value">
+              <span aria-hidden="true">{formatDisplay(value)}</span>
+              <span className="ui-sr-only">{formatAccessibleDate(value)}</span>
+            </span>
+          ) : (
+            <span className="ui-listselect-value ui-listselect-placeholder">{placeholder}</span>
+          )}
+          <span className="ui-listselect-caret" aria-hidden="true">
+            <ChevronDownSvg />
+          </span>
+        </button>
+        {showClear && (
+          <button
+            type="button"
+            className="ui-search-clear ui-datepicker-clear ui-hit-ext"
+            aria-label={clearLabel}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleClear();
+            }}
+          >
+            <CloseSvg />
+          </button>
+        )}
+      </div>
       <Popover
         open={open}
         onClose={() => setOpen(false)}
@@ -4109,6 +4371,8 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
           selected={value}
           min={min}
           max={max}
+          onClear={showClear ? handleClear : undefined}
+          clearLabel={clearLabel}
           onSelectDate={(iso) => {
             onChange(iso);
             setOpen(false);
@@ -4132,11 +4396,16 @@ export interface DateRangePickerProps extends Omit<ButtonHTMLAttributes<HTMLButt
   max?: string;
   placeholder?: string;
   size?: "s" | "m";
+  name?: string;
+  required?: boolean;
+  clearable?: boolean;
+  clearLabel?: string;
+  formatDisplay?: (iso: string) => string;
   sheetOnTouch?: boolean;
   closeLabel?: string;
 }
 
-/** 日期區間選擇器 DateRangePicker：重用 DayCell 月曆網格，支援起訖選擇與手機底部面板。 */
+/** 日期區間選擇器 DateRangePicker：重用 DayCell 月曆網格，支援清除、原生必填驗證、繁中日期顯示與 Esc 不改值。 */
 export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProps>(function DateRangePicker(
   {
     value,
@@ -4145,6 +4414,11 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
     max,
     placeholder = "選擇日期區間",
     size = "m",
+    name,
+    required = false,
+    clearable,
+    clearLabel = "清除日期區間",
+    formatDisplay = formatDisplayDate,
     sheetOnTouch = true,
     closeLabel = "關閉",
     className,
@@ -4154,49 +4428,118 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
   ref,
 ) {
   const [open, setOpen] = useState(false);
+  const [draftStart, setDraftStart] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const canClear = clearable ?? !required;
+  const hasValue = Boolean(value?.start || value?.end);
+  const showClear = canClear && hasValue && !disabled;
+
+  const closePopover = () => {
+    setDraftStart(null);
+    setOpen(false);
+  };
+
+  const handleClear = () => {
+    setDraftStart(null);
+    onChange({});
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
 
   const display =
     value?.start && value?.end
-      ? `${value.start} ~ ${value.end}`
+      ? `${formatDisplay(value.start)} ~ ${formatDisplay(value.end)}`
       : value?.start
-        ? `${value.start} ~`
+        ? `${formatDisplay(value.start)} ~`
         : placeholder;
 
+  const accessibleText =
+    value?.start && value?.end
+      ? `${formatAccessibleDate(value.start)} 至 ${formatAccessibleDate(value.end)}`
+      : value?.start
+        ? `${formatAccessibleDate(value.start)} 起`
+        : undefined;
+
   const handleSelectDate = (iso: string) => {
-    const start = value?.start;
-    const end = value?.end;
-    if (!start || (start && end)) {
-      onChange({ start: iso, end: undefined });
+    if (!draftStart) {
+      setDraftStart(iso);
       return;
     }
-    if (iso < start) {
-      onChange({ start: iso, end: start });
+    if (iso < draftStart) {
+      onChange({ start: iso, end: draftStart });
     } else {
-      onChange({ start, end: iso });
+      onChange({ start: draftStart, end: iso });
     }
+    setDraftStart(null);
     setOpen(false);
     triggerRef.current?.focus();
   };
 
   return (
     <>
-      <button
-        ref={mergeRefs(ref, triggerRef)}
-        type="button"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={join("ui-listselect-trigger ui-hit-ext", size === "s" && "ui-listselect-trigger--s", className)}
-        onClick={() => !disabled && setOpen((p) => !p)}
-        {...rest}
-      >
-        <span className={!value?.start ? "ui-listselect-placeholder" : undefined}>{display}</span>
-        <ChevronDownSvg />
-      </button>
+      {(name !== undefined || required) && (
+        <input
+          type="text"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="ui-sr-only"
+          name={name}
+          required={required}
+          disabled={disabled}
+          value={value?.start && value?.end ? `${value.start}~${value.end}` : ""}
+          onChange={() => {}}
+        />
+      )}
+      <div className="ui-datepicker-wrap">
+        <button
+          ref={mergeRefs(ref, triggerRef)}
+          type="button"
+          disabled={disabled}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-required={required || undefined}
+          className={join(
+            "ui-listselect-trigger ui-hit-ext",
+            size === "s" && "ui-listselect-trigger--s",
+            showClear && "ui-datepicker-trigger--clearable",
+            className,
+          )}
+          onClick={() => {
+            if (disabled) return;
+            if (open) closePopover();
+            else setOpen(true);
+          }}
+          {...rest}
+        >
+          {accessibleText ? (
+            <span className="ui-listselect-value">
+              <span aria-hidden="true">{display}</span>
+              <span className="ui-sr-only">{accessibleText}</span>
+            </span>
+          ) : (
+            <span className="ui-listselect-value ui-listselect-placeholder">{placeholder}</span>
+          )}
+          <span className="ui-listselect-caret" aria-hidden="true">
+            <ChevronDownSvg />
+          </span>
+        </button>
+        {showClear && (
+          <button
+            type="button"
+            className="ui-search-clear ui-datepicker-clear ui-hit-ext"
+            aria-label={clearLabel}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleClear();
+            }}
+          >
+            <CloseSvg />
+          </button>
+        )}
+      </div>
       <Popover
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closePopover}
         anchorRef={triggerRef}
         role="dialog"
         sheetOnTouch={sheetOnTouch}
@@ -4204,10 +4547,12 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
         closeLabel={closeLabel}
       >
         <CalendarGrid
-          rangeStart={value?.start}
-          rangeEnd={value?.end}
+          rangeStart={draftStart ?? value?.start}
+          rangeEnd={draftStart ? undefined : value?.end}
           min={min}
           max={max}
+          onClear={showClear ? handleClear : undefined}
+          clearLabel={clearLabel}
           onSelectDate={handleSelectDate}
         />
       </Popover>
@@ -4220,32 +4565,38 @@ export interface InlineRenameProps extends Omit<HTMLAttributes<HTMLButtonElement
   onSave: (next: string) => void;
   onCancel?: () => void;
   editing?: boolean;
+  defaultEditing?: boolean;
   onEditingChange?: (editing: boolean) => void;
   triggerOn?: "click" | "doubleClick";
   placeholder?: string;
+  maxLength?: number;
   disabled?: boolean;
 }
 
-/** 行內改名 InlineRename：進入編輯時預設全選文字，Enter 儲存、Esc 取消、失焦儲存。 */
+/** 行內改名 InlineRename：支援點擊切換或外部控制立即進入編輯（自動全選）、IME 組字防護、Enter 儲存、Esc 取消、失焦儲存且單次結束通知。 */
 export const InlineRename = forwardRef<HTMLButtonElement, InlineRenameProps>(function InlineRename(
   {
     value,
     onSave,
     onCancel,
     editing: controlledEditing,
+    defaultEditing = false,
     onEditingChange,
     triggerOn = "click",
     placeholder = "輸入名稱",
+    maxLength,
     disabled = false,
     className,
     ...rest
   },
   ref,
 ) {
-  const [uncontrolledEditing, setUncontrolledEditing] = useState(false);
+  const [uncontrolledEditing, setUncontrolledEditing] = useState(defaultEditing);
   const isEditing = controlledEditing ?? uncontrolledEditing;
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
+  const doneRef = useRef(false);
+  const composingRef = useRef(false);
 
   const setEditing = (next: boolean) => {
     if (controlledEditing === undefined) setUncontrolledEditing(next);
@@ -4253,27 +4604,37 @@ export const InlineRename = forwardRef<HTMLButtonElement, InlineRenameProps>(fun
   };
 
   useEffect(() => {
-    setDraft(value);
-  }, [value]);
+    if (!isEditing) setDraft(value);
+  }, [value, isEditing]);
 
   useEffect(() => {
     if (isEditing) {
+      doneRef.current = false;
+      composingRef.current = false;
       setDraft(value);
       requestAnimationFrame(() => {
         inputRef.current?.focus();
         inputRef.current?.select();
       });
     }
-  }, [isEditing, value]);
+  }, [isEditing]);
 
   const commit = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
     const trimmed = draft.trim();
     setEditing(false);
-    if (trimmed && trimmed !== value) onSave(trimmed);
-    else setDraft(value);
+    if (trimmed && trimmed !== value) {
+      onSave(trimmed);
+    } else {
+      setDraft(value);
+      onCancel?.();
+    }
   };
 
   const cancel = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
     setDraft(value);
     setEditing(false);
     onCancel?.();
@@ -4282,15 +4643,24 @@ export const InlineRename = forwardRef<HTMLButtonElement, InlineRenameProps>(fun
   if (isEditing) {
     return (
       <input
-        ref={inputRef}
+        ref={mergeRefs(ref as unknown as Ref<HTMLInputElement>, inputRef)}
         type="text"
         value={draft}
         placeholder={placeholder}
-        aria-label={placeholder}
+        maxLength={maxLength}
+        aria-label={rest["aria-label"] ?? placeholder}
         className={join("ui-input ui-inline-rename-input", className)}
         onChange={(e) => setDraft(e.target.value)}
+        onCompositionStart={() => {
+          composingRef.current = true;
+        }}
+        onCompositionEnd={() => {
+          composingRef.current = false;
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
+          const isIme = e.nativeEvent.isComposing || e.keyCode === 229 || composingRef.current;
+          if (isIme) return;
           if (e.key === "Enter") {
             e.preventDefault();
             commit();

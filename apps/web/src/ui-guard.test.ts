@@ -31,9 +31,9 @@ describe("同一種能力只有一套 UI", () => {
   });
 
   it("頁面不自刻 role=menu／listbox（浮層用 Popover + MenuItem，快速選單用 PickerMenu）", () => {
-    // 例外（design.md 7.2）：PickerMenu 與 SuggestionPanel 是標準元件本身；BubbleToolbar 的「轉換為」下拉需要不搶編輯器焦點，容器自刻但項目用 MenuItem；
+    // 例外（design.md 7.2）：PickerMenu（kit）與 SuggestionPanel 是標準元件本身；BubbleToolbar 的「轉換為」下拉需要不搶編輯器焦點，容器自刻但項目用 MenuItem；
     // CommandPalette（搜尋框與結果）、資料庫儲存格的選項編輯器、Git 樹狀圖的提交清單是各自獨立的能力。
-    const allow = ["components/app/PickerMenu.tsx", "components/app/Select.tsx", "components/app/SuggestionPanel.tsx", "pages/kb/BubbleToolbar.tsx", "components/app/CommandPalette.tsx", "pages/kb/database/cells.tsx", "pages/project/GitGraph.tsx"];
+    const allow = ["components/app/Select.tsx", "components/app/SuggestionPanel.tsx", "pages/kb/BubbleToolbar.tsx", "components/app/CommandPalette.tsx", "pages/kb/database/cells.tsx", "pages/project/GitGraph.tsx"];
     expect(offenders((t) => /role="(menu|listbox)"/.test(t), allow)).toEqual([]);
   });
 

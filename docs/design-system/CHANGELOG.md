@@ -2,6 +2,15 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.6.1] - 2026-12-07
+
+### 新增
+- **單選浮層選單 `PickerMenu`**：支援純圖示（`aria-label`）或文字按鈕觸發、單選立即套用（選同值不觸發 `onChange`）、`role="listbox"` + `aria-selected`、開啟自動聚焦目前值、`↑`/`↓`/`Home`/`End`/`Enter`/`Space`/`Esc`/`Tab` 鍵盤操作、觸發鈕與選項點擊 `stopPropagation()` 不冒泡至可點擊列、手機自動轉 `BottomSheet`（觸控點擊區 ≥ 44px）。
+
+### 改善
+- **`InlineRename` 外部控制編輯與 IME 防護**：支援 `editing`／`defaultEditing` 直接掛載進入編輯並自動全選、`maxLength` 與自訂 `aria-label`、繁中注音／拼音選字期間（`isComposing`／`keyCode 229`）按 `Enter`／`Esc` 不誤觸送出或取消、並確保 `Enter` 後緊接 `blur` 只通知外部結束一次。
+- **`DatePicker` 與 `DateRangePicker` 表單整合與繁中格式**：新增 `name`、`required` 原生表單驗證、`clearable`（預設 `!required`）與 `clearLabel` 清除鈕（鍵盤／滑鼠／觸控與月曆底端皆可清除）、支援 `id`／`aria-invalid`／`aria-describedby`、觸發鈕與月曆格子改為繁體中文日期格式（視覺 `YYYY/MM/DD`，螢幕閱讀器完整讀出 `YYYY 年 M 月 D 日 星期X`），且 `DateRangePicker` 於 `Esc` 關閉時不改動既有值。
+
 ## [0.6.0] - 2026-12-07
 
 ### 新增

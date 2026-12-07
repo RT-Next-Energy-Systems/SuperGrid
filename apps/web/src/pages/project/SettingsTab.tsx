@@ -1,5 +1,6 @@
 // 專案設定（PRJ-2 至 PRJ-4、PRJ-7、PRJ-8、AUTH-3 至 AUTH-5、NTF-2、CAL-3）。
 // 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
+import { DatePicker } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -95,10 +96,10 @@ function BasicSettings({ project, onSaved }: { project: ProjectDetail; onSaved: 
             </Field>
           </div>
           <Field label={t("project.startDate")} htmlFor="ps-start">
-            <Input id="ps-start" type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
+            <DatePicker id="ps-start" value={form.startDate} onChange={(v) => set("startDate", v)} />
           </Field>
           <Field label={t("project.dueDate")} htmlFor="ps-due">
-            <Input id="ps-due" type="date" value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
+            <DatePicker id="ps-due" value={form.dueDate} onChange={(v) => set("dueDate", v)} />
           </Field>
           <Field label={t("project.visibility")} htmlFor="ps-vis">
             <Select id="ps-vis" className="w-full" value={form.visibility} onChange={(e) => set("visibility", e.target.value as typeof form.visibility)}>

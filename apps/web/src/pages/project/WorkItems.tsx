@@ -18,7 +18,7 @@ import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
-import { PickerMenu } from "../../components/app/PickerMenu";
+import { PickerMenu, DatePicker } from "@kit/UI";
 import { Drawer, ErrorText, Field, LoadError, Skeleton, useDrawerHeaderSlot } from "../../components/app/ui";
 import { MenuItem, Popover } from "../../components/app/Popover";
 import { errorMessage, t } from "../../i18n";
@@ -719,25 +719,9 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
                 </span>
               )}
               {!isPhone && (
-                <PickerMenu
-                  label={t("task.priority")}
-                  value={item.priority ?? "none"}
-                  disabled={!editable}
-                  options={priorityOptions}
-                  onSelect={(v) => void patch(item, { priority: v === "none" ? null : v })}
-                >
-                  <PriorityIcon priority={item.priority} />
-                </PickerMenu>
+                <PickerMenu aria-label={t("task.priority")} value={item.priority ?? "none"} disabled={!editable} options={priorityOptions} onChange={(v) => void patch(item, { priority: v === "none" ? null : v })} icon={<PriorityIcon priority={item.priority} />} />
               )}
-              <PickerMenu
-                label={t("task.status")}
-                value={item.status}
-                disabled={!editable}
-                options={statusOptions}
-                onSelect={(v) => void patch(item, { status: v }, v === "done" || v === "closed" ? { status: item.status } : undefined)}
-              >
-                <StatusIcon status={item.status} />
-              </PickerMenu>
+              <PickerMenu aria-label={t("task.status")} value={item.status} disabled={!editable} options={statusOptions} onChange={(v) => void patch(item, { status: v }, v === "done" || v === "closed" ? { status: item.status } : undefined)} icon={<StatusIcon status={item.status} />} />
               <button
                 type="button"
                 onClick={(e) => {
@@ -862,26 +846,8 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
           className="fixed bottom-[calc(var(--bottom-nav-h,0px)+1rem)] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 shadow-lg"
         >
           <span className="text-xs font-medium tabular-nums">{t("task.bulk.selected", { count: selectedIds.size })}</span>
-          <PickerMenu
-            label={t("task.bulk.setStatus")}
-            value=""
-            disabled={bulkBusy}
-            wide
-            options={statusOptions}
-            onSelect={(v) => void batchPatch({ status: v })}
-          >
-            <span className={`${button.sm.secondary} inline-flex items-center gap-1`}>{t("task.bulk.setStatus")}</span>
-          </PickerMenu>
-          <PickerMenu
-            label={t("task.bulk.setPriority")}
-            value=""
-            disabled={bulkBusy}
-            wide
-            options={priorityOptions}
-            onSelect={(v) => void batchPatch({ priority: v === "none" ? null : v })}
-          >
-            <span className={`${button.sm.secondary} inline-flex items-center gap-1`}>{t("task.bulk.setPriority")}</span>
-          </PickerMenu>
+          <PickerMenu aria-label={t("task.bulk.setStatus")} value="" disabled={bulkBusy} options={statusOptions} onChange={(v) => void batchPatch({ status: v })} label={t("task.bulk.setStatus")} />
+          <PickerMenu aria-label={t("task.bulk.setPriority")} value="" disabled={bulkBusy} options={priorityOptions} onChange={(v) => void batchPatch({ priority: v === "none" ? null : v })} label={t("task.bulk.setPriority")} />
           {isNative && (
             <button type="button" disabled={bulkBusy} onClick={() => setBulkConfirmDelete(true)} className={button.sm.danger}>
               {t("task.bulk.delete")}
@@ -1352,12 +1318,10 @@ export function WorkItemForm({
           </Select>
         </Field>
         <Field label={t("task.dueDate")} htmlFor="wi-due">
-          <Input
+          <DatePicker
             id="wi-due"
-            type="date"
             value={dueDate}
-            onChange={(e) => {
-              const v = e.target.value;
+            onChange={(v) => {
               setDueDate(v);
               if (item) void patchField({ dueDate: v || null });
             }}
