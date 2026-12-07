@@ -24,13 +24,13 @@ import { visiblePages } from "./pages.js";
 import { actionQueue, activeNotices, createdByMeAndRecent, kbShortcuts, milestonesDue, teamBlock } from "./summary.js";
 
 /** 目前使用者看得到的專案 id（AUTH-5）。 */
-export async function visibleProjectIds(db: Db, userId: string, access: AuthEnv["Variables"]["access"]) {
+export async function visibleProjectIds(db: Db, userId: string, access: AuthEnv["Variables"]["access"], opts: { activeOnly?: boolean } = {}) {
   // 三個查詢互不相依，同時送出；只取判斷可見性用到的欄位。
   const [rows, memberRows, groups] = await Promise.all([
     db
       .select({ id: projects.id, name: projects.name, ownerId: projects.ownerId, visibility: projects.visibility })
       .from(projects)
-      .where(isNull(projects.archivedAt)),
+      .where(opts.activeOnly ? and(isNull(projects.archivedAt), eq(projects.status, "active")) : isNull(projects.archivedAt)),
     db.select({ projectId: projectMembers.projectId }).from(projectMembers).where(eq(projectMembers.userId, userId)),
     db
       .select({ projectId: projectGroups.projectId, kind: projectGroups.kind })
@@ -228,7 +228,7 @@ export function overviewRoutes(db: Db, timeZone: string, deps: OverviewDeps = {}
     const ai = (c.env as InternalEnv | undefined)?.principal?.ai;
     const [[me], visibleAll] = await Promise.all([
       db.select({ githubLogin: users.githubLogin }).from(users).where(eq(users.id, user.id)),
-      visibleProjectIds(db, user.id, access),
+      visibleProjectIds(db, user.id, access, { activeOnly: true }),
     ]);
     // AI 只看得到 token 範圍內的專案（縱深防禦；工具層另外再過濾一次）。
     const visible = ai ? visibleAll.filter((p) => ai.projectIds.includes(p.id.toLowerCase())) : visibleAll;
@@ -276,7 +276,7 @@ export function overviewRoutes(db: Db, timeZone: string, deps: OverviewDeps = {}
   // 環境警示（OVR-12）：伺服器異常（需要「查看伺服器狀態」）與 KiCad 報告錯誤。慢的東西都在這裡，前端非同步載入。
   app.get("/overview/alerts", async (c) => {
     const access = c.get("access");
-    const visible = await visibleProjectIds(db, c.get("user").id, access);
+    const visible = await visibleProjectIds(db, c.get("user").id, access, { activeOnly: true });
     const [server, reports] = await Promise.all([access.permissions.has("system.server.view") ? serverAlerts(deps.serverStatus) : Promise.resolve(null), reportAlerts(db, visible)]);
     return c.json({ server, reports });
   });
@@ -284,7 +284,7 @@ export function overviewRoutes(db: Db, timeZone: string, deps: OverviewDeps = {}
   // ----- 團隊置頂公告（OVR-11） -----
   app.get("/overview/notices", async (c) => {
     const user = c.get("user");
-    const visible = await visibleProjectIds(db, user.id, c.get("access"));
+    const visible = await visibleProjectIds(db, user.id, c.get("access"), { activeOnly: true });
     return c.json({ notices: await activeNotices(db, { id: user.id, access: c.get("access") }, new Set(visible.map((p) => p.id)), undefined) });
   });
 

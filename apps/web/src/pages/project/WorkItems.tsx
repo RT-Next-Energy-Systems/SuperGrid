@@ -843,7 +843,7 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
         <div
           role="region"
           aria-label={t("task.bulk.selected", { count: selectedIds.size })}
-          className="fixed bottom-[calc(var(--bottom-nav-h,0px)+1rem)] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 shadow-lg"
+          className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h,0px)+1rem)] z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 shadow-lg"
         >
           <span className="text-xs font-medium tabular-nums">{t("task.bulk.selected", { count: selectedIds.size })}</span>
           <PickerMenu aria-label={t("task.bulk.setStatus")} value="" disabled={bulkBusy} options={statusOptions} onChange={(v) => void batchPatch({ status: v })} label={t("task.bulk.setStatus")} />
@@ -1279,7 +1279,7 @@ export function WorkItemForm({
           />
         </div>
       </Field>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="flex flex-col gap-3">
         {item && <Field label={t("task.status")} htmlFor="wi-status">
           <Select
             id="wi-status"
@@ -1298,7 +1298,8 @@ export function WorkItemForm({
             ))}
           </Select>
         </Field>}
-        <Field label={t("task.priority")} htmlFor="wi-priority">
+        <div className="flex items-end gap-3">
+        <div className="min-w-0 flex-1"><Field label={t("task.priority")} htmlFor="wi-priority">
           <Select
             id="wi-priority"
             value={priority}
@@ -1316,8 +1317,8 @@ export function WorkItemForm({
               </option>
             ))}
           </Select>
-        </Field>
-        <Field label={t("task.dueDate")} htmlFor="wi-due">
+        </Field></div>
+        <div className="w-40 shrink-0"><Field label={t("task.dueDate")} htmlFor="wi-due">
           <DatePicker
             id="wi-due"
             value={dueDate}
@@ -1327,7 +1328,8 @@ export function WorkItemForm({
             }}
             disabled={disabled}
           />
-        </Field>
+        </Field></div>
+        </div>
       </div>
       <fieldset className="flex flex-col gap-1" disabled={disabled}>
         <legend className="mb-1 text-xs text-muted-foreground">{t("task.assignees")}</legend>

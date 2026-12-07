@@ -81,7 +81,7 @@ export function OverviewPage({ me }: { me: Me }) {
   if (state.status === "ready") last.current = state.data;
   const data = state.status === "ready" ? state.data : state.status === "loading" ? last.current : null;
 
-  const projects = (projectState.status === "ready" ? projectState.data.projects : []).filter((p) => !p.archivedAt);
+  const projects = (projectState.status === "ready" ? projectState.data.projects : []).filter((p) => !p.archivedAt && p.status === "active");
   const reloadAll = async () => {
     await Promise.all([reload(), reloadProjects()]);
   };
