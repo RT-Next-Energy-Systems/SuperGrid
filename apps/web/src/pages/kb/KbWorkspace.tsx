@@ -2,6 +2,7 @@
 // 頂部列：左側可點擊的麵包屑（部門或專案／父頁面／目前頁面），右側是最後編輯、最愛、版本紀錄、「⋯」選單。
 // 標題區：大圖示、無邊框大標題；空白頁可一鍵轉成資料庫（七種檢視）或按 / 插入區塊。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useScrollStrip } from "@kit/UI";
 import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G, viewGlyph } from "../../components/app/glyphs";
 import { PageBar } from "../../components/app/PageBar";
@@ -30,7 +31,6 @@ import { EmptyState } from "../../components/app/StateView";
 import { exportFileName, toMarkdown } from "./exportMarkdown";
 import { OutlineButton, OutlineRail, useOutline } from "./OutlineRail";
 import { SourceBanner } from "./SourceBanner";
-import { useScrollStrip } from "../../lib/scrollStrip";
 import { titleEnterToBody } from "../../lib/keys";
 
 // 資料庫的介面較大，只在開啟資料庫或列時才載入。
@@ -123,9 +123,10 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   items.push({ key: page.id, label: page.title || t("kb.untitled"), href: null, icon: <PageIcon page={page} /> });
   // 手機（display-modes.md 第 7 節）：顯示目前頁面，有上層時附一鍵回上層箭頭；平板以上顯示完整路徑（上一層最寬 96px、目前頁面可截斷，不能被擠成 0 寬）。
   const parent = items.length > 1 ? items[items.length - 2] : undefined;
-  const stripRef = useScrollStrip<HTMLElement>(page.id);
+  const stripRef = useRef<HTMLElement>(null);
+  const overflow = useScrollStrip(stripRef, '[aria-current="page"]', page.id, items.length);
   return (
-    <nav ref={stripRef} aria-label={t("page.breadcrumb")} className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain text-sm">
+    <nav ref={stripRef} data-overflow={overflow} aria-label={t("page.breadcrumb")} className="ui-scrollstrip no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain text-sm">
       {parent?.href && (
         <Link
           href={parent.href}

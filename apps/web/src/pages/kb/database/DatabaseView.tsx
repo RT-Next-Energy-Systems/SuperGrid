@@ -1,5 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog as KitDialog } from "@kit/UI";
+import { Dialog as KitDialog, useScrollStrip } from "@kit/UI";
 import { useDevice } from "../../../lib/device";
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
 import { InlineRename } from "../../../components/app/InlineRename";
@@ -8,7 +8,6 @@ import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
 import { button } from "../../../components/app/styles";
-import { useScrollStrip } from "../../../lib/scrollStrip";
 import { Pager, PAGE_SIZE, usePage } from "../../../components/app/Pager";
 import { Drawer, ErrorText, LoadError, Skeleton } from "../../../components/app/ui";
 import { errorMessage, t } from "../../../i18n";
@@ -100,7 +99,8 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
 
   const meta = metaState.state.status === "ready" ? metaState.state.data : null;
   const view: View | null = meta ? (meta.views.find((v) => v.id === viewId) ?? meta.views[0] ?? null) : null;
-  const viewTabsRef = useScrollStrip<HTMLDivElement>(view?.id);
+  const viewTabsRef = useRef<HTMLDivElement>(null);
+  const viewTabsOverflow = useScrollStrip(viewTabsRef, '[data-active="true"]', view?.id, meta?.views.length ?? 0);
   const config: ViewConfig = useMemo(() => (view ? { ...view.config, ...draft } : {}), [view, draft]);
   const canEdit = meta?.canEdit ?? false;
 
@@ -485,7 +485,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
       {!embedded && (canEdit || meta.description) && <DbDescription key={meta.id} databaseId={databaseId} value={meta.description ?? ""} canEdit={canEdit} onError={report} />}
       {/* 檢視分頁與工具列（單列對齊 Notion：左側膠囊檢視頁籤、右側精簡圖示工具列與新建鈕） */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div ref={viewTabsRef} role="tablist" aria-label={t("db.views")} className="no-scrollbar relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain">
+        <div ref={viewTabsRef} data-overflow={viewTabsOverflow} role="tablist" aria-label={t("db.views")} className="ui-scrollstrip no-scrollbar relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain">
           {meta.views.map((v) => {
             const Icon = VIEW_ICONS[v.type];
             const active = v.id === view.id;

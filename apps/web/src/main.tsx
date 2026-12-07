@@ -1,8 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { UIProvider } from "@kit/UI";
 import { App } from "./App";
+import { G } from "./components/app/glyphs";
 import "./index.css";
-// RTnexen UI Kit（ADR 0055）：原封不動引入，不分層；更新 kit 時整個覆蓋 docs/design-system/。
+// RTnexen UI Kit（ADR 0055）：原封不動引入（kit 自己包在 @layer ui-kit，順序在 index.css 宣告）；更新 kit 時整個覆蓋 docs/design-system/。
 import "@kit/ui.css";
 import { initDevice } from "./lib/device";
 import { initPwa } from "./lib/pwa";
@@ -29,11 +31,22 @@ const setInput = (mode: "pointer" | "keyboard") => () => {
 document.addEventListener("pointerdown", setInput("pointer"), true);
 document.addEventListener("keydown", setInput("keyboard"), true);
 
+// kit 內建圖示改用 SuperGrid 的語意圖示（CLAUDE.md 規則 11）；預設文字已是繁體中文，不必覆寫。
+const KIT_ICONS = {
+  close: <G.close aria-hidden />,
+  search: <G.search aria-hidden />,
+  back: <G.chevronLeft aria-hidden />,
+  chevronDown: <G.chevronDown aria-hidden />,
+  check: <G.check aria-hidden />,
+};
+
 const root = document.getElementById("root");
 if (!root) throw new Error("#root not found");
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <UIProvider locale="zh-Hant" icons={KIT_ICONS}>
+      <App />
+    </UIProvider>
   </StrictMode>,
 );

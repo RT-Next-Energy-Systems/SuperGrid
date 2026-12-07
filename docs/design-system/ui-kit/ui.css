@@ -1,10 +1,13 @@
 /* RTnexen UI Kit：零外部相依的通用介面元件樣式（ui-kit/README.md）。
    與 Solar Icons 互補：圖示可由呼叫端傳入 @solar-icons/react（Linear）或任意 SVG，本檔負責色彩、圓角、尺寸階層、選取狀態與元件樣式。
 
-   ⚠ 圖層：這個檔案必須「不分層」載入（<link>、import "./ui.css"、或 Tailwind 入口的 @import 不加 layer()）。
-   放進 @layer components 時，宿主元件身上的 rounded-*／bg-* utilities 會蓋掉這裡的圓角與選取底。
+   圖層：本檔案包於 @layer ui-kit { ... } 內；使用方若搭配 Tailwind v4，請於入口宣告：
+   @layer theme, base, ui-kit, components, utilities;
+   如此 Tailwind utilities 可直接微調（不需使用 ! important），同時不被 base 重設樣式影響。
    深色模式：在 <html> 或任一祖先加 class="dark"。
    觸控模式預覽：在祖先加 data-ui-touch="true" 可強制套用 pointer: coarse 尺寸。 */
+
+@layer ui-kit {
 
 /* ── 1. Token ─────────────────────────────────────────── */
 :root {
@@ -45,9 +48,9 @@
   --ui-radius-full: 9999px; /* 膠囊、頭像、日期格、標籤 */
   --ui-radius-nav: 2px;     /* 縱向導覽的選取（與左側導覽相同） */
 
-  /* 尺寸階層：桌面值，觸控見下方 media query */
-  --ui-control-h-s: 1.75rem;  /* S 28px（觸控 32px） */
-  --ui-control-h: 2.25rem;    /* M 36px（觸控 40px） */
+  /* 尺寸階層：統一標準尺寸（桌面 32px / 觸控 36px），L 保留給大型 CTA */
+  --ui-control-h-s: 2rem;     /* S（對齊標準 32px，觸控 36px） */
+  --ui-control-h: 2rem;       /* M 標準 32px（觸控 36px） */
   --ui-control-h-lg: 2.5rem;  /* L 40px（觸控 48px） */
   --ui-touch-min: 2.75rem;    /* 觸控點擊區下限 44px */
   --ui-bottom-nav-h: 4.5rem;  /* 手機底部分頁列預留高度（不含安全區） */
@@ -81,13 +84,21 @@
   --ui-z-toast: 70;
   --ui-z-tooltip: 80;
 
-  /* 動態時間與曲線 */
+  /* 動態時間與曲線（開合動畫統一 <= 250ms，無 scale 與彈跳曲線） */
   --ui-dur: 150ms;
   --ui-dur-close: 100ms;
   --ui-dur-slide: 180ms;
+  --ui-dur-modal: 180ms;
+  --ui-dur-sheet: 220ms;
+  --ui-dur-drawer: 220ms;
+  --ui-dur-popover: 140ms;
+  --ui-dur-toast: 180ms;
+  --ui-dur-collapse: 180ms;
   --ui-dur-tooltip-delay: 300ms;
   --ui-ease: ease-out;
   --ui-ease-slide: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ui-ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
   /* 原生 Select 下拉箭頭 */
   --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363636e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -129,15 +140,15 @@
 
 @media (pointer: coarse) {
   :root {
-    --ui-control-h-s: 2rem;   /* 32px */
-    --ui-control-h: 2.5rem;   /* 40px */
-    --ui-control-h-lg: 3rem;  /* 48px */
+    --ui-control-h-s: 2.25rem; /* 36px */
+    --ui-control-h: 2.25rem;   /* 36px */
+    --ui-control-h-lg: 3rem;   /* 48px */
   }
 }
 
 [data-ui-touch="true"] {
-  --ui-control-h-s: 2rem;
-  --ui-control-h: 2.5rem;
+  --ui-control-h-s: 2.25rem;
+  --ui-control-h: 2.25rem;
   --ui-control-h-lg: 3rem;
 }
 
@@ -180,6 +191,17 @@
 
 /* ── 3. 基礎與元件 ────────────────────────────────────── */
 .ui-muted-text { color: var(--ui-muted-foreground); }
+.ui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 :where(.ui-btn, .ui-tab, .ui-segment, .ui-navitem, .ui-bottomnav-item, .ui-tile, .ui-day, .ui-input, .ui-textarea, .ui-select, .ui-card, .ui-search-input, .ui-menuitem, .ui-dialog, .ui-drawer, .ui-sheet, .ui-popover, .ui-list-row, .ui-cmd, .ui-cmd-input, .ui-cmd-item, .ui-listselect-trigger, .ui-listselect-option) {
   box-sizing: border-box;
 }
@@ -246,7 +268,7 @@
   min-height: var(--ui-touch-min);
 }
 
-/* 按鈕 Button（S 28 / M 36 / L 40；觸控 S 32 / M 40 / L 48；--icon 只放圖示） */
+/* 按鈕 Button（標準 32 / 觸控 36；L 40 / 觸控 48；--icon 只放圖示） */
 .ui-btn { min-height: var(--ui-control-h); padding: 0 1rem; border-radius: var(--ui-radius-md); font-weight: 500; }
 .ui-btn--s { min-height: var(--ui-control-h-s); padding: 0 0.75rem; }
 .ui-btn--l { min-height: var(--ui-control-h-lg); padding: 0 1.5rem; }
@@ -468,17 +490,25 @@
 /* 卡片 Card */
 .ui-card { border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); color: var(--ui-foreground); padding: 1rem; }
 
-/* 分頁 Tabs（橫向）與滑動指示器 */
-.ui-tabs { position: relative; display: flex; gap: 0.25rem; overflow-x: auto; }
-.ui-tab { position: relative; z-index: 1; height: var(--ui-control-h-s); padding: 0 0.75rem; border-radius: var(--ui-radius-md); color: var(--ui-muted-foreground); }
+/* 橫向捲動條與溢位淡出（Tabs / Segmented / 麵包屑 / ScrollStrip 共用） */
+:where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs)[data-overflow="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
+:where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs)[data-overflow="left"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2rem); mask-image: linear-gradient(to right, transparent, #000 2rem); }
+:where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs)[data-overflow="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
+.ui-scrollstrip { position: relative; display: flex; align-items: center; gap: 0.25rem; overflow-x: auto; max-width: 100%; }
+
+/* 分頁 Tabs（橫向）與滑動指示器、群組標題、捲動溢位淡出 */
+.ui-tabs { position: relative; display: flex; align-items: center; gap: 0.25rem; overflow-x: auto; }
+.ui-tabs-group-sep { width: 1px; height: 1rem; align-self: center; background: var(--ui-border); flex-shrink: 0; margin: 0 0.25rem; }
+.ui-tabs-group-label { display: inline-flex; align-items: center; padding: 0 0.375rem; font-size: var(--ui-text-xs); font-weight: 500; color: var(--ui-muted-foreground); white-space: nowrap; flex-shrink: 0; user-select: none; }
+.ui-tab { position: relative; z-index: 1; height: var(--ui-control-h); padding: 0 0.75rem; border-radius: var(--ui-radius-md); color: var(--ui-muted-foreground); flex-shrink: 0; }
 .ui-tab:hover:not(.ui-selected):not(:disabled) { background-color: color-mix(in oklab, var(--ui-accent) 50%, transparent); color: var(--ui-foreground); }
 .ui-tab:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
-@media (pointer: coarse) { .ui-tab { min-height: var(--ui-touch-min); } }
-[data-ui-touch="true"] .ui-tab { min-height: var(--ui-touch-min); }
+@media (pointer: coarse) { .ui-tabs { padding-block: calc((var(--ui-touch-min) - var(--ui-control-h)) / 2); margin-block: calc((var(--ui-control-h) - var(--ui-touch-min)) / 2); } }
+[data-ui-touch="true"] .ui-tabs { padding-block: calc((var(--ui-touch-min) - var(--ui-control-h)) / 2); margin-block: calc((var(--ui-control-h) - var(--ui-touch-min)) / 2); }
 
-/* 切換器 Segmented（橫向）：外框 8、項目 6，內距 2px 同心，支援滑動指示器與 danger 語意 */
-.ui-segmented { position: relative; display: inline-flex; padding: 2px; border-radius: var(--ui-radius-md); background: var(--ui-muted); }
-.ui-segment { position: relative; z-index: 1; height: var(--ui-control-h-s); padding: 0 0.75rem; border-radius: var(--ui-radius-sm); color: var(--ui-muted-foreground); }
+/* 切換器 Segmented（橫向）：外框 8、項目 6，內距 2px 同心，外框與標準控制項同高（32/36），內層項目扣 4px */
+.ui-segmented { position: relative; display: inline-flex; width: fit-content; max-width: 100%; overflow-x: auto; padding: 2px; border-radius: var(--ui-radius-md); background: var(--ui-muted); }
+.ui-segment { position: relative; z-index: 1; height: calc(var(--ui-control-h) - 4px); padding: 0 0.75rem; border-radius: var(--ui-radius-sm); color: var(--ui-muted-foreground); }
 .ui-segment:hover:not(.ui-selected):not(:disabled) { color: var(--ui-foreground); }
 .ui-segment:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
 .ui-segment--danger:not(.ui-selected):hover:not(:disabled) { color: var(--ui-danger); }
@@ -535,11 +565,29 @@
 .ui-bottomnav-item { flex: 1; height: 3rem; min-width: 3rem; border-radius: var(--ui-radius-full); color: var(--ui-foreground); }
 .ui-bottomnav-item svg { width: var(--ui-icon-xl); height: var(--ui-icon-xl); }
 
-/* 工具箱方格 ToolTile（橫向排列的網格） */
+/* 工具箱方格 ToolTile（橫向排列的網格，支援固定欄數與右上角 Badge） */
 .ui-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(5rem, 100%), 1fr)); gap: 0.5rem; }
-.ui-tile { flex-direction: column; gap: 0.25rem; height: 4.5rem; padding: 0.375rem 0.25rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); background-color: var(--ui-card); color: var(--ui-foreground); font-size: var(--ui-text-s); white-space: normal; }
+.ui-tiles--fixed { grid-template-columns: repeat(var(--ui-tiles-cols, 4), minmax(0, 1fr)); }
+.ui-tile { position: relative; flex-direction: column; gap: 0.25rem; height: 4.5rem; padding: 0.375rem 0.25rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-lg); background-color: var(--ui-card); color: var(--ui-foreground); font-size: var(--ui-text-s); white-space: normal; }
 .ui-tile svg { width: var(--ui-icon-l); height: var(--ui-icon-l); }
 .ui-tile.ui-selected { border-color: transparent; background-color: var(--ui-selected); }
+.ui-tile-badge {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: var(--ui-radius-full);
+  background: var(--ui-danger);
+  color: var(--ui-primary-foreground);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 
 /* 日曆日期 DayCell */
 .ui-day { width: var(--ui-control-h-s); height: var(--ui-control-h-s); padding: 0; border-radius: var(--ui-radius-full); color: var(--ui-foreground); font-size: var(--ui-text-s); font-variant-numeric: tabular-nums; }
@@ -570,17 +618,40 @@
   box-shadow: var(--ui-shadow-md);
 }
 .ui-popover--floating { position: fixed; margin: 0; }
-.ui-menuitem { justify-content: flex-start; width: 100%; min-height: var(--ui-control-h); padding: 0 0.625rem; border-radius: var(--ui-radius-md); color: var(--ui-foreground); text-align: left; }
-.ui-menuitem:hover { background-color: var(--ui-accent); }
+.ui-menuitem { justify-content: flex-start; width: 100%; min-height: var(--ui-control-h); padding: 0 0.625rem 0 calc(0.625rem + var(--ui-indent, 0) * 0.75rem); border-radius: var(--ui-radius-md); color: var(--ui-foreground); text-align: left; }
+.ui-menuitem:hover, .ui-menuitem--active { background-color: var(--ui-accent); }
+.ui-menuitem--current { font-weight: 600; }
 .ui-menuitem--danger { color: var(--ui-danger); }
-.ui-menuitem--danger:hover { background-color: var(--ui-danger-soft); }
+.ui-menuitem--danger:hover, .ui-menuitem--danger.ui-menuitem--active { background-color: var(--ui-danger-soft); }
 .ui-menuitem:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+.ui-menuitem-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-menuitem-trailing { margin-left: auto; display: inline-flex; align-items: center; gap: 0.25rem; color: var(--ui-muted-foreground); font-size: var(--ui-text-s); flex-shrink: 0; }
 @media (pointer: coarse) { .ui-menuitem { min-height: var(--ui-touch-min); } }
 [data-ui-touch="true"] .ui-menuitem { min-height: var(--ui-touch-min); }
 .ui-menusep { height: 1px; margin: 0.25rem 0; background: var(--ui-border); }
 
 /* 原生 <dialog> 與相容容器共用樣式 */
-dialog.ui-dialog, dialog.ui-drawer, dialog.ui-sheet {
+dialog.ui-dialog, dialog.ui-drawer, dialog[data-ui-device="phone"] :is(.ui-input, .ui-textarea, .ui-select, .ui-search-input, .ui-listselect-trigger) { font-size: var(--ui-text-l); }
+[data-ui-device="phone"] :is(.ui-input, .ui-select, .ui-search-input, .ui-listselect-trigger) { min-height: var(--ui-touch-min); }
+[data-ui-device="phone"] .ui-select { height: var(--ui-touch-min); }
+[data-ui-device="phone"] .ui-drawer {
+  width: 100vw;
+  max-width: 100vw;
+  border-left: 0;
+  border-right: 0;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+@media (max-width: 639px) {
+  :root:not([data-ui-device]) .ui-drawer {
+    width: 100vw;
+    max-width: 100vw;
+    border-left: 0;
+    border-right: 0;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+}
+
+.ui-sheet {
   max-width: none;
   max-height: none;
   margin: 0;
@@ -610,6 +681,9 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
   display: grid;
   gap: 0.75rem;
 }
+.ui-dialog--s { width: min(22rem, calc(100vw - 2rem)); }
+.ui-dialog--l { width: min(42rem, calc(100vw - 2rem)); }
+.ui-dialog--xl { width: min(64rem, calc(100vw - 2rem)); }
 .ui-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .ui-dialog-title { margin: 0; font-size: var(--ui-text-l); font-weight: 600; color: var(--ui-foreground); }
 .ui-dialog-desc { margin: 0; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
@@ -624,6 +698,7 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
     width: 100%;
     max-width: none;
     max-height: 85dvh;
+    overscroll-behavior-y: contain;
     border-bottom: 0;
     border-inline: 0;
     border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
@@ -638,7 +713,8 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
     margin-right: 0;
   }
 }
-[data-ui-touch="true"] .ui-dialog--confirm {
+[data-ui-touch="true"] .ui-dialog--confirm,
+[data-ui-device="phone"] .ui-dialog--confirm {
   inset: auto 0 0 0;
   transform: none;
   width: 100%;
@@ -649,11 +725,13 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
   border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
   padding: 1rem calc(1rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px));
 }
-[data-ui-touch="true"] .ui-dialog--confirm .ui-actions {
+[data-ui-touch="true"] .ui-dialog--confirm .ui-actions,
+[data-ui-device="phone"] .ui-dialog--confirm .ui-actions {
   flex-direction: column-reverse;
   align-items: stretch;
 }
-[data-ui-touch="true"] .ui-dialog--confirm .ui-actions > .ui-btn {
+[data-ui-touch="true"] .ui-dialog--confirm .ui-actions > .ui-btn,
+[data-ui-device="phone"] .ui-dialog--confirm .ui-actions > .ui-btn {
   width: 100%;
   margin-right: 0;
 }
@@ -682,8 +760,29 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
 }
 .ui-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 3rem; padding: 0 1rem; border-bottom: 1px solid var(--ui-border); flex-shrink: 0; }
 .ui-drawer-head-actions { display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+.ui-drawer-header-slot { display: inline-flex; align-items: center; gap: 0.25rem; }
 .ui-drawer-title { margin: 0; font-size: var(--ui-text-l); font-weight: 600; color: var(--ui-foreground); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-drawer-body { flex: 1; overflow-y: auto; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px) + var(--ui-kb-inset, 0px)); }
+
+[data-ui-device="phone"] :is(.ui-input, .ui-textarea, .ui-select, .ui-search-input, .ui-listselect-trigger) { font-size: var(--ui-text-l); }
+[data-ui-device="phone"] :is(.ui-input, .ui-select, .ui-search-input, .ui-listselect-trigger) { min-height: var(--ui-touch-min); }
+[data-ui-device="phone"] .ui-select { height: var(--ui-touch-min); }
+[data-ui-device="phone"] .ui-drawer {
+  width: 100vw;
+  max-width: 100vw;
+  border-left: 0;
+  border-right: 0;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+@media (max-width: 639px) {
+  :root:not([data-ui-device]) .ui-drawer {
+    width: 100vw;
+    max-width: 100vw;
+    border-left: 0;
+    border-right: 0;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+}
 
 .ui-sheet {
   position: fixed;
@@ -701,8 +800,23 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
   display: grid;
   gap: 0.75rem;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
-.ui-sheet-grabber { width: 2.25rem; height: 0.25rem; margin: 0.25rem auto 0.25rem; border-radius: var(--ui-radius-full); background: var(--ui-border); }
+.ui-sheet--snapping { transition: transform var(--ui-dur-slide) var(--ui-ease-slide); }
+.ui-sheet-grabber-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 0.25rem 1rem;
+  border: 0;
+  border-radius: var(--ui-radius-full);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.ui-sheet-grabber-btn:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 1px; }
+.ui-sheet-grabber { width: 2.25rem; height: 0.25rem; border-radius: var(--ui-radius-full); background: var(--ui-border); }
 .ui-sheet-title { margin: 0; font-size: var(--ui-text-l); font-weight: 600; color: var(--ui-foreground); }
 
 /* 指令面板 CommandPalette（原生 <dialog>；手機為全高底部面板） */
@@ -752,7 +866,7 @@ dialog.ui-cmd:not([open]) { display: none; }
   font-size: var(--ui-text-m);
 }
 .ui-cmd-input::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
-.ui-cmd-list { flex: 1; overflow-y: auto; padding: 0.375rem; display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-cmd-list { flex: 1; overflow-y: auto; overscroll-behavior-y: contain; padding: 0.375rem; display: flex; flex-direction: column; gap: 0.125rem; }
 .ui-cmd-group { display: flex; flex-direction: column; gap: 0.125rem; }
 .ui-cmd-group + .ui-cmd-group { margin-top: 0.375rem; }
 .ui-cmd-group-title { padding: 0.25rem 0.625rem; font-size: var(--ui-text-s); font-weight: 500; color: var(--ui-muted-foreground); }
@@ -771,7 +885,7 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-cmd-item-sub { font-size: var(--ui-text-s); color: var(--ui-muted-foreground); margin-left: 0.5rem; }
 .ui-cmd-empty { padding: 2rem 1rem; text-align: center; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
 @media (pointer: coarse), (max-width: 639px) {
-  .ui-cmd {
+  :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd {
     inset: auto 0 0 0;
     transform: none;
     width: 100%;
@@ -782,10 +896,11 @@ dialog.ui-cmd:not([open]) { display: none; }
     border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ui-kb-inset, 0px));
   }
-  .ui-cmd-input { font-size: var(--ui-text-l); }
-  .ui-cmd-item { min-height: var(--ui-touch-min); }
+  :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd-input { font-size: var(--ui-text-l); }
+  :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd-item { min-height: var(--ui-touch-min); }
 }
-[data-ui-touch="true"] .ui-cmd {
+[data-ui-touch="true"] .ui-cmd,
+[data-ui-device="phone"] .ui-cmd {
   inset: auto 0 0 0;
   transform: none;
   width: 100%;
@@ -796,8 +911,23 @@ dialog.ui-cmd:not([open]) { display: none; }
   border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ui-kb-inset, 0px));
 }
-[data-ui-touch="true"] .ui-cmd-input { font-size: var(--ui-text-l); }
-[data-ui-touch="true"] .ui-cmd-item { min-height: var(--ui-touch-min); }
+[data-ui-touch="true"] .ui-cmd-input,
+[data-ui-device="phone"] .ui-cmd-input { font-size: var(--ui-text-l); min-height: var(--ui-touch-min); }
+[data-ui-touch="true"] .ui-cmd-item,
+[data-ui-device="phone"] .ui-cmd-item { min-height: var(--ui-touch-min); }
+[data-ui-device="desktop"] .ui-cmd {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+}
+[data-ui-device="tablet"] .ui-cmd {
+  inset: min(10vh, 4rem) auto auto 50%;
+  transform: translateX(-50%);
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: min(32rem, calc(100dvh - 6rem));
+}
+[data-ui-device="tablet"][data-ui-tablet-layout="landscape"] .ui-cmd {
+  max-height: min(26rem, calc(100dvh - 5rem));
+}
 
 /* 客製清單選單 ListSelect */
 .ui-listselect-trigger {
@@ -818,6 +948,7 @@ dialog.ui-cmd:not([open]) { display: none; }
   cursor: pointer;
   transition: border-color var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
 }
+.ui-listselect-trigger--s { min-height: var(--ui-control-h-s); padding: 0 0.625rem; }
 .ui-listselect-trigger:hover:not(:disabled) { background-color: color-mix(in oklab, var(--ui-accent) 45%, transparent); }
 .ui-listselect-trigger[aria-invalid="true"] { border-color: var(--ui-danger); }
 .ui-listselect-trigger:disabled { opacity: 0.5; cursor: not-allowed; background-color: var(--ui-muted); }
@@ -883,7 +1014,47 @@ dialog.ui-cmd:not([open]) { display: none; }
 [data-ui-touch="true"] .ui-tooltip:not([data-open="true"]) { display: none; }
 
 /* 狀態與回饋：Skeleton、Banner、Progress、Toast、Dropzone */
-.ui-skeleton { border-radius: var(--ui-radius-md); background: var(--ui-muted); min-height: 1rem; }
+.ui-skeleton { border-radius: var(--ui-radius-md); background: var(--ui-muted); min-height: 1rem; transition: opacity var(--ui-dur) var(--ui-ease); }
+.ui-skeleton[data-visible="false"] { opacity: 0; }
+
+/* 狀態點 StatusDot：8px 圓點搭配文字標籤 */
+.ui-status-dot { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--ui-text-s); font-weight: 500; color: var(--ui-foreground); white-space: nowrap; }
+.ui-status-dot-circle { width: 0.5rem; height: 0.5rem; border-radius: var(--ui-radius-full); flex-shrink: 0; background: var(--ui-muted-foreground); }
+.ui-status-dot--idle .ui-status-dot-circle { background: var(--ui-muted-foreground); }
+.ui-status-dot--progress .ui-status-dot-circle { background: var(--ui-progress); }
+.ui-status-dot--ok .ui-status-dot-circle { background: var(--ui-ok); }
+.ui-status-dot--warn .ui-status-dot-circle { background: var(--ui-warn); }
+.ui-status-dot--danger .ui-status-dot-circle { background: var(--ui-danger); }
+
+/* 選單搜尋 MenuSearch / 多選 MultiSelect / 行內改名 InlineRename / 月曆 DatePicker / 資料表 DataTable */
+.ui-menu-search { display: flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.5rem; margin-bottom: 0.25rem; border-bottom: 1px solid var(--ui-border); }
+.ui-menu-search > svg { width: var(--ui-icon-s); height: var(--ui-icon-s); color: var(--ui-muted-foreground); flex-shrink: 0; }
+.ui-menu-search-input { flex: 1; min-width: 0; min-height: var(--ui-control-h); border: 0; outline: 0; background: transparent; color: var(--ui-foreground); font: inherit; font-size: var(--ui-text-m); }
+.ui-menu-search-input::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
+@media (pointer: coarse) { .ui-menu-search-input { font-size: var(--ui-text-l); min-height: var(--ui-touch-min); } }
+[data-ui-touch="true"] .ui-menu-search-input,
+[data-ui-device="phone"] .ui-menu-search-input { font-size: var(--ui-text-l); min-height: var(--ui-touch-min); }
+.ui-menuitem[data-menu-hidden="true"] { display: none; }
+
+.ui-multiselect-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; min-width: 0; }
+.ui-multiselect-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.375rem; border-radius: var(--ui-radius-full); background: var(--ui-muted); color: var(--ui-foreground); font-size: var(--ui-text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.ui-calendar { display: grid; gap: 0.5rem; padding: 0.375rem; min-width: 16.5rem; }
+.ui-calendar-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ui-calendar-title { font-size: var(--ui-text-m); font-weight: 600; color: var(--ui-foreground); }
+.ui-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.125rem; justify-items: center; }
+.ui-calendar-weekday { width: var(--ui-control-h); text-align: center; font-size: var(--ui-text-xs); font-weight: 500; color: var(--ui-muted-foreground); padding: 0.25rem 0; }
+.ui-day--in-range:not(.ui-selected) { background-color: var(--ui-accent); color: var(--ui-foreground); }
+.ui-day--outside { opacity: 0.4; }
+
+.ui-inline-rename { display: inline-flex; align-items: center; gap: 0.25rem; min-height: var(--ui-control-h); padding: 0 0.375rem; border-radius: var(--ui-radius-md); border: 1px solid transparent; background: transparent; color: inherit; font: inherit; cursor: text; }
+.ui-inline-rename:hover { background: var(--ui-accent); }
+.ui-inline-rename-input { min-height: var(--ui-control-h); padding: 0 0.375rem; width: auto; }
+
+.ui-table--sticky thead th { position: sticky; top: 0; z-index: 1; background: var(--ui-container); box-shadow: inset 0 -1px 0 var(--ui-border); }
+.ui-table-sort { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ui-table-sort:hover { color: var(--ui-foreground); }
+.ui-table-row--selected { background-color: color-mix(in oklab, var(--ui-primary) 6%, transparent); }
 .ui-banner { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 0.875rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-muted); font-size: var(--ui-text-m); }
 .ui-banner-body { flex: 1; min-width: 0; }
 .ui-banner--info { background: var(--ui-progress-soft); color: var(--ui-progress); border-color: color-mix(in oklab, var(--ui-progress) 25%, transparent); }
@@ -896,8 +1067,7 @@ dialog.ui-cmd:not([open]) { display: none; }
 
 .ui-toaster {
   position: fixed;
-  right: calc(1rem + env(safe-area-inset-right, 0px));
-  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  inset: auto calc(1rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) auto;
   z-index: var(--ui-z-toast);
   display: flex;
   flex-direction: column;
@@ -905,11 +1075,19 @@ dialog.ui-cmd:not([open]) { display: none; }
   max-width: calc(100vw - 2rem);
   pointer-events: none;
 }
+.ui-toaster[popover] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+.ui-toaster[popover]:not(:popover-open) { display: none; }
 @media (max-width: 639px) {
-  .ui-toaster {
-    left: 1rem;
-    right: 1rem;
-    bottom: calc(var(--ui-bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+  .ui-toaster,
+  .ui-toaster[popover] {
+    inset: auto 1rem calc(var(--ui-bottom-nav-h) + env(safe-area-inset-bottom, 0px)) 1rem;
     align-items: center;
   }
 }
@@ -1095,11 +1273,118 @@ dialog.ui-cmd:not([open]) { display: none; }
 /* 空狀態：一句說明加一個引導動作 */
 .ui-empty { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 2rem 1rem; color: var(--ui-muted-foreground); font-size: var(--ui-text-m); text-align: center; }
 
+/* ── 6. 開合動畫與減少動態 ─────────────────────────────────────────────────── */
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ui-modal-center-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@keyframes ui-modal-center-out {
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); }
+}
+@keyframes ui-modal-top-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+@keyframes ui-modal-top-out {
+  from { opacity: 1; transform: translateX(-50%); }
+  to { opacity: 0; transform: translate(-50%, -8px); }
+}
+@keyframes ui-sheet-in {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ui-sheet-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(100%); }
+}
+@keyframes ui-drawer-right-in {
+  from { opacity: 0; transform: translateX(100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes ui-drawer-right-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(100%); }
+}
+@keyframes ui-drawer-left-in {
+  from { opacity: 0; transform: translateX(-100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes ui-drawer-left-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-100%); }
+}
+@keyframes ui-popover-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ui-popover-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ui-toast-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(8px); }
+}
+
+[data-state="closing"] { pointer-events: none; }
+
+dialog[data-state="open"]::backdrop { animation: ui-fade-in var(--ui-dur-modal) var(--ui-ease-enter) forwards; }
+dialog[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-modal) var(--ui-ease-exit) forwards; }
+
+.ui-dialog[data-state="open"] { animation: ui-modal-center-in var(--ui-dur-modal) var(--ui-ease-enter); }
+.ui-dialog[data-state="closing"] { animation: ui-modal-center-out var(--ui-dur-modal) var(--ui-ease-exit) forwards; }
+
+@media (pointer: coarse), (max-width: 639px) {
+  .ui-dialog--confirm[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
+  .ui-dialog--confirm[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+}
+[data-ui-touch="true"] .ui-dialog--confirm[data-state="open"],
+[data-ui-device="phone"] .ui-dialog--confirm[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
+[data-ui-touch="true"] .ui-dialog--confirm[data-state="closing"],
+[data-ui-device="phone"] .ui-dialog--confirm[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+
+.ui-sheet[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
+.ui-sheet[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+
+.ui-drawer[data-state="open"] { animation: ui-drawer-right-in var(--ui-dur-drawer) var(--ui-ease-enter); }
+.ui-drawer[data-state="closing"] { animation: ui-drawer-right-out var(--ui-dur-drawer) var(--ui-ease-exit) forwards; }
+.ui-drawer--left[data-state="open"] { animation: ui-drawer-left-in var(--ui-dur-drawer) var(--ui-ease-enter); }
+.ui-drawer--left[data-state="closing"] { animation: ui-drawer-left-out var(--ui-dur-drawer) var(--ui-ease-exit) forwards; }
+
+.ui-cmd[data-state="open"] { animation: ui-modal-top-in var(--ui-dur-modal) var(--ui-ease-enter); }
+.ui-cmd[data-state="closing"] { animation: ui-modal-top-out var(--ui-dur-modal) var(--ui-ease-exit) forwards; }
+[data-ui-device="desktop"] .ui-cmd[data-state="open"] { animation: ui-modal-center-in var(--ui-dur-modal) var(--ui-ease-enter); }
+[data-ui-device="desktop"] .ui-cmd[data-state="closing"] { animation: ui-modal-center-out var(--ui-dur-modal) var(--ui-ease-exit) forwards; }
+@media (pointer: coarse), (max-width: 639px) {
+  :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
+  :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+}
+[data-ui-touch="true"] .ui-cmd[data-state="open"],
+[data-ui-device="phone"] .ui-cmd[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
+[data-ui-touch="true"] .ui-cmd[data-state="closing"],
+[data-ui-device="phone"] .ui-cmd[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+
+.ui-popover[data-state="open"] { animation: ui-popover-in var(--ui-dur-popover) var(--ui-ease-enter); }
+.ui-popover[data-state="closing"] { animation: ui-popover-out var(--ui-dur-popover) var(--ui-ease-exit) forwards; }
+
+.ui-toast[data-state="open"] { animation: ui-toast-in var(--ui-dur-toast) var(--ui-ease-enter); }
+.ui-toast[data-state="closing"] { animation: ui-toast-out var(--ui-dur-toast) var(--ui-ease-exit) forwards; }
+
+.ui-collapse-body { animation: ui-fade-in var(--ui-dur-collapse) var(--ui-ease-enter); }
+
 /* 動態節制：所有元件轉場遵守 prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   [class*="ui-"],
   [class*="ui-"]::before,
-  [class*="ui-"]::after {
+  [class*="ui-"]::after,
+  [class*="ui-"]::backdrop {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
     animation-duration: 0.01ms !important;
@@ -1109,4 +1394,6 @@ dialog.ui-cmd:not([open]) { display: none; }
 
 @media print {
   .ui-pagebar, .ui-bulkbar, .ui-bottomnav, .ui-bottomnav-dock, .ui-toaster { display: none !important; }
+}
+
 }

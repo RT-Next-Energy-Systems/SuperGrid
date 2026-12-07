@@ -65,7 +65,7 @@
 - **欄位標示**：一律使用 `Field` 包裝；必填欄在標籤後加紅色 `*`（`required`），選填不另標，輔助說明放 `helper`。
 - **驗證時機（由應用層自行處理）**：不在使用者輸入第一個字就報錯；採 **`onBlur`（失焦驗證單欄）＋ `onSubmit`（送出驗證全表）**，使用者修正時即時清除錯誤狀態。
 - **錯誤處理（由應用層自行處理）**：送出失敗時自動聚焦到第一個 `aria-invalid="true"` 欄位；超過 5 欄的長表單在頂部顯示 `Banner` 錯誤摘要。
-- **未儲存保護**：表單或 `Drawer` 有未儲存修改時，可透過 `Drawer` 的 `beforeClose` 攔截關閉並以 `ConfirmDialog`（`destructive`）確認「放棄未儲存的修改」；瀏覽器分頁關閉的 `beforeunload` 事件**由應用層自行處理**。
+- **未儲存保護**：表單或 `Drawer` 有未儲存修改時，可直接傳入 `Drawer` 的 `dirty` 與 `discardConfirm`（內建 `ConfirmDialog` 疊於抽屜之上，進階情境亦可用 `beforeClose`）；瀏覽器分頁關閉的 `beforeunload` 事件**由應用層自行處理**。
 
 ## 6. 工具提示（Tooltip）、空狀態、資料格式與無障礙
 
@@ -83,3 +83,30 @@
   - 檔案上傳、匯入／匯出等已知進度作業用決定性 `ProgressBar`；可取消的長時任務須提供「取消」鈕。
 - **拖曳與鍵盤替代（WCAG 2.2 `2.5.7`）**：任何可拖曳排序、換欄或拖放上傳（`Dropzone`）的介面，必須同時提供點擊或鍵盤操作（例如選取檔案按鈕、上移／下移選單、狀態快速切換器）。
 - **動態節制與列印（Print）**：所有 `.ui-*` 轉場遵守 `prefers-reduced-motion: reduce`；導覽、頂列（`PageBar`）、底部分頁（`BottomNav`）、浮動批次操作列（`BulkActionBar`）與 `Toaster` 在列印時自動隱藏。
+
+
+## 7. 資料與列表（分頁、網址狀態與載入／空／錯誤三態）
+
+- **超過 20 筆要分頁**：清單或 `DataTable` 超過 20 筆資料時一律搭配 `Pager` 分頁（避免一次渲染過多 DOM）。
+- **頁碼與篩選放網址**：目前的頁碼（`?page=2`）、搜尋關鍵字與篩選條件應同步寫入 URL 查詢參數（**由應用層負責**），確保重新整理、分享連結與瀏覽器上一頁能還原同一視圖。
+- **載入／空／錯誤三態標準版型**：
+  - 載入中：`Skeleton`（預設 `delay={400}` ms，短請求不閃爍）。
+  - 空資料：`EmptyState`（`variant="empty"` 附建立動作；`variant="no-results"` 附「清除篩選」）。
+  - 載入失敗：`LoadError` 附重試按鈕，禁止靜默留白。
+
+## 8. 刪除與復原
+
+- **可復原的刪除／封存**：直接執行動作並立即透過 `toast({ message, actionLabel: "復原", onAction })` 提供單鍵復原（`duration` 預設 8000ms），不打斷使用者流程。
+- **不可復原的刪除（永久刪除、清空、解除關聯）**：才使用 `ConfirmDialog`（`destructive={true}`），明確說明受影響對象與不可復原後果。
+
+## 9. 同一能力只有一套元件（選型對照表）
+
+| 能力 | 唯一指定元件 | 禁止混用／說明 |
+|---|---|---|
+| 動作選單（點一下彈出一組指令） | `MenuButton`（或 `Popover(role="menu")` + `MenuItem` + 可選 `MenuSearch`） | 不用 `ListSelect` 做動作選單 |
+| 單選下拉（固定少量選項） | `ListSelect`（需搜尋時改用 `Combobox`） | 非原生表單特殊需求不用裸 `<select>` 混搭客製浮層 |
+| 多選下拉 | `MultiSelect` | 不自己拼 Checkbox + Popover |
+| 日期／區間選擇 | `DatePicker` / `DateRangePicker` | 不混用原生 `<input type="date">` 與自訂月曆 |
+| 浮層定位與觸控轉底板 | `Popover`（`sheetOnTouch`） / `BottomSheet` | 不自行手寫 `position: fixed` 計算或 z-index 蓋過 `<dialog>` |
+| 確認視窗 | `ConfirmDialog` | 不用瀏覽器原生 `window.confirm()` |
+| 通知提示 | `Toaster` + `toast()` | 不在各頁面自行疊加絕對定位通知條 |

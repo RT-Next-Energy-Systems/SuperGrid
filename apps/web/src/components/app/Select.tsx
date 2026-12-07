@@ -6,7 +6,6 @@
 import { Children, type ChangeEvent, type ReactElement, type ReactNode, type SelectHTMLAttributes, isValidElement, useState } from "react";
 import { ListSelect } from "@kit/UI";
 import { cn } from "@/lib/utils";
-import { useDevice } from "../../lib/device";
 
 interface Opt {
   value: string;
@@ -54,7 +53,6 @@ export function Select({
   bare?: boolean;
 }) {
   const [inner, setInner] = useState(String(defaultValue ?? ""));
-  const { isPhone } = useDevice();
 
   if (bare)
     return (
@@ -85,8 +83,7 @@ export function Select({
         label={rest["aria-label"]}
         aria-invalid={rest["aria-invalid"]}
         disabled={disabled}
-        // 只有手機（isPhone）用底部面板，平板與電腦維持浮層（ADR 0050）；kit 的觸控判斷會把平板也算進去，所以把門檻交給 breakpoint。
-        sheetOnTouch={isPhone}
+        // 手機用底部面板、平板與電腦用浮層：kit 依 <html data-ui-device>（device.ts 寫入）自己判斷。
         className={size === "sm" ? "min-h-(--ui-control-h-s)!" : undefined}
       />
       {required && <input tabIndex={-1} aria-hidden required value={current} name={name} onChange={() => {}} className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0" />}

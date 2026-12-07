@@ -3,9 +3,12 @@
 // 只依賴 React（>= 18）與同資料夾的 ui.css（不分層載入）；不綁定特定路由、狀態管理或 CSS 框架。
 import {
   cloneElement,
+  createContext,
   forwardRef,
+  Fragment,
   isValidElement,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -32,15 +35,97 @@ import {
 } from "react";
 import "./ui.css";
 
+/** SSR 安全：伺服器端自動降級為 useEffect，避免 React useLayoutEffect 警告 */
+const useSafeLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+export interface UILabels {
+  closeLabel: string;
+  cancelLabel: string;
+  confirmLabel: string;
+  clearSearchLabel: string;
+  backLabel: string;
+  toastCloseLabel: string;
+  retryLabel: string;
+  loadErrorMessage: string;
+  forbiddenMessage: string;
+  selectPlaceholder: string;
+  commandPlaceholder: string;
+  commandEmptyText: string;
+}
+
+export interface UIIcons {
+  close?: Icon;
+  search?: Icon;
+  back?: Icon;
+  chevronDown?: Icon;
+  check?: Icon;
+}
+
+export interface UIContextValue {
+  locale: string;
+  labels: UILabels;
+  icons: UIIcons;
+}
+
+const DEFAULT_UI_LABELS: UILabels = {
+  closeLabel: "關閉",
+  cancelLabel: "取消",
+  confirmLabel: "確認",
+  clearSearchLabel: "清除搜尋",
+  backLabel: "返回上一層",
+  toastCloseLabel: "關閉通知",
+  retryLabel: "重試",
+  loadErrorMessage: "載入失敗，請重試。",
+  forbiddenMessage: "沒有權限檢視此內容。",
+  selectPlaceholder: "請選擇…",
+  commandPlaceholder: "輸入指令或搜尋…",
+  commandEmptyText: "找不到符合的指令",
+};
+
+const UIContext = createContext<UIContextValue>({
+  locale: "zh-Hant",
+  labels: DEFAULT_UI_LABELS,
+  icons: {},
+});
+
+export interface UIProviderProps {
+  locale?: string;
+  labels?: Partial<UILabels>;
+  icons?: UIIcons;
+  children: ReactNode;
+}
+
+/** 全域介面設定提供者：一次覆寫所有元件的預設文字、內建圖示與語系。 */
+export function UIProvider({ locale = "zh-Hant", labels, icons, children }: UIProviderProps) {
+  const value = useMemo<UIContextValue>(
+    () => ({
+      locale,
+      labels: { ...DEFAULT_UI_LABELS, ...labels },
+      icons: icons ?? {},
+    }),
+    [locale, labels, icons],
+  );
+  return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
+}
+
+/** 讀取目前 UIProvider 設定（未包 UIProvider 時回傳繁體中文預設值）。 */
+export function useUI(): UIContextValue {
+  return useContext(UIContext);
+}
+
 /** 圖示插槽：可傳 Solar 圖示元件（例如 <MagnifierIcon />）或任意 SVG；尺寸由 CSS 依元件決定，不必傳 size。 */
-type Icon = ReactNode;
+export type Icon = ReactNode;
 
 export interface Option<T extends string> {
   value: T;
-  label: string;
+  label: ReactNode;
   icon?: Icon;
   disabled?: boolean;
   tone?: "default" | "danger";
+  /** Tabs 連結分頁用：有 href 時渲染成 <a> */
+  href?: string;
+  /** Tabs 分組標題用：切換群組時自動在前方插入分隔線與不可點小標 */
+  group?: string;
 }
 
 const join = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -54,6 +139,9 @@ function mergeRefs<T>(...refs: (Ref<T> | undefined)[]) {
     }
   };
 }
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** 內建純 SVG 關閉圖示（避免使用文字字元 "×"） */
 function CloseSvg() {
@@ -106,6 +194,51 @@ function CheckSvg() {
 let bodyLockCount = 0;
 let savedBodyOverflow = "";
 
+/** 追蹤目前最上層開啟的原生 modal <dialog> ID，讓 Toaster 掛載於其內以避開 modal inert 限制 */
+let modalIdSeq = 0;
+let openModalStack: number[] = [];
+const modalStackListeners = new Set<() => void>();
+
+function pushOpenModal(id: number) {
+  openModalStack = [...openModalStack.filter((x) => x !== id), id];
+  modalStackListeners.forEach((l) => l());
+}
+
+function popOpenModal(id: number) {
+  const next = openModalStack.filter((x) => x !== id);
+  if (next.length === openModalStack.length) return;
+  openModalStack = next;
+  modalStackListeners.forEach((l) => l());
+}
+
+function subscribeModalStack(listener: () => void) {
+  modalStackListeners.add(listener);
+  return () => {
+    modalStackListeners.delete(listener);
+  };
+}
+
+function getTopOpenModalId(): number | null {
+  return openModalStack.length > 0 ? (openModalStack[openModalStack.length - 1] ?? null) : null;
+}
+
+/** 記錄 <Toaster /> 的設定（maxVisible / closeLabel），供 modal 內接手顯示時共用 */
+let toasterConfig = { mounted: false, maxVisible: 3, closeLabel: "關閉通知" };
+const toasterConfigListeners = new Set<() => void>();
+function updateToasterConfig(next: Partial<typeof toasterConfig>) {
+  toasterConfig = { ...toasterConfig, ...next };
+  toasterConfigListeners.forEach((l) => l());
+}
+function subscribeToasterConfig(listener: () => void) {
+  toasterConfigListeners.add(listener);
+  return () => {
+    toasterConfigListeners.delete(listener);
+  };
+}
+function getToasterConfig() {
+  return toasterConfig;
+}
+
 function lockBodyScroll() {
   if (typeof document === "undefined") return () => {};
   if (bodyLockCount === 0) {
@@ -148,32 +281,94 @@ function useVisualViewportInset(active: boolean) {
   return kbInset;
 }
 
-/** 偵測觸控裝置、data-ui-touch="true" 或窄螢幕 */
-function useIsTouchOrNarrow(breakpoint = 640, elRef?: RefObject<HTMLElement | null>) {
-  const [matched, setMatched] = useState(false);
+export type UiDevice = "desktop" | "tablet" | "phone";
+export type UiTabletLayout = "portrait" | "landscape";
+
+/** 偵測目前裝置類型（desktop / tablet / phone）：優先讀取 data-ui-device，否則依寬度與 pointer 推斷 */
+export function useDevice(breakpoint = 640, elRef?: RefObject<HTMLElement | null>): UiDevice {
+  const [device, setDevice] = useState<UiDevice>("desktop");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const check = () => {
+      const explicitEl =
+        elRef?.current?.closest?.("[data-ui-device]") ??
+        document.documentElement;
+      const explicit = explicitEl?.getAttribute?.("data-ui-device");
+      if (explicit === "desktop" || explicit === "tablet" || explicit === "phone") {
+        setDevice(explicit);
+        return;
+      }
       const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
       const narrow = window.innerWidth < breakpoint;
       const forcedTouch = Boolean(
         elRef?.current?.closest?.('[data-ui-touch="true"]') ??
           document.querySelector('[data-ui-touch="true"]'),
       );
-      setMatched(coarse || narrow || forcedTouch);
+      if (narrow) setDevice("phone");
+      else if (coarse || forcedTouch) setDevice("tablet");
+      else setDevice("desktop");
     };
     check();
     window.addEventListener("resize", check);
     const mq = window.matchMedia?.("(pointer: coarse)");
     mq?.addEventListener?.("change", check);
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(check)
+        : undefined;
+    mo?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-ui-device", "data-ui-tablet-layout", "data-ui-touch"],
+    });
     return () => {
       window.removeEventListener("resize", check);
       mq?.removeEventListener?.("change", check);
+      mo?.disconnect();
     };
   }, [breakpoint, elRef]);
 
-  return matched;
+  return device;
+}
+
+/** 開合動畫生命週期：open=false 時先標記 data-state="closing"，待動畫結束或逾時才卸載 */
+function useAnimatedPresence(open: boolean, fallbackMs = 240) {
+  const [mounted, setMounted] = useState(open);
+  const [state, setState] = useState<"open" | "closing">(open ? "open" : "closing");
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      setState("open");
+      return;
+    }
+    if (!mounted) return;
+    setState("closing");
+    const reduced =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+    const timer = window.setTimeout(() => setMounted(false), reduced ? 20 : fallbackMs);
+    return () => window.clearTimeout(timer);
+  }, [open, mounted, fallbackMs]);
+
+  const handleAnimationEnd = useCallback(
+    (e: { target: EventTarget | null; currentTarget: EventTarget | null }) => {
+      if (e.target === e.currentTarget && state === "closing") {
+        setMounted(false);
+      }
+    },
+    [state],
+  );
+
+  return { mounted, state, handleAnimationEnd };
+}
+
+/** 讀取頂端視窗標題列高度（var(--ui-titlebar-h, 0px)）供 Popover 碰撞避讓 */
+function readTitlebarTopInset(): number {
+  if (typeof window === "undefined") return 0;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--ui-titlebar-h").trim();
+  const parsed = parseFloat(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 /**
@@ -186,6 +381,9 @@ function useIsTouchOrNarrow(breakpoint = 640, elRef?: RefObject<HTMLElement | nu
 function useModalDialog(open: boolean, onClose: () => void, closeOnBackdrop: boolean) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const modalIdRef = useRef<number | null>(null);
+  if (modalIdRef.current === null) modalIdRef.current = ++modalIdSeq;
+  const modalId = modalIdRef.current;
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -196,8 +394,10 @@ function useModalDialog(open: boolean, onClose: () => void, closeOnBackdrop: boo
       if (!el.open && typeof el.showModal === "function") {
         el.showModal();
       }
+      pushOpenModal(modalId);
       const unlock = lockBodyScroll();
       return () => {
+        popOpenModal(modalId);
         unlock();
         if (el.open && typeof el.close === "function") {
           el.close();
@@ -208,9 +408,10 @@ function useModalDialog(open: boolean, onClose: () => void, closeOnBackdrop: boo
         }
       };
     } else if (el.open && typeof el.close === "function") {
+      popOpenModal(modalId);
       el.close();
     }
-  }, [open]);
+  }, [open, modalId]);
 
   const handleCancel = useCallback(
     (e: React.SyntheticEvent<HTMLDialogElement>) => {
@@ -236,7 +437,7 @@ function useModalDialog(open: boolean, onClose: () => void, closeOnBackdrop: boo
     [closeOnBackdrop, onClose],
   );
 
-  return { dialogRef, handleCancel, handleClick };
+  return { dialogRef, modalId, handleCancel, handleClick };
 }
 
 /** Tabs／Segmented 滑動選取指示器量測（純 CSS 變數驅動，無額外相依） */
@@ -264,7 +465,7 @@ function useSlidingIndicator(
     } as CSSProperties);
   }, [containerRef, selector]);
 
-  useLayoutEffect(() => {
+  useSafeLayoutEffect(() => {
     measure();
   }, [measure, activeKey, itemCount]);
 
@@ -279,16 +480,20 @@ function useSlidingIndicator(
   return indStyle;
 }
 
-/** 按鈕：variant 決定外觀，size 決定尺寸階層（S 28、M 36、L 40；觸控 S 32、M 40、L 48）。只有圖示時要給 label 當無障礙名稱。 */
-export const Button = forwardRef<
-  HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement> & {
-    variant?: "primary" | "secondary" | "ghost" | "danger" | "danger-solid";
-    size?: "s" | "m" | "l";
-    icon?: Icon;
-    label?: string;
-  }
->(function Button({ variant = "secondary", size = "m", icon, label, children, className, type = "button", ...rest }, ref) {
+/* ── Button / ToggleButton / Tooltip ──────────────────────────────────────── */
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "danger-solid";
+  size?: "s" | "m" | "l";
+  icon?: Icon;
+  label?: string;
+}
+
+/** 按鈕：variant 決定外觀，size 決定尺寸階層（標準 S/M 32、L 40；觸控 S/M 36、L 48）。只有圖示時要給 label 當無障礙名稱。 */
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "secondary", size = "m", icon, label, children, className, type = "button", ...rest },
+  ref,
+) {
   return (
     <button
       ref={ref}
@@ -309,16 +514,18 @@ export const Button = forwardRef<
   );
 });
 
+export interface ToggleButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> {
+  pressed: boolean;
+  onChange: (v: boolean) => void;
+  icon?: Icon;
+  children: ReactNode;
+}
+
 /** 開關鈕（例：「指派給我」）：次要小按鈕，開啟時實心選取。 */
-export const ToggleButton = forwardRef<
-  HTMLButtonElement,
-  Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> & {
-    pressed: boolean;
-    onChange: (v: boolean) => void;
-    icon?: Icon;
-    children: ReactNode;
-  }
->(function ToggleButton({ pressed, onChange, icon, children, className, onClick, type = "button", ...rest }, ref) {
+export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(function ToggleButton(
+  { pressed, onChange, icon, children, className, onClick, type = "button", ...rest },
+  ref,
+) {
   return (
     <button
       ref={ref}
@@ -337,17 +544,19 @@ export const ToggleButton = forwardRef<
   );
 });
 
+export interface TooltipProps extends HTMLAttributes<HTMLSpanElement> {
+  content: string;
+  shortcut?: string;
+  /** 強制顯示狀態（例如預覽或受控場景） */
+  open?: boolean;
+  children: ReactNode;
+}
+
 /** 桌面版懸停與鍵盤焦點提示；觸控裝置自動隱藏。純圖示按鈕應搭配 Tooltip 使用。 */
-export const Tooltip = forwardRef<
-  HTMLSpanElement,
-  HTMLAttributes<HTMLSpanElement> & {
-    content: string;
-    shortcut?: string;
-    /** 強制顯示狀態（例如預覽或受控場景） */
-    open?: boolean;
-    children: ReactNode;
-  }
->(function Tooltip({ content, shortcut, open, children, className, onMouseEnter, onMouseLeave, onFocus, onBlur, onKeyDown, ...rest }, ref) {
+export const Tooltip = forwardRef<HTMLSpanElement, TooltipProps>(function Tooltip(
+  { content, shortcut, open, children, className, onMouseEnter, onMouseLeave, onFocus, onBlur, onKeyDown, ...rest },
+  ref,
+) {
   const tipId = useId();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
@@ -361,8 +570,9 @@ export const Tooltip = forwardRef<
     const wr = wrap.getBoundingClientRect();
     const tr = tip.getBoundingClientRect();
     const gap = 6;
+    const topBound = readTitlebarTopInset() + 8;
     let top = wr.top - tr.height - gap;
-    if (top < 8) {
+    if (top < topBound) {
       top = wr.bottom + gap;
     }
     let left = wr.left + wr.width / 2 - tr.width / 2;
@@ -426,15 +636,20 @@ export const Tooltip = forwardRef<
   );
 });
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
+/* ── Form Controls ────────────────────────────────────────────────────────── */
+
+export type InputProps = InputHTMLAttributes<HTMLInputElement>;
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ className, ...props }, ref) {
   return <input ref={ref} {...props} className={join("ui-input", className)} />;
 });
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...props }, ref) {
+export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>;
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ className, ...props }, ref) {
   return <textarea ref={ref} {...props} className={join("ui-textarea", className)} />;
 });
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ children, className, ...rest }, ref) {
+export type SelectProps = SelectHTMLAttributes<HTMLSelectElement>;
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ children, className, ...rest }, ref) {
   return (
     <select ref={ref} {...rest} className={join("ui-select", className)}>
       {children}
@@ -442,26 +657,25 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   );
 });
 
+export interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> {
+  value: string;
+  onChange: (value: string) => void;
+  onClear?: () => void;
+  icon?: Icon;
+  clearIcon?: Icon;
+  clearLabel?: string;
+  compact?: boolean;
+}
+
 /** 頂列或頁內搜尋欄：含左側搜尋圖示、清除鈕與選填快捷鍵提示。 */
-export const SearchInput = forwardRef<
-  HTMLInputElement,
-  Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & {
-    value: string;
-    onChange: (value: string) => void;
-    onClear?: () => void;
-    icon?: Icon;
-    clearIcon?: Icon;
-    clearLabel?: string;
-    compact?: boolean;
-  }
->(function SearchInput(
+export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput(
   {
     value,
     onChange,
     onClear,
     icon,
     clearIcon,
-    clearLabel = "清除搜尋",
+    clearLabel,
     compact = false,
     placeholder = "搜尋…",
     className,
@@ -469,11 +683,15 @@ export const SearchInput = forwardRef<
   },
   ref,
 ) {
+  const ui = useUI();
+  const resolvedClearLabel = clearLabel ?? ui.labels.clearSearchLabel;
+  const resolvedClearIcon = clearIcon ?? ui.icons.close;
+  const resolvedIcon = icon ?? ui.icons.search;
   return (
     <div className={join("ui-search", compact && "ui-search--compact", className)}>
-      {icon && (
+      {resolvedIcon && (
         <span className="ui-search-icon" aria-hidden="true">
-          {icon}
+          {resolvedIcon}
         </span>
       )}
       <input
@@ -490,28 +708,30 @@ export const SearchInput = forwardRef<
         <button
           type="button"
           className="ui-search-clear ui-hit-ext"
-          aria-label={clearLabel}
+          aria-label={resolvedClearLabel}
           onClick={() => (onClear ? onClear() : onChange(""))}
         >
-          {clearIcon ?? <CloseSvg />}
+          {resolvedClearIcon ?? <CloseSvg />}
         </button>
       )}
     </div>
   );
 });
 
+export interface FieldProps extends HTMLAttributes<HTMLDivElement> {
+  id?: string;
+  label: string;
+  required?: boolean;
+  helper?: string;
+  error?: string;
+  children: ReactNode;
+}
+
 /** 表單欄位容器：統一處理標籤、必填星號、輔助說明與錯誤訊息。 */
-export const Field = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    id?: string;
-    label: string;
-    required?: boolean;
-    helper?: string;
-    error?: string;
-    children: ReactNode;
-  }
->(function Field({ id, label, required, helper, error, children, className, ...rest }, ref) {
+export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
+  { id, label, required, helper, error, children, className, ...rest },
+  ref,
+) {
   return (
     <div ref={ref} className={join("ui-field", className)} {...rest}>
       <label htmlFor={id} className="ui-label">
@@ -534,38 +754,43 @@ export const Field = forwardRef<
   );
 });
 
-export const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { label?: ReactNode }>(
-  function Checkbox({ label, className, ...rest }, ref) {
-    const input = <input ref={ref} type="checkbox" {...rest} className={join("ui-checkbox ui-hit-ext", className)} />;
-    return label ? (
-      <label className="ui-check-row">
-        {input}
-        <span>{label}</span>
-      </label>
-    ) : (
-      input
-    );
-  },
-);
+export interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
+  label?: ReactNode;
+}
 
-export const Switch = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { label?: ReactNode }>(
-  function Switch({ label, className, ...rest }, ref) {
-    const input = <input ref={ref} type="checkbox" role="switch" {...rest} className={join("ui-switch ui-hit-ext", className)} />;
-    return label ? (
-      <label className="ui-check-row">
-        {input}
-        <span>{label}</span>
-      </label>
-    ) : (
-      input
-    );
-  },
-);
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox({ label, className, ...rest }, ref) {
+  const input = <input ref={ref} type="checkbox" {...rest} className={join("ui-checkbox ui-hit-ext", className)} />;
+  return label ? (
+    <label className="ui-check-row">
+      {input}
+      <span>{label}</span>
+    </label>
+  ) : (
+    input
+  );
+});
 
-export const Card = forwardRef<HTMLElement, HTMLAttributes<HTMLElement> & { children: ReactNode }>(function Card(
-  { children, className, ...rest },
-  ref,
-) {
+export interface SwitchProps extends InputHTMLAttributes<HTMLInputElement> {
+  label?: ReactNode;
+}
+
+export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch({ label, className, ...rest }, ref) {
+  const input = <input ref={ref} type="checkbox" role="switch" {...rest} className={join("ui-switch ui-hit-ext", className)} />;
+  return label ? (
+    <label className="ui-check-row">
+      {input}
+      <span>{label}</span>
+    </label>
+  ) : (
+    input
+  );
+});
+
+export interface CardProps extends HTMLAttributes<HTMLElement> {
+  children: ReactNode;
+}
+
+export const Card = forwardRef<HTMLElement, CardProps>(function Card({ children, className, ...rest }, ref) {
   return (
     <section ref={ref} className={join("ui-card", className)} {...rest}>
       {children}
@@ -573,12 +798,16 @@ export const Card = forwardRef<HTMLElement, HTMLAttributes<HTMLElement> & { chil
   );
 });
 
-/** 分頁（橫向）：選中是實心圓角，支援滑動指示器、roving tabindex 與左右／Home／End 鍵盤導覽。 */
+/* ── Tabs & Segmented ─────────────────────────────────────────────────────── */
+
+/** 分頁（橫向）：支援按鈕分頁與連結分頁（Option.href）、群組標題（Option.group）、滑動指示器、自動捲入可視範圍與溢位淡出。 */
 export interface TabsProps<T extends string> extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
   items: Option<T>[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  /** 連結分頁（Option.href）點擊時的回呼，不攔截預設導覽（呼叫 e.preventDefault() 即可接管前端路由） */
+  onNavigate?: (value: T, e: MouseEvent<HTMLAnchorElement>) => void;
   /** 與外部 tabpanel 對應的 ID 前綴或產生函式 */
   idPrefix?: string;
   getPanelId?: (value: T) => string;
@@ -595,14 +824,82 @@ function findNextEnabledIndex<T extends string>(list: Option<T>[], start: number
   return -1;
 }
 
+/** 橫向捲動容器溢位狀態與自動捲入可視範圍（Tabs / Segmented / 麵包屑 / ScrollStrip 共用） */
+export function useScrollStrip(
+  containerRef: RefObject<HTMLElement | null>,
+  activeSelector?: string,
+  activeKey?: string | number,
+  itemCount = 0,
+) {
+  const [overflow, setOverflow] = useState<"left" | "right" | "both" | undefined>(undefined);
+
+  const updateOverflow = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    if (left && right) setOverflow("both");
+    else if (left) setOverflow("left");
+    else if (right) setOverflow("right");
+    else setOverflow(undefined);
+  }, [containerRef]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    updateOverflow();
+    el.addEventListener("scroll", updateOverflow, { passive: true });
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(updateOverflow);
+      ro.observe(el);
+    }
+    return () => {
+      el.removeEventListener("scroll", updateOverflow);
+      ro?.disconnect();
+    };
+  }, [containerRef, updateOverflow, itemCount]);
+
+  useEffect(() => {
+    if (!activeSelector) return;
+    const activeEl = containerRef.current?.querySelector<HTMLElement>(activeSelector);
+    activeEl?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [containerRef, activeSelector, activeKey]);
+
+  return overflow;
+}
+
+export interface ScrollStripProps extends HTMLAttributes<HTMLDivElement> {
+  activeSelector?: string;
+  activeKey?: string | number;
+  itemCount?: number;
+  children: ReactNode;
+}
+
+/** 橫向捲動條：自動追蹤溢位方向（data-overflow）並將目前項目捲進可視範圍 */
+export const ScrollStrip = forwardRef<HTMLDivElement, ScrollStripProps>(function ScrollStrip(
+  { activeSelector, activeKey, itemCount = 0, children, className, ...rest },
+  ref,
+) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const overflow = useScrollStrip(innerRef, activeSelector, activeKey, itemCount);
+  return (
+    <div ref={mergeRefs(ref, innerRef)} data-overflow={overflow} className={join("ui-scrollstrip", className)} {...rest}>
+      {children}
+    </div>
+  );
+});
+
 function TabsInner<T extends string>(
-  { items, value, onChange, label, idPrefix, getPanelId, className, style, onKeyDown, ...rest }: TabsProps<T>,
+  { items, value, onChange, label, onNavigate, idPrefix, getPanelId, className, style, onKeyDown, ...rest }: TabsProps<T>,
   ref: ForwardedRef<HTMLDivElement>,
 ) {
   const autoPrefix = useId();
   const prefix = idPrefix ?? autoPrefix;
   const listRef = useRef<HTMLDivElement>(null);
-  const indStyle = useSlidingIndicator(listRef, '[role="tab"][aria-selected="true"]', value, items.length);
+  const overflow = useScrollStrip(listRef, ".ui-tab.ui-selected", value, items.length);
+  const indStyle = useSlidingIndicator(listRef, ".ui-tab.ui-selected", value, items.length);
+  const hasLinks = items.some((i) => Boolean(i.href));
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(e);
@@ -624,29 +921,52 @@ function TabsInner<T extends string>(
       const next = items[nextIdx];
       if (!next) return;
       e.preventDefault();
-      onChange(next.value);
-      const btns = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-      btns?.[nextIdx]?.focus();
+      if (!next.href) onChange(next.value);
+      const tabEls = listRef.current?.querySelectorAll<HTMLElement>(".ui-tab");
+      tabEls?.[nextIdx]?.focus();
     }
   };
 
   return (
     <div
       ref={mergeRefs(ref, listRef)}
-      role="tablist"
+      role={hasLinks ? "navigation" : "tablist"}
       aria-label={label}
+      data-overflow={overflow}
       className={join("ui-tabs", indStyle && "ui-tabs--animated", className)}
       style={{ ...indStyle, ...style }}
       onKeyDown={handleKeyDown}
       {...rest}
     >
       {indStyle && <span className="ui-indicator" aria-hidden="true" />}
-      {items.map((i) => {
+      {items.map((i, idx) => {
         const selected = i.value === value;
+        const prevGroup = idx > 0 ? items[idx - 1]?.group : undefined;
+        const showGroup = Boolean(i.group && i.group !== prevGroup);
         const panelId = getPanelId ? getPanelId(i.value) : `${prefix}-panel-${i.value}`;
-        return (
+
+        const control = i.href ? (
+          <a
+            id={`${prefix}-tab-${i.value}`}
+            href={i.disabled ? undefined : i.href}
+            aria-current={selected ? "page" : undefined}
+            aria-disabled={i.disabled ? "true" : undefined}
+            tabIndex={i.disabled ? -1 : selected ? 0 : -1}
+            className={join("ui-tab ui-hit-ext", selected && "ui-selected")}
+            onClick={(e) => {
+              if (i.disabled) {
+                e.preventDefault();
+                return;
+              }
+              onNavigate?.(i.value, e);
+              onChange(i.value);
+            }}
+          >
+            {i.icon}
+            {i.label}
+          </a>
+        ) : (
           <button
-            key={i.value}
             id={`${prefix}-tab-${i.value}`}
             type="button"
             role="tab"
@@ -660,6 +980,18 @@ function TabsInner<T extends string>(
             {i.icon}
             {i.label}
           </button>
+        );
+
+        return (
+          <Fragment key={i.value}>
+            {showGroup && idx > 0 && <span className="ui-tabs-group-sep" aria-hidden="true" />}
+            {showGroup && (
+              <span className="ui-tabs-group-label" aria-hidden="true">
+                {i.group}
+              </span>
+            )}
+            {control}
+          </Fragment>
         );
       })}
     </div>
@@ -683,6 +1015,7 @@ function SegmentedInner<T extends string>(
   ref: ForwardedRef<HTMLDivElement>,
 ) {
   const groupRef = useRef<HTMLDivElement>(null);
+  const overflow = useScrollStrip(groupRef, '[role="radio"][aria-checked="true"]', value, options.length);
   const indStyle = useSlidingIndicator(groupRef, '[role="radio"][aria-checked="true"]', value, options.length);
   const activeOpt = options.find((o) => o.value === value);
   const activeDanger = activeOpt?.tone === "danger";
@@ -721,6 +1054,7 @@ function SegmentedInner<T extends string>(
       ref={mergeRefs(ref, groupRef)}
       role="radiogroup"
       aria-label={label}
+      data-overflow={overflow}
       className={join("ui-segmented", indStyle && "ui-segmented--animated", className)}
       style={{ ...indStyle, ...style }}
       onKeyDown={handleKeyDown}
@@ -757,15 +1091,16 @@ export const Segmented = forwardRef(SegmentedInner) as <T extends string>(
   props: SegmentedProps<T> & { ref?: ForwardedRef<HTMLDivElement> },
 ) => ReactElement;
 
+/* ── Navigation & Display ─────────────────────────────────────────────────── */
+
+export interface SideNavProps extends HTMLAttributes<HTMLElement> {
+  groups: { title: string; items: { href: string; label: string; icon?: Icon }[] }[];
+  current: string;
+  label: string;
+}
+
 /** 分組導覽（縱向）：選中與左側導覽相同（往右緣漸層 + 右緣實線）。群組標題不可點。 */
-export const SideNav = forwardRef<
-  HTMLElement,
-  HTMLAttributes<HTMLElement> & {
-    groups: { title: string; items: { href: string; label: string; icon?: Icon }[] }[];
-    current: string;
-    label: string;
-  }
->(function SideNav({ groups, current, label, className, ...rest }, ref) {
+export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ groups, current, label, className, ...rest }, ref) {
   return (
     <nav ref={ref} aria-label={label} className={join("ui-sidenav", className)} {...rest}>
       {groups.map((g) => (
@@ -788,16 +1123,18 @@ export const SideNav = forwardRef<
   );
 });
 
+export interface BottomNavProps extends HTMLAttributes<HTMLElement> {
+  items: (Option<string> & { href: string; icon: Icon })[];
+  current: string;
+  label: string;
+  docked?: boolean;
+}
+
 /** 手機與平板的底部分頁膠囊（橫向）：圖示 24px，選中是實心膠囊。設 docked 可貼底並自動處理安全區。 */
-export const BottomNav = forwardRef<
-  HTMLElement,
-  HTMLAttributes<HTMLElement> & {
-    items: (Option<string> & { href: string; icon: Icon })[];
-    current: string;
-    label: string;
-    docked?: boolean;
-  }
->(function BottomNav({ items, current, label, docked = false, className, ...rest }, ref) {
+export const BottomNav = forwardRef<HTMLElement, BottomNavProps>(function BottomNav(
+  { items, current, label, docked = false, className, ...rest },
+  ref,
+) {
   return (
     <nav ref={ref} aria-label={label} className={join(docked && "ui-bottomnav-dock", className)} {...rest}>
       <div className="ui-bottomnav">
@@ -805,7 +1142,7 @@ export const BottomNav = forwardRef<
           <a
             key={i.value}
             href={i.href}
-            aria-label={i.label}
+            aria-label={typeof i.label === "string" ? i.label : i.value}
             aria-current={i.value === current ? "page" : undefined}
             className={join("ui-bottomnav-item", i.value === current && "ui-selected")}
           >
@@ -817,40 +1154,146 @@ export const BottomNav = forwardRef<
   );
 });
 
-/** 工具箱方格：圖示 22px＋文字。 */
-export const ToolTile = forwardRef<
-  HTMLAnchorElement,
-  AnchorHTMLAttributes<HTMLAnchorElement> & {
-    icon: Icon;
-    label: string;
-    href: string;
-    active: boolean;
+export interface ToolTilesProps extends HTMLAttributes<HTMLDivElement> {
+  /** 指定固定欄數；未指定時維持 auto-fill 自適應欄數 */
+  columns?: number;
+  children: ReactNode;
+}
+
+/** 工具箱方格容器：預設 auto-fill，可傳 columns 固定欄數。 */
+export const ToolTiles = forwardRef<HTMLDivElement, ToolTilesProps>(function ToolTiles(
+  { columns, children, className, style, ...rest },
+  ref,
+) {
+  return (
+    <div
+      ref={ref}
+      className={join("ui-tiles", columns !== undefined && "ui-tiles--fixed", className)}
+      style={columns !== undefined ? ({ "--ui-tiles-cols": columns, ...style } as CSSProperties) : style}
+      {...rest}
+    >
+      {children}
+    </div>
+  );
+});
+
+function formatTileBadge(badge: number | string | undefined): string | null {
+  if (badge === undefined || badge === "") return null;
+  if (typeof badge === "number") {
+    if (badge <= 0) return null;
+    return badge >= 99 ? "99+" : String(badge);
   }
->(function ToolTile({ icon, label, href, active, className, ...rest }, ref) {
+  return badge;
+}
+
+export interface ToolTileProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "onClick"> {
+  icon: Icon;
+  label: string;
+  href?: string;
+  active: boolean;
+  /** 右上角提示數字或文字（數字 >= 99 自動顯示 99+） */
+  badge?: number | string;
+  /** 提供給螢幕閱讀器的 badge 說明（sr-only） */
+  badgeLabel?: string;
+  /** 設為 "button" 時渲染成動作按鈕（亦可直接使用 ToolTileButton） */
+  as?: "a" | "button";
+  onClick?: (e: MouseEvent<HTMLElement>) => void;
+}
+
+/** 工具箱方格：圖示 22px＋文字，支援右上角 badge 與 as="button" 非連結動作格。 */
+export const ToolTile = forwardRef<HTMLElement, ToolTileProps>(function ToolTile(
+  { icon, label, href, active, badge, badgeLabel, as = "a", className, onClick, ...rest },
+  ref,
+) {
+  const badgeText = formatTileBadge(badge);
+  const content = (
+    <>
+      {icon}
+      <span>{label}</span>
+      {badgeText && (
+        <span className="ui-tile-badge">
+          <span aria-hidden="true">{badgeText}</span>
+          {badgeLabel && <span className="ui-sr-only">{badgeLabel}</span>}
+        </span>
+      )}
+    </>
+  );
+
+  if (as === "button") {
+    return (
+      <button
+        ref={ref as ForwardedRef<HTMLButtonElement>}
+        type="button"
+        aria-pressed={active || undefined}
+        className={join("ui-tile", active && "ui-selected", className)}
+        onClick={onClick}
+        {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)}
+      >
+        {content}
+      </button>
+    );
+  }
+
   return (
     <a
-      ref={ref}
-      href={href}
+      ref={ref as ForwardedRef<HTMLAnchorElement>}
+      href={href ?? "#"}
       aria-current={active ? "page" : undefined}
+      className={join("ui-tile", active && "ui-selected", className)}
+      onClick={onClick}
+      {...rest}
+    >
+      {content}
+    </a>
+  );
+});
+
+export interface ToolTileButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  icon: Icon;
+  label: string;
+  active?: boolean;
+  badge?: number | string;
+  badgeLabel?: string;
+}
+
+/** 工具箱動作方格按鈕（非連結版 ToolTile）。 */
+export const ToolTileButton = forwardRef<HTMLButtonElement, ToolTileButtonProps>(function ToolTileButton(
+  { icon, label, active = false, badge, badgeLabel, className, type = "button", ...rest },
+  ref,
+) {
+  const badgeText = formatTileBadge(badge);
+  return (
+    <button
+      ref={ref}
+      type={type}
+      aria-pressed={active || undefined}
       className={join("ui-tile", active && "ui-selected", className)}
       {...rest}
     >
       {icon}
       <span>{label}</span>
-    </a>
+      {badgeText && (
+        <span className="ui-tile-badge">
+          <span aria-hidden="true">{badgeText}</span>
+          {badgeLabel && <span className="ui-sr-only">{badgeLabel}</span>}
+        </span>
+      )}
+    </button>
   );
 });
 
+export interface DayCellProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  day: number;
+  selected: boolean;
+  label: string;
+  onSelect: () => void;
+}
+
 /** 日曆的日期格。 */
-export const DayCell = forwardRef<
-  HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement> & {
-    day: number;
-    selected: boolean;
-    label: string;
-    onSelect: () => void;
-  }
->(function DayCell({ day, selected, label, onSelect, className, onClick, type = "button", ...rest }, ref) {
+export const DayCell = forwardRef<HTMLButtonElement, DayCellProps>(function DayCell(
+  { day, selected, label, onSelect, className, onClick, type = "button", ...rest },
+  ref,
+) {
   return (
     <button
       ref={ref}
@@ -869,16 +1312,18 @@ export const DayCell = forwardRef<
   );
 });
 
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  icon?: Icon;
+  selected?: boolean;
+  tone?: "neutral" | "ok" | "warn" | "danger";
+  children: ReactNode;
+}
+
 /** 標籤；selected 時表示目前視角（例：總覽的「團隊」）。 */
-export const Badge = forwardRef<
-  HTMLSpanElement,
-  HTMLAttributes<HTMLSpanElement> & {
-    icon?: Icon;
-    selected?: boolean;
-    tone?: "neutral" | "ok" | "warn" | "danger";
-    children: ReactNode;
-  }
->(function Badge({ icon, selected, tone = "neutral", children, className, ...rest }, ref) {
+export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
+  { icon, selected, tone = "neutral", children, className, ...rest },
+  ref,
+) {
   return (
     <span ref={ref} className={join("ui-badge", tone !== "neutral" && `ui-badge--${tone}`, selected && "ui-selected", className)} {...rest}>
       {icon}
@@ -887,15 +1332,14 @@ export const Badge = forwardRef<
   );
 });
 
+export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
+  src?: string;
+  name: string;
+  size?: "s" | "m" | "l";
+}
+
 /** 頭像：使用 Array.from 避免切斷 emoji／代理對；無圖片時標記 role="img" 讀出完整名稱，有圖片時由 img alt 負責。 */
-export const Avatar = forwardRef<
-  HTMLSpanElement,
-  HTMLAttributes<HTMLSpanElement> & {
-    src?: string;
-    name: string;
-    size?: "s" | "m" | "l";
-  }
->(function Avatar({ src, name, size = "m", className, ...rest }, ref) {
+export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar({ src, name, size = "m", className, ...rest }, ref) {
   const initials = Array.from(name.trim()).slice(0, 2).join("").toUpperCase();
   return (
     <span
@@ -910,25 +1354,26 @@ export const Avatar = forwardRef<
   );
 });
 
+/* ── Layout & Feedback ────────────────────────────────────────────────────── */
+
+export interface PageBarProps extends HTMLAttributes<HTMLElement> {
+  title: string;
+  breadcrumbs?: { label: string; href?: string }[];
+  breadcrumbLabel?: string;
+  onBack?: () => void;
+  backLabel?: string;
+  backIcon?: Icon;
+  search?: ReactNode;
+  filters?: ReactNode;
+  children?: ReactNode;
+}
+
 /**
  * 頂列（patterns.md 第 2 節）：
  * 左側依序為「標題／麵包屑 → 搜尋 → 篩選／檢視切換」，右側 children 為「次要動作 → 最右唯一 Primary 動作」。
  * 同時提供 breadcrumbs 與 onBack 時，窄螢幕會自動將麵包屑摺疊為「返回上一層」按鈕。
  */
-export const PageBar = forwardRef<
-  HTMLElement,
-  HTMLAttributes<HTMLElement> & {
-    title: string;
-    breadcrumbs?: { label: string; href?: string }[];
-    breadcrumbLabel?: string;
-    onBack?: () => void;
-    backLabel?: string;
-    backIcon?: Icon;
-    search?: ReactNode;
-    filters?: ReactNode;
-    children?: ReactNode;
-  }
->(function PageBar(
+export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
   {
     title,
     breadcrumbs,
@@ -945,6 +1390,8 @@ export const PageBar = forwardRef<
   ref,
 ) {
   const hasBreadcrumbs = Boolean(breadcrumbs && breadcrumbs.length > 0);
+  const bcRef = useRef<HTMLElement>(null);
+  const bcOverflow = useScrollStrip(bcRef, ".ui-breadcrumb-item:last-of-type", breadcrumbs?.length ?? 0, breadcrumbs?.length ?? 0);
   return (
     <header
       ref={ref}
@@ -963,7 +1410,7 @@ export const PageBar = forwardRef<
           />
         )}
         {hasBreadcrumbs && breadcrumbs && (
-          <nav aria-label={breadcrumbLabel} className="ui-breadcrumbs">
+          <nav ref={bcRef} aria-label={breadcrumbLabel} data-overflow={bcOverflow} className="ui-breadcrumbs">
             {breadcrumbs.map((b, idx) => (
               <span key={`${b.href ?? ""}-${b.label}-${idx}`} className="ui-breadcrumb-item">
                 {idx > 0 && <span aria-hidden="true">/</span>}
@@ -988,11 +1435,13 @@ export const PageBar = forwardRef<
   );
 });
 
+export interface SplitPaneProps extends HTMLAttributes<HTMLDivElement> {
+  side: ReactNode;
+  children: ReactNode;
+}
+
 /** 雙欄版面（左側樹狀/分類 + 右側主視圖）。 */
-export const SplitPane = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & { side: ReactNode; children: ReactNode }
->(function SplitPane({ side, children, className, ...rest }, ref) {
+export const SplitPane = forwardRef<HTMLDivElement, SplitPaneProps>(function SplitPane({ side, children, className, ...rest }, ref) {
   return (
     <div ref={ref} className={join("ui-split", className)} {...rest}>
       <aside className="ui-split-side">{side}</aside>
@@ -1001,11 +1450,12 @@ export const SplitPane = forwardRef<
   );
 });
 
+export interface ActionsProps extends HTMLAttributes<HTMLDivElement> {
+  children: ReactNode;
+}
+
 /** 按鈕列：依「危險 → 次要 → 主要」排（CSS 會把 .ui-btn--danger 推到最左），主要動作放最右（patterns.md 第 3 節）。 */
-export const Actions = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { children: ReactNode }>(function Actions(
-  { children, className, ...rest },
-  ref,
-) {
+export const Actions = forwardRef<HTMLDivElement, ActionsProps>(function Actions({ children, className, ...rest }, ref) {
   return (
     <div ref={ref} className={join("ui-actions", className)} {...rest}>
       {children}
@@ -1013,27 +1463,26 @@ export const Actions = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>
   );
 });
 
+export interface CollapsibleProps extends HTMLAttributes<HTMLElement> {
+  title: string;
+  summary?: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  onAdd?: () => void;
+  addLabel?: string;
+  addIcon?: Icon;
+  /** 向右的箭頭（例：Solar 的 AltArrowRightIcon）；展開時 CSS 轉 90°。 */
+  chevron: Icon;
+  variant?: "group" | "card";
+  children: ReactNode;
+}
+
 /**
  * 摺疊群組：箭頭在左，點整列展開／收合；內容有縮排導線。
  * 受控：open 與 onToggle 由呼叫端管（收合狀態要記住時存 localStorage 或網址）。
  * variant="card" 時整組包成卡片。
  */
-export const Collapsible = forwardRef<
-  HTMLElement,
-  HTMLAttributes<HTMLElement> & {
-    title: string;
-    summary?: ReactNode;
-    open: boolean;
-    onToggle: () => void;
-    onAdd?: () => void;
-    addLabel?: string;
-    addIcon?: Icon;
-    /** 向右的箭頭（例：Solar 的 AltArrowRightIcon）；展開時 CSS 轉 90°。 */
-    chevron: Icon;
-    variant?: "group" | "card";
-    children: ReactNode;
-  }
->(function Collapsible(
+export const Collapsible = forwardRef<HTMLElement, CollapsibleProps>(function Collapsible(
   { title, summary, open, onToggle, onAdd, addLabel, addIcon, chevron, variant = "group", children, className, ...rest },
   ref,
 ) {
@@ -1061,15 +1510,17 @@ export const Collapsible = forwardRef<
   );
 });
 
+export interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
+  children: ReactNode;
+  action?: ReactNode;
+  variant?: "empty" | "no-results";
+}
+
 /** 空狀態：區分「尚無資料 (empty)」與「搜尋／篩選無結果 (no-results)」，動作最多一個。 */
-export const EmptyState = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    children: ReactNode;
-    action?: ReactNode;
-    variant?: "empty" | "no-results";
-  }
->(function EmptyState({ children, action, variant = "empty", className, ...rest }, ref) {
+export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function EmptyState(
+  { children, action, variant = "empty", className, ...rest },
+  ref,
+) {
   return (
     <div ref={ref} className={join("ui-empty", className)} data-variant={variant} {...rest}>
       <p>{children}</p>
@@ -1078,22 +1529,69 @@ export const EmptyState = forwardRef<
   );
 });
 
-export const Skeleton = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & { width?: string; height?: string }
->(function Skeleton({ width = "100%", height = "1rem", className, style, ...rest }, ref) {
-  return <div ref={ref} className={join("ui-skeleton", className)} aria-hidden="true" style={{ width, height, ...style }} {...rest} />;
+export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
+  width?: string;
+  height?: string;
+  /** 延遲顯示毫秒數（預設 400ms，期間版面先佔位但不可見） */
+  delay?: number;
+}
+
+export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skeleton(
+  { width = "100%", height = "1rem", delay = 400, className, style, ...rest },
+  ref,
+) {
+  const [visible, setVisible] = useState(delay <= 0);
+  useEffect(() => {
+    if (delay <= 0) {
+      setVisible(true);
+      return;
+    }
+    setVisible(false);
+    const t = window.setTimeout(() => setVisible(true), delay);
+    return () => window.clearTimeout(t);
+  }, [delay]);
+  return (
+    <div
+      ref={ref}
+      data-visible={visible ? "true" : "false"}
+      className={join("ui-skeleton", className)}
+      aria-hidden="true"
+      style={{ width, height, ...style }}
+      {...rest}
+    />
+  );
 });
 
-export const Banner = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    tone?: "info" | "ok" | "warn" | "danger";
-    icon?: Icon;
-    action?: ReactNode;
-    children: ReactNode;
-  }
->(function Banner({ tone = "info", icon, action, children, className, ...rest }, ref) {
+export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
+  tone?: "idle" | "progress" | "ok" | "warn" | "danger";
+  /** 必填文字標籤（顏色之外一定有文字） */
+  label: string;
+}
+
+/** 狀態點：8px 圓點搭配文字標籤（idle / progress / ok / warn / danger） */
+export const StatusDot = forwardRef<HTMLSpanElement, StatusDotProps>(function StatusDot(
+  { tone = "idle", label, className, ...rest },
+  ref,
+) {
+  return (
+    <span ref={ref} className={join("ui-status-dot", `ui-status-dot--${tone}`, className)} {...rest}>
+      <span className="ui-status-dot-circle" aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  );
+});
+
+export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
+  tone?: "info" | "ok" | "warn" | "danger";
+  icon?: Icon;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+export const Banner = forwardRef<HTMLDivElement, BannerProps>(function Banner(
+  { tone = "info", icon, action, children, className, ...rest },
+  ref,
+) {
   return (
     <div ref={ref} role="status" className={join("ui-banner", `ui-banner--${tone}`, className)} {...rest}>
       {icon}
@@ -1103,41 +1601,60 @@ export const Banner = forwardRef<
   );
 });
 
-export const LoadError = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & { message: string; onRetry?: () => void; retryLabel?: string }
->(function LoadError({ message, onRetry, retryLabel = "重試", ...rest }, ref) {
+export interface LoadErrorProps extends HTMLAttributes<HTMLDivElement> {
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+}
+
+export const LoadError = forwardRef<HTMLDivElement, LoadErrorProps>(function LoadError(
+  { message, onRetry, retryLabel, ...rest },
+  ref,
+) {
+  const ui = useUI();
   return (
     <EmptyState
       ref={ref}
       action={
         onRetry && (
           <Button variant="secondary" size="s" onClick={onRetry}>
-            {retryLabel}
+            {retryLabel ?? ui.labels.retryLabel}
           </Button>
         )
       }
       {...rest}
     >
-      {message}
+      {message ?? ui.labels.loadErrorMessage}
     </EmptyState>
   );
 });
 
-export const Forbidden = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { message?: string }>(
-  function Forbidden({ message = "你沒有權限檢視此內容。", ...rest }, ref) {
-    return (
-      <EmptyState ref={ref} {...rest}>
-        {message}
-      </EmptyState>
-    );
-  },
-);
+export interface ForbiddenProps extends HTMLAttributes<HTMLDivElement> {
+  message?: string;
+}
 
-export const ProgressBar = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & { value: number; max?: number; label: string }
->(function ProgressBar({ value, max = 100, label, className, ...rest }, ref) {
+export const Forbidden = forwardRef<HTMLDivElement, ForbiddenProps>(function Forbidden(
+  { message, ...rest },
+  ref,
+) {
+  const ui = useUI();
+  return (
+    <EmptyState ref={ref} {...rest}>
+      {message ?? ui.labels.forbiddenMessage}
+    </EmptyState>
+  );
+});
+
+export interface ProgressBarProps extends HTMLAttributes<HTMLDivElement> {
+  value: number;
+  max?: number;
+  label: string;
+}
+
+export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(function ProgressBar(
+  { value, max = 100, label, className, ...rest },
+  ref,
+) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
     <div
@@ -1162,21 +1679,20 @@ export interface PagerLabels {
   range?: (start: number, end: number, total: number) => string;
 }
 
+export interface PagerProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+  getHref?: (page: number) => string;
+  onNavigate?: (page: number, e: MouseEvent<HTMLAnchorElement>) => void;
+  total?: number;
+  pageSize?: number;
+  hideWhenSingle?: boolean;
+  labels?: PagerLabels;
+}
+
 /** 分頁器：支援按鈕版與連結版（getHref），並可顯示筆數範圍（total / pageSize）或單頁隱藏（hideWhenSingle）。 */
-export const Pager = forwardRef<
-  HTMLDivElement,
-  Omit<HTMLAttributes<HTMLDivElement>, "onChange"> & {
-    page: number;
-    totalPages: number;
-    onChange: (page: number) => void;
-    getHref?: (page: number) => string;
-    onNavigate?: (page: number, e: MouseEvent<HTMLAnchorElement>) => void;
-    total?: number;
-    pageSize?: number;
-    hideWhenSingle?: boolean;
-    labels?: PagerLabels;
-  }
->(function Pager(
+export const Pager = forwardRef<HTMLDivElement, PagerProps>(function Pager(
   { page, totalPages, onChange, getHref, onNavigate, total, pageSize, hideWhenSingle = false, labels, className, ...rest },
   ref,
 ) {
@@ -1247,15 +1763,17 @@ export interface BulkActionBarLabels {
   clear?: string;
 }
 
-export const BulkActionBar = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    count: number;
-    onClear: () => void;
-    labels?: BulkActionBarLabels;
-    children: ReactNode;
-  }
->(function BulkActionBar({ count, onClear, labels, children, className, ...rest }, ref) {
+export interface BulkActionBarProps extends HTMLAttributes<HTMLDivElement> {
+  count: number;
+  onClear: () => void;
+  labels?: BulkActionBarLabels;
+  children: ReactNode;
+}
+
+export const BulkActionBar = forwardRef<HTMLDivElement, BulkActionBarProps>(function BulkActionBar(
+  { count, onClear, labels, children, className, ...rest },
+  ref,
+) {
   if (count <= 0) return null;
   const regionLabel = labels?.region ?? "批次操作";
   const selectedText = labels?.selected ? labels.selected(count) : `已選取 ${count} 項`;
@@ -1272,10 +1790,16 @@ export const BulkActionBar = forwardRef<
   );
 });
 
-export const Dropzone = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & { active?: boolean; icon?: Icon; children: ReactNode }
->(function Dropzone({ active = false, icon, children, className, ...rest }, ref) {
+export interface DropzoneProps extends HTMLAttributes<HTMLDivElement> {
+  active?: boolean;
+  icon?: Icon;
+  children: ReactNode;
+}
+
+export const Dropzone = forwardRef<HTMLDivElement, DropzoneProps>(function Dropzone(
+  { active = false, icon, children, className, ...rest },
+  ref,
+) {
   return (
     <div ref={ref} className={join("ui-dropzone", className)} data-active={active} {...rest}>
       {icon}
@@ -1284,97 +1808,177 @@ export const Dropzone = forwardRef<
   );
 });
 
-export const MenuItem = forwardRef<
-  HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement> & { icon?: Icon; danger?: boolean; children: ReactNode }
->(function MenuItem({ icon, danger, children, className, type = "button", ...rest }, ref) {
+/* ── Popover, MenuItem, ListSelect ────────────────────────────────────────── */
+
+const PopoverRoleContext = createContext<"menu" | "dialog" | "region" | "listbox" | undefined>(undefined);
+
+export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "role"> {
+  icon?: Icon;
+  trailing?: ReactNode;
+  danger?: boolean;
+  /** 持續高亮（例如目前鍵盤聚焦或預選） */
+  active?: boolean;
+  /** 目前所在項目（加 aria-current="true" 與粗體） */
+  current?: boolean;
+  /** 左側縮排層級（每層 0.75rem） */
+  indent?: number;
+  /** 傳 null 時不輸出 role 屬性；未傳時於 Popover(role="dialog"/"region") 內自動省略 menuitem */
+  role?: string | null;
+  children: ReactNode;
+}
+
+export const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(function MenuItem(
+  { icon, trailing, danger, active = false, current = false, indent, role, children, className, style, type = "button", ...rest },
+  ref,
+) {
+  const parentRole = useContext(PopoverRoleContext);
+  const resolvedRole =
+    role === null
+      ? undefined
+      : role !== undefined
+        ? role
+        : parentRole === "dialog" || parentRole === "region"
+          ? undefined
+          : "menuitem";
+
   return (
     <button
       ref={ref}
       type={type}
-      role="menuitem"
-      className={join("ui-menuitem ui-hit-ext", danger && "ui-menuitem--danger", className)}
+      role={resolvedRole}
+      aria-current={current ? "true" : undefined}
+      className={join(
+        "ui-menuitem ui-hit-ext",
+        danger && "ui-menuitem--danger",
+        active && "ui-menuitem--active",
+        current && "ui-menuitem--current",
+        className,
+      )}
+      style={indent !== undefined ? ({ "--ui-indent": indent, ...style } as CSSProperties) : style}
       {...rest}
     >
       {icon}
-      {children}
+      <span className="ui-menuitem-label">{children}</span>
+      {trailing && <span className="ui-menuitem-trailing">{trailing}</span>}
     </button>
   );
 });
 
-export const MenuSeparator = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function MenuSeparator(
-  { className, ...rest },
-  ref,
-) {
+export type MenuSeparatorProps = HTMLAttributes<HTMLDivElement>;
+
+export const MenuSeparator = forwardRef<HTMLDivElement, MenuSeparatorProps>(function MenuSeparator({ className, ...rest }, ref) {
   return <div ref={ref} role="separator" className={join("ui-menusep", className)} {...rest} />;
 });
 
+export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "autoFocus"> {
+  open: boolean;
+  onClose?: () => void;
+  anchorRef?: RefObject<HTMLElement | null>;
+  align?: "start" | "end";
+  role?: "menu" | "dialog" | "region" | "listbox";
+  /** 開啟時的初始聚焦策略：role="dialog"/"menu" 預設 "first"，其餘預設 "none" */
+  autoFocus?: "first" | "container" | "none";
+  /** 開啟自動聚焦前的回呼；呼叫 e.preventDefault() 可由使用方自行決定焦點 */
+  onOpenAutoFocus?: (e: Event) => void;
+  sheetOnTouch?: boolean;
+  sheetTitle?: string;
+  swipeToClose?: boolean;
+  closeLabel?: string;
+  breakpoint?: number;
+  lockScroll?: boolean;
+  children: ReactNode;
+}
+
 /**
  * 浮層 Popover：
- * - 傳入 anchorRef 時自動依錨點計算位置，並依 visualViewport 避開螢幕鍵盤與邊緣翻轉
- * - 支援點外面關閉、Esc 關閉、關閉後還原焦點至錨點
- * - 支援 sheetOnTouch：於觸控裝置或窄螢幕（< breakpoint）改以 BottomSheet 呈現並鎖定背景捲動
- * - role="menu"（預設）時支援 MenuItem 方向鍵（ArrowUp / ArrowDown / Home / End）；非選單內容請傳 role="dialog" 或 role="region"
+ * - 傳入 anchorRef 時自動依錨點計算位置：兩側皆放不下時選空間較大的一側並縮小 maxHeight，頂端避開 --ui-titlebar-h，底部避開 visualViewport 螢幕鍵盤，左右至少留 8px
+ * - 支援 autoFocus 與 onOpenAutoFocus，以及點外面／Esc 關閉並還原焦點
+ * - 支援 sheetOnTouch：於觸控裝置或窄螢幕（< breakpoint）改以 BottomSheet 呈現（含下拉手勢與 closeLabel）
  */
-export const Popover = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    open: boolean;
-    onClose?: () => void;
-    anchorRef?: RefObject<HTMLElement | null>;
-    align?: "start" | "end";
-    role?: "menu" | "dialog" | "region" | "listbox";
-    sheetOnTouch?: boolean;
-    sheetTitle?: string;
-    breakpoint?: number;
-    lockScroll?: boolean;
-    children: ReactNode;
-  }
->(function Popover(
+export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover(
   {
     open,
     onClose,
     anchorRef,
     align = "start",
     role = "menu",
+    autoFocus,
+    onOpenAutoFocus,
     sheetOnTouch = false,
     sheetTitle = "選項",
+    swipeToClose = true,
+    closeLabel,
     breakpoint = 640,
     lockScroll = false,
     children,
     className,
     style,
     onKeyDown,
+    onAnimationEnd,
     ...rest
   },
   ref,
 ) {
+  const ui = useUI();
+  const resolvedCloseLabel = closeLabel ?? ui.labels.closeLabel;
   const popRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<CSSProperties | undefined>(undefined);
-  const isTouch = useIsTouchOrNarrow(breakpoint, anchorRef);
-  const useSheet = sheetOnTouch && isTouch;
+  const device = useDevice(breakpoint, anchorRef);
+  const useSheet = sheetOnTouch && device === "phone";
   const kbInset = useVisualViewportInset(open && !useSheet);
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open && !useSheet, 180);
+
+  const resolvedAutoFocus = autoFocus ?? (role === "dialog" || role === "menu" ? "first" : "none");
 
   const updatePosition = useCallback(() => {
     const anchor = anchorRef?.current;
     const pop = popRef.current;
     if (!anchor || !pop) return;
     const ar = anchor.getBoundingClientRect();
-    const pr = pop.getBoundingClientRect();
     const vv = window.visualViewport;
     const viewH = vv ? vv.height : window.innerHeight;
     const viewW = vv ? vv.width : window.innerWidth;
+    const topBound = readTitlebarTopInset() + 8;
+    const bottomBound = viewH - 8;
     const gap = 4;
-    let top = ar.bottom + gap;
-    if (top + pr.height > viewH - 8 && ar.top - gap - pr.height >= 8) {
-      top = ar.top - gap - pr.height;
+
+    // 暫時以 scrollHeight 評估自然高度（不超過可用空間）
+    const naturalH = pop.scrollHeight;
+    const prW = pop.offsetWidth;
+    const spaceBelow = Math.max(0, bottomBound - (ar.bottom + gap));
+    const spaceAbove = Math.max(0, ar.top - gap - topBound);
+
+    let placeAbove = false;
+    let availH = spaceBelow;
+
+    if (naturalH <= spaceBelow) {
+      placeAbove = false;
+      availH = spaceBelow;
+    } else if (naturalH <= spaceAbove) {
+      placeAbove = true;
+      availH = spaceAbove;
+    } else if (spaceAbove > spaceBelow) {
+      placeAbove = true;
+      availH = spaceAbove;
+    } else {
+      placeAbove = false;
+      availH = spaceBelow;
     }
-    let left = align === "end" ? ar.right - pr.width : ar.left;
-    left = Math.max(8, Math.min(left, viewW - pr.width - 8));
-    setPos({ top: `${top}px`, left: `${left}px`, maxHeight: `${Math.max(120, viewH - 16)}px`, overflowY: "auto" });
+
+    const clampedH = Math.min(naturalH, Math.max(80, availH));
+    const top = placeAbove ? Math.max(topBound, ar.top - gap - clampedH) : ar.bottom + gap;
+    let left = align === "end" ? ar.right - prW : ar.left;
+    left = Math.max(8, Math.min(left, viewW - prW - 8));
+
+    setPos({
+      top: `${Math.round(top)}px`,
+      left: `${Math.round(left)}px`,
+      maxHeight: `${Math.max(80, Math.floor(availH))}px`,
+      overflowY: "auto",
+    });
   }, [anchorRef, align]);
 
-  useLayoutEffect(() => {
+  useSafeLayoutEffect(() => {
     if (!open || useSheet || !anchorRef?.current) {
       setPos(undefined);
       return;
@@ -1395,9 +1999,21 @@ export const Popover = forwardRef<
 
     const unlock = lockScroll ? lockBodyScroll() : undefined;
 
-    if (role === "menu") {
-      const first = popRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)');
-      first?.focus();
+    if (resolvedAutoFocus !== "none" && popRef.current) {
+      const ev = new Event("openautofocus", { cancelable: true });
+      onOpenAutoFocus?.(ev);
+      if (!ev.defaultPrevented) {
+        if (resolvedAutoFocus === "container") {
+          popRef.current.focus();
+        } else {
+          const target =
+            role === "menu"
+              ? popRef.current.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)') ??
+                popRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+              : popRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+          (target ?? popRef.current).focus();
+        }
+      }
     }
 
     const handlePointerDown = (e: globalThis.MouseEvent) => {
@@ -1423,19 +2039,21 @@ export const Popover = forwardRef<
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleDocKeyDown);
     };
-  }, [open, useSheet, onClose, anchorRef, role, lockScroll]);
-
-  if (!open) return null;
+  }, [open, useSheet, onClose, anchorRef, role, lockScroll, resolvedAutoFocus, onOpenAutoFocus]);
 
   if (useSheet) {
     return (
-      <BottomSheet open={open} title={sheetTitle} onClose={() => onClose?.()}>
-        <div ref={ref} role={role} className={className} {...rest}>
-          {children}
-        </div>
+      <BottomSheet open={open} title={sheetTitle} swipeToClose={swipeToClose} closeLabel={resolvedCloseLabel} onClose={() => onClose?.()}>
+        <PopoverRoleContext.Provider value={role}>
+          <div ref={ref} role={role} className={className} {...rest}>
+            {children}
+          </div>
+        </PopoverRoleContext.Provider>
       </BottomSheet>
     );
   }
+
+  if (!mounted) return null;
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(e);
@@ -1455,22 +2073,30 @@ export const Popover = forwardRef<
   };
 
   return (
-    <div
-      ref={mergeRefs(ref, popRef)}
-      role={role}
-      className={join("ui-popover", anchorRef && "ui-popover--floating", className)}
-      style={{ ...pos, ...style }}
-      onKeyDown={handleKeyDown}
-      {...rest}
-    >
-      {children}
-    </div>
+    <PopoverRoleContext.Provider value={role}>
+      <div
+        ref={mergeRefs(ref, popRef)}
+        role={role}
+        data-state={state}
+        tabIndex={resolvedAutoFocus === "container" ? -1 : rest.tabIndex}
+        className={join("ui-popover", anchorRef && "ui-popover--floating", className)}
+        style={{ ...pos, ...style }}
+        onKeyDown={handleKeyDown}
+        onAnimationEnd={(e) => {
+          onAnimationEnd?.(e);
+          handleAnimationEnd(e);
+        }}
+        {...rest}
+      >
+        {children}
+      </div>
+    </PopoverRoleContext.Provider>
   );
 });
 
 /**
  * 客製下拉選單 ListSelect（非原生 <select>）：
- * - 按鈕觸發加清單浮層，選中項顯示勾號
+ * - 支援 size="s" | "m"（預設 m）、name + required 原生表單驗證、空字串 "" 值選項
  * - 支援方向鍵、Home／End、輸入字母跳選、Esc 關閉並還原焦點
  * - 觸控裝置或窄螢幕預設改以 BottomSheet 呈現（sheetOnTouch）
  */
@@ -1478,9 +2104,13 @@ export interface ListSelectProps<T extends string> extends Omit<ButtonHTMLAttrib
   options: Option<T>[];
   value?: T;
   onChange: (value: T) => void;
+  size?: "s" | "m";
   placeholder?: string;
   label?: string;
+  name?: string;
+  required?: boolean;
   sheetOnTouch?: boolean;
+  closeLabel?: string;
   breakpoint?: number;
 }
 
@@ -1489,9 +2119,13 @@ function ListSelectInner<T extends string>(
     options,
     value,
     onChange,
+    size = "m",
     placeholder = "請選擇…",
     label,
+    name,
+    required = false,
     sheetOnTouch = true,
+    closeLabel = "關閉",
     breakpoint = 640,
     disabled,
     className,
@@ -1506,7 +2140,7 @@ function ListSelectInner<T extends string>(
   const typeBufferRef = useRef("");
   const typeTimerRef = useRef<number | undefined>(undefined);
 
-  const selectedOpt = options.find((o) => o.value === value);
+  const selectedOpt = value !== undefined ? options.find((o) => o.value === value) : undefined;
 
   const closeAndFocus = useCallback(() => {
     setOpen(false);
@@ -1543,7 +2177,8 @@ function ListSelectInner<T extends string>(
       for (let i = 0; i < options.length; i++) {
         const idx = (start + i) % options.length;
         const opt = options[idx];
-        if (opt && !opt.disabled && opt.label.toLowerCase().startsWith(q)) {
+        const text = typeof opt?.label === "string" ? opt.label : (opt?.value ?? "");
+        if (opt && !opt.disabled && text.toLowerCase().startsWith(q)) {
           setActiveIdx(idx);
           if (!open) onChange(opt.value);
           return;
@@ -1599,16 +2234,30 @@ function ListSelectInner<T extends string>(
 
   return (
     <>
+      {(name !== undefined || required) && (
+        <input
+          type="text"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="ui-sr-only"
+          name={name}
+          required={required}
+          disabled={disabled}
+          value={value ?? ""}
+          onChange={() => {}}
+        />
+      )}
       <button
         ref={mergeRefs(ref, triggerRef)}
         type="button"
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-required={required || undefined}
         aria-controls={open ? listId : undefined}
         aria-label={rest["aria-label"] ?? label}
         disabled={disabled}
-        className={join("ui-listselect-trigger", className)}
+        className={join("ui-listselect-trigger", size === "s" && "ui-listselect-trigger--s", className)}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={handleKeyDown}
         {...rest}
@@ -1630,6 +2279,7 @@ function ListSelectInner<T extends string>(
         aria-label={label ?? placeholder}
         sheetOnTouch={sheetOnTouch}
         sheetTitle={label ?? placeholder}
+        closeLabel={closeLabel}
         breakpoint={breakpoint}
         onKeyDown={handleKeyDown}
         style={{ minWidth: triggerRef.current ? `${triggerRef.current.offsetWidth}px` : undefined }}
@@ -1670,28 +2320,31 @@ export const ListSelect = forwardRef(ListSelectInner) as <T extends string>(
   props: ListSelectProps<T> & { ref?: ForwardedRef<HTMLButtonElement> },
 ) => ReactElement;
 
-/** 通用對話框 Dialog（原生 <dialog>）：支援標題、說明、內容、頁尾插槽、Esc 關閉與焦點管理。 */
-export const Dialog = forwardRef<
-  HTMLDialogElement,
-  Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> & {
-    open: boolean;
-    title: string;
-    description?: string;
-    footer?: ReactNode;
-    closeIcon?: Icon;
-    closeLabel?: string;
-    closeOnBackdrop?: boolean;
-    onClose: () => void;
-    children?: ReactNode;
-  }
->(function Dialog(
+/* ── Dialog / ConfirmDialog / Drawer / BottomSheet ────────────────────────── */
+
+export interface DialogProps extends Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> {
+  open: boolean;
+  title: string;
+  description?: string;
+  footer?: ReactNode;
+  size?: "s" | "m" | "l" | "xl";
+  closeIcon?: Icon;
+  closeLabel?: string;
+  closeOnBackdrop?: boolean;
+  onClose: () => void;
+  children?: ReactNode;
+}
+
+/** 通用對話框 Dialog（原生 <dialog>）：支援 size="s" | "m" | "l" | "xl"、標題、說明、內容、頁尾插槽、Esc 關閉與焦點管理。 */
+export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(function Dialog(
   {
     open,
     title,
     description,
     footer,
+    size = "m",
     closeIcon,
-    closeLabel = "關閉",
+    closeLabel,
     closeOnBackdrop = true,
     onClose,
     children,
@@ -1702,18 +2355,21 @@ export const Dialog = forwardRef<
   },
   ref,
 ) {
+  const ui = useUI();
   const titleId = useId();
   const descId = useId();
-  const { dialogRef, handleCancel, handleClick } = useModalDialog(open, onClose, closeOnBackdrop);
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open, 220);
+  const { dialogRef, modalId, handleCancel, handleClick } = useModalDialog(mounted, onClose, closeOnBackdrop);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <dialog
       ref={mergeRefs(ref, dialogRef)}
+      data-state={state}
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
-      className={join("ui-dialog", className)}
+      className={join("ui-dialog", size !== "m" && `ui-dialog--${size}`, className)}
       onCancel={(e) => {
         onCancel?.(e);
         if (!e.defaultPrevented) handleCancel(e);
@@ -1722,13 +2378,17 @@ export const Dialog = forwardRef<
         onClick?.(e);
         if (!e.defaultPrevented) handleClick(e);
       }}
+      onAnimationEnd={(e) => {
+        rest.onAnimationEnd?.(e);
+        handleAnimationEnd(e);
+      }}
       {...rest}
     >
       <div className="ui-dialog-head">
         <h2 id={titleId} className="ui-dialog-title">
           {title}
         </h2>
-        <Button variant="ghost" size="s" icon={closeIcon ?? <CloseSvg />} label={closeLabel} onClick={onClose} />
+        <Button variant="ghost" size="s" icon={closeIcon ?? ui.icons.close ?? <CloseSvg />} label={closeLabel ?? ui.labels.closeLabel} onClick={onClose} />
       </div>
       {description && (
         <p id={descId} className="ui-dialog-desc">
@@ -1737,37 +2397,37 @@ export const Dialog = forwardRef<
       )}
       {children && <div className="ui-dialog-body">{children}</div>}
       {footer && <div className="ui-dialog-footer">{footer}</div>}
+      <ModalToasterHost modalId={modalId} />
     </dialog>
   );
 });
+
+export interface ConfirmDialogProps extends Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  closeLabel?: string;
+  destructive?: boolean;
+  loading?: boolean;
+  closeOnBackdrop?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
 
 /**
  * 確認對話框 ConfirmDialog（原生 <dialog>）：
  * - 破壞性確認（destructive=true）預設不允許點擊遮罩關閉（可透過 closeOnBackdrop 覆寫）
  * - 觸控或窄螢幕自動改為底部面板版面（確認在上、取消在下、全寬）
  */
-export const ConfirmDialog = forwardRef<
-  HTMLDialogElement,
-  Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> & {
-    open: boolean;
-    title: string;
-    description: string;
-    confirmLabel?: string;
-    cancelLabel?: string;
-    closeLabel?: string;
-    destructive?: boolean;
-    loading?: boolean;
-    closeOnBackdrop?: boolean;
-    onConfirm: () => void;
-    onCancel: () => void;
-  }
->(function ConfirmDialog(
+export const ConfirmDialog = forwardRef<HTMLDialogElement, ConfirmDialogProps>(function ConfirmDialog(
   {
     open,
     title,
     description,
-    confirmLabel = "確認",
-    cancelLabel = "取消",
+    confirmLabel,
+    cancelLabel,
     closeLabel,
     destructive = false,
     loading = false,
@@ -1780,26 +2440,51 @@ export const ConfirmDialog = forwardRef<
   },
   ref,
 ) {
+  const ui = useUI();
   const titleId = useId();
   const descId = useId();
   const allowBackdrop = closeOnBackdrop ?? !destructive;
-  const { dialogRef, handleCancel, handleClick } = useModalDialog(open, onCancel, allowBackdrop);
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open, 240);
+  const { dialogRef, modalId, handleCancel, handleClick } = useModalDialog(mounted, onCancel, allowBackdrop);
+  const swipe = useSheetSwipeToClose(dialogRef, open, true, onCancel, true);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <dialog
+      {...rest}
       ref={mergeRefs(ref, dialogRef)}
       role="alertdialog"
+      data-state={state}
       aria-labelledby={titleId}
       aria-describedby={descId}
-      className={join("ui-dialog ui-dialog--confirm", className)}
+      className={join("ui-dialog ui-dialog--confirm", swipe.snapping && "ui-sheet--snapping", className)}
+      style={{ transform: swipe.dragY > 0 ? `translateY(${swipe.dragY}px)` : undefined, ...rest.style }}
       onCancel={handleCancel}
       onClick={(e) => {
         onClick?.(e);
         if (!e.defaultPrevented) handleClick(e);
       }}
-      {...rest}
+      onTouchStart={(e) => {
+        rest.onTouchStart?.(e);
+        swipe.handleTouchStart(e);
+      }}
+      onTouchMove={(e) => {
+        rest.onTouchMove?.(e);
+        swipe.handleTouchMove(e);
+      }}
+      onTouchEnd={(e) => {
+        rest.onTouchEnd?.(e);
+        swipe.handleTouchEnd(e);
+      }}
+      onTouchCancel={(e) => {
+        rest.onTouchCancel?.(e);
+        swipe.handleTouchCancel();
+      }}
+      onAnimationEnd={(e) => {
+        rest.onAnimationEnd?.(e);
+        handleAnimationEnd(e);
+      }}
     >
       <h2 id={titleId} className="ui-dialog-title">
         {title}
@@ -1809,47 +2494,69 @@ export const ConfirmDialog = forwardRef<
       </p>
       <Actions>
         <Button variant="secondary" disabled={loading} aria-label={closeLabel} onClick={onCancel}>
-          {cancelLabel}
+          {cancelLabel ?? ui.labels.cancelLabel}
         </Button>
         <Button variant={destructive ? "danger-solid" : "primary"} disabled={loading} onClick={onConfirm}>
-          {confirmLabel}
+          {confirmLabel ?? ui.labels.confirmLabel}
         </Button>
       </Actions>
+      <ModalToasterHost modalId={modalId} />
     </dialog>
   );
 });
 
+const DrawerHeaderSlotContext = createContext<HTMLDivElement | null>(null);
+
+/** 取得目前所在 Drawer 標題列的插槽容器元素，可搭配 createPortal 將抽屜內動作放進標題列。 */
+export function useDrawerHeaderSlot(): HTMLDivElement | null {
+  return useContext(DrawerHeaderSlotContext);
+}
+
+export interface DrawerDiscardConfirm {
+  title?: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+}
+
+export interface DrawerProps extends Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  /** 有未儲存修改時設為 true，關閉前自動以內建 ConfirmDialog（疊於抽屜之上）確認 */
+  dirty?: boolean;
+  discardConfirm?: DrawerDiscardConfirm;
+  beforeClose?: () => boolean | Promise<boolean>;
+  headerAction?: ReactNode;
+  /** 取得標題列動作槽 DOM 的 ref（亦可在子樹內使用 useDrawerHeaderSlot()） */
+  headerSlotRef?: Ref<HTMLDivElement>;
+  side?: "right" | "left";
+  swipeToClose?: boolean;
+  closeIcon?: Icon;
+  closeLabel?: string;
+  closeOnBackdrop?: boolean;
+  children: ReactNode;
+}
+
 /**
  * 側邊抽屜 Drawer（原生 <dialog>）：
- * - 支援 side="right" | "left"、headerAction、beforeClose 攔截、觸控滑動關閉
+ * - 支援 side="right" | "left"、headerAction、useDrawerHeaderSlot()、dirty + discardConfirm、beforeClose、觸控側滑關閉
  * - 頂端自動讓出 var(--ui-titlebar-h, 0px) + safe-area-inset-top，底部避開螢幕鍵盤
  */
-export const Drawer = forwardRef<
-  HTMLDialogElement,
-  Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> & {
-    open: boolean;
-    title: string;
-    onClose: () => void;
-    beforeClose?: () => boolean | Promise<boolean>;
-    headerAction?: ReactNode;
-    side?: "right" | "left";
-    swipeToClose?: boolean;
-    closeIcon?: Icon;
-    closeLabel?: string;
-    closeOnBackdrop?: boolean;
-    children: ReactNode;
-  }
->(function Drawer(
+export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(function Drawer(
   {
     open,
     title,
     onClose,
+    dirty = false,
+    discardConfirm,
     beforeClose,
     headerAction,
+    headerSlotRef,
     side = "right",
-    swipeToClose = true,
+    swipeToClose,
     closeIcon,
-    closeLabel = "關閉",
+    closeLabel,
     closeOnBackdrop = true,
     children,
     className,
@@ -1858,15 +2565,41 @@ export const Drawer = forwardRef<
     onClick,
     onTouchStart,
     onTouchEnd,
+    onAnimationEnd,
     ...rest
   },
   ref,
 ) {
+  const ui = useUI();
   const titleId = useId();
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const kbInset = useVisualViewportInset(open);
+  const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const device = useDevice();
+  const allowSwipe = swipeToClose ?? (device === "phone" || device === "tablet");
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open, 250);
+  const kbInset = useVisualViewportInset(mounted);
+
+  useEffect(() => {
+    if (!open) setConfirmDiscardOpen(false);
+  }, [open]);
 
   const requestClose = useCallback(() => {
+    if (dirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    if (!beforeClose) {
+      onClose();
+      return;
+    }
+    Promise.resolve(beforeClose()).then((ok) => {
+      if (ok !== false) onClose();
+    });
+  }, [dirty, beforeClose, onClose]);
+
+  const handleConfirmDiscard = useCallback(() => {
+    setConfirmDiscardOpen(false);
     if (!beforeClose) {
       onClose();
       return;
@@ -1876,20 +2609,20 @@ export const Drawer = forwardRef<
     });
   }, [beforeClose, onClose]);
 
-  const { dialogRef, handleCancel, handleClick } = useModalDialog(open, requestClose, closeOnBackdrop);
+  const { dialogRef, modalId, handleCancel, handleClick } = useModalDialog(mounted, requestClose, closeOnBackdrop);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const handleTouchStart = (e: TouchEvent<HTMLDialogElement>) => {
     onTouchStart?.(e);
-    if (!swipeToClose) return;
+    if (!allowSwipe) return;
     const t = e.touches[0];
     if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
   };
 
   const handleTouchEnd = (e: TouchEvent<HTMLDialogElement>) => {
     onTouchEnd?.(e);
-    if (!swipeToClose || !touchStartRef.current) return;
+    if (!allowSwipe || !touchStartRef.current) return;
     const t = e.changedTouches[0];
     if (!t) return;
     const dx = t.clientX - touchStartRef.current.x;
@@ -1902,60 +2635,252 @@ export const Drawer = forwardRef<
   };
 
   return (
-    <dialog
-      ref={mergeRefs(ref, dialogRef)}
-      aria-labelledby={titleId}
-      className={join("ui-drawer", side === "left" && "ui-drawer--left", className)}
-      style={{ "--ui-kb-inset": `${kbInset}px`, ...style } as CSSProperties}
-      onCancel={(e) => {
-        onCancel?.(e);
-        if (!e.defaultPrevented) handleCancel(e);
-      }}
-      onClick={(e) => {
-        onClick?.(e);
-        if (!e.defaultPrevented) handleClick(e);
-      }}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      {...rest}
-    >
-      <header className="ui-drawer-head">
-        <h2 id={titleId} className="ui-drawer-title">
-          {title}
-        </h2>
-        <div className="ui-drawer-head-actions">
-          {headerAction}
-          <Button variant="ghost" size="s" icon={closeIcon ?? <CloseSvg />} label={closeLabel} onClick={requestClose} />
-        </div>
-      </header>
-      <div className="ui-drawer-body">{children}</div>
-    </dialog>
+    <>
+      <dialog
+        ref={mergeRefs(ref, dialogRef)}
+        data-state={state}
+        aria-labelledby={titleId}
+        className={join("ui-drawer", side === "left" && "ui-drawer--left", className)}
+        style={{ "--ui-kb-inset": `${kbInset}px`, ...style } as CSSProperties}
+        onCancel={(e) => {
+          onCancel?.(e);
+          if (!e.defaultPrevented) handleCancel(e);
+        }}
+        onClick={(e) => {
+          onClick?.(e);
+          if (!e.defaultPrevented) handleClick(e);
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onAnimationEnd={(e) => {
+          onAnimationEnd?.(e);
+          handleAnimationEnd(e);
+        }}
+        {...rest}
+      >
+        <header className="ui-drawer-head">
+          <h2 id={titleId} className="ui-drawer-title">
+            {title}
+          </h2>
+          <div className="ui-drawer-head-actions">
+            <div ref={mergeRefs(setSlotEl, headerSlotRef)} className="ui-drawer-header-slot" />
+            {headerAction}
+            <Button variant="ghost" size="s" icon={closeIcon ?? ui.icons.close ?? <CloseSvg />} label={closeLabel ?? ui.labels.closeLabel} onClick={requestClose} />
+          </div>
+        </header>
+        <DrawerHeaderSlotContext.Provider value={slotEl}>
+          <div className="ui-drawer-body">{children}</div>
+        </DrawerHeaderSlotContext.Provider>
+        <ModalToasterHost modalId={modalId} />
+      </dialog>
+      <ConfirmDialog
+        open={confirmDiscardOpen}
+        title={discardConfirm?.title ?? "放棄未儲存的修改？"}
+        description={discardConfirm?.message ?? "離開後將會遺失目前尚未儲存的變更。"}
+        confirmLabel={discardConfirm?.confirmLabel ?? "放棄變更"}
+        cancelLabel={discardConfirm?.cancelLabel ?? "繼續編輯"}
+        destructive
+        onConfirm={handleConfirmDiscard}
+        onCancel={() => setConfirmDiscardOpen(false)}
+      />
+    </>
   );
 });
 
-/** 底部面板 BottomSheet（原生 <dialog>）：手機與平板的選單／篩選／操作面板，支援安全區、鍵盤避讓與焦點管理。 */
-export const BottomSheet = forwardRef<
-  HTMLDialogElement,
-  Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> & {
-    open: boolean;
-    title: string;
-    onClose: () => void;
-    closeOnBackdrop?: boolean;
-    children: ReactNode;
-  }
->(function BottomSheet({ open, title, onClose, closeOnBackdrop = true, children, className, style, onCancel, onClick, ...rest }, ref) {
-  const titleId = useId();
-  const kbInset = useVisualViewportInset(open);
-  const { dialogRef, handleCancel, handleClick } = useModalDialog(open, onClose, closeOnBackdrop);
+export interface BottomSheetProps extends Omit<DialogHTMLAttributes<HTMLDialogElement>, "open"> {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  /** 支援於把手或內容頂端（scrollTop === 0）向下拖曳關閉（預設 true） */
+  swipeToClose?: boolean;
+  /** 把手關閉鈕的 aria-label（預設「關閉」） */
+  closeLabel?: string;
+  closeOnBackdrop?: boolean;
+  children: ReactNode;
+}
 
-  if (!open) return null;
+/** 檢查觸控起點到容器之間是否有尚未捲回頂部的可捲動祖先 */
+function hasScrolledAncestor(target: HTMLElement | null, container: HTMLElement): boolean {
+  let node: HTMLElement | null = target;
+  while (node && node !== container) {
+    if (node.scrollHeight > node.clientHeight && node.scrollTop > 0) return true;
+    node = node.parentElement;
+  }
+  return container.scrollTop > 0;
+}
+
+/** 共用底部彈出面板下拉關閉手勢（BottomSheet、底部版 ConfirmDialog / CommandPalette 共用） */
+function useSheetSwipeToClose(
+  dialogRef: RefObject<HTMLDialogElement | null>,
+  open: boolean,
+  enabled: boolean,
+  onClose: () => void,
+  onlyWhenBottomDocked = false,
+) {
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    fromGrabber: boolean;
+    target: HTMLElement | null;
+    active: boolean;
+  } | null>(null);
+  const [dragY, setDragY] = useState(0);
+  const [snapping, setSnapping] = useState(false);
+
+  const isBottomDocked = useCallback((el: HTMLDialogElement) => {
+    if (!onlyWhenBottomDocked) return true;
+    const cs = getComputedStyle(el);
+    return cs.bottom === "0px" && cs.borderBottomWidth === "0px";
+  }, [onlyWhenBottomDocked]);
+
+  useEffect(() => {
+    if (!open) {
+      setDragY(0);
+      setSnapping(false);
+      dragRef.current = null;
+    }
+  }, [open]);
+
+  // 必須使用 passive: false 的原生 touchmove，才能在框內下拉關閉時阻止手機/平板瀏覽器的預設捲動與下拉重整
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (!open || !enabled || !el) return;
+    const onNativeTouchMove = (e: globalThis.TouchEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const t = e.touches[0];
+      if (!t) return;
+      const dx = t.clientX - drag.startX;
+      const dy = t.clientY - drag.startY;
+      if (!drag.fromGrabber && hasScrolledAncestor(drag.target, el)) return;
+      if (drag.active || (dy > 6 && dy >= Math.abs(dx))) {
+        e.preventDefault();
+      }
+    };
+    el.addEventListener("touchmove", onNativeTouchMove, { passive: false });
+    return () => el.removeEventListener("touchmove", onNativeTouchMove);
+  }, [open, enabled, dialogRef]);
+
+  const handleTouchStart = useCallback((e: TouchEvent<HTMLDialogElement>) => {
+    if (!enabled) return;
+    const t = e.touches[0];
+    const el = dialogRef.current;
+    if (!t || !el || !isBottomDocked(el)) return;
+    const target = e.target as HTMLElement | null;
+    const fromGrabber = Boolean(target?.closest(".ui-sheet-grabber-btn"));
+    if (!fromGrabber && hasScrolledAncestor(target, el)) return;
+    setSnapping(false);
+    dragRef.current = {
+      startX: t.clientX,
+      startY: t.clientY,
+      startTime: Date.now(),
+      fromGrabber,
+      target,
+      active: false,
+    };
+  }, [enabled, dialogRef, isBottomDocked]);
+
+  const handleTouchMove = useCallback((e: TouchEvent<HTMLDialogElement>) => {
+    const drag = dragRef.current;
+    const el = dialogRef.current;
+    if (!drag || !el) return;
+    const t = e.touches[0];
+    if (!t) return;
+    const dx = t.clientX - drag.startX;
+    const dy = t.clientY - drag.startY;
+    if (!drag.fromGrabber && hasScrolledAncestor(drag.target, el)) {
+      dragRef.current = null;
+      setDragY(0);
+      return;
+    }
+    if (!drag.active) {
+      const threshold = drag.fromGrabber ? 0 : 6;
+      if (dy <= threshold || (!drag.fromGrabber && dy < Math.abs(dx))) return;
+      drag.active = true;
+    }
+    setDragY(dy > 0 ? dy : 0);
+  }, [dialogRef]);
+
+  const handleTouchEnd = useCallback((e: TouchEvent<HTMLDialogElement>) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || !drag.active) return;
+    const t = e.changedTouches[0];
+    const dy = t ? Math.max(0, t.clientY - drag.startY) : dragY;
+    const dt = Math.max(1, Date.now() - drag.startTime);
+    const velocity = dy / dt;
+    if (dy >= 72 || velocity >= 0.45) {
+      setDragY(0);
+      onClose();
+    } else {
+      setSnapping(true);
+      setDragY(0);
+    }
+  }, [dragY, onClose]);
+
+  const handleTouchCancel = useCallback(() => {
+    if (!dragRef.current) return;
+    const wasActive = dragRef.current.active;
+    dragRef.current = null;
+    if (wasActive) setSnapping(true);
+    setDragY(0);
+  }, []);
+
+  return { dragY, snapping, handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel };
+}
+
+/**
+ * 底部面板 BottomSheet（原生 <dialog>）：
+ * - 把手具備 44px 點擊區（.ui-hit-ext），點擊可直接關閉
+ * - 框內任意處（或把手）向下拖曳時面板跟隨手指位移，放開達距離門檻（>= 72px）或速度門檻（>= 0.45 px/ms）即關閉，否則彈回
+ * - 內容已捲動（scrollTop > 0）時不攔截下拉手勢
+ */
+export const BottomSheet = forwardRef<HTMLDialogElement, BottomSheetProps>(function BottomSheet(
+  {
+    open,
+    title,
+    onClose,
+    swipeToClose = true,
+    closeLabel,
+    closeOnBackdrop = true,
+    children,
+    className,
+    style,
+    onCancel,
+    onClick,
+    onTouchStart,
+    onTouchMove,
+    onTouchEnd,
+    onTouchCancel,
+    onAnimationEnd,
+    ...rest
+  },
+  ref,
+) {
+  const ui = useUI();
+  const titleId = useId();
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open, 250);
+  const kbInset = useVisualViewportInset(mounted);
+  const { dialogRef, modalId, handleCancel, handleClick } = useModalDialog(mounted, onClose, closeOnBackdrop);
+  const swipe = useSheetSwipeToClose(dialogRef, open, swipeToClose, onClose);
+
+  if (!mounted) return null;
 
   return (
     <dialog
+      {...rest}
       ref={mergeRefs(ref, dialogRef)}
+      data-state={state}
       aria-labelledby={titleId}
-      className={join("ui-sheet", className)}
-      style={{ "--ui-kb-inset": `${kbInset}px`, ...style } as CSSProperties}
+      className={join("ui-sheet", swipe.snapping && "ui-sheet--snapping", className)}
+      style={
+        {
+          "--ui-kb-inset": `${kbInset}px`,
+          transform: swipe.dragY > 0 ? `translateY(${swipe.dragY}px)` : undefined,
+          ...style,
+        } as CSSProperties
+      }
       onCancel={(e) => {
         onCancel?.(e);
         if (!e.defaultPrevented) handleCancel(e);
@@ -1964,16 +2889,40 @@ export const BottomSheet = forwardRef<
         onClick?.(e);
         if (!e.defaultPrevented) handleClick(e);
       }}
-      {...rest}
+      onTouchStart={(e) => {
+        onTouchStart?.(e);
+        swipe.handleTouchStart(e);
+      }}
+      onTouchMove={(e) => {
+        onTouchMove?.(e);
+        swipe.handleTouchMove(e);
+      }}
+      onTouchEnd={(e) => {
+        onTouchEnd?.(e);
+        swipe.handleTouchEnd(e);
+      }}
+      onTouchCancel={(e) => {
+        onTouchCancel?.(e);
+        swipe.handleTouchCancel();
+      }}
+      onAnimationEnd={(e) => {
+        onAnimationEnd?.(e);
+        handleAnimationEnd(e);
+      }}
     >
-      <div className="ui-sheet-grabber" aria-hidden="true" />
+      <button type="button" className="ui-sheet-grabber-btn ui-hit-ext" aria-label={closeLabel ?? ui.labels.closeLabel} onClick={onClose}>
+        <span className="ui-sheet-grabber" aria-hidden="true" />
+      </button>
       <h2 id={titleId} className="ui-sheet-title">
         {title}
       </h2>
       {children}
+      <ModalToasterHost modalId={modalId} />
     </dialog>
   );
 });
+
+/* ── CommandPalette ───────────────────────────────────────────────────────── */
 
 /** 指令面板項目 */
 export interface CommandItem {
@@ -1987,31 +2936,38 @@ export interface CommandItem {
   disabled?: boolean;
 }
 
+export interface CommandPaletteProps extends Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" | "onSelect"> {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** 受控輸入關鍵字（省略時由元件內部管理） */
+  query?: string;
+  /** 關鍵字變更回呼（可搭配 filter={false} 實作後端搜尋） */
+  onQueryChange?: (query: string) => void;
+  items: CommandItem[];
+  onSelect: (item: CommandItem) => void;
+  /** 設為 false 可停用前端過濾（供後端搜尋）；省略時使用預設子字串過濾 */
+  filter?: false | ((item: CommandItem, query: string) => boolean);
+  placeholder?: string;
+  /** 無結果提示文字；傳入空字串 "" 時不顯示空結果區塊（避免載入中閃爍） */
+  emptyText?: string;
+  closeLabel?: string;
+  enableShortcut?: boolean;
+  searchIcon?: Icon;
+  closeIcon?: Icon;
+}
+
 /**
  * 指令面板 CommandPalette（原生 <dialog>）：
  * - 支援 Ctrl/Cmd+K 快速開啟（enableShortcut 預設 true）
- * - 輸入框過濾（可自訂 filter）、分組清單、方向鍵／Home／End／Enter 導覽
+ * - 支援 query / onQueryChange 與 filter={false}（供後端搜尋）；emptyText="" 時不渲染空狀態
  * - 手機與觸控裝置自動改為全高底部面板並避開螢幕鍵盤
  */
-export const CommandPalette = forwardRef<
-  HTMLDialogElement,
-  Omit<DialogHTMLAttributes<HTMLDialogElement>, "open" | "onSelect"> & {
-    open?: boolean;
-    onOpenChange?: (open: boolean) => void;
-    items: CommandItem[];
-    onSelect: (item: CommandItem) => void;
-    filter?: (item: CommandItem, query: string) => boolean;
-    placeholder?: string;
-    emptyText?: string;
-    closeLabel?: string;
-    enableShortcut?: boolean;
-    searchIcon?: Icon;
-    closeIcon?: Icon;
-  }
->(function CommandPalette(
+export const CommandPalette = forwardRef<HTMLDialogElement, CommandPaletteProps>(function CommandPalette(
   {
     open: controlledOpen,
     onOpenChange,
+    query: controlledQuery,
+    onQueryChange,
     items,
     onSelect,
     filter,
@@ -2025,27 +2981,41 @@ export const CommandPalette = forwardRef<
     style,
     onCancel,
     onClick,
+    onAnimationEnd,
     ...rest
   },
   ref,
 ) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
-  const isControlled = controlledOpen !== undefined;
-  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const isControlledOpen = controlledOpen !== undefined;
+  const open = isControlledOpen ? controlledOpen : uncontrolledOpen;
 
   const setOpen = useCallback(
     (next: boolean) => {
-      if (!isControlled) setUncontrolledOpen(next);
+      if (!isControlledOpen) setUncontrolledOpen(next);
       onOpenChange?.(next);
     },
-    [isControlled, onOpenChange],
+    [isControlledOpen, onOpenChange],
   );
 
-  const [query, setQuery] = useState("");
+  const [uncontrolledQuery, setUncontrolledQuery] = useState("");
+  const isControlledQuery = controlledQuery !== undefined;
+  const query = isControlledQuery ? controlledQuery : uncontrolledQuery;
+
+  const setQuery = useCallback(
+    (next: string) => {
+      if (!isControlledQuery) setUncontrolledQuery(next);
+      onQueryChange?.(next);
+    },
+    [isControlledQuery, onQueryChange],
+  );
+
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const kbInset = useVisualViewportInset(open);
-  const { dialogRef, handleCancel, handleClick } = useModalDialog(open, () => setOpen(false), true);
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open, 250);
+  const kbInset = useVisualViewportInset(mounted);
+  const { dialogRef, modalId, handleCancel, handleClick } = useModalDialog(mounted, () => setOpen(false), true);
+  const swipe = useSheetSwipeToClose(dialogRef, open, true, () => setOpen(false), true);
 
   useEffect(() => {
     if (!enableShortcut || typeof document === "undefined") return;
@@ -2061,13 +3031,14 @@ export const CommandPalette = forwardRef<
 
   useEffect(() => {
     if (open) {
-      setQuery("");
+      if (!isControlledQuery) setUncontrolledQuery("");
       setActiveIdx(0);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
-  }, [open]);
+  }, [open, isControlledQuery]);
 
   const filtered = useMemo(() => {
+    if (filter === false) return items;
     const q = query.trim().toLowerCase();
     if (!q) return items;
     if (filter) return items.filter((item) => filter(item, query));
@@ -2096,7 +3067,7 @@ export const CommandPalette = forwardRef<
     setActiveIdx(firstEnabled >= 0 ? firstEnabled : -1);
   }, [filtered]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const moveActive = (step: 1 | -1) => {
     const len = filtered.length;
@@ -2142,10 +3113,18 @@ export const CommandPalette = forwardRef<
 
   return (
     <dialog
+      {...rest}
       ref={mergeRefs(ref, dialogRef)}
+      data-state={state}
       aria-label={placeholder}
-      className={join("ui-cmd", className)}
-      style={{ "--ui-kb-inset": `${kbInset}px`, ...style } as CSSProperties}
+      className={join("ui-cmd", swipe.snapping && "ui-sheet--snapping", className)}
+      style={
+        {
+          "--ui-kb-inset": `${kbInset}px`,
+          transform: swipe.dragY > 0 ? `translateY(${swipe.dragY}px)` : undefined,
+          ...style,
+        } as CSSProperties
+      }
       onCancel={(e) => {
         onCancel?.(e);
         if (!e.defaultPrevented) handleCancel(e);
@@ -2154,7 +3133,26 @@ export const CommandPalette = forwardRef<
         onClick?.(e);
         if (!e.defaultPrevented) handleClick(e);
       }}
-      {...rest}
+      onTouchStart={(e) => {
+        rest.onTouchStart?.(e);
+        swipe.handleTouchStart(e);
+      }}
+      onTouchMove={(e) => {
+        rest.onTouchMove?.(e);
+        swipe.handleTouchMove(e);
+      }}
+      onTouchEnd={(e) => {
+        rest.onTouchEnd?.(e);
+        swipe.handleTouchEnd(e);
+      }}
+      onTouchCancel={(e) => {
+        rest.onTouchCancel?.(e);
+        swipe.handleTouchCancel();
+      }}
+      onAnimationEnd={(e) => {
+        onAnimationEnd?.(e);
+        handleAnimationEnd(e);
+      }}
     >
       <div className="ui-cmd-head">
         {searchIcon ?? <SearchSvg />}
@@ -2172,7 +3170,7 @@ export const CommandPalette = forwardRef<
       </div>
       <div className="ui-cmd-list" role="listbox" aria-label={placeholder}>
         {filtered.length === 0 ? (
-          <div className="ui-cmd-empty">{emptyText}</div>
+          emptyText ? <div className="ui-cmd-empty">{emptyText}</div> : null
         ) : (
           groups.map(([groupName, entries]) => (
             <div key={groupName || "__default"} className="ui-cmd-group" role="group" aria-label={groupName || undefined}>
@@ -2208,11 +3206,12 @@ export const CommandPalette = forwardRef<
           ))
         )}
       </div>
+      <ModalToasterHost modalId={modalId} />
     </dialog>
   );
 });
 
-/* ── 指令式 Toast 佇列 ────────────────────────────────────────────────────── */
+/* ── 指令式 Toast 佇列（Top Layer） ──────────────────────────────────────── */
 
 export interface ToastOptions {
   message: string;
@@ -2226,11 +3225,13 @@ export interface ToastOptions {
 interface ToastEntry extends ToastOptions {
   id: string;
   duration: number;
+  closing?: boolean;
 }
 
 let toastSeq = 0;
 let toastQueue: ToastEntry[] = [];
 const toastListeners = new Set<() => void>();
+const toastClosingTimers = new Map<string, number>();
 
 function emitToasts() {
   toastListeners.forEach((l) => l());
@@ -2247,19 +3248,43 @@ function getToastSnapshot() {
   return toastQueue;
 }
 
-export function dismissToast(id?: string) {
-  if (id === undefined) {
-    if (toastQueue.length === 0) return;
-    toastQueue = [];
-  } else {
-    const next = toastQueue.filter((t) => t.id !== id);
-    if (next.length === toastQueue.length) return;
-    toastQueue = next;
+function finalizeToastRemoval(id: string) {
+  const timer = toastClosingTimers.get(id);
+  if (timer !== undefined) {
+    window.clearTimeout(timer);
+    toastClosingTimers.delete(id);
   }
+  const next = toastQueue.filter((t) => t.id !== id);
+  if (next.length === toastQueue.length) return;
+  toastQueue = next;
   emitToasts();
 }
 
-/** 指令式呼叫 Toast，回傳 { id, dismiss }。搭配 <Toaster /> 自動管理佇列（最多同時 3 則、懸停暫停計時）。 */
+export function dismissToast(id?: string) {
+  if (id === undefined) {
+    if (toastQueue.length === 0) return;
+    toastQueue.forEach((t) => {
+      if (!t.closing) {
+        const timer = window.setTimeout(() => finalizeToastRemoval(t.id), 220);
+        toastClosingTimers.set(t.id, timer);
+      }
+    });
+    toastQueue = toastQueue.map((t) => (t.closing ? t : { ...t, closing: true }));
+    emitToasts();
+    return;
+  }
+  const target = toastQueue.find((t) => t.id === id);
+  if (!target || target.closing) return;
+  toastQueue = toastQueue.map((t) => (t.id === id ? { ...t, closing: true } : t));
+  emitToasts();
+  const reduced =
+    typeof window !== "undefined" &&
+    (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+  const timer = window.setTimeout(() => finalizeToastRemoval(id), reduced ? 20 : 220);
+  toastClosingTimers.set(id, timer);
+}
+
+/** 指令式呼叫 Toast，回傳 { id, dismiss }。搭配 <Toaster /> 自動管理佇列（最多同時 3 則、懸停暫停計時、進 top layer 不被對話框遮擋）。 */
 export function toast(options: ToastOptions): { id: string; dismiss: () => void } {
   const id = `ui-toast-${++toastSeq}`;
   const defaultDuration = options.actionLabel && options.onAction ? 8000 : 5000;
@@ -2312,6 +3337,12 @@ function ManagedToastItem({ item, closeLabel }: { item: ToastEntry; closeLabel: 
           : undefined
       }
       onDismiss={() => dismissToast(item.id)}
+      data-state={item.closing ? "closing" : "open"}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget && item.closing) {
+          finalizeToastRemoval(item.id);
+        }
+      }}
       closeLabel={closeLabel}
       onMouseEnter={pauseTimer}
       onMouseLeave={startTimer}
@@ -2321,43 +3352,128 @@ function ManagedToastItem({ item, closeLabel }: { item: ToastEntry; closeLabel: 
   );
 }
 
-/** Toast 堆疊容器：管理 toast() 佇列（最多 maxVisible 則，預設 3），亦相容手動傳入 children。 */
-export const Toaster = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    maxVisible?: number;
-    closeLabel?: string;
-    children?: ReactNode;
-  }
->(function Toaster({ maxVisible = 3, closeLabel = "關閉通知", children, className, ...rest }, ref) {
+export interface ToasterProps extends HTMLAttributes<HTMLDivElement> {
+  maxVisible?: number;
+  closeLabel?: string;
+  children?: ReactNode;
+}
+
+/**
+ * 在最上層開啟的原生 <dialog> 內部承接 Toaster 佇列：
+ * 因為是該 modal <dialog> 的後代節點，不會被 HTML modal inert 機制鎖住，
+ * 同時透過 popover="manual" + showPopover() 推至 top layer 最頂端，按鈕完全可點擊。
+ */
+function ModalToasterHost({ modalId }: { modalId: number }) {
+  const topModalId = useSyncExternalStore(subscribeModalStack, getTopOpenModalId, getTopOpenModalId);
+  const cfg = useSyncExternalStore(subscribeToasterConfig, getToasterConfig, getToasterConfig);
   const items = useSyncExternalStore(subscribeToasts, getToastSnapshot, getToastSnapshot);
-  const visible = items.slice(-maxVisible);
+  const elRef = useRef<HTMLDivElement>(null);
+
+  const active = cfg.mounted && topModalId === modalId;
+  const visible = active ? items.slice(-cfg.maxVisible) : [];
+  const latestId = visible[visible.length - 1]?.id ?? "";
+
+  useEffect(() => {
+    const el = elRef.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+    if (!el || typeof el.showPopover !== "function") return;
+    try {
+      if (visible.length > 0) {
+        if (el.matches(":popover-open")) el.hidePopover?.();
+        el.showPopover();
+      } else if (el.matches(":popover-open")) {
+        el.hidePopover?.();
+      }
+    } catch {
+      // 忽略舊版瀏覽器例外
+    }
+  }, [visible.length, latestId]);
+
+  if (!active || visible.length === 0) return null;
 
   return (
-    <div ref={ref} aria-live="polite" aria-atomic="false" className={join("ui-toaster", className)} {...rest}>
+    <div ref={elRef} popover="manual" aria-live="polite" aria-atomic="false" className="ui-toaster">
       {visible.map((item) => (
-        <ManagedToastItem key={item.id} item={item} closeLabel={closeLabel} />
+        <ManagedToastItem key={item.id} item={item} closeLabel={cfg.closeLabel} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Toast 堆疊容器：
+ * - 無對話框開啟時以 popover="manual" + showPopover() 呈現於 top layer；
+ * - 當 Dialog／Drawer／BottomSheet／CommandPalette 開啟時，自動移交給最上層 <dialog> 內的 ModalToasterHost，
+ *   確保通知不被遮罩覆蓋、不受 modal inert 影響，且「重試」「復原」「關閉」按鈕完全可點擊。
+ */
+export const Toaster = forwardRef<HTMLDivElement, ToasterProps>(function Toaster(
+  { maxVisible = 3, closeLabel, children, className, ...rest },
+  ref,
+) {
+  const ui = useUI();
+  const resolvedCloseLabel = closeLabel ?? ui.labels.toastCloseLabel;
+  const items = useSyncExternalStore(subscribeToasts, getToastSnapshot, getToastSnapshot);
+  const topModalId = useSyncExternalStore(subscribeModalStack, getTopOpenModalId, getTopOpenModalId);
+  const elRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    updateToasterConfig({ mounted: true, maxVisible, closeLabel: resolvedCloseLabel });
+    return () => updateToasterConfig({ mounted: false });
+  }, [maxVisible, resolvedCloseLabel]);
+
+  const delegatedToModal = topModalId !== null;
+  const visible = delegatedToModal ? [] : items.slice(-maxVisible);
+  const hasContent = visible.length > 0 || Boolean(children);
+  const latestId = visible[visible.length - 1]?.id ?? "";
+
+  useEffect(() => {
+    const el = elRef.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+    if (!el || typeof el.showPopover !== "function") return;
+    try {
+      if (hasContent) {
+        if (el.matches(":popover-open")) {
+          el.hidePopover?.();
+        }
+        el.showPopover();
+      } else if (el.matches(":popover-open")) {
+        el.hidePopover?.();
+      }
+    } catch {
+      // 忽略舊版瀏覽器或未掛載狀態的例外，降級由 CSS z-index 呈現
+    }
+  }, [hasContent, latestId, visible.length]);
+
+  return (
+    <div
+      ref={mergeRefs(ref, elRef)}
+      popover="manual"
+      aria-live="polite"
+      aria-atomic="false"
+      className={join("ui-toaster", className)}
+      {...rest}
+    >
+      {visible.map((item) => (
+        <ManagedToastItem key={item.id} item={item} closeLabel={resolvedCloseLabel} />
       ))}
       {children}
     </div>
   );
 });
 
-export const Toast = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    message: string;
-    tone?: "neutral" | "danger";
-    actionLabel?: string;
-    onAction?: () => void;
-    onDismiss?: () => void;
-    closeLabel?: string;
-    closeIcon?: Icon;
-  }
->(function Toast(
-  { message, tone = "neutral", actionLabel, onAction, onDismiss, closeLabel = "關閉通知", closeIcon, className, ...rest },
+export interface ToastProps extends HTMLAttributes<HTMLDivElement> {
+  message: string;
+  tone?: "neutral" | "danger";
+  actionLabel?: string;
+  onAction?: () => void;
+  onDismiss?: () => void;
+  closeLabel?: string;
+  closeIcon?: Icon;
+}
+
+export const Toast = forwardRef<HTMLDivElement, ToastProps>(function Toast(
+  { message, tone = "neutral", actionLabel, onAction, onDismiss, closeLabel, closeIcon, className, ...rest },
   ref,
 ) {
+  const ui = useUI();
   return (
     <div
       ref={ref}
@@ -2374,10 +3490,994 @@ export const Toast = forwardRef<
             </Button>
           )}
           {onDismiss && (
-            <Button variant="ghost" size="s" icon={closeIcon ?? <CloseSvg />} label={closeLabel} onClick={onDismiss} />
+            <Button variant="ghost" size="s" icon={closeIcon ?? ui.icons.close ?? <CloseSvg />} label={closeLabel ?? ui.labels.toastCloseLabel} onClick={onDismiss} />
           )}
         </div>
       ) : null}
     </div>
   );
 });
+
+
+/* ── 複合與進階元件 (v0.5.0) ──────────────────────────────────────────────── */
+
+export interface MenuSearchProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> {
+  value?: string;
+  onChange?: (value: string) => void;
+  /** 是否自動隱藏同層選單內不符合的 [role="menuitem"]（預設 true） */
+  autoFilter?: boolean;
+  searchIcon?: Icon;
+  onEnterFirst?: () => void;
+}
+
+/** 選單搜尋 MenuSearch：置於 Popover 選單頂端，打字即時過濾 MenuItem，Enter 執行第一個可用項目。 */
+export const MenuSearch = forwardRef<HTMLInputElement, MenuSearchProps>(function MenuSearch(
+  {
+    value: controlledValue,
+    onChange,
+    autoFilter = true,
+    placeholder = "搜尋…",
+    searchIcon,
+    onEnterFirst,
+    className,
+    onKeyDown,
+    ...rest
+  },
+  ref,
+) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uncontrolled, setUncontrolled] = useState("");
+  const isControlled = controlledValue !== undefined;
+  const query = isControlled ? controlledValue : uncontrolled;
+
+  const setQuery = (next: string) => {
+    if (!isControlled) setUncontrolled(next);
+    onChange?.(next);
+  };
+
+  useEffect(() => {
+    if (!autoFilter) return;
+    const container = inputRef.current?.closest<HTMLElement>(".ui-popover, .ui-sheet");
+    if (!container) return;
+    const q = query.trim().toLowerCase();
+    const items = container.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    items.forEach((el) => {
+      const text = (el.textContent ?? "").toLowerCase();
+      const match = !q || text.includes(q);
+      if (match) el.removeAttribute("data-menu-hidden");
+      else el.setAttribute("data-menu-hidden", "true");
+    });
+  }, [query, autoFilter]);
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
+    const container = inputRef.current?.closest<HTMLElement>(".ui-popover, .ui-sheet");
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (onEnterFirst) {
+        onEnterFirst();
+        return;
+      }
+      const first = container?.querySelector<HTMLElement>(
+        '[role="menuitem"]:not(:disabled):not([data-menu-hidden="true"])',
+      );
+      first?.click();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const first = container?.querySelector<HTMLElement>(
+        '[role="menuitem"]:not(:disabled):not([data-menu-hidden="true"])',
+      );
+      first?.focus();
+    }
+  };
+
+  return (
+    <div className={join("ui-menu-search", className)}>
+      {searchIcon ?? <SearchSvg />}
+      <input
+        ref={mergeRefs(ref, inputRef)}
+        type="search"
+        value={query}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="ui-menu-search-input"
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={handleKeyDown}
+        {...rest}
+      />
+    </div>
+  );
+});
+
+export interface MenuButtonItem {
+  id: string;
+  label: string;
+  icon?: Icon;
+  trailing?: ReactNode;
+  danger?: boolean;
+  current?: boolean;
+  disabled?: boolean;
+  separatorBefore?: boolean;
+  onSelect?: () => void;
+}
+
+export interface MenuButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onSelect"> {
+  label: ReactNode;
+  items: MenuButtonItem[];
+  variant?: ButtonProps["variant"];
+  size?: ButtonProps["size"];
+  icon?: Icon;
+  align?: "start" | "end";
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  sheetOnTouch?: boolean;
+  sheetTitle?: string;
+  closeLabel?: string;
+}
+
+/** 選單按鈕 MenuButton：觸發鈕與 Popover 選單一體元件，支援 Enter/ArrowDown 開啟、Esc 還原焦點與字首跳選。 */
+export const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(function MenuButton(
+  {
+    label,
+    items,
+    variant = "secondary",
+    size = "m",
+    icon,
+    align = "start",
+    searchable = false,
+    searchPlaceholder = "搜尋選單…",
+    sheetOnTouch = true,
+    sheetTitle,
+    closeLabel = "關閉",
+    className,
+    onKeyDown,
+    ...rest
+  },
+  ref,
+) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const handleTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
+    if (e.key === "ArrowDown" || e.key === "Enter") {
+      if (!open) {
+        e.preventDefault();
+        setOpen(true);
+      }
+    }
+  };
+
+  const handlePopoverKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const ch = e.key.toLowerCase();
+      const menuEls = Array.from(
+        e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled):not([data-menu-hidden="true"])'),
+      );
+      const match = menuEls.find((el) => (el.textContent ?? "").trim().toLowerCase().startsWith(ch));
+      if (match) {
+        e.preventDefault();
+        match.focus();
+      }
+    }
+  };
+
+  return (
+    <>
+      <Button
+        ref={mergeRefs(ref, triggerRef)}
+        variant={variant}
+        size={size}
+        icon={icon}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={className}
+        onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={handleTriggerKeyDown}
+        {...rest}
+      >
+        {label}
+      </Button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        align={align}
+        role="menu"
+        sheetOnTouch={sheetOnTouch}
+        sheetTitle={sheetTitle ?? (typeof label === "string" ? label : "選單")}
+        closeLabel={closeLabel}
+        onKeyDown={handlePopoverKeyDown}
+      >
+        {searchable && <MenuSearch placeholder={searchPlaceholder} />}
+        {items.map((item) => (
+          <Fragment key={item.id}>
+            {item.separatorBefore && <MenuSeparator />}
+            <MenuItem
+              icon={item.icon}
+              trailing={item.trailing}
+              danger={item.danger}
+              current={item.current}
+              disabled={item.disabled}
+              onClick={() => {
+                if (item.disabled) return;
+                item.onSelect?.();
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}
+            >
+              {item.label}
+            </MenuItem>
+          </Fragment>
+        ))}
+      </Popover>
+    </>
+  );
+});
+
+export interface ComboboxProps<T extends string> extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> {
+  options: Option<T>[];
+  value?: T;
+  onChange: (value: T) => void;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  size?: "s" | "m";
+  sheetOnTouch?: boolean;
+  closeLabel?: string;
+}
+
+/** 可搜尋單選下拉 Combobox：支援關鍵字過濾、鍵盤操作與手機底部面板。 */
+function ComboboxInner<T extends string>(
+  {
+    options,
+    value,
+    onChange,
+    placeholder = "請選擇…",
+    searchPlaceholder = "搜尋選項…",
+    emptyText = "找不到符合的選項",
+    size = "m",
+    sheetOnTouch = true,
+    closeLabel = "關閉",
+    className,
+    disabled,
+    ...rest
+  }: ComboboxProps<T>,
+  ref: ForwardedRef<HTMLButtonElement>,
+) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const selected = options.find((o) => o.value === value);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => String(o.label).toLowerCase().includes(q));
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={mergeRefs(ref, triggerRef)}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={join("ui-listselect-trigger ui-hit-ext", size === "s" && "ui-listselect-trigger--s", className)}
+        onClick={() => !disabled && setOpen((p) => !p)}
+        {...rest}
+      >
+        <span className={!selected ? "ui-listselect-placeholder" : undefined}>{selected ? selected.label : placeholder}</span>
+        <ChevronDownSvg />
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        role="menu"
+        sheetOnTouch={sheetOnTouch}
+        sheetTitle={placeholder}
+        closeLabel={closeLabel}
+      >
+        <MenuSearch
+          value={query}
+          onChange={setQuery}
+          autoFilter={false}
+          placeholder={searchPlaceholder}
+          onEnterFirst={() => {
+            const first = filtered.find((o) => !o.disabled);
+            if (first) {
+              onChange(first.value);
+              setOpen(false);
+              triggerRef.current?.focus();
+            }
+          }}
+        />
+        {filtered.length === 0 ? (
+          <div className="ui-cmd-empty">{emptyText}</div>
+        ) : (
+          filtered.map((o) => {
+            const isSel = o.value === value;
+            return (
+              <MenuItem
+                key={o.value}
+                icon={o.icon}
+                current={isSel}
+                disabled={o.disabled}
+                trailing={isSel ? <CheckSvg /> : undefined}
+                onClick={() => {
+                  if (o.disabled) return;
+                  onChange(o.value);
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }}
+              >
+                {o.label}
+              </MenuItem>
+            );
+          })
+        )}
+      </Popover>
+    </>
+  );
+}
+
+export const Combobox = forwardRef(ComboboxInner) as <T extends string>(
+  props: ComboboxProps<T> & { ref?: ForwardedRef<HTMLButtonElement> },
+) => ReactElement;
+
+export interface MultiSelectProps<T extends string> extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> {
+  options: Option<T>[];
+  value: T[];
+  onChange: (value: T[]) => void;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  maxTags?: number;
+  size?: "s" | "m";
+  sheetOnTouch?: boolean;
+  closeLabel?: string;
+}
+
+/** 可搜尋多選下拉 MultiSelect：顯示已選標籤或數量，支援鍵盤操作與手機底部面板。 */
+function MultiSelectInner<T extends string>(
+  {
+    options,
+    value,
+    onChange,
+    placeholder = "選擇多項…",
+    searchPlaceholder = "搜尋選項…",
+    emptyText = "找不到符合的選項",
+    maxTags = 2,
+    size = "m",
+    sheetOnTouch = true,
+    closeLabel = "關閉",
+    className,
+    disabled,
+    ...rest
+  }: MultiSelectProps<T>,
+  ref: ForwardedRef<HTMLButtonElement>,
+) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const selectedOptions = useMemo(() => options.filter((o) => value.includes(o.value)), [options, value]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) => String(o.label).toLowerCase().includes(q));
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+
+  const toggle = (v: T) => {
+    if (value.includes(v)) onChange(value.filter((item) => item !== v));
+    else onChange([...value, v]);
+  };
+
+  return (
+    <>
+      <button
+        ref={mergeRefs(ref, triggerRef)}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={join("ui-listselect-trigger ui-hit-ext", size === "s" && "ui-listselect-trigger--s", className)}
+        onClick={() => !disabled && setOpen((p) => !p)}
+        {...rest}
+      >
+        {selectedOptions.length === 0 ? (
+          <span className="ui-listselect-placeholder">{placeholder}</span>
+        ) : selectedOptions.length <= maxTags ? (
+          <span className="ui-multiselect-tags">
+            {selectedOptions.map((o) => (
+              <Badge key={o.value}>{o.label}</Badge>
+            ))}
+          </span>
+        ) : (
+          <span className="ui-multiselect-tags">
+            <span>已選</span>
+            <span className="ui-multiselect-count">{selectedOptions.length}</span>
+          </span>
+        )}
+        <ChevronDownSvg />
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        role="menu"
+        sheetOnTouch={sheetOnTouch}
+        sheetTitle={placeholder}
+        closeLabel={closeLabel}
+      >
+        <MenuSearch
+          value={query}
+          onChange={setQuery}
+          autoFilter={false}
+          placeholder={searchPlaceholder}
+          onEnterFirst={() => {
+            const first = filtered.find((o) => !o.disabled);
+            if (first) toggle(first.value);
+          }}
+        />
+        {filtered.length === 0 ? (
+          <div className="ui-cmd-empty">{emptyText}</div>
+        ) : (
+          filtered.map((o) => {
+            const checked = value.includes(o.value);
+            return (
+              <MenuItem
+                key={o.value}
+                icon={o.icon}
+                current={checked}
+                disabled={o.disabled}
+                trailing={checked ? <CheckSvg /> : undefined}
+                onClick={() => !o.disabled && toggle(o.value)}
+              >
+                {o.label}
+              </MenuItem>
+            );
+          })
+        )}
+      </Popover>
+    </>
+  );
+}
+
+export const MultiSelect = forwardRef(MultiSelectInner) as <T extends string>(
+  props: MultiSelectProps<T> & { ref?: ForwardedRef<HTMLButtonElement> },
+) => ReactElement;
+
+function formatIsoDate(y: number, m: number, d: number): string {
+  return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function parseIsoDate(iso?: string): { year: number; month: number; day: number } | null {
+  if (!iso) return null;
+  const parts = iso.split("-").map((n) => Number(n));
+  const [y, m, d] = parts;
+  if (!y || !m || !d) return null;
+  return { year: y, month: m - 1, day: d };
+}
+
+interface CalendarGridProps {
+  selected?: string;
+  rangeStart?: string;
+  rangeEnd?: string;
+  min?: string;
+  max?: string;
+  onSelectDate: (iso: string) => void;
+}
+
+const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+
+function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate }: CalendarGridProps) {
+  const initial = parseIsoDate(selected ?? rangeStart) ?? (() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
+  })();
+  const [viewYear, setViewYear] = useState(initial.year);
+  const [viewMonth, setViewMonth] = useState(initial.month);
+
+  const cells = useMemo(() => {
+    const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const list: { day: number; iso: string; outside: boolean }[] = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      list.push({ day: 0, iso: `pad-${i}`, outside: true });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      list.push({ day: d, iso: formatIsoDate(viewYear, viewMonth, d), outside: false });
+    }
+    return list;
+  }, [viewYear, viewMonth]);
+
+  const shiftMonth = (delta: number) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+  };
+
+  return (
+    <div className="ui-calendar">
+      <div className="ui-calendar-head">
+        <Button variant="ghost" size="s" label="上個月" onClick={() => shiftMonth(-1)}>
+          ‹
+        </Button>
+        <span className="ui-calendar-title">
+          {viewYear} 年 {viewMonth + 1} 月
+        </span>
+        <Button variant="ghost" size="s" label="下個月" onClick={() => shiftMonth(1)}>
+          ›
+        </Button>
+      </div>
+      <div className="ui-calendar-grid" role="grid" aria-label={`${viewYear} 年 ${viewMonth + 1} 月`}>
+        {WEEKDAYS.map((w) => (
+          <span key={w} className="ui-calendar-weekday" aria-hidden="true">
+            {w}
+          </span>
+        ))}
+        {cells.map((c) => {
+          if (c.outside) return <span key={c.iso} aria-hidden="true" />;
+          const disabled = Boolean((min && c.iso < min) || (max && c.iso > max));
+          const isSel = c.iso === selected || c.iso === rangeStart || c.iso === rangeEnd;
+          const inRange = Boolean(rangeStart && rangeEnd && c.iso > rangeStart && c.iso < rangeEnd);
+          return (
+            <DayCell
+              key={c.iso}
+              day={c.day}
+              selected={isSel}
+              disabled={disabled}
+              label={c.iso}
+              className={inRange ? "ui-day--in-range" : undefined}
+              onSelect={() => onSelectDate(c.iso)}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export interface DatePickerProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> {
+  value?: string;
+  onChange: (value: string) => void;
+  min?: string;
+  max?: string;
+  placeholder?: string;
+  size?: "s" | "m";
+  sheetOnTouch?: boolean;
+  closeLabel?: string;
+}
+
+/** 日期選擇器 DatePicker：重用 DayCell 月曆網格，支援鍵盤與手機底部面板。 */
+export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(function DatePicker(
+  {
+    value,
+    onChange,
+    min,
+    max,
+    placeholder = "選擇日期",
+    size = "m",
+    sheetOnTouch = true,
+    closeLabel = "關閉",
+    className,
+    disabled,
+    ...rest
+  },
+  ref,
+) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  return (
+    <>
+      <button
+        ref={mergeRefs(ref, triggerRef)}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={join("ui-listselect-trigger ui-hit-ext", size === "s" && "ui-listselect-trigger--s", className)}
+        onClick={() => !disabled && setOpen((p) => !p)}
+        {...rest}
+      >
+        <span className={!value ? "ui-listselect-placeholder" : undefined}>{value || placeholder}</span>
+        <ChevronDownSvg />
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        role="dialog"
+        sheetOnTouch={sheetOnTouch}
+        sheetTitle={placeholder}
+        closeLabel={closeLabel}
+      >
+        <CalendarGrid
+          selected={value}
+          min={min}
+          max={max}
+          onSelectDate={(iso) => {
+            onChange(iso);
+            setOpen(false);
+            triggerRef.current?.focus();
+          }}
+        />
+      </Popover>
+    </>
+  );
+});
+
+export interface DateRangeValue {
+  start?: string;
+  end?: string;
+}
+
+export interface DateRangePickerProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> {
+  value?: DateRangeValue;
+  onChange: (value: DateRangeValue) => void;
+  min?: string;
+  max?: string;
+  placeholder?: string;
+  size?: "s" | "m";
+  sheetOnTouch?: boolean;
+  closeLabel?: string;
+}
+
+/** 日期區間選擇器 DateRangePicker：重用 DayCell 月曆網格，支援起訖選擇與手機底部面板。 */
+export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProps>(function DateRangePicker(
+  {
+    value,
+    onChange,
+    min,
+    max,
+    placeholder = "選擇日期區間",
+    size = "m",
+    sheetOnTouch = true,
+    closeLabel = "關閉",
+    className,
+    disabled,
+    ...rest
+  },
+  ref,
+) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const display =
+    value?.start && value?.end
+      ? `${value.start} ~ ${value.end}`
+      : value?.start
+        ? `${value.start} ~`
+        : placeholder;
+
+  const handleSelectDate = (iso: string) => {
+    const start = value?.start;
+    const end = value?.end;
+    if (!start || (start && end)) {
+      onChange({ start: iso, end: undefined });
+      return;
+    }
+    if (iso < start) {
+      onChange({ start: iso, end: start });
+    } else {
+      onChange({ start, end: iso });
+    }
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={mergeRefs(ref, triggerRef)}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={join("ui-listselect-trigger ui-hit-ext", size === "s" && "ui-listselect-trigger--s", className)}
+        onClick={() => !disabled && setOpen((p) => !p)}
+        {...rest}
+      >
+        <span className={!value?.start ? "ui-listselect-placeholder" : undefined}>{display}</span>
+        <ChevronDownSvg />
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        role="dialog"
+        sheetOnTouch={sheetOnTouch}
+        sheetTitle={placeholder}
+        closeLabel={closeLabel}
+      >
+        <CalendarGrid
+          rangeStart={value?.start}
+          rangeEnd={value?.end}
+          min={min}
+          max={max}
+          onSelectDate={handleSelectDate}
+        />
+      </Popover>
+    </>
+  );
+});
+
+export interface InlineRenameProps extends Omit<HTMLAttributes<HTMLButtonElement>, "onChange"> {
+  value: string;
+  onSave: (next: string) => void;
+  onCancel?: () => void;
+  editing?: boolean;
+  onEditingChange?: (editing: boolean) => void;
+  triggerOn?: "click" | "doubleClick";
+  placeholder?: string;
+  disabled?: boolean;
+}
+
+/** 行內改名 InlineRename：進入編輯時預設全選文字，Enter 儲存、Esc 取消、失焦儲存。 */
+export const InlineRename = forwardRef<HTMLButtonElement, InlineRenameProps>(function InlineRename(
+  {
+    value,
+    onSave,
+    onCancel,
+    editing: controlledEditing,
+    onEditingChange,
+    triggerOn = "click",
+    placeholder = "輸入名稱",
+    disabled = false,
+    className,
+    ...rest
+  },
+  ref,
+) {
+  const [uncontrolledEditing, setUncontrolledEditing] = useState(false);
+  const isEditing = controlledEditing ?? uncontrolledEditing;
+  const [draft, setDraft] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const setEditing = (next: boolean) => {
+    if (controlledEditing === undefined) setUncontrolledEditing(next);
+    onEditingChange?.(next);
+  };
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  useEffect(() => {
+    if (isEditing) {
+      setDraft(value);
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      });
+    }
+  }, [isEditing, value]);
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    setEditing(false);
+    if (trimmed && trimmed !== value) onSave(trimmed);
+    else setDraft(value);
+  };
+
+  const cancel = () => {
+    setDraft(value);
+    setEditing(false);
+    onCancel?.();
+  };
+
+  if (isEditing) {
+    return (
+      <input
+        ref={inputRef}
+        type="text"
+        value={draft}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className={join("ui-input ui-inline-rename-input", className)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            cancel();
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      disabled={disabled}
+      className={join("ui-inline-rename ui-hit-ext", className)}
+      onClick={triggerOn === "click" && !disabled ? () => setEditing(true) : undefined}
+      onDoubleClick={triggerOn === "doubleClick" && !disabled ? () => setEditing(true) : undefined}
+      {...rest}
+    >
+      {value || placeholder}
+    </button>
+  );
+});
+
+export interface DataTableColumn<T> {
+  key: string;
+  header: ReactNode;
+  sortable?: boolean;
+  align?: "left" | "center" | "right";
+  width?: string;
+  render: (row: T, index: number) => ReactNode;
+}
+
+export interface DataTableProps<T> extends Omit<HTMLAttributes<HTMLDivElement>, "onSelect"> {
+  columns: DataTableColumn<T>[];
+  rows: T[];
+  getRowKey: (row: T, index: number) => string;
+  sortKey?: string;
+  sortDir?: "asc" | "desc";
+  onSortChange?: (key: string, dir: "asc" | "desc") => void;
+  selectable?: boolean;
+  selectedKeys?: string[];
+  onSelectedKeysChange?: (keys: string[]) => void;
+  stickyHeader?: boolean;
+  loading?: boolean;
+  loadingSlot?: ReactNode;
+  emptySlot?: ReactNode;
+  onRowClick?: (row: T) => void;
+  selectAllLabel?: string;
+}
+
+/** 資料表 DataTable：支援欄位排序（th[aria-sort]）、列選取、sticky 表頭、載入與空狀態插槽。 */
+function DataTableInner<T>(
+  {
+    columns,
+    rows,
+    getRowKey,
+    sortKey,
+    sortDir = "asc",
+    onSortChange,
+    selectable = false,
+    selectedKeys = [],
+    onSelectedKeysChange,
+    stickyHeader = false,
+    loading = false,
+    loadingSlot,
+    emptySlot,
+    onRowClick,
+    selectAllLabel = "全選列",
+    className,
+    ...rest
+  }: DataTableProps<T>,
+  ref: ForwardedRef<HTMLDivElement>,
+) {
+  const rowKeys = useMemo(() => rows.map((r, i) => getRowKey(r, i)), [rows, getRowKey]);
+  const allSelected = rowKeys.length > 0 && rowKeys.every((k) => selectedKeys.includes(k));
+  const someSelected = rowKeys.some((k) => selectedKeys.includes(k)) && !allSelected;
+
+  const toggleAll = () => {
+    if (!onSelectedKeysChange) return;
+    if (allSelected) onSelectedKeysChange([]);
+    else onSelectedKeysChange(rowKeys);
+  };
+
+  const toggleRow = (key: string) => {
+    if (!onSelectedKeysChange) return;
+    if (selectedKeys.includes(key)) onSelectedKeysChange(selectedKeys.filter((k) => k !== key));
+    else onSelectedKeysChange([...selectedKeys, key]);
+  };
+
+  const handleSort = (colKey: string) => {
+    if (!onSortChange) return;
+    const nextDir: "asc" | "desc" = sortKey === colKey && sortDir === "asc" ? "desc" : "asc";
+    onSortChange(colKey, nextDir);
+  };
+
+  if (loading && loadingSlot) {
+    return (
+      <div ref={ref} className={join("ui-table-wrap", className)} {...rest}>
+        {loadingSlot}
+      </div>
+    );
+  }
+
+  if (!loading && rows.length === 0 && emptySlot) {
+    return (
+      <div ref={ref} className={join("ui-table-wrap", className)} {...rest}>
+        {emptySlot}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={ref} className={join("ui-table-wrap", stickyHeader && "ui-table--sticky", className)} {...rest}>
+      <table className="ui-table">
+        <thead>
+          <tr>
+            {selectable && (
+              <th style={{ width: "2.5rem" }}>
+                <input
+                  type="checkbox"
+                  aria-label={selectAllLabel}
+                  checked={allSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someSelected;
+                  }}
+                  className="ui-checkbox ui-hit-ext"
+                  onChange={toggleAll}
+                />
+              </th>
+            )}
+            {columns.map((col) => {
+              const isSorted = sortKey === col.key;
+              const ariaSort = col.sortable ? (isSorted ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined;
+              return (
+                <th key={col.key} aria-sort={ariaSort} style={{ textAlign: col.align, width: col.width }}>
+                  {col.sortable ? (
+                    <button type="button" className="ui-table-sort ui-hit-ext" onClick={() => handleSort(col.key)}>
+                      <span>{col.header}</span>
+                      <span aria-hidden="true">{isSorted ? (sortDir === "asc" ? "↑" : "↓") : "↕"}</span>
+                    </button>
+                  ) : (
+                    col.header
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, idx) => {
+            const key = getRowKey(row, idx);
+            const selected = selectable && selectedKeys.includes(key);
+            return (
+              <tr
+                key={key}
+                className={selected ? "ui-table-row--selected" : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+              >
+                {selectable && (
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`選取列 ${idx + 1}`}
+                      checked={selected}
+                      className="ui-checkbox ui-hit-ext"
+                      onChange={() => toggleRow(key)}
+                    />
+                  </td>
+                )}
+                {columns.map((col) => (
+                  <td key={col.key} style={{ textAlign: col.align }}>
+                    {col.render(row, idx)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export const DataTable = forwardRef(DataTableInner) as <T>(
+  props: DataTableProps<T> & { ref?: ForwardedRef<HTMLDivElement> },
+) => ReactElement;

@@ -26,6 +26,8 @@ describe("RTnexen UI Kit（ADR 0055）", () => {
       for (const m of readFileSync(f, "utf8").matchAll(/\]\(([^)#\s]+)(#[^)\s]*)?\)/g)) {
         const target = m[1]!;
         if (/^[a-z]+:/.test(target)) continue;
+        // kit repo 裡有、但同步腳本不帶進來的開發用檔案（CONTRIBUTING、issue 範本、範例專案）
+        if (/^(\.\.\/)*(\.github\/|CONTRIBUTING\.md|examples\/)/.test(target)) continue;
         const full = normalize(join(dirname(f), target));
         const where = `${relative(REPO, f).split(sep).join("/")} → ${target}`;
         if (!full.startsWith(KIT + sep)) bad.push(`${where}（在資料夾外）`);

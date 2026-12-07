@@ -4,7 +4,7 @@ import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
 import { useDevice } from "../../lib/device";
 import { linkClick } from "../../lib/router";
-import { Badge as KitBadge, Drawer as KitDrawer, Field as KitField, ProgressBar as KitProgressBar } from "@kit/UI";
+import { Badge as KitBadge, Drawer as KitDrawer, Field as KitField, ProgressBar as KitProgressBar, StatusDot as KitStatusDot } from "@kit/UI";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { button } from "./styles";
 
@@ -31,15 +31,9 @@ export function Badge({ tone = "idle", children }: { tone?: "idle" | "ok" | "war
   return <KitBadge tone={tone === "idle" ? "neutral" : tone}>{children}</KitBadge>;
 }
 
-/** 狀態燈（design.md 8.1）：8px 圓點加文字，間距 6px；顏色之外一定有文字。 */
-export function StatusDot({ tone, children }: { tone: "idle" | "progress" | "ok" | "warn" | "danger"; children: ReactNode }) {
-  const dot = { idle: "bg-idle", progress: "bg-progress", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger" };
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-      <span aria-hidden className={`size-2 rounded-full ${dot[tone]}`} />
-      {children}
-    </span>
-  );
+/** 狀態燈：RTnexen UI Kit 的 StatusDot（8px 圓點加文字，顏色之外一定有文字）。 */
+export function StatusDot({ tone, children }: { tone: "idle" | "progress" | "ok" | "warn" | "danger"; children: string }) {
+  return <KitStatusDot tone={tone} label={children} />;
 }
 
 export const PROJECT_STATUS_TONE = { planning: "idle", active: "progress", paused: "warn", done: "ok" } as const;

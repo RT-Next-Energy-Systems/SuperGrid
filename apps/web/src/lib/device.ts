@@ -82,6 +82,12 @@ function apply() {
   document.documentElement.dataset.display = state.mode;
   if (device === "tablet") document.documentElement.dataset.tabletLayout = state.wide ? "landscape" : "portrait";
   else delete document.documentElement.dataset.tabletLayout;
+  // RTnexen UI Kit 的裝置模型（kit README 第 6 節）：kit 元件（Popover／Drawer／CommandPalette…）依這三個屬性切換電腦、平板、手機行為，
+  // 與上面的 data-device 同一個來源，使用者在個人設定強制指定時 kit 也跟著走。
+  document.documentElement.dataset.uiDevice = device;
+  document.documentElement.dataset.uiTouch = String(device !== "desktop");
+  if (device === "tablet") document.documentElement.dataset.uiTabletLayout = state.wide ? "landscape" : "portrait";
+  else delete document.documentElement.dataset.uiTabletLayout;
   document.documentElement.dataset.fold = state.fold.hinge === "horizontal" ? "spanned" : state.fold.hinge === "vertical" ? "stacked" : "none";
   document.documentElement.dataset.posture = state.fold.posture;
 }

@@ -30,6 +30,12 @@
 <header class="toolbar">
   <span class="toolbar-title">RTnexen UI Kit 預覽（淺色／深色並排）</span>
   <div class="row">
+    <div class="ui-segmented" role="radiogroup" aria-label="裝置模擬">
+      <button type="button" class="ui-segment ui-hit-ext js-device ui-selected" data-device="desktop" role="radio" aria-checked="true">電腦</button>
+      <button type="button" class="ui-segment ui-hit-ext js-device" data-device="tablet" data-layout="portrait" role="radio" aria-checked="false">平板直</button>
+      <button type="button" class="ui-segment ui-hit-ext js-device" data-device="tablet" data-layout="landscape" role="radio" aria-checked="false">平板橫</button>
+      <button type="button" class="ui-segment ui-hit-ext js-device" data-device="phone" role="radio" aria-checked="false">手機</button>
+    </div>
     <button type="button" id="touch-toggle" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext" aria-pressed="false">
       觸控模式（pointer: coarse）
     </button>
@@ -141,11 +147,16 @@
       </div>
     </div>
 
-    <h2>導覽與選取：Tabs、SideNav、BottomNav、ToolTile、DayCell、Badge、Avatar</h2>
-    <div class="ui-tabs" role="tablist" aria-label="分頁">
-      <button type="button" class="ui-tab ui-hit-ext ui-selected" role="tab" aria-selected="true">總覽</button>
-      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">任務</button>
+    <h2>導覽與選取：Tabs（含連結分頁、群組標題、捲動溢位淡出）、SideNav、BottomNav、ToolTile（含 badge／按鈕版／固定欄數）、DayCell、Badge、Avatar</h2>
+    <div class="ui-tabs" role="navigation" aria-label="分頁" data-overflow="right" style="max-width:24rem">
+      <span class="ui-tabs-group-label" aria-hidden="true">主要</span>
+      <a href="#overview" class="ui-tab ui-hit-ext ui-selected" aria-current="page">總覽</a>
+      <a href="#tasks" class="ui-tab ui-hit-ext">任務</a>
+      <span class="ui-tabs-group-sep" aria-hidden="true"></span>
+      <span class="ui-tabs-group-label" aria-hidden="true">分析</span>
       <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">知識庫</button>
+      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">即時遙測</button>
+      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">歷史報表</button>
     </div>
     <nav class="ui-sidenav" aria-label="設定">
       <div class="ui-sidenav-title">個人</div>
@@ -157,9 +168,21 @@
       <a class="ui-bottomnav-item" href="#" aria-label="專案"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></a>
       <a class="ui-bottomnav-item" href="#" aria-label="收件匣"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 12h16"/></svg></a>
     </div></nav>
-    <div class="ui-tiles">
-      <a class="ui-tile ui-selected" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span>日曆</span></a>
-      <a class="ui-tile" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>搜尋</span></a>
+    <div class="ui-tiles ui-tiles--fixed" style="--ui-tiles-cols:3">
+      <a class="ui-tile ui-selected" href="#" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        <span>日曆</span>
+        <span class="ui-tile-badge"><span aria-hidden="true">3</span><span class="ui-sr-only">3 則提醒</span></span>
+      </a>
+      <button type="button" class="ui-tile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>搜尋（按鈕版）</span>
+      </button>
+      <a class="ui-tile" href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
+        <span>告警</span>
+        <span class="ui-tile-badge"><span aria-hidden="true">99+</span><span class="ui-sr-only">超過 99 則告警</span></span>
+      </a>
     </div>
     <div class="row">
       <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext ui-selected" aria-pressed="true">指派給我</button>
@@ -206,15 +229,26 @@
       </section>
     </div>
 
-    <h2>客製下拉 ListSelect、指令面板 CommandPalette（Ctrl/Cmd+K）</h2>
+    <h2>客製下拉 ListSelect（尺寸 S/M、錯誤態與空值）、指令面板 CommandPalette（Ctrl/Cmd+K）</h2>
     <div class="col-2">
       <div style="display:grid;gap:0.5rem">
+        <div class="row">
+          <button type="button" class="ui-listselect-trigger ui-listselect-trigger--s" role="combobox" aria-expanded="false" style="flex:1">
+            <span class="ui-listselect-value">尺寸 S（28px）</span>
+            <span class="ui-listselect-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></span>
+          </button>
+          <button type="button" class="ui-listselect-trigger ui-listselect-trigger--s" role="combobox" aria-invalid="true" aria-expanded="false" style="flex:1">
+            <span class="ui-listselect-value ui-listselect-placeholder">必填未選</span>
+            <span class="ui-listselect-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></span>
+          </button>
+        </div>
         <button type="button" class="ui-listselect-trigger" role="combobox" aria-expanded="true">
           <span class="ui-listselect-value">台南一廠（運行中）</span>
           <span class="ui-listselect-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></span>
         </button>
         <div class="ui-popover" role="listbox">
           <div class="ui-listselect-list">
+            <button type="button" role="option" aria-selected="false" class="ui-listselect-option ui-hit-ext"><span>（全部站點 — 空字串值）</span></button>
             <button type="button" role="option" aria-selected="true" data-active="true" class="ui-listselect-option ui-hit-ext">
               <span>台南一廠（運行中）</span>
               <span class="ui-listselect-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></span>
@@ -319,13 +353,21 @@
       <div class="ui-dropzone" data-active="true">放開以開始上傳（active）</div>
     </div>
 
-    <h2>浮層 Popover / MenuItem、Tooltip（固定顯示）、Dialog / ConfirmDialog / Drawer / BottomSheet</h2>
+    <h2>浮層 Popover / MenuItem（trailing / active / current / indent）、Tooltip（固定顯示）、Dialog（尺寸）/ ConfirmDialog / Drawer / BottomSheet</h2>
     <div class="row" style="align-items:flex-start;gap:1rem">
       <div class="ui-popover" role="menu">
-        <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext">編輯項目</button>
-        <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext">複製連結</button>
+        <button type="button" role="menuitem" aria-current="true" class="ui-menuitem ui-menuitem--current ui-hit-ext">
+          <span class="ui-menuitem-label">目前視角（current）</span>
+          <span class="ui-menuitem-trailing"><kbd class="ui-kbd">⌘1</kbd></span>
+        </button>
+        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--active ui-hit-ext" style="--ui-indent:1">
+          <span class="ui-menuitem-label">縮排子項（active + indent）</span>
+          <span class="ui-menuitem-trailing">12</span>
+        </button>
         <div role="separator" class="ui-menusep"></div>
-        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--danger ui-hit-ext">刪除項目</button>
+        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--danger ui-hit-ext">
+          <span class="ui-menuitem-label">刪除項目</span>
+        </button>
       </div>
       <div style="padding-top:2rem">
         <span class="ui-tooltip-wrap">
@@ -333,6 +375,13 @@
           <span role="tooltip" class="ui-tooltip" data-open="true">快速搜尋 <kbd class="ui-kbd">⌘K</kbd></span>
         </span>
       </div>
+    </div>
+    <div class="row">
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext js-open-sheet">互動測試：BottomSheet（下拉／點把手關）</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext js-open-modal-toast">互動測試：Dialog + Top-Layer Toast</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext js-open-edge-top">邊緣 Popover（最上方）</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext js-open-edge-right">邊緣 Popover（最右邊）</button>
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext js-open-edge-bottom">邊緣 Popover（最下方）</button>
     </div>
     <div class="col-2">
       <div class="ui-dialog ui-dialog--confirm static-overlay" role="alertdialog" aria-label="確認刪除示意">
@@ -357,16 +406,123 @@
       </div>
     </div>
     <div class="ui-sheet static-overlay" style="border:1px solid var(--ui-border)">
-      <div class="ui-sheet-grabber" aria-hidden="true"></div>
-      <h3 class="ui-sheet-title">底部面板 BottomSheet</h3>
+      <button type="button" class="ui-sheet-grabber-btn ui-hit-ext" aria-label="關閉"><span class="ui-sheet-grabber" aria-hidden="true"></span></button>
+      <h3 class="ui-sheet-title">底部面板 BottomSheet（框內／把手下拉 ≥72px 關閉）</h3>
       <button type="button" class="ui-btn ui-btn--primary ui-hit-ext" style="width:100%">套用篩選</button>
       <button type="button" class="ui-btn ui-btn--secondary ui-hit-ext" style="width:100%">取消</button>
+    </div>
+
+    <h2>v0.5.0 新元件：StatusDot、MenuSearch、MultiSelect、InlineRename、DataTable、Calendar、ScrollStrip</h2>
+    <div class="row">
+      <span class="ui-status-dot ui-status-dot--idle"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>待機中</span></span>
+      <span class="ui-status-dot ui-status-dot--progress"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>同步中</span></span>
+      <span class="ui-status-dot ui-status-dot--ok"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>已完成</span></span>
+      <span class="ui-status-dot ui-status-dot--warn"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>即將到期</span></span>
+      <span class="ui-status-dot ui-status-dot--danger"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>異常</span></span>
+    </div>
+    <div class="col-2">
+      <div class="ui-popover" style="position:static">
+        <div class="ui-menu-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" class="ui-menu-search-input" placeholder="搜尋選單（Enter 執行第一個）" aria-label="搜尋選單" />
+        </div>
+        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--current ui-hit-ext"><span class="ui-menuitem-label">檢視明細</span></button>
+        <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">重新命名</span></button>
+        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--danger ui-hit-ext"><span class="ui-menuitem-label">刪除項目</span></button>
+      </div>
+      <div class="ui-card" style="padding:0.75rem">
+        <div class="ui-calendar">
+          <div class="ui-calendar-head">
+            <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext" aria-label="上個月">‹</button>
+            <span class="ui-calendar-title">2026 年 12 月</span>
+            <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext" aria-label="下個月">›</button>
+          </div>
+          <div class="ui-calendar-grid" role="grid" aria-label="2026 年 12 月">
+            <span class="ui-calendar-weekday">日</span><span class="ui-calendar-weekday">一</span><span class="ui-calendar-weekday">二</span><span class="ui-calendar-weekday">三</span><span class="ui-calendar-weekday">四</span><span class="ui-calendar-weekday">五</span><span class="ui-calendar-weekday">六</span>
+            <span></span><span></span>
+            <button type="button" class="ui-day ui-hit-ext">1</button>
+            <button type="button" class="ui-day ui-hit-ext">2</button>
+            <button type="button" class="ui-day ui-hit-ext ui-selected">3</button>
+            <button type="button" class="ui-day ui-day--in-range ui-hit-ext">4</button>
+            <button type="button" class="ui-day ui-hit-ext ui-selected">5</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="ui-listselect-trigger ui-hit-ext" style="max-width:16rem" aria-label="MultiSelect 預覽">
+        <span class="ui-multiselect-tags"><span class="ui-badge">前端</span><span class="ui-badge">UI Kit</span></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button type="button" class="ui-inline-rename ui-hit-ext">點擊行內改名 InlineRename</button>
+    </div>
+    <div class="ui-scrollstrip" data-overflow="right" style="max-width:20rem">
+      <button type="button" class="ui-tab ui-hit-ext ui-selected">總覽</button>
+      <button type="button" class="ui-tab ui-hit-ext">規格書</button>
+      <button type="button" class="ui-tab ui-hit-ext">測試報告</button>
+      <button type="button" class="ui-tab ui-hit-ext">變更紀錄</button>
+      <button type="button" class="ui-tab ui-hit-ext">相依套件</button>
+    </div>
+    <div class="ui-table-wrap ui-table--sticky" style="max-height:11rem">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th style="width:2.5rem"><input type="checkbox" class="ui-checkbox ui-hit-ext" aria-label="全選" /></th>
+            <th aria-sort="ascending"><button type="button" class="ui-table-sort ui-hit-ext"><span>模組</span><span aria-hidden="true">↑</span></button></th>
+            <th>狀態</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="ui-table-row--selected">
+            <td><input type="checkbox" class="ui-checkbox ui-hit-ext" checked aria-label="選取第 1 列" /></td>
+            <td>ui-kit/UI.tsx</td>
+            <td><span class="ui-status-dot ui-status-dot--ok"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>通過</span></span></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" class="ui-checkbox ui-hit-ext" aria-label="選取第 2 列" /></td>
+            <td>ui-kit/ui.css</td>
+            <td><span class="ui-status-dot ui-status-dot--progress"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>檢查中</span></span></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </template>
 
   <div class="pane" id="light"><div class="pane-head">Light Mode</div></div>
   <div class="pane dark" id="dark"><div class="pane-head">Dark Mode</div></div>
 </div>
+
+<!-- 互動示範：A1 BottomSheet 下拉關閉、A2 邊緣碰撞 Popover、A3 Top-Layer Toaster 疊於 Dialog 上 -->
+<dialog id="live-sheet" class="ui-sheet" aria-label="互動底部面板">
+  <button type="button" id="live-sheet-grab" class="ui-sheet-grabber-btn ui-hit-ext" aria-label="關閉"><span class="ui-sheet-grabber" aria-hidden="true"></span></button>
+  <h3 class="ui-sheet-title">互動 BottomSheet（向下拖 ≥ 72px 或點把手關閉）</h3>
+  <p class="ui-muted-text" style="margin:0;font-size:var(--ui-text-m)">內容捲動時（scrollTop &gt; 0）不攔截下拉手勢；亦支援點擊遮罩或按 Esc 關閉。</p>
+  <button type="button" class="ui-btn ui-btn--primary ui-hit-ext" id="live-sheet-close" style="width:100%">完成</button>
+</dialog>
+
+<dialog id="live-dlg" class="ui-dialog ui-dialog--l" aria-label="Top-Layer 疊放示範">
+  <div class="ui-dialog-head">
+    <h3 class="ui-dialog-title">Dialog（size=&quot;l&quot;）與 Top-Layer Toaster</h3>
+    <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-btn--icon ui-hit-ext" id="live-dlg-close" aria-label="關閉">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+  <p class="ui-dialog-desc">即使原生的 &lt;dialog&gt;.showModal() 已在 top layer，點擊下方按鈕觸發的 popover=&quot;manual&quot; Toast 仍會疊於最上層且可點擊「復原」。</p>
+  <div class="ui-actions">
+    <button type="button" class="ui-btn ui-btn--secondary ui-hit-ext" id="live-dlg-fire-toast">在 Dialog 上方發送 Toast</button>
+    <button type="button" class="ui-btn ui-btn--primary ui-hit-ext" id="live-dlg-ok">關閉</button>
+  </div>
+</dialog>
+
+<div id="live-edge-pop" class="ui-popover ui-popover--floating" role="menu" style="display:none">
+  <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">自動碰撞定位項目 1</span></button>
+  <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">自動碰撞定位項目 2</span></button>
+  <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">自動碰撞定位項目 3</span></button>
+  <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">自動碰撞定位項目 4</span></button>
+  <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">自動碰撞定位項目 5</span></button>
+</div>
+
+<div id="live-toaster" popover="manual" class="ui-toaster" aria-live="polite"></div>
 
 <script>
   const tpl = document.getElementById("demo");
@@ -400,6 +556,80 @@
     touchToggle.setAttribute("aria-pressed", String(!active));
     touchToggle.classList.toggle("ui-selected", !active);
   });
+
+  document.querySelectorAll(".js-device").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".js-device").forEach((b) => {
+        b.classList.remove("ui-selected");
+        b.setAttribute("aria-checked", "false");
+      });
+      btn.classList.add("ui-selected");
+      btn.setAttribute("aria-checked", "true");
+      const dev = btn.getAttribute("data-device");
+      const layout = btn.getAttribute("data-layout");
+      document.documentElement.setAttribute("data-ui-device", dev);
+      if (layout) document.documentElement.setAttribute("data-ui-tablet-layout", layout);
+      else document.documentElement.removeAttribute("data-ui-tablet-layout");
+      const isTouchDev = dev === "phone" || dev === "tablet";
+      root.setAttribute("data-ui-touch", String(isTouchDev));
+      touchToggle.setAttribute("aria-pressed", String(isTouchDev));
+      touchToggle.classList.toggle("ui-selected", isTouchDev);
+    });
+  });
+
+  // A1: BottomSheet 互動示範
+  const liveSheet = document.getElementById("live-sheet");
+  document.querySelectorAll(".js-open-sheet").forEach((btn) => btn.addEventListener("click", () => liveSheet.showModal()));
+  document.getElementById("live-sheet-grab").addEventListener("click", () => liveSheet.close());
+  document.getElementById("live-sheet-close").addEventListener("click", () => liveSheet.close());
+
+  // A3: Top-Layer Toaster 疊於 Dialog 上方示範
+  const liveDlg = document.getElementById("live-dlg");
+  const liveToaster = document.getElementById("live-toaster");
+  function showPreviewToast(msg) {
+    const item = document.createElement("div");
+    item.className = "ui-toast";
+    item.setAttribute("role", "status");
+    item.innerHTML = `<span>${msg}</span><div class="ui-toast-actions"><button type="button" class="ui-btn ui-btn--ghost ui-btn--s">復原</button></div>`;
+    item.querySelector("button").addEventListener("click", () => { item.remove(); if (!liveToaster.children.length) liveToaster.hidePopover?.(); });
+    liveToaster.append(item);
+    try { if (liveToaster.matches(":popover-open")) liveToaster.hidePopover(); liveToaster.showPopover(); } catch {}
+    setTimeout(() => { item.remove(); if (!liveToaster.children.length) try { liveToaster.hidePopover?.(); } catch {} }, 5000);
+  }
+  document.querySelectorAll(".js-open-modal-toast").forEach((btn) => btn.addEventListener("click", () => {
+    liveDlg.showModal();
+    showPreviewToast("已開啟 Dialog — Toast 位於 top layer 最上層");
+  }));
+  document.getElementById("live-dlg-fire-toast").addEventListener("click", () => showPreviewToast("操作失敗，請重試"));
+  document.getElementById("live-dlg-close").addEventListener("click", () => liveDlg.close());
+  document.getElementById("live-dlg-ok").addEventListener("click", () => liveDlg.close());
+
+  // A2: 邊緣碰撞定位示範（頂端／右緣／底端）
+  const edgePop = document.getElementById("live-edge-pop");
+  function showEdgePop(rect) {
+    edgePop.style.display = "block";
+    const viewH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const viewW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const titlebar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui-titlebar-h")) || 0;
+    const topBound = titlebar + 8;
+    const natH = edgePop.scrollHeight;
+    const prW = edgePop.offsetWidth;
+    const spaceBelow = Math.max(0, viewH - 8 - (rect.bottom + 4));
+    const spaceAbove = Math.max(0, rect.top - 4 - topBound);
+    const above = natH > spaceBelow && spaceAbove > spaceBelow;
+    const availH = Math.max(80, Math.floor(above ? spaceAbove : spaceBelow));
+    const top = above ? Math.max(topBound, rect.top - 4 - Math.min(natH, availH)) : rect.bottom + 4;
+    const left = Math.max(8, Math.min(rect.left, viewW - prW - 8));
+    edgePop.style.top = `${Math.round(top)}px`;
+    edgePop.style.left = `${Math.round(left)}px`;
+    edgePop.style.maxHeight = `${availH}px`;
+    edgePop.style.overflowY = "auto";
+  }
+  document.querySelectorAll(".js-open-edge-top").forEach((btn) => btn.addEventListener("click", () => showEdgePop({ left: 16, right: 140, top: 8, bottom: 40 })));
+  document.querySelectorAll(".js-open-edge-right").forEach((btn) => btn.addEventListener("click", () => showEdgePop({ left: window.innerWidth - 60, right: window.innerWidth - 8, top: 140, bottom: 176 })));
+  document.querySelectorAll(".js-open-edge-bottom").forEach((btn) => btn.addEventListener("click", () => showEdgePop({ left: 120, right: 260, top: window.innerHeight - 44, bottom: window.innerHeight - 8 })));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") edgePop.style.display = "none"; });
+  document.addEventListener("mousedown", (e) => { if (edgePop.style.display === "block" && !edgePop.contains(e.target) && !e.target.closest("[class*='js-open-edge']")) edgePop.style.display = "none"; });
 </script>
 </body>
 </html>

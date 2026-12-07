@@ -3,9 +3,8 @@
 // 路由切換（項目有 href，nav 加連結、aria-current）與分群標題是 SuperGrid 自己的需求，kit 的 Tabs 沒有，
 // 所以那種情況用 kit 的 .ui-tab 樣式（尺寸階層、觸控點擊區、hover）加自己的滑動指示器與橫向捲動淡出。
 // 設定、專案、Repo 與伺服器狀態都用它；不要在頁面另刻分頁樣式。
-import { type ReactNode, useCallback } from "react";
-import { Tabs as KitTabs } from "@kit/UI";
-import { useScrollStrip } from "../../lib/scrollStrip";
+import { type ReactNode, useCallback, useRef } from "react";
+import { Tabs as KitTabs, useScrollStrip } from "@kit/UI";
 import { useIndicator } from "./useIndicator";
 import { Link } from "./ui";
 
@@ -41,21 +40,21 @@ export function Tabs<T extends string>({
 }) {
   // 觸控時分頁的點擊區是 44px，但選中的底色只到 S 高度，不佔滿整條頂列。
   const { ref: indicatorRef, indicator } = useIndicator<HTMLElement>(value, { className: "rounded-md bg-selected", maxHeight: "var(--ui-control-h-s)" });
-  // 窄螢幕橫向捲動時，目前分頁捲進畫面、可捲的一側淡出（mobile-tablet.md 第 8 節）。
-  const stripRef = useScrollStrip<HTMLElement>(value);
+  // 窄螢幕橫向捲動時，目前分頁捲進畫面、可捲的一側淡出：用 kit 的 useScrollStrip（結果寫在 data-overflow，.ui-tabs 的遮罩由 kit 負責）。
+  const navRef = useRef<HTMLElement>(null);
+  const overflow = useScrollStrip(navRef, '[data-active="true"]', value, items.length);
   const ref = useCallback(
     (node: HTMLElement | null) => {
+      navRef.current = node;
       indicatorRef(node);
-      stripRef(node);
     },
-    [indicatorRef, stripRef],
+    [indicatorRef],
   );
 
   const plain = items.every((i) => !i.href && i.group === undefined && typeof i.label === "string");
   if (plain && value !== undefined) {
     return (
       <KitTabs
-        ref={stripRefFor(ref)}
         label={label}
         value={value}
         onChange={(v) => onChange?.(v)}
@@ -69,7 +68,7 @@ export function Tabs<T extends string>({
 
   const cls = (active: boolean) => `ui-tab ui-hit-ext shrink-0 whitespace-nowrap ${active ? "on-selected font-medium! text-selected-foreground!" : ""}`;
   return (
-    <nav ref={ref} aria-label={label} className={`ui-tabs ${strip} ${className}`}>
+    <nav ref={ref} data-overflow={overflow} aria-label={label} className={`ui-tabs ${strip} ${className}`}>
       {indicator}
       {items.map((i, n) => {
         const active = i.value === value;
@@ -96,7 +95,3 @@ export function Tabs<T extends string>({
   );
 }
 
-// kit 的 Tabs 是 div；掛捲動淡出用的 ref 型別轉成 div。
-function stripRefFor(ref: (node: HTMLElement | null) => void) {
-  return ref as (node: HTMLDivElement | null) => void;
-}

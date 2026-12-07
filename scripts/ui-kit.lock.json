@@ -1,15 +1,18 @@
 {
   "source": "https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit",
-  "commit": "b1fb60da2554121ae2c141e0e76c049ff8dde0cd",
+  "commit": "36117b3ff7620640e48508c55f2165ba99a2a46e",
   "files": {
-    "CHANGELOG.md": "2cc75f6c06e2812e8ca27f5c651c8fa380c585dafd82eb216627b07560e2a13f",
+    "CHANGELOG.md": "59024b98b4951ac7f8381f0ebcf039b362a8e2ec488014fc52665a624ebc762b",
     "LICENSE": "8133a13ba7a4dfe5029c5e517385db773baf50876e8c22620901462c1f0bc0b7",
     "README.md": "2ca02c83238b89b68f156930244e6e491c7379e2456f108c034938bb44a3827b",
-    "ui-kit/README.md": "006316650738f908614f25a766482c3cfb6764d307662ac52dc3a687cb97811f",
-    "ui-kit/UI.tsx": "60329e5eb63257bcf09db82e924ae778e3fbee6560bbf3eb0e4048d767846cbb",
-    "ui-kit/VERSION": "d915cc95d6ca8f47ae297713ed46d4e5c5d99ddd29fc3c61e263bdf305f2b5b0",
-    "ui-kit/patterns.md": "6450a6e55646754e041f7345a463b1f237baa9d1c23b5ce7fc31fa5e28ea9d22",
-    "ui-kit/preview.html": "2c5e73bbd04ccb577fdc81275b6f970f0fcfba328fa825432c0d69cbcde2e256",
-    "ui-kit/ui.css": "6830f829b03ccd5b42dddc642105473f5970cf429d08a4d26334d96d82822201"
+    "ui-kit/AGENTS.md": "8f8e320e4812e13cf1f1c99a4ab5cf7cab67055a6d45fe229fbe353fb54da129",
+    "ui-kit/KNOWN-GAPS.md": "e005234ece268ca9f003892e01422f7b568547225e9f6c5af238f7476cba1ba5",
+    "ui-kit/MANIFEST.json": "5ebf9b359fb4deb4b528c02b4a54a58fe4c5ae71e4f7b1da0fca2983bc9abfc3",
+    "ui-kit/README.md": "d04d52db27bc8e4eabb186249aa3a398f6e79bf43bb873b62fd42eb3848de424",
+    "ui-kit/UI.tsx": "15717e57e81753f5621e856449d600c5e03264e12b9b257519d1a04322684d4c",
+    "ui-kit/VERSION": "97a5d6e540a6120d09c39ddb667e0e8e2bac7fcc2ffef813b82e08fd60365bce",
+    "ui-kit/patterns.md": "6a331a0797fa1cf1619a3d897a4da184e21c3f847f44888f15c7abf0fc62fead",
+    "ui-kit/preview.html": "34e133d308af9b3e341d4623c8dee0746c71e0f1bae80cd80bae7a62ad1f0247",
+    "ui-kit/ui.css": "40fe67093146ca1732e65edb7b5109441a1ee0d25c64b020e2b1a4acd99f1026"
   }
 }

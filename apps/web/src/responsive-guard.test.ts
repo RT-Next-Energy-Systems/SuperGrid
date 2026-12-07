@@ -118,9 +118,10 @@ describe("放不下的列改橫向捲動（design.md 6.1、mobile-tablet.md 第 
     expect(bad).toEqual([]);
   });
 
-  it("index.css 依 data-overflow 淡出邊緣", () => {
-    const css = read("index.css");
-    for (const edge of ["end", "start", "both"]) expect(css).toContain(`.no-scrollbar[data-overflow="${edge}"]`);
+  it("邊緣淡出由 kit 的 .ui-scrollstrip／.ui-tabs 依 data-overflow（left／right／both）負責，不再自己寫遮罩", () => {
+    const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
+    for (const edge of ["left", "right", "both"]) expect(kitCss).toContain(`[data-overflow="${edge}"]`);
+    expect(read("index.css")).not.toContain("[data-overflow");
   });
 });
 
@@ -218,8 +219,9 @@ describe("元件尺寸階層（mobile-tablet.md M11、舊版 component-sizing.md
     expect(seg).toContain('from "@kit/UI"');
     expect(seg).not.toMatch(/pointer-coarse:h-1[0-9]/);
     const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
-    expect(kitCss).toMatch(/\.ui-segment \{[^}]*height: var\(--ui-control-h-s\)/);
-    expect(kitCss).toMatch(/\.ui-tab \{[^}]*height: var\(--ui-control-h-s\)/);
+    // kit 0.5.0 起統一標準控制項高度：分頁與按鈕同高（--ui-control-h），切換器的項目比外框矮 4px
+    expect(kitCss).toMatch(/\.ui-segment \{[^}]*height: calc\(var\(--ui-control-h\) - 4px\)/);
+    expect(kitCss).toMatch(/\.ui-tab \{[^}]*height: var\(--ui-control-h\)/);
   });
 
   it("S 階層與 XS 標記的點擊區補到 44px：.hit-ext、勾選框與開關", () => {

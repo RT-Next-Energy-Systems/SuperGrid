@@ -2,6 +2,59 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.6.0] - 2026-12-07
+
+### 新增
+- **設計權集中與使用方代理規範（第一部分）**：新增 [`ui-kit/AGENTS.md`](ui-kit/AGENTS.md)（隨 `ui-kit/` 複製進使用方專案，規範觸發條件、禁止／允許事項、標準需求說明格式與同步流程）、[`ui-kit/KNOWN-GAPS.md`](ui-kit/KNOWN-GAPS.md)、[`.github/ISSUE_TEMPLATE/kit-request.yml`](.github/ISSUE_TEMPLATE/kit-request.yml) 與 [`CONTRIBUTING.md`](CONTRIBUTING.md)（48 小時分類處理時限）。
+- **npm 套件與同步 CLI（第二部分 A／B）**：支援 `@rtnexen/ui-kit` npm 套件匯出（`UI.tsx`、`ui.css`、型別）與複製方式並存；新增 `tools/build-manifest.mjs` 產生 `ui-kit/MANIFEST.json`（版本＋sha256），並提供 `npx rtnexen-ui-sync <目標資料夾>` 同步、逐位元組驗證與更新 `.ui-kit-lock.json`。
+- **`<UIProvider>` 與 SSR 安全（第二部分 C）**：新增 `<UIProvider labels={...} icons={...} locale="...">` 與 `useUI()`，可一次覆寫所有元件預設文字與內建圖示；新增 `useSafeLayoutEffect` 確保 Next.js SSR 無伺服器端警告。
+- **遷移指南、範例專案與治理（第二部分 D／F）**：`ui-kit/README.md` 新增開頭「給使用方（含 AI 代理）」、元件穩定度標註（`stable`／`beta`）、從 shadcn／Radix 遷移對照表與使用方鎖定版本清單；新增 `examples/vite-react/` 與 `examples/next-ssr/` 最小範例。
+- **視覺回歸、a11y 與文件連結檢查（第二部分 E）**：新增 `tools/guards/check-visual-a11y.mjs`（無頭瀏覽器於桌面／手機、淺色／深色四種矩陣截圖與 a11y 檢查）及 `tools/guards/check-links.mjs`，納入 CI。
+
+### 行為變更
+- **`ui.css` 包入 `@layer ui-kit`**：`ui-kit/ui.css` 現包於 `@layer ui-kit { ... }` 內，使用方搭配 Tailwind v4 時只需宣告 `@layer theme, base, ui-kit, components, utilities;`，即可直接以 Tailwind utilities 覆寫而**不需再加 `!`**。
+
+### 破壞性變更
+- 無（所有既有匯出、props 與 `.ui-*` 類別均維持向下相容）。
+
+## [0.5.0] - 2026-12-07
+
+### 新增
+- **裝置模型（D1–D3）**：支援 `data-ui-device="desktop|tablet|phone"` 與 `data-ui-tablet-layout="portrait|landscape"`（未設定時依寬度與 `pointer: coarse` 自動推斷），並匯出 `useDevice()`、`UiDevice`、`UiTabletLayout`。
+- **開合動畫與減少動態（E1–E3）**：新增 `--ui-dur-modal`／`sheet`／`drawer`／`popover`／`toast`／`collapse`（全數 `<= 250ms`、無 `scale` 與彈跳曲線）與 `--ui-ease-enter`／`exit`；`Dialog`、`ConfirmDialog`、`Drawer`、`BottomSheet`、`CommandPalette`、`Popover`、`Toast` 皆支援先播退場（`data-state="closing"`）動畫結束後才卸載，並遵守 `prefers-reduced-motion: reduce`。
+- **新元件與工具（F1–F9）**：新增 `MenuButton`、`Combobox`、`MultiSelect`、`DatePicker`、`DateRangePicker`、`InlineRename`、`DataTable`、`StatusDot`、`ScrollStrip`／`useScrollStrip()`、`MenuSearch`，並為 `Skeleton` 新增 `delay`（預設 `400ms`）。
+- **自動化防線（E4／G1）**：新增 `tools/guards/` 檢查動畫上限／無 scale／無彈跳曲線、觸控點擊區 ≥ 44px、手機輸入框字級 ≥ 16px 與色彩對比，並納入 CI。
+- **文件與預覽（D3／G2／G3）**：`README.md` 補裝置模型矩陣與使用方整合責任；`patterns.md` 補列表分頁／刪除復原／元件唯一選型對照；`preview.html` 新增裝置切換器與全套新元件範例。
+
+### 行為變更
+- **統一標準控制項尺寸（方案 B）**：`--ui-control-h` 與 `--ui-control-h-s` 統一為桌面 `32px`／觸控 `36px`，`Button`、`Tabs`、`Segmented`（外框）與 `ToggleButton` 維持同高對齊；`.ui-segmented` 改為 `width: fit-content` 不再於縱向容器撐滿。
+- **裝置差異化行為（D2）**：`Popover`／`ListSelect` 的 `sheetOnTouch` 僅於 `phone` 轉 `BottomSheet`（`tablet` 與 `desktop` 維持浮層）；`Drawer` 在 `phone` 全寬且 `swipeToClose` 預設僅於 `phone`／`tablet` 啟用；`CommandPalette` 在 `tablet` 靠上置中、`desktop` 置中、`phone` 全高底部面板。
+- **BottomSheet 框內下拉關閉**：修正手機／平板模式下在框內任意處（未捲動時）下拉關閉會被瀏覽器捲動／下拉重整攔截的問題。
+
+### 破壞性變更
+- 無（所有既有匯出、props 與 CSS class 名稱皆向下相容）。
+
+## [0.4.0] - 2026-12-07
+
+### 新增
+- **BottomSheet 與 Popover 手機面板下拉手勢（A1）**：`BottomSheet` 新增 `swipeToClose`（預設 `true`）與 `closeLabel`（預設「關閉」）；把手具 44px 點擊區（`.ui-hit-ext`），點一下可關閉，向下拖曳跟隨手指位移並於距離 `>= 72px` 或速度 `>= 0.45 px/ms` 時關閉（`scrollTop > 0` 時不攔截）。`Popover` 的 `sheetOnTouch` 同步透傳 `swipeToClose` 與 `closeLabel`。
+- **Tabs 連結分頁、群組標題與捲動淡出（B1）**：`Option` 新增 `href`、`group` 並將 `label` 放寬為 `ReactNode`；`Tabs` 新增 `onNavigate`、自動捲入目前分頁與 `data-overflow` 邊緣淡出。
+- **CommandPalette 受控關鍵字與後端搜尋（B2）**：新增 `query`、`onQueryChange`、`filter={false}`（停用前端過濾）；`emptyText=""` 時不顯示空結果區塊，避免載入中閃爍。
+- **Popover 初始聚焦控制（B3）**：新增 `autoFocus?: "first" | "container" | "none"` 與 `onOpenAutoFocus?(e)`。
+- **ListSelect 尺寸與表單驗證（B4）**：新增 `size?: "s" | "m"`、`name`、`required`（內建隱藏輸入框支援原生表單驗證與空字串 `""` 選項值）。
+- **ToolTile 徽章、按鈕版與固定欄數（B5）**：`ToolTile` 新增 `badge`（`>= 99` 顯示 `99+`）、`badgeLabel`（`sr-only`）、`as="button"`；另匯出 `ToolTileButton` 與 `ToolTiles`（支援 `columns`）。
+- **MenuItem 進階狀態（B6）**：新增 `trailing`、`active`、`current`、`indent` 與 `role={null}`；在 `Popover`（`role="dialog"` / `"region"`）內自動省略 `role="menuitem"`。
+- **Drawer 內建未儲存確認與標題列插槽、Dialog 尺寸（B7）**：`Drawer` 新增 `dirty`、`discardConfirm`、`headerSlotRef` 與 `useDrawerHeaderSlot()`；`Dialog` 新增 `size?: "s" | "m" | "l" | "xl"`。
+- **完整型別匯出與 CSS 變數檢查（C2／C3）**：`UI.tsx` 匯出所有元件 Props 型別；新增 `tools/check-css-vars.mjs` 納入 CI，確保 `ui.css` 不引用未宣告的 `--ui-*` 變數。
+
+### 行為變更
+- **Toaster 進入瀏覽器 Top Layer（A3）**：`<Toaster />` 改用 `popover="manual"` + `showPopover()`（不支援時自動降級為 fixed `z-index`），每次新 toast 進場會重推至 top layer 最上層，解決 `<dialog>.showModal()` 開啟時遮擋通知的問題。使用方若曾以自訂 `z-index` 調整 `.ui-toaster` 層級，可移除該覆寫。
+- **Popover 兩側碰撞與標題列避讓（A2）**：當上下皆放不下時改選空間較大的一側並縮小 `maxHeight`，頂端自動避開 `var(--ui-titlebar-h, 0px)`，底部避開 `visualViewport` 螢幕鍵盤。
+- **Popover `role="dialog"` 預設聚焦第一個可聚焦元素（B3）**：若使用方希望自行控制焦點，請傳 `autoFocus="none"` 或於 `onOpenAutoFocus` 呼叫 `e.preventDefault()`。
+
+### 破壞性變更
+- 無（所有既有匯出、props、`.ui-*` 與 `--ui-*` 均完全向下相容）。
+
 ## [0.3.0] - 2026-12-07
 
 ### 重大修正（P0）
