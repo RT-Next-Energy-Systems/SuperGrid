@@ -31,6 +31,18 @@ const setInput = (mode: "pointer" | "keyboard") => () => {
 document.addEventListener("pointerdown", setInput("pointer"), true);
 document.addEventListener("keydown", setInput("keyboard"), true);
 
+// 底部面板下拉關閉：放手瞬間記下面板被拖下去的距離，讓關閉動畫從該處接著滑（index.css 的 sg-sheet-drag-out，Issue #84）。
+document.addEventListener(
+  "touchend",
+  (e) => {
+    const sheet = (e.target as Element | null)?.closest<HTMLElement>(".ui-sheet");
+    if (!sheet) return;
+    const ty = new DOMMatrixReadOnly(getComputedStyle(sheet).transform).m42;
+    if (ty > 0) sheet.style.setProperty("--sg-sheet-drag-y", `${ty}px`);
+  },
+  true,
+);
+
 // kit 內建圖示改用 SuperGrid 的語意圖示（CLAUDE.md 規則 11）；預設文字已是繁體中文，不必覆寫。
 const KIT_ICONS = {
   close: <G.close aria-hidden />,

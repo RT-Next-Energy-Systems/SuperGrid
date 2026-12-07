@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>SuperGrid</title>
+    <!-- 層級順序要在所有樣式表之前宣告（Issue #84）：正式建置時 kit 的 ui.css 會排在 index.css 前面載入，若沒有先宣告，ui-kit 會變成最低優先，被 Tailwind preflight 蓋掉（輸入框框線、按鈕、分段控制消失）。與 index.css 第一行保持一致。 -->
+    <style>@layer theme, base, ui-kit, components, utilities;</style>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=2" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=2" />

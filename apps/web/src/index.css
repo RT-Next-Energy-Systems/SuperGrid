@@ -467,6 +467,10 @@ button:not(:disabled),
 @keyframes sg-slide-out-left { to { transform: translateX(-100%); } }
 @keyframes sg-slide-in-up { from { transform: translateY(100%); } }
 @keyframes sg-slide-out-down { to { transform: translateY(100%); } }
+/* 底部面板下拉關閉（Issue #84）：kit 放手時先把位移歸零再播「從原位滑出」，面板會彈回原位再滑一次。
+   main.tsx 在放手瞬間把手指位置寫進 --sg-sheet-drag-y，關閉動畫改從那裡接著滑；沒有下拉時變數不存在，等同 kit 原本的動畫。 */
+@keyframes sg-sheet-drag-out { from { transform: translateY(var(--sg-sheet-drag-y, 0px)); } to { opacity: 0; transform: translateY(100%); } }
+.ui-sheet[data-state="closing"] { animation-name: sg-sheet-drag-out; }
 
 /* 對話框、提示、遮罩：只淡入淡出（不縮放、不位移）。 */
 [data-motion="modal"][data-state="open"],
