@@ -687,11 +687,6 @@ export function WorkItemsPanel({ project, tab, repos, onListChanged }: { project
                 <button type="button" className={button.sm.secondary} onClick={clearTaskFilters}>
                   {t("overview.clearFilter")}
                 </button>
-              ) : editable && (isNative || repos.length > 0) ? (
-                <button type="button" className={button.sm.primary} onClick={() => setCreating(true)}>
-                  <G.add size={16} aria-hidden />
-                  {newLabel}
-                </button>
               ) : undefined
             }
           >
