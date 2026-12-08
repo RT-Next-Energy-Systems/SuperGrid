@@ -38,13 +38,13 @@ export function StatusDot({ tone, children }: { tone: "idle" | "progress" | "ok"
 
 export const PROJECT_STATUS_TONE = { planning: "idle", active: "progress", paused: "warn", done: "ok" } as const;
 
-/** 進度條：RTnexen UI Kit 的 ProgressBar，旁邊一定有數字；逾期時進度條改危險色（index.css 的 [data-overdue]）。 */
+/** 進度條：RTnexen UI Kit 的 ProgressBar，旁邊一定有數字；逾期時用 kit 的 tone="danger"。 */
 export function Progress({ done, total, overdue = false, label }: { done: number; total: number; overdue?: boolean; label: string }) {
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <div className="flex items-center gap-2">
       <span className="w-10 shrink-0 text-xs text-muted-foreground">{label}</span>
-      <KitProgressBar value={pct} label={label} className="flex-1" data-overdue={overdue ? "true" : undefined} />
+      <KitProgressBar value={pct} label={label} className="flex-1" tone={overdue ? "danger" : undefined} />
       <span className="w-12 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
         {done}/{total}
       </span>

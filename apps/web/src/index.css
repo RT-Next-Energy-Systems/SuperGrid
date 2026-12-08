@@ -1031,6 +1031,3 @@ html[data-device="phone"] .phone-sr-only {
   white-space: nowrap;
   border-width: 0;
 }
-
-/* 專案進度逾期：kit 的 ProgressBar 沒有色調，這裡只依資料屬性換顏色（不修改 kit 檔）。 */
-.ui-progress[data-overdue="true"] > .ui-progress-bar { background: var(--ui-danger); }
