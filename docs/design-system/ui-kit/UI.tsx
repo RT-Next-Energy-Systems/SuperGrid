@@ -1332,21 +1332,33 @@ export function SettingsRow({ label, description, control: _control, children, c
 
 export interface SettingsCardProps extends Omit<CardProps, "title"> {
   title: ReactNode;
+  /** 標題列右側動作（如「還原預設」）。 */
+  actions?: ReactNode;
 }
 
 /** 設定卡：子層 SettingsRow 依 control 類型自動排序（同類型保持傳入順序），使用方無法排錯。 */
 export const SettingsCard = forwardRef<HTMLElement, SettingsCardProps>(function SettingsCard(
-  { title, children, className, ...rest },
+  { title, actions, children, className, ...rest },
   ref,
 ) {
   const rank = (c: ReactNode) => {
     const i = isValidElement<SettingsRowProps>(c) ? SETTINGS_ORDER.indexOf(c.props.control) : -1;
+    if (i < 0 && isValidElement(c) && c.type === SettingsRow && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+      console.warn("[RTnexen UI Kit] SettingsRow 缺少 control，將排在最後；請指定 toggle／segmented／select／input。");
+    }
     return i < 0 ? SETTINGS_ORDER.length : i;
   };
   const rows = Children.toArray(children).sort((a, b) => rank(a) - rank(b));
   return (
     <Card ref={ref} className={join("ui-settings-card", className)} {...rest}>
-      <h2 className="ui-settings-title">{title}</h2>
+      {actions ? (
+        <div className="ui-settings-head">
+          <h2 className="ui-settings-title">{title}</h2>
+          <div className="ui-settings-actions">{actions}</div>
+        </div>
+      ) : (
+        <h2 className="ui-settings-title">{title}</h2>
+      )}
       {rows}
     </Card>
   );
@@ -3678,6 +3690,9 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
       if (!target) return;
       if (popRef.current?.contains(target)) return;
       if (anchorRef?.current?.contains(target)) return;
+      // 浮層內開出的原生 dialog（如 ConfirmDialog）不在 popover DOM 內，點它不算外點
+      const dlg = (target as Element).closest?.("dialog[open]");
+      if (dlg && !dlg.contains(popRef.current)) return;
       onClose?.();
     };
 

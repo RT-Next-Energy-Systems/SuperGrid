@@ -1310,7 +1310,9 @@ html[data-ui-wco="on"] { --ui-titlebar-h: max(2.5rem, env(titlebar-area-height, 
 .ui-settings { display: grid; gap: 1rem; }
 .ui-settings-title { margin: 0 0 0.5rem; font-size: var(--ui-text-title); font-weight: 500; }
 .ui-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: var(--ui-touch-min); padding: 0.5rem 0; border-top: 1px solid var(--ui-border); }
-.ui-settings-title + .ui-settings-row { border-top: 0; }
+.ui-settings-title + .ui-settings-row, .ui-settings-head + .ui-settings-row { border-top: 0; }
+.ui-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.5rem; }
+.ui-settings-head .ui-settings-title { margin: 0; }
 .ui-settings-text { display: grid; min-width: 0; }
 .ui-settings-control { flex-shrink: 0; max-width: 60%; }
 
@@ -1348,6 +1350,10 @@ html[data-ui-wco="on"] { --ui-titlebar-h: max(2.5rem, env(titlebar-area-height, 
 .ui-actions > .ui-btn--danger { margin-right: auto; }
 .ui-actions--pinned-top, .ui-actions--pinned-bottom { position: sticky; z-index: 2; padding: 0.75rem 0; background: var(--ui-background); }
 .ui-actions--pinned-top { top: 0; border-bottom: 1px solid var(--ui-border); }
+.ui-drawer-body:has(> .ui-actions--pinned-bottom) { display: flex; flex-direction: column; }
+.ui-drawer-body:has(> .ui-actions--pinned-bottom) > * { flex-shrink: 0; }
+.ui-drawer-body > .ui-actions--pinned-bottom { margin-top: auto; }
+.ui-drawer-body .ui-actions--pinned-bottom { bottom: calc(-1rem - env(safe-area-inset-bottom, 0px) - var(--ui-kb-inset, 0px)); margin-bottom: calc(-1rem - env(safe-area-inset-bottom, 0px) - var(--ui-kb-inset, 0px)); margin-inline: -1rem; padding-inline: 1rem; }
 .ui-actions--pinned-bottom { bottom: 0; padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ui-border); }
 
 /* 摺疊群組 Collapsible：群組列（箭頭＋標題＋摘要＋「＋」）加縮排導線 */

@@ -2,6 +2,18 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.11.2] - 2026-12-08
+
+- **`Drawer` 內 `Actions pinned="bottom"`**：修正內容較短時按鈕浮在內容後方、未貼齊抽屜底端（0.11.1 僅在內容溢出捲動時有效）。現於內容短、長、捲到底三種情況皆貼齊底端。
+
+## [0.11.1] - 2026-12-08
+
+SuperGrid v0.12.11 回報三項缺口。
+
+- **`Drawer` 內 `Actions pinned="bottom"`** 貼齊抽屜底端（抵銷抽屜內距，含安全區與鍵盤避讓）；patterns.md 註明抽屜主要動作一律貼底。
+- **`SettingsCard`** 新增 `actions`（標題列右側）；`SettingsRow` 缺 `control` 時開發模式 warning。
+- **`Popover`** 外點判斷忽略浮層外的 `dialog[open]`，浮層內開 `ConfirmDialog` 不再被一併關閉。
+
 ## [0.11.0] - 2026-12-08
 
 自 SuperGrid 外殼（`Shell.tsx`、`device.ts`、`pwa.ts`）移植通用能力進 `AppShell`，並補上原先不完整之處（#11 後續）。專案專屬部分（專案／頁面資料、指令面板內容）仍由使用方以 `nav`、`sidebar`、`onCommand` 傳入。
