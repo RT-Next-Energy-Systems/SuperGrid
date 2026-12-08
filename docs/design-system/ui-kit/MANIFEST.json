@@ -1,6 +1,6 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "files": [
     {
       "path": "AGENTS.md",
@@ -19,13 +19,13 @@
     },
     {
       "path": "UI.tsx",
-      "bytes": 238411,
-      "sha256": "8718b3f8e0d1d87da0db192ebd0a09dfe9ce415ef2ba6b43da6d537a405a7225"
+      "bytes": 238720,
+      "sha256": "57db2232273c05000ff351413cbdcc3b64c935968798574055476ddff5851d18"
     },
     {
       "path": "check-project.mjs",
-      "bytes": 2742,
-      "sha256": "6814cfb7a9c604271c863fa1626865afb4e1f1858073d701970fea9dc894b462"
+      "bytes": 3030,
+      "sha256": "b9d103160a57a5e00315cbe472fc6a620b66d7ed291ad3703543589960657fcc"
     },
     {
       "path": "kit-request.mjs",
@@ -35,7 +35,7 @@
     {
       "path": "VERSION",
       "bytes": 6,
-      "sha256": "7558e7d2c82199224b96c09e7226d4bd00d72fe910ae3d666a5a52ca89c247c8"
+      "sha256": "67625afc8f2648ffc5dafaa4d4d2b835a3ec8d4a243675e0719791ce0febabc4"
     },
     {
       "path": "layer-order.css",
@@ -44,18 +44,18 @@
     },
     {
       "path": "patterns.md",
-      "bytes": 18779,
-      "sha256": "993d34928ab708d48ac9d05a9c9226f3e751b76a8d6ce8ee1ec6fcce756d37eb"
+      "bytes": 19006,
+      "sha256": "a534e4270be6eb84051302d2492069c6fbfbe2accebe3f080aa58f403f1e41c7"
     },
     {
       "path": "preview.html",
-      "bytes": 49635,
-      "sha256": "5017e5c65fc95d778e9d0e94d7a3990184ac4ccfb5e2382a462997df1d5553d9"
+      "bytes": 49979,
+      "sha256": "e0ef5e3fbb3f7329ff82747b024455b844bd7f53917d85cb18df9813b58870db"
     },
     {
       "path": "ui.css",
-      "bytes": 90624,
-      "sha256": "e9d654db14e0d501e6bc65302dff06881862c8648960ecc6bc040343025c0225"
+      "bytes": 90883,
+      "sha256": "138f0957c6426998a851238106697ef54e31b97dca567c986585c5bf54c79bf8"
     }
   ]
 }

@@ -4200,6 +4200,8 @@ export interface DrawerProps extends Omit<DialogHTMLAttributes<HTMLDialogElement
   discardConfirm?: DrawerDiscardConfirm;
   beforeClose?: () => boolean | Promise<boolean>;
   headerAction?: ReactNode;
+  /** 底部固定動作列（body 之外，永遠貼齊抽屜底端；含安全區與鍵盤避讓）。表單送出鈕請加 `form="<form id>"`。 */
+  footer?: ReactNode;
   /** 取得標題列動作槽 DOM 的 ref（亦可在子樹內使用 useDrawerHeaderSlot()） */
   headerSlotRef?: Ref<HTMLDivElement>;
   side?: "right" | "left";
@@ -4224,6 +4226,7 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(function Drawer
     discardConfirm,
     beforeClose,
     headerAction,
+    footer,
     headerSlotRef,
     side = "right",
     swipeToClose,
@@ -4341,8 +4344,9 @@ export const Drawer = forwardRef<HTMLDialogElement, DrawerProps>(function Drawer
           </div>
         </header>
         <DrawerHeaderSlotContext.Provider value={slotEl}>
-          <div className="ui-drawer-body">{children}</div>
+          <div className={join("ui-drawer-body", footer ? "ui-drawer-body--footer" : undefined)}>{children}</div>
         </DrawerHeaderSlotContext.Provider>
+        {footer && <div className="ui-drawer-footer">{footer}</div>}
         <ModalToasterHost modalId={modalId} />
       </dialog>
       <ConfirmDialog

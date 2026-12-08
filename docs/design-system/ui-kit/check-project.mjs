@@ -39,8 +39,10 @@ for (const f of files) {
     usesShell ||= /<AppShell[\s>]/.test(t);
     usesKit ||= /ui-kit/.test(t);
   }
+  const inDrawer = /\.[jt]sx$/.test(f) && /<Drawer[\s>]/.test(lines.join("\n"));
   lines.forEach((line, i) => {
     if (/KIT-GAP/.test(line)) return;
+    if (inDrawer && /pinned=["{']*bottom/.test(line)) warns.push(`${rel}:${i + 1} Drawer 內的主要動作請用 <Drawer footer>（pinned="bottom" 被 form／wrapper 包住時無法貼齊抽屜底端）`);
     for (const [re, msg, only] of HARD) if ((!only || only.test(f)) && re.test(line)) errors.push(`${rel}:${i + 1} ${msg}`);
     for (const [re, msg, only] of SOFT) if ((!only || only.test(f)) && re.test(line)) warns.push(`${rel}:${i + 1} ${msg}`);
   });

@@ -1,21 +1,21 @@
 {
   "source": "https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit",
-  "commit": "a992d8f02c7957277f5a82fc808abc8bf253b40c",
+  "commit": "f3341762b93fc60bffd7b689e5028c51f9afcc73",
   "files": {
-    "CHANGELOG.md": "70fb9c36688def771ab3b8eeb5969bcf281328568c75c93062c96f90317f5be1",
+    "CHANGELOG.md": "c393d7c76eb3eb12738809d6aa2eb787429201c997eea07a01d12a91fc807d9d",
     "LICENSE": "8133a13ba7a4dfe5029c5e517385db773baf50876e8c22620901462c1f0bc0b7",
     "README.md": "b558a6347935ec21e2dd47d3b24c5bd67074d1930f24875f2fa560b879a82474",
     "ui-kit/AGENTS.md": "ae85a545ac0840b761e20f7b6824efbcf258bfb303ddbd30c5f062a494dd89e5",
     "ui-kit/KNOWN-GAPS.md": "e45529caca6e9ea6ee40d7088f4601b768473ca840c96e6d557056e12c5dc359",
-    "ui-kit/MANIFEST.json": "89b76ba9d604818a2443184e8a1156d1089db5c1bbead7e0ef5408c7b755f8b6",
+    "ui-kit/MANIFEST.json": "28ad85aa7aac9e4082e641d42aea59491cab589fae8940e50236c1631f32d4fe",
     "ui-kit/README.md": "3196f631f3ee0c057f4c2c0c7f38ecc68316db9601fd46c695dc510c95cd1be2",
-    "ui-kit/UI.tsx": "8718b3f8e0d1d87da0db192ebd0a09dfe9ce415ef2ba6b43da6d537a405a7225",
-    "ui-kit/VERSION": "7558e7d2c82199224b96c09e7226d4bd00d72fe910ae3d666a5a52ca89c247c8",
-    "ui-kit/check-project.mjs": "6814cfb7a9c604271c863fa1626865afb4e1f1858073d701970fea9dc894b462",
+    "ui-kit/UI.tsx": "57db2232273c05000ff351413cbdcc3b64c935968798574055476ddff5851d18",
+    "ui-kit/VERSION": "67625afc8f2648ffc5dafaa4d4d2b835a3ec8d4a243675e0719791ce0febabc4",
+    "ui-kit/check-project.mjs": "b9d103160a57a5e00315cbe472fc6a620b66d7ed291ad3703543589960657fcc",
     "ui-kit/kit-request.mjs": "1953b6734512d02f5bdb37538e32ecc60b00eef16935e8e785acf6fc5a44a8a7",
     "ui-kit/layer-order.css": "9e44b3878e29e18ce7348d29d541dc6f83f02c72bc953769e93a8c4ecea38fab",
-    "ui-kit/patterns.md": "993d34928ab708d48ac9d05a9c9226f3e751b76a8d6ce8ee1ec6fcce756d37eb",
-    "ui-kit/preview.html": "5017e5c65fc95d778e9d0e94d7a3990184ac4ccfb5e2382a462997df1d5553d9",
-    "ui-kit/ui.css": "e9d654db14e0d501e6bc65302dff06881862c8648960ecc6bc040343025c0225"
+    "ui-kit/patterns.md": "a534e4270be6eb84051302d2492069c6fbfbe2accebe3f080aa58f403f1e41c7",
+    "ui-kit/preview.html": "e0ef5e3fbb3f7329ff82747b024455b844bd7f53917d85cb18df9813b58870db",
+    "ui-kit/ui.css": "138f0957c6426998a851238106697ef54e31b97dca567c986585c5bf54c79bf8"
   }
 }

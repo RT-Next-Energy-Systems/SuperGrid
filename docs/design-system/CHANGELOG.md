@@ -2,6 +2,10 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.11.3] - 2026-12-08
+
+- **`Drawer` 新增 `footer` 槽**：底部固定動作列放在 body 之外，永遠貼齊抽屜底端（短／長內容、鍵盤、安全區皆是），不依賴 DOM 層級。`pinned="bottom"` 只在是 `.ui-drawer-body` 直接子元素時有效；被 form／wrapper 包住時請改用 `footer`（送出鈕加 `form="<id>"`）。`check-project` 對 Drawer 內的 `pinned="bottom"` 發警告；preview 加入短內容＋巢狀 form 案例。
+
 ## [0.11.2] - 2026-12-08
 
 - **`Drawer` 內 `Actions pinned="bottom"`**：修正內容較短時按鈕浮在內容後方、未貼齊抽屜底端（0.11.1 僅在內容溢出捲動時有效）。現於內容短、長、捲到底三種情況皆貼齊底端。
