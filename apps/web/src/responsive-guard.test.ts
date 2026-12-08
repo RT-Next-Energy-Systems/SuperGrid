@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = import.meta.dirname;
 const read = (rel: string) => readFileSync(join(SRC, rel), "utf8");
+const readKitUi = () => files(join(SRC, "../../../docs/design-system/ui-kit")).map((p) => readFileSync(p, "utf8")).join("\n");
 
 function files(dir: string, ext = /\.tsx?$/): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -95,7 +96,7 @@ describe("視窗與鍵盤（mobile-tablet.md 第 8 節）", () => {
 describe("手機的底部分頁列（mobile-tablet.md 第 8 節）", () => {
   it("Shell 使用 AppShell 將底部分頁列的實際高度寫進 --ui-bottom-nav-h", () => {
     expect(read("components/app/Shell.tsx")).toContain("<AppShell");
-    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toMatch(/setProperty\("--ui-bottom-nav-h"/);
+    expect(readKitUi()).toMatch(/setProperty\("--ui-bottom-nav-h"/);
   });
 
   it("貼著視窗底部的 fixed 元素（提示等）要停在底部分頁列上方", () => {
@@ -275,7 +276,7 @@ describe("手機的底部面板（舊版 mobile-tablet.md（已由 RTnexen UI Ki
 
   it("手機底部分頁列（浮動膠囊）：使用 kit AppShell／BottomNav，支援觸控與無障礙標籤", () => {
     expect(read("components/app/Shell.tsx")).toContain("<AppShell");
-    const kitUi = read("../../../docs/design-system/ui-kit/UI.tsx");
+    const kitUi = readKitUi();
     expect(kitUi).toContain("<BottomNav");
     expect(kitUi).toContain("ui-sr-only");
   });
@@ -283,7 +284,7 @@ describe("手機的底部面板（舊版 mobile-tablet.md（已由 RTnexen UI Ki
   it("手機底部分頁列有橫向滑動手勢，但只是捷徑：使用 kit BottomNav 滑動切換", () => {
     expect(read("components/app/Shell.tsx")).toContain("<AppShell");
     expect(read("components/app/Shell.tsx")).toContain("setPaletteOpen(true)");
-    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("BottomNav");
+    expect(readKitUi()).toContain("BottomNav");
   });
 });
 
@@ -334,7 +335,7 @@ describe("手機與平板的底部分頁列與工具箱（display-modes.md 第 3
     expect(shell).toContain("<AppShell");
     for (const href of ['"/inbox"', '"/"', '"/projects"', '"/kb"', '"/calendar"']) expect(shell).toContain(`href: ${href}`);
     expect(shell).toContain("useSettingsGroups");
-    const kitUi = read("../../../docs/design-system/ui-kit/UI.tsx");
+    const kitUi = readKitUi();
     expect(kitUi).toContain("<BottomSheet");
     expect(kitUi).toContain("<ToolTile");
   });
@@ -355,14 +356,14 @@ describe("三種顯示模式統一規範（舊版 display-modes.md（已由 RTne
     expect(css).toContain('html[data-device="tablet"][data-tablet-layout="landscape"]');
     expect(css).not.toMatch(/@media \(orientation: landscape\) \{\s*html\[data-device="tablet"\]/);
     expect(read("components/app/Shell.tsx")).toContain("<AppShell");
-    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("data-tablet-layout");
+    expect(readKitUi()).toContain("data-tablet-layout");
     expect(read("pages/calendar/CalendarPage.tsx")).toContain("isTabletLandscape");
   });
 
   it("D3：Esc 攔截檢查 Radix 對話框 [role=dialog]/[role=alertdialog]，不再殘留已淘汰的 dialog[open]", () => {
     expect(offenders((t) => t.includes('dialog[open]'))).toEqual([]);
     expect(read("components/app/Shell.tsx")).toContain("<AppShell");
-    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("dialog[open]");
+    expect(readKitUi()).toContain("dialog[open]");
     expect(read("components/app/ExpandPanel.tsx")).toContain('[role="dialog"], [role="alertdialog"]');
   });
 
@@ -370,7 +371,7 @@ describe("三種顯示模式統一規範（舊版 display-modes.md（已由 RTne
     const shell = read("components/app/Shell.tsx");
     expect(shell).toContain("<AppShell");
     expect(shell).toContain('mobileHeader="minimal"');
-    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("ui-shell-unreadbar");
+    expect(readKitUi()).toContain("ui-shell-unreadbar");
   });
 
   it("D5：按鈕連結（a.ctl）與按鈕觸控對等；CommandPalette 與 Drawer 避讓螢幕鍵盤與安全區；ExpandPanel 讓出左右安全區", () => {

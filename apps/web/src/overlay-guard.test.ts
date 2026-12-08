@@ -68,7 +68,8 @@ describe("視窗控制列覆蓋（WCO）", () => {
     const toaster = readFileSync(join(SRC, "components/app/Toaster.tsx"), "utf8");
     expect(toaster).toContain('from "@kit/UI"');
     expect(readFileSync(join(SRC, "components/app/Shell.tsx"), "utf8")).toContain("<AppShell");
-    expect(readFileSync(join(SRC, "../../../docs/design-system/ui-kit/UI.tsx"), "utf8")).toContain('setProperty("--ui-bottom-nav-h"');
+    const kitUi = files(join(SRC, "../../../docs/design-system/ui-kit")).map((p) => readFileSync(p, "utf8")).join("\n");
+    expect(kitUi).toContain('setProperty("--ui-bottom-nav-h"');
     const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
     expect(kitCss).toContain("env(safe-area-inset-bottom");
     expect(kitCss).toContain("var(--ui-bottom-nav-h)");

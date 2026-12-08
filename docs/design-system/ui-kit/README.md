@@ -86,7 +86,8 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 
 | 分類 | Token | 預設值 |
 |---|---|---|
-| **字級** | `--ui-text-xs` / `--ui-text-s` / `--ui-text-m` / `--ui-text-title` / `--ui-text-l` | `0.6875rem` (11px) / `0.75rem` (12px) / `0.875rem` (14px) / `0.9375rem` (15px) / `1rem` (16px) |
+| **字級與行高** | `--ui-text-xs` / `s` / `m` / `title` / `l`；`--ui-leading-tight` / `normal` / `relaxed` | `0.6875rem` (11px) ～ `1rem` (16px)；`1.25` / `1.5` / `1.625` |
+| **間距與密度** | `--ui-space-1` ～ `--ui-space-8`；`[data-ui-density="compact"]` | `4px` ～ `32px`；桌面細指標可切換緊湊高度（28px） |
 | **陰影** | `--ui-shadow-sm` / `--ui-shadow-md` / `--ui-shadow-lg` | 淺色／深色自動調整不透明度 |
 | **圖層** | `--ui-z-pagebar` / `bulkbar` / `bottomnav` / `scrim` / `dialog` / `popover` / `toast` / `tooltip` | `15` / `20` / `30` / `40` / `50` / `60` / `70` / `80` |
 | **動態** | `--ui-dur` / `--ui-dur-close` / `--ui-dur-slide` / `--ui-dur-tooltip-delay` | `150ms` / `100ms` / `180ms` / `300ms` |
@@ -173,7 +174,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `MultiSelect` | `beta` | `options`, `value`, `onChange`, `maxTags`, `placeholder`, `sheetOnTouch` | `.ui-listselect-trigger`, `.ui-multiselect-tags`, `.ui-multiselect-count` | 可搜尋多選；顯示已選標籤或數量、`Enter` 切換、手機轉 `BottomSheet` |
 | `DatePicker` / `DateRangePicker` | `beta` | `value`, `onChange`, `min`, `max`, `placeholder`, `name`, `required`, `clearable`, `clearLabel`, `includeTime`, `onIncludeTimeChange`, `showTimeToggle`, `showEndToggle`, `formatDisplay`, `sheetOnTouch` | `.ui-datepicker-wrap`, `.ui-calendar`, `.ui-calendar-grid`, `.ui-calendar-foot`, `.ui-datetime-toggles`, `.ui-datetime-times`, `.ui-time-input`, `.ui-day` | 重用 `DayCell` 月曆網格；支援清除、原生 `required` 驗證、可選時間與結束日切換（結束自動不早於開始）、繁中日期時間顯示與螢幕閱讀器完整讀出、`Esc` 不改值、手機轉 `BottomSheet` |
 | `InlineRename` | `beta` | `value`, `onSave`, `onCancel`, `editing`, `defaultEditing`, `onEditingChange`, `triggerOn`, `maxLength`, `aria-label`, `disabled` | `.ui-inline-rename`, `.ui-inline-rename-input` | 支援外部控制直接掛載進入編輯與自動全選；排除 IME 組字 `Enter`/`Esc`、`Enter` 儲存、`Esc` 取消、失焦儲存、單次結束通知 |
-| `DataTable` | `beta` | `columns`, `rows`, `getRowKey`, `sortKey`, `sortDir`, `onSortChange`, `selectable`, `selectedKeys`, `stickyHeader`, `loading`, `loadingSlot`, `emptySlot` | `.ui-table-wrap`, `.ui-table--sticky`, `.ui-table-sort`, `.ui-table-row--selected` | 排序表頭為 `<button>` 且 `<th aria-sort>`；`Checkbox` 全選與列選取 |
+| `DataTable` | `stable` | `columns`, `rows`, `getRowKey`, `sortKey`, `sortDir`, `onSortChange`, `selectable`, `selectedKeys`, `renderExpanded`, `expandedKeys`, `defaultExpandedKeys`, `onExpandedKeysChange`, `emptyValue`（預設 `"—"`）, `stickyHeader`, `loading`, `loadingSlot`, `emptySlot` | `.ui-table-wrap`, `.ui-table--sticky`, `.ui-table-sort`, `.ui-table-row--selected`, `.ui-table-expand-btn`, `.ui-table-expanded-row` | 排序表頭為 `<button>` 且 `<th aria-sort>`；`Checkbox` 全選與列選取；可展開列（`aria-expanded`）；空值自動顯示 `—` |
 | `MenuSeparator` | `stable` | `<div>` 屬性 | `.ui-menusep` | `role="separator"` |
 | `Popover` | `stable` | `open`, `onClose`, `anchorRef`, `align`, `role`, `autoFocus` (`first`/`container`/`none`), `onOpenAutoFocus`, `sheetOnTouch`, `sheetTitle`, `swipeToClose`, `closeLabel`, `breakpoint`, `lockScroll` | `.ui-popover`, `.ui-popover--floating` | `Esc` 關閉並還原焦點；兩側碰撞自動縮小 `maxHeight` 並避開 `--ui-titlebar-h` 與鍵盤；手機可轉 `BottomSheet` |
 | `Dialog` | `stable` | `open`, `title`, `description`, `footer`, `size` (`s`/`m`/`l`/`xl`), `closeIcon`, `closeLabel`, `closeOnBackdrop`, `onClose` | `.ui-dialog`, `.ui-dialog--s/l/xl`, `.ui-dialog-head`, `.ui-dialog-body`, `.ui-dialog-footer` | 原生 `<dialog>`：`Esc` 關閉、焦點圈住、關閉還原焦點 |

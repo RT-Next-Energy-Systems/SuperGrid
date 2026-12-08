@@ -2,6 +2,23 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.0.0] - 2026-12-08
+
+首個正式大版本（100% 向下相容既有公開 API、CSS 類別與 `--ui-*` token），全面補齊 P0 與 P1 工程基建、自動化測試與無障礙防線：
+
+### 工程架構與套件發布（P0）
+- **元件模組化拆分（零破壞性變更）**：將原本 7,146 行單檔 `ui-kit/UI.tsx` 按職責拆分為 9 個無循環依賴模組（`ui-kit/components/{platform,context,primitives,inputs,navigation,overlays,pickers,data,shell}`），`ui-kit/UI.tsx` 維持單一匯出入口，所有 93 項 runtime 匯出與 104 項型別 100% 向下相容。
+- **`sync-cli` 與 `MANIFEST.json` 支援巢狀目錄**：`build-manifest.mjs` 自動收錄 `ui-kit/components/*`，`sync-cli.mjs` 複製前自動建立父目錄並逐檔驗證 SHA-256。
+- **npm `dist/` ESM + `.d.ts` 建置與 RSC 相容**：新增 `npm run build`（`tools/build-dist.mjs` + `tsconfig.build.json`），`package.json` `exports` 改指向編譯後 `dist/UI.js` 與 `.d.ts`；加上 `"sideEffects": ["**/*.css"]` 釋放 Tree-shaking；所有 React 元件入口補上 `"use client";` 指令。
+- **React 互動測試套件（Vitest + Testing Library）**：新增 15 項涵蓋核心互動狀態機的單元／整合測試（`Dialog` 焦點還原與 ARIA、`Drawer` `dirty` 未儲存保護與 `footer` 槽、`Popover` 捲動重定位與巢狀 `ConfirmDialog`、`Toaster` 佇列與復原、`ListSelect`/`Combobox`/`MultiSelect` 鍵盤與搜尋、`DatePicker`/`DateRangePicker` `Intl` 與區間防倒置、`InlineRename` IME 組字保護、`DataTable` 排序／選取／展開／空值、`SettingsCard` 自動排序、`Tabs`/`Tree` 鍵盤、`AppShell` `onNavigate` 攔截），納入 `npm run check` 與 GitHub Actions CI。
+
+### 設計系統、資料表與視覺回歸防線（P1）
+- **Token 系統與高對比／邏輯屬性**：`ui-kit/ui.css` 新增間距（`--ui-space-1`～`--ui-space-8`）與行高（`--ui-leading-tight/normal/relaxed`）token、細指標緊湊密度模式（`data-ui-density="compact"`）、Windows 高對比模式（`@media (forced-colors: active)`）與邏輯屬性（`inset-inline-end`）。
+- **`DatePicker` / `DateRangePicker` 零相依 `Intl` 語系支援**：依 `UIProvider.locale` 自動以原生 `Intl.DateTimeFormat` 產出月份標題、星期列與無障礙完整日期（`zh-*` 維持既有繁中格式不變）；`CalendarGrid` 修正為 `role="group"` 通過 `axe-core` WCAG 2.1 AA 驗證。
+- **`DataTable` 增強**：新增可展開列（`renderExpanded`、`expandedKeys`、`defaultExpandedKeys`、`onExpandedKeysChange`、`expandRowLabel`）、空值預設顯示 `—`（`emptyValue`，依 `patterns.md` §6）與右／中對齊樣式類別（`.ui-table-cell--right/center`）。
+- **`Popover` 動態追蹤補強**：新增 `visualViewport.scroll` 監聽與 `ResizeObserver` 追蹤錨點／浮層尺寸變化（篩選後即時貼合錨點）。
+- **`check-visual-a11y.mjs` 升級**：整合 `axe-core` WCAG 2.1 AA 自動稽核（並同步修正 `ui-kit/preview.html` 既有 ARIA 項目）以及 `pixelmatch` 視覺基準線像素 Diff（支援 `--update-baselines`）。
+
 ## [0.13.0] - 2026-12-08
 
 回應 **SuperGrid** 三項整合需求：

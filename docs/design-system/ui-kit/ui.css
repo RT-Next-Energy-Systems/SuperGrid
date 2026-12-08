@@ -76,12 +76,24 @@
   --ui-icon-l: 22px;  /* 工具箱方格 */
   --ui-icon-xl: 24px; /* 底部分頁 */
 
-  /* 字級階層 */
+  /* 字級與行高階層 */
   --ui-text-xs: 0.6875rem;    /* 11px：快捷鍵、小頭像 */
   --ui-text-s: 0.75rem;       /* 12px：輔助說明、錯誤、標籤、表頭、Tooltip */
   --ui-text-m: 0.875rem;      /* 14px：按鈕、輸入框、選單、內文 */
   --ui-text-title: 0.9375rem; /* 15px：頂列標題 */
   --ui-text-l: 1rem;          /* 16px：對話框、抽屜、底部面板標題 */
+  --ui-leading-tight: 1.25;
+  --ui-leading-normal: 1.5;
+  --ui-leading-relaxed: 1.625;
+
+  /* 間距階層 */
+  --ui-space-1: 0.25rem;      /* 4px */
+  --ui-space-2: 0.5rem;       /* 8px */
+  --ui-space-3: 0.75rem;      /* 12px */
+  --ui-space-4: 1rem;         /* 16px */
+  --ui-space-5: 1.25rem;      /* 20px */
+  --ui-space-6: 1.5rem;       /* 24px */
+  --ui-space-8: 2rem;         /* 32px */
 
   /* 陰影階層 */
   --ui-shadow-sm: 0 1px 2px oklch(0 0 0 / 18%);
@@ -173,6 +185,14 @@
   --ui-control-h-lg: 3rem;
 }
 
+@media (pointer: fine) {
+  [data-ui-density="compact"]:not([data-ui-touch="true"]) {
+    --ui-control-h-s: 1.75rem; /* 28px */
+    --ui-control-h: 1.75rem;   /* 28px */
+    --ui-control-h-lg: 2.25rem;/* 36px */
+  }
+}
+
 /* 選取色是 primary 的別名；要在 .dark 上重新宣告，巢狀的 .dark 才會拿到深色值。 */
 :root, .dark {
   --ui-selected: var(--ui-primary);
@@ -203,7 +223,7 @@
   content: "";
   position: absolute;
   inset-block: 0;
-  right: 0;
+  inset-inline-end: 0;
   width: 2px;
   border-radius: var(--ui-radius-nav);
   background-color: var(--ui-primary);
@@ -1808,6 +1828,45 @@ dialog[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-mod
   .ui-pagebar, .ui-bulkbar, .ui-bottomnav, .ui-bottomnav-dock, .ui-toaster, .ui-shell-side, .ui-shell-titlebar, .ui-shell-unreadbar, .ui-shell-scrim, .ui-skip { display: none !important; }
 }
 
+/* DataTable 欄對齊與可展開列 */
+.ui-table-cell--right { text-align: end; font-variant-numeric: tabular-nums; }
+.ui-table-cell--center { text-align: center; }
+.ui-table-expand-col { width: 2.25rem; padding-inline: var(--ui-space-1); }
+.ui-table-expand-btn { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border: 0; border-radius: var(--ui-radius-sm); background: transparent; color: var(--ui-muted-foreground); cursor: pointer; transition: transform var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease); }
+.ui-table-expand-btn:hover { background-color: var(--ui-accent); color: var(--ui-foreground); }
+.ui-table-expand-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
+.ui-table-expanded-row td { background-color: var(--ui-muted); padding: var(--ui-space-3) var(--ui-space-4); }
+
+/* Windows 高對比模式（forced-colors）支援 */
+@media (forced-colors: active) {
+  .ui-selected,
+  .ui-btn--primary,
+  .ui-btn--danger-solid {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+  .ui-nav-active {
+    border: 1px solid Highlight;
+  }
+  .ui-nav-active::after {
+    background-color: Highlight;
+  }
+  .ui-card,
+  .ui-dialog,
+  .ui-drawer,
+  .ui-sheet,
+  .ui-popover,
+  .ui-toast {
+    border: 1px solid CanvasText;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}
+
 }
 
 /* AppShell：與 SuperGrid 外殼對齊的補充（平板底部膠囊寬度、橫放手機、焦點框、列印、浮層橫向捲軸） */
@@ -1858,7 +1917,7 @@ html[data-ui-input="pointer"] :focus-visible:not(input, textarea, select, [conte
 .ui-pageerror-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 
 .ui-expand { position: relative; }
-.ui-expand-open { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; }
+.ui-expand-open { position: absolute; inset-block-start: var(--ui-space-2); inset-inline-end: var(--ui-space-2); z-index: 1; }
 .ui-expand[data-expanded] { position: fixed; inset: var(--ui-titlebar-h, 0px) 0 0 0; z-index: var(--ui-z-dialog); display: flex; flex-direction: column; background: var(--ui-background); animation: ui-fade-in var(--ui-dur) ease-out; }
 .ui-expand-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--ui-border); }
 .ui-expand[data-expanded] .ui-expand-body { flex: 1; min-height: 0; overflow: auto; }

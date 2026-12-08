@@ -154,9 +154,9 @@
       <a href="#tasks" class="ui-tab ui-hit-ext">任務</a>
       <span class="ui-tabs-group-sep" aria-hidden="true"></span>
       <span class="ui-tabs-group-label" aria-hidden="true">分析</span>
-      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">知識庫</button>
-      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">即時遙測</button>
-      <button type="button" class="ui-tab ui-hit-ext" role="tab" aria-selected="false">歷史報表</button>
+      <button type="button" class="ui-tab ui-hit-ext">知識庫</button>
+      <button type="button" class="ui-tab ui-hit-ext">即時遙測</button>
+      <button type="button" class="ui-tab ui-hit-ext">歷史報表</button>
     </div>
     <nav class="ui-sidenav" aria-label="設定">
       <div class="ui-sidenav-title">個人</div>
@@ -233,20 +233,20 @@
     <div class="col-2">
       <div style="display:grid;gap:0.5rem">
         <div class="row">
-          <button type="button" class="ui-listselect-trigger ui-listselect-trigger--s" role="combobox" aria-expanded="false" style="flex:1">
+          <button type="button" class="ui-listselect-trigger ui-listselect-trigger--s" role="combobox" aria-label="尺寸 S 下拉" aria-expanded="false" style="flex:1">
             <span class="ui-listselect-value">尺寸 S（28px）</span>
             <span class="ui-listselect-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></span>
           </button>
-          <button type="button" class="ui-listselect-trigger ui-listselect-trigger--s" role="combobox" aria-invalid="true" aria-expanded="false" style="flex:1">
+          <button type="button" class="ui-listselect-trigger ui-listselect-trigger--s" role="combobox" aria-label="必填未選下拉" aria-invalid="true" aria-expanded="false" style="flex:1">
             <span class="ui-listselect-value ui-listselect-placeholder">必填未選</span>
             <span class="ui-listselect-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></span>
           </button>
         </div>
-        <button type="button" class="ui-listselect-trigger" role="combobox" aria-expanded="true">
+        <button type="button" class="ui-listselect-trigger" role="combobox" aria-label="站點選單" aria-expanded="false">
           <span class="ui-listselect-value">台南一廠（運行中）</span>
           <span class="ui-listselect-caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg></span>
         </button>
-        <div class="ui-popover" role="listbox">
+        <div class="ui-popover" role="listbox" aria-label="站點選項">
           <div class="ui-listselect-list">
             <button type="button" role="option" aria-selected="false" class="ui-listselect-option ui-hit-ext"><span>（全部站點 — 空字串值）</span></button>
             <button type="button" role="option" aria-selected="true" data-active="true" class="ui-listselect-option ui-hit-ext">
@@ -264,7 +264,7 @@
           <input class="ui-cmd-input" placeholder="輸入指令或搜尋…" aria-label="指令面板" />
           <kbd class="ui-kbd">Esc</kbd>
         </div>
-        <div class="ui-cmd-list" role="listbox">
+        <div class="ui-cmd-list" role="listbox" aria-label="指令清單">
           <div class="ui-cmd-group">
             <div class="ui-cmd-group-title">快速導覽</div>
             <button type="button" role="option" data-active="true" class="ui-cmd-item ui-hit-ext"><span class="ui-cmd-item-label">前往站點總覽</span><kbd class="ui-kbd">G S</kbd></button>
@@ -470,14 +470,14 @@
       <span class="ui-status-dot ui-status-dot--danger"><span class="ui-status-dot-circle" aria-hidden="true"></span><span>異常</span></span>
     </div>
     <div class="col-2">
-      <div class="ui-popover" style="position:static">
+      <div class="ui-popover" role="dialog" aria-label="動作選單" style="position:static">
         <div class="ui-menu-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input type="search" class="ui-menu-search-input" placeholder="搜尋選單（Enter 執行第一個）" aria-label="搜尋選單" />
         </div>
-        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--current ui-hit-ext"><span class="ui-menuitem-label">檢視明細</span></button>
-        <button type="button" role="menuitem" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">重新命名</span></button>
-        <button type="button" role="menuitem" class="ui-menuitem ui-menuitem--danger ui-hit-ext"><span class="ui-menuitem-label">刪除項目</span></button>
+        <button type="button" class="ui-menuitem ui-menuitem--current ui-hit-ext"><span class="ui-menuitem-label">檢視明細</span></button>
+        <button type="button" class="ui-menuitem ui-hit-ext"><span class="ui-menuitem-label">重新命名</span></button>
+        <button type="button" class="ui-menuitem ui-menuitem--danger ui-hit-ext"><span class="ui-menuitem-label">刪除項目</span></button>
       </div>
       <div class="ui-card" style="padding:0.75rem">
         <div class="ui-calendar">
@@ -486,7 +486,7 @@
             <span class="ui-calendar-title">2026 年 12 月</span>
             <button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext" aria-label="下個月">›</button>
           </div>
-          <div class="ui-calendar-grid" role="grid" aria-label="2026 年 12 月">
+          <div class="ui-calendar-grid" role="group" aria-label="2026 年 12 月">
             <span class="ui-calendar-weekday">日</span><span class="ui-calendar-weekday">一</span><span class="ui-calendar-weekday">二</span><span class="ui-calendar-weekday">三</span><span class="ui-calendar-weekday">四</span><span class="ui-calendar-weekday">五</span><span class="ui-calendar-weekday">六</span>
             <span></span><span></span>
             <button type="button" class="ui-day ui-hit-ext">1</button>
@@ -499,7 +499,7 @@
       </div>
     </div>
     <div class="row">
-      <button type="button" class="ui-listselect-trigger ui-hit-ext" style="max-width:16rem" aria-label="MultiSelect 預覽">
+      <button type="button" class="ui-listselect-trigger ui-hit-ext" style="max-width:16rem">
         <span class="ui-multiselect-tags"><span class="ui-badge">前端</span><span class="ui-badge">UI Kit</span></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg>
       </button>
