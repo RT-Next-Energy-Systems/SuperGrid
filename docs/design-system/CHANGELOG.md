@@ -2,6 +2,46 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.7.0] - 2026-12-08
+
+### 新增
+- **整合守則（#8）**：新增 `ui-kit/layer-order.css`（`@rtnexen/ui-kit/layer-order.css`）與 `tools/check-integration.mjs`（`npm run check:integration -- <入口檔>`）；README、AGENTS.md、兩個範例改為入口第一行 import `layer-order.css`。
+- **`Actions` 新增 `pinned="top"|"bottom"`（#6）**：最重要動作釘在捲動區頂部／底部不隨內容捲動（`.ui-actions--pinned-*`）。
+
+### 改善
+- **`patterns.md`／`README.md` 規範**：搜尋欄一律在 `PageBar`（#7）、同頁不得有兩個同功能按鈕（#2）、縱向選擇器由窄到寬（#5）、容器框線一致且不套框（#4）。
+- **`AGENTS.md`**：禁止非必要且冗長的註釋與文字（#3）。
+
+## [0.6.4] - 2026-12-08
+
+### 修正
+- **下拉與底部面板關閉動畫與回應速度**：將 `--ui-dur-sheet` 調為 `180ms`、`--ui-ease-exit` 改為 `ease-out`，新增 `--ui-dur-sheet-close` 與 `--ui-dur-popover-close`（預設 `100ms`）；移除 `ui-sheet-out` 淡出改為純位移收合並同步 `::backdrop` 關閉時間；`Popover` 與 `BottomSheet` 的 `useAnimatedPresence` fallback 縮短為 `120ms`。
+- **底部面板與選單清單長文字橫向溢位**：`.ui-sheet` 補上 `grid-template-columns: minmax(0, 1fr)` 與 `overflow-x: hidden`；`.ui-popover`、`.ui-cmd-list`、`.ui-listselect-list` 加上 `overflow-x: hidden`；`.ui-listselect-option` 補上 `min-width: 0` 與選項標籤單行省略截斷（`.ui-listselect-option-label`）。
+- **水平捲動控制項多餘捲軸**：`.ui-scrollstrip`、`.ui-tabs`、`.ui-segmented`、`.ui-breadcrumbs` 及 `.ui-table-wrap` 補上 `overflow-y: hidden`，並為 `.ui-scrollstrip`、`.ui-tabs`、`.ui-segmented`、`.ui-breadcrumbs` 隱藏捲軸（`scrollbar-width: none` / `::-webkit-scrollbar`）。
+
+### 改善
+- **使用方代理規範（[`ui-kit/AGENTS.md`](ui-kit/AGENTS.md)）**：明訂發現歸屬 UI Team 的問題或需求時，須立刻停止該 UI 修改、將所有 Issue 合併為單一 Prompt，並以單一 Markdown 程式碼區塊（供 AI App 內建介面一鍵複製）直接提供給使用者。
+
+## [0.6.3] - 2026-12-07
+
+### 新增
+- **UI Team 與 Project Team 雙向錯誤回報流程優化**：
+  - 新增 [`.github/ISSUE_TEMPLATE/bug-report.yml`](.github/ISSUE_TEMPLATE/bug-report.yml) 與 [`.github/ISSUE_TEMPLATE/config.yml`](.github/ISSUE_TEMPLATE/config.yml)，將「異常回報（`bug-report`）」與「需求提案（`kit-request`）」分離並關閉空白 Issue，強制帶出嚴重度（P0/P1/P2）、受影響裝置／主題矩陣、重現步驟與複本完整性驗證。
+  - `rtnexen-ui-sync` 新增 `--verify` 診斷模式（`npx rtnexen-ui-sync <目錄> --verify`），自動比對 `MANIFEST.json`／`.ui-kit-lock.json` 檢查複本是否遭本地修改或遺失，並輸出可直接貼入 Issue 的標準環境資訊區塊。
+  - 更新 [`CONTRIBUTING.md`](CONTRIBUTING.md) 與 [`ui-kit/AGENTS.md`](ui-kit/AGENTS.md)，明訂 P0（4h/24h）、P1（24h）、P2（48h）異常回應時限與 AI 代理兩類回報（異常 vs 需求）格式。
+
+### 修正
+- **`DatePicker` 與 `DateRangePicker` 草稿狀態與 `Esc` 行為**：改為僅在浮層由關閉轉開啟時同步初始草稿，避免外部重新渲染覆寫未確認選擇；修正 `DateRangePicker` 在結構化模式下切換「包含時間」立即呼叫 `onChange` 的問題，確保未按「確定」前按 `Esc` 不改動既有值。
+- **`toast()` 缺少 `<Toaster />` 提示**：於瀏覽器環境呼叫 `toast()` 但畫面未掛載 `<Toaster />` 時，印出單次 `console.warn` 提醒使用方。
+- **品質防線與文件補齊**：`tools/guards/check-visual-a11y.mjs` 新增捕捉瀏覽器 `Runtime.exceptionThrown` 與 `console.error`；[`ui-kit/README.md`](ui-kit/README.md) 補齊 `useUI`、`dismissToast` 與 `--verify` 說明。
+
+## [0.6.2] - 2026-12-07
+
+### 新增
+- **`DatePicker` 與 `DateRangePicker` 含時間選擇與結束日／時間切換**：
+  - `DatePicker` 新增 `includeTime`（`YYYY-MM-DDTHH:mm`）、`defaultTime`、`timeLabel`、`confirmLabel`，並沿用既有清除、必填、繁中顯示（`YYYY/MM/DD HH:mm`）與無障礙讀出。
+  - `DateRangePicker` 新增 `includeTime`、`onIncludeTimeChange`、`showTimeToggle`（「包含時間」切換）、`showEndToggle`（「結束日期」切換）、`startTimeLabel`、`endTimeLabel`、`includeTimeLabel`、`endDateLabel`、`confirmLabel`；切換「只有日期／含時間」時保留已選日期，結束早於開始時自動對齊開始；時間輸入框使用 `.ui-input.ui-time-input`（手機字級 ≥ 16px）並於手機自動轉為 `BottomSheet`。
+
 ## [0.6.1] - 2026-12-07
 
 ### 新增

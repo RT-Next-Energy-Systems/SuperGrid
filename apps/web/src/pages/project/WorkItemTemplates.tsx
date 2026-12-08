@@ -1,4 +1,5 @@
 // 工作項 / Issue 範本管理抽屜（#17）：新增、編輯、刪除範本，並支援從目前表單內容「存為範本」。
+import { Actions } from "@kit/UI";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -148,14 +149,14 @@ export function TemplateManagerDrawer({
             <Input id="tpl-labels" value={labels} onChange={(e) => setLabels(e.target.value)} />
           </Field>
           <ErrorText error={error} />
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className={button.primary} disabled={saving}>
-              {editing === "new" ? t("task.create") : t("task.save")}
-            </button>
+          <Actions pinned="bottom">
             <button type="button" className={button.ghost} disabled={saving} onClick={() => setEditing(null)}>
               {t("role.cancel")}
             </button>
-          </div>
+            <button type="submit" className={button.primary} disabled={saving}>
+              {editing === "new" ? t("task.create") : t("task.save")}
+            </button>
+          </Actions>
         </form>
       ) : (
         <div className="flex flex-col gap-3">

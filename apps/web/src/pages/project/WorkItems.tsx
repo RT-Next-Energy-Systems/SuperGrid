@@ -18,7 +18,7 @@ import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
-import { PickerMenu, DatePicker } from "@kit/UI";
+import { PickerMenu, DatePicker, Actions } from "@kit/UI";
 import { Drawer, ErrorText, Field, LoadError, Skeleton, useDrawerHeaderSlot } from "../../components/app/ui";
 import { MenuItem, Popover } from "../../components/app/Popover";
 import { errorMessage, t } from "../../i18n";
@@ -1279,8 +1279,8 @@ export function WorkItemForm({
           />
         </div>
       </Field>
-      <div className="flex flex-col gap-3">
-        {item && <Field label={t("task.status")} htmlFor="wi-status">
+      <div className="flex flex-wrap items-end gap-3">
+        {item && <div className="w-40 shrink-0"><Field label={t("task.status")} htmlFor="wi-status">
           <Select
             id="wi-status"
             value={status}
@@ -1297,9 +1297,8 @@ export function WorkItemForm({
               </option>
             ))}
           </Select>
-        </Field>}
-        <div className="flex items-end gap-3">
-        <div className="min-w-0 flex-1"><Field label={t("task.priority")} htmlFor="wi-priority">
+        </Field></div>}
+        <div className="w-40 shrink-0"><Field label={t("task.priority")} htmlFor="wi-priority">
           <Select
             id="wi-priority"
             value={priority}
@@ -1329,7 +1328,6 @@ export function WorkItemForm({
             disabled={disabled}
           />
         </Field></div>
-        </div>
       </div>
       <fieldset className="flex flex-col gap-1" disabled={disabled}>
         <legend className="mb-1 text-xs text-muted-foreground">{t("task.assignees")}</legend>
@@ -1395,10 +1393,12 @@ export function WorkItemForm({
       {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
       <ErrorText error={error} />
       {editable && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={saving}>
-            {item ? t("task.save") : t("task.create")}
-          </button>
+        <Actions pinned="bottom">
+          {item && item.source === "native" && (
+            <button type="button" className={button.danger} onClick={() => setConfirmDelete(true)}>
+              {t("task.delete")}
+            </button>
+          )}
           {item && autoSaveState !== "idle" && (
             <span className="text-xs text-muted-foreground" aria-live="polite">
               {autoSaveState === "saving" ? t("task.autoSaving") : t("task.autoSaved")}
@@ -1410,12 +1410,10 @@ export function WorkItemForm({
               {t("task.pending")}
             </span>
           )}
-          {item && item.source === "native" && (
-            <button type="button" className={`${button.danger} w-full sm:ml-auto sm:w-auto`} onClick={() => setConfirmDelete(true)}>
-              {t("task.delete")}
-            </button>
-          )}
-        </div>
+          <button type="submit" className={button.primary} disabled={saving}>
+            {item ? t("task.save") : t("task.create")}
+          </button>
+        </Actions>
       )}
       <ConfirmDialog
         open={confirmDelete}

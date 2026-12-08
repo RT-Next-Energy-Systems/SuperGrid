@@ -2,20 +2,29 @@
 
 > 本檔案隨 `ui-kit/` 一起複製至使用方專案。**UI／UX 的設計權只在 RTnexen UI Kit repo；使用方（含 AI 代理）只提需求，不自行設計。**
 
+## 整合前必做：CSS 層級順序
+
+- 入口（`main.tsx`／entry）的**第一行** import 必須是 `import "@rtnexen/ui-kit/layer-order.css";`（複本使用則 `./ui-kit/layer-order.css`），早於 App、元件、路由與任何會載入 `ui.css` 的模組；全專案只載入一次 `ui.css`。
+- 驗證：`node tools/check-integration.mjs <入口檔>`（或 `npm run check:integration -- <入口檔>`）須 PASS；`npm run dev` 的第一個 `<style>` 必須是層級宣告；Tabs／Segmented／Button 須有內距與正確選取外觀。
+
 ## 核心原則
 
+- 禁止非必要或冗長的註釋、說明文字：註釋只寫程式碼看不出的「為什麼」，一行為限；不寫流水帳、重述程式碼、大段文件註解；UI 文案同樣精簡。
 - 使用 `ui-kit` 的專案（含 AI 代理，如 Claude Code、Antigravity 等）不得自行設計或制定任何 UI／UX 規範、版型、互動、元件、token、動畫。
 - `ui-kit` 沒有涵蓋的情況，使用方只能做一件事：用文字完整說明「需求」，交給 kit 團隊設計與實作；kit 發版到 `main`（或發佈 tag）後，使用方再同步最新版使用。
 - 使用方提的是「**需要什麼**」，不是「**長怎樣**」。設計方案由 kit 團隊決定。
 
 ---
 
-## a) 觸發條件（遇到任一種就停止該 UI 部分的實作並走 c) 流程）
+## a) 觸發條件（遇到任一種就停止該 UI 部分的修改並依類型走 c) 流程）
 
-1. 需要的元件、版型、互動模式、token、動畫、狀態（載入／空／錯誤）在 `README.md`、`patterns.md`、`UI.tsx` 找不到或沒提到。
-2. 有對應元件但行為或呈現不符需求（鍵盤、手機／平板、焦點、a11y、深色模式、Top Layer 層疊）。
-3. 必須覆寫 kit 的 CSS、包一層轉接來改外觀或行為、或重寫元件才能達成。
-4. 文件與程式碼不一致、文件互相矛盾、範例跑不起來。
+### 類型 A：異常／Bug（走 Bug 回報）
+1. kit 既有元件有功能錯誤、狀態異常、鍵盤操作失效、手機／平板破版、深色模式異常、Top Layer 層疊異常、a11y 失效或 TypeScript 型別錯誤。
+2. 文件與程式碼不一致、文件互相矛盾、範例跑不起來。
+
+### 類型 B：需求缺口（走 Kit Request）
+3. 需要的元件、版型、互動模式、token、動畫、狀態（載入／空／錯誤）在 `README.md`、`patterns.md`、`UI.tsx` 找不到或沒提到。
+4. 必須覆寫 kit 的 CSS、包一層轉接來改外觀或行為、或重寫元件才能達成。
 
 ---
 
@@ -23,8 +32,8 @@
 
 ### 禁止
 - 自行設計、命名或實作新的 UI 元件、版型、顏色、尺寸、間距、動畫、互動規則。
-- 修改 `ui-kit/` 複本（必須與 kit repo 逐位元組相同，由 `MANIFEST.json` 驗證）。
-- 用自訂 CSS、`!` 覆寫、inline `style` 去改 kit 元件的外觀；或為了「先讓畫面可用」而自刻一個暫時版本。
+- 修改 `ui-kit/` 複本（必須與 kit repo 逐位元組相同，由 `MANIFEST.json` 與 `npx rtnexen-ui-sync <目錄> --verify` 驗證）。
+- 用自訂 CSS、`!` 覆寫、inline `style` 去改 kit 元件的外觀；或為了「先讓畫面可用」而自刻一個暫時版本（或直接熱修複本）。
 - 把自己的設計寫進專案文件當成規範。
 
 ### 允許
@@ -36,16 +45,69 @@
 
 ## c) 流程（依序，不可跳步）
 
-1. **查證**：先從 kit `main`（或最新 tag）取最新版，再讀 `README.md`、`patterns.md`、`CHANGELOG.md`、`KNOWN-GAPS.md`、`UI.tsx`，確認真的沒有（kit 可能已經做了）。寫出查過哪裡。
-2. **立刻告知人類**：一句話：「`kit 沒有涵蓋：<情況>`」，並說明該處 UI 先怎麼處理（留空或原樣用最接近的元件）。
-3. **產出「需求說明」**：格式見 d)，包成一段可以直接複製貼給 kit 團隊的 prompt（或填入 `.github/ISSUE_TEMPLATE/kit-request.yml`）。
-4. **紀錄待辦**：在專案待辦或文件記一筆：需求編號、對應的 `KIT-GAP` 標註位置、等待 kit 的哪個版本。
+1. **查證與驗證複本**：
+   - 先從 kit `main`（或最新 tag）取最新版，再讀 `README.md`、`patterns.md`、`CHANGELOG.md`、`KNOWN-GAPS.md`、`UI.tsx`，確認是否已修復或已有解法（寫出查過哪裡）。
+   - 若為**類型 A（異常／Bug）**，先執行 `npx rtnexen-ui-sync <ui-kit目錄> --verify`，確認本地複本未被修改（`PASS`）並取得版本與 commit。
+2. **立刻告知人類並給出可一鍵複製的 UI Team Prompt**：
+   - 只要確認問題或需求歸屬於 **UI Team（UI Kit 元件、樣式、互動、版型、token、規範）而非 Project Team（專案業務邏輯、資料、路由、狀態、API）**，必須**立刻停止該 UI 部分的修改**，先簡短說明歸屬與目前處理方式（類型 A：`kit 元件異常：<元件與現象>`；類型 B：`kit 沒有涵蓋：<情況>`，並說明該處先留空或原樣用最接近的元件）。
+   - **合併為單一 Prompt（強制）**：若同一次執行中發現多個 Issue（不論全為類型 A、全為類型 B 或混合），**必須將所有 Issue 合併進同一份 Prompt**（依序編號 `Issue 1`、`Issue 2`…），不得拆成多份或散落於回覆各處。
+   - **以 AI App 內建 Markdown 程式碼區塊呈現（強制）**：**不得以純文字輸出**。必須將整份合併後的 UI Team Prompt 完整包在**單一個** Markdown 程式碼區塊內，利用 AI App 內建的 Markdown 介面提供**一鍵複製**；若 Prompt 內含程式碼或終端輸出（` ``` `），外層請使用四個反引號（` ````markdown `）包覆，避免提早截斷區塊。
+3. **產出對應回報內容（依 d) 格式合併填入上述單一區塊）**：
+   - 單一或多個 Issue 均依 `d)` 的合併 Prompt 結構組織：每個 Issue 依其類型套用 `d-1)` Bug 回報或 `d-2)` 需求說明欄位（亦可同步對應填入 `.github/ISSUE_TEMPLATE/bug-report.yml` 或 `kit-request.yml`）。
+4. **紀錄待辦**：在專案待辦或文件記一筆：Issue／需求編號、對應的 `KIT-GAP` 標註位置（若有）、等待 kit 的哪個版本。
 5. **kit 發版後替換**：kit 團隊回覆已發版後，從 kit `main` 同步最新版（見 e），把 `KIT-GAP` 處換成 kit 提供的元件或規範，移除標註與所有暫時處理，跑專案測試與四種視窗檢查（手機、平板、桌面、深色）。
 6. **其他回覆**：kit 若回覆「已有解法」或「不做」，照 kit 的回覆處理，不自行補做。
 
 ---
 
-## d) 「需求說明」格式（繁體中文、自成一體、只寫需求不寫設計方案）
+## d) 給 UI Team 的合併 Prompt 格式（必須包在單一 Markdown 程式碼區塊內）
+
+當發現問題歸屬於 UI Team 時，Agent 必須直接輸出以下結構的**單一可一鍵複製區塊**（外層用 ```` ````markdown ```` 包覆；所有 Issue 合併於同一份 Prompt）：
+
+````markdown
+請 UI Team 協助處理以下來自 `<專案名稱>` 的 UI Kit 問題／需求（共 N 項，已合併於本份回報）：
+
+## 共用環境與複本驗證（貼上 `npx rtnexen-ui-sync <目錄> --verify` 輸出）
+- 專案名稱：<名稱>
+- kit 版本 / commit：<v0.6.3 / ...>
+- 複本完整性（--verify）：PASS / FAIL
+- 執行環境：<React 版本 / 框架 / 瀏覽器 / 裝置與主題>
+
+---
+
+### Issue 1（類型 A：Bug 回報 / 類型 B：需求說明）
+<依下方 d-1) 或 d-2) 欄位填寫完整內容>
+
+---
+
+### Issue 2（類型 A：Bug 回報 / 類型 B：需求說明）
+<若有多個 Issue，依序接續於同一份 Prompt 內，不拆開輸出>
+````
+
+## d-1) 「Bug 回報」欄位（類型 A：異常／破版／型別錯誤）
+
+```markdown
+## 嚴重度
+P0 阻斷 / P1 主要 / P2 次要
+## 使用方環境與複本驗證（貼上 `npx rtnexen-ui-sync <目錄> --verify` 輸出）
+- 專案名稱：<名稱>
+- kit 版本 / commit：<v0.6.3 / ...>
+- 複本完整性（--verify）：PASS / FAIL
+- 執行環境：<React 版本 / 框架 / 瀏覽器 / 裝置與主題>
+## 受影響元件與裝置／主題
+- 元件：<例如 DateRangePicker>
+- 矩陣：<Desktop / Tablet / Phone / Touch / Light / Dark / SSR>
+## 重現步驟
+1. ...
+2. ...
+## 預期行為 vs 實際行為
+- 預期行為：...
+- 實際行為：...
+## 錯誤訊息或線索
+<Console / TypeScript 報錯、截圖說明；確認無自訂 CSS 覆寫>
+```
+
+## d-2) 「需求說明」格式（類型 B：繁體中文、自成一體、只寫需求不寫設計方案）
 
 ```markdown
 ## 背景

@@ -20,6 +20,9 @@
 # 方式一：官方同步工具（複製 ui-kit/ 並驗證 sha256、產生 .ui-kit-lock.json）
 npx rtnexen-ui-sync src/ui-kit
 
+# 驗證既有複本是否與 MANIFEST.json 逐位元組一致（並產出 Issue 回報用環境資訊）
+npx rtnexen-ui-sync src/ui-kit --verify
+
 # 方式二：安裝 npm 套件（UI.tsx、ui.css、型別分開匯出）
 npm i @rtnexen/ui-kit
 
@@ -33,7 +36,8 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 // 若為複製使用：import { UIProvider, PageBar, ... } from "./ui-kit/UI";
 ```
 
-- **全域預設文字與圖示**：可在應用根層包一層 `<UIProvider labels={...} icons={...} locale="zh-Hant">`，一次覆寫所有元件的 `closeLabel`、`cancelLabel`、`closeIcon` 等，不必逐一傳入。
+- **全域預設文字與圖示**：可在應用根層包一層 `<UIProvider labels={...} icons={...} locale="zh-Hant">`，一次覆寫所有元件的 `closeLabel`、`cancelLabel`、`closeIcon` 等，不必逐一傳入（子元件可透過 `useUI()` 讀取）。
+- **層級順序必須最先宣告**：入口第一行 import `@rtnexen/ui-kit/layer-order.css`（內容為 `@layer theme, base, ui-kit, components, utilities;`），早於任何載入 `ui.css` 的模組，否則 `ui-kit` 層會排在 Tailwind `base` 之前被 preflight 蓋掉（Tabs 無內距、選取白塊）。以 `npm run check:integration -- <入口檔>` 驗證，並確認 `npm run build` 後 CSS 層級順序一致。
 - **CSS Cascade Layer（Tailwind v4／v3 共存）**：`ui.css` 已包在 `@layer ui-kit { ... }` 中。若專案使用 Tailwind v4，請在入口 CSS 最上方宣告層級順序：
   ```css
   @layer theme, base, ui-kit, components, utilities;
@@ -134,7 +138,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Avatar` | `stable` | `src`, `name`, `size` (`s`/`m`/`l`) | `.ui-avatar`, `.ui-avatar--*` | 非互動；無圖時 `role="img"` 讀出 `name` |
 | `PageBar` | `stable` | `title`, `breadcrumbs`, `breadcrumbLabel`, `onBack`, `backLabel`, `backIcon`, `search`, `filters`, `children` | `.ui-pagebar`, `.ui-pagebar--has-back`, `.ui-breadcrumbs`, `.ui-pagebar-actions` | 依內部連結與按鈕 |
 | `SplitPane` | `stable` | `side`, `children` | `.ui-split`, `.ui-split-side`, `.ui-split-main` | 依內部子元件 |
-| `Actions` | `stable` | `children` | `.ui-actions`（`.ui-btn--danger` 自動推最左；`danger-solid` 例外維持最右） | 依內部按鈕 |
+| `Actions` | `stable` | `children`、`pinned`（`"top"`／`"bottom"`，釘在捲動區不隨捲動） | `.ui-actions`（`.ui-btn--danger` 自動推最左；`danger-solid` 例外維持最右） | 依內部按鈕 |
 | `Collapsible` | `stable` | `title`, `summary`, `open`, `onToggle`, `onAdd`, `addLabel`, `addIcon`, `chevron`, `variant` | `.ui-group`, `.ui-grouprow`, `.ui-groupbody`, `.ui-card--collapsible` | `Enter` / `Space` 展開收合 |
 | `EmptyState` | `stable` | `children`, `action`, `variant` (`empty`/`no-results`) | `.ui-empty` | 依 `action` 按鈕 |
 | `Skeleton` | `stable` | `width`, `height`, `delay` (預設 400ms) | `.ui-skeleton` | `aria-hidden="true"`；延遲期間版面佔位但不可見 |
@@ -153,7 +157,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `PickerMenu` | `beta` | `options`, `value`, `onChange`, `label`, `icon`, `variant`, `size`, `align`, `sheetOnTouch` | `.ui-btn`, `.ui-popover`, `.ui-listselect-option` | 單選浮層（支援純圖示或文字觸發）；開啟聚焦目前值、`role="listbox"`/`aria-selected`、`↑`/`↓`/`Enter`/`Space`/`Esc`/`Tab`、點擊不冒泡至列、手機轉 `BottomSheet` |
 | `Combobox` | `beta` | `options`, `value`, `onChange`, `placeholder`, `searchPlaceholder`, `sheetOnTouch` | `.ui-listselect-trigger`, `.ui-popover` | 可搜尋單選；`Enter` 選取第一個、`Esc` 關閉還原焦點、手機轉 `BottomSheet` |
 | `MultiSelect` | `beta` | `options`, `value`, `onChange`, `maxTags`, `placeholder`, `sheetOnTouch` | `.ui-listselect-trigger`, `.ui-multiselect-tags`, `.ui-multiselect-count` | 可搜尋多選；顯示已選標籤或數量、`Enter` 切換、手機轉 `BottomSheet` |
-| `DatePicker` / `DateRangePicker` | `beta` | `value`, `onChange`, `min`, `max`, `placeholder`, `name`, `required`, `clearable`, `clearLabel`, `formatDisplay`, `sheetOnTouch` | `.ui-datepicker-wrap`, `.ui-calendar`, `.ui-calendar-grid`, `.ui-calendar-foot`, `.ui-day` | 重用 `DayCell` 月曆網格；支援清除、原生 `required` 驗證、繁中日期顯示與螢幕閱讀器完整讀出、`Esc` 不改值、手機轉 `BottomSheet` |
+| `DatePicker` / `DateRangePicker` | `beta` | `value`, `onChange`, `min`, `max`, `placeholder`, `name`, `required`, `clearable`, `clearLabel`, `includeTime`, `onIncludeTimeChange`, `showTimeToggle`, `showEndToggle`, `formatDisplay`, `sheetOnTouch` | `.ui-datepicker-wrap`, `.ui-calendar`, `.ui-calendar-grid`, `.ui-calendar-foot`, `.ui-datetime-toggles`, `.ui-datetime-times`, `.ui-time-input`, `.ui-day` | 重用 `DayCell` 月曆網格；支援清除、原生 `required` 驗證、可選時間與結束日切換（結束自動不早於開始）、繁中日期時間顯示與螢幕閱讀器完整讀出、`Esc` 不改值、手機轉 `BottomSheet` |
 | `InlineRename` | `beta` | `value`, `onSave`, `onCancel`, `editing`, `defaultEditing`, `onEditingChange`, `triggerOn`, `maxLength`, `aria-label`, `disabled` | `.ui-inline-rename`, `.ui-inline-rename-input` | 支援外部控制直接掛載進入編輯與自動全選；排除 IME 組字 `Enter`/`Esc`、`Enter` 儲存、`Esc` 取消、失焦儲存、單次結束通知 |
 | `DataTable` | `beta` | `columns`, `rows`, `getRowKey`, `sortKey`, `sortDir`, `onSortChange`, `selectable`, `selectedKeys`, `stickyHeader`, `loading`, `loadingSlot`, `emptySlot` | `.ui-table-wrap`, `.ui-table--sticky`, `.ui-table-sort`, `.ui-table-row--selected` | 排序表頭為 `<button>` 且 `<th aria-sort>`；`Checkbox` 全選與列選取 |
 | `MenuSeparator` | `stable` | `<div>` 屬性 | `.ui-menusep` | `role="separator"` |
@@ -163,7 +167,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Drawer` | `stable` | `open`, `title`, `onClose`, `dirty`, `discardConfirm`, `beforeClose`, `headerAction`, `headerSlotRef`, `side` (`right`/`left`), `swipeToClose`, `closeIcon`, `closeLabel`, `closeOnBackdrop`, `children`（另匯出 `useDrawerHeaderSlot()`） | `.ui-drawer`, `.ui-drawer--left`, `.ui-drawer-head`, `.ui-drawer-header-slot`, `.ui-drawer-body` | 同 `Dialog`；`dirty` 時自動疊出 `ConfirmDialog`；支援觸控側滑關閉、頂端 `--ui-titlebar-h` 與鍵盤避讓 |
 | `BottomSheet` | `stable` | `open`, `title`, `onClose`, `swipeToClose`, `closeLabel`, `closeOnBackdrop`, `children` | `.ui-sheet`, `.ui-sheet-grabber-btn`, `.ui-sheet-grabber`, `.ui-sheet-title` | 同 `Dialog`；把手 44px 點擊區可點擊關閉，框內任意處向下拖曳 `>= 72px` 或速度 `>= 0.45 px/ms` 關閉（`scrollTop > 0` 不攔截） |
 | `CommandPalette` | `stable` | `open`, `onOpenChange`, `query`, `onQueryChange`, `items`, `onSelect`, `filter`（可傳 `false` 供後端搜尋）, `placeholder`, `emptyText`（允許 `""`）, `closeLabel`, `enableShortcut`, `searchIcon`, `closeIcon` | `.ui-cmd`, `.ui-cmd-head`, `.ui-cmd-input`, `.ui-cmd-list`, `.ui-cmd-group`, `.ui-cmd-item` | `Ctrl/Cmd+K` 開關；`↑`/`↓`/`Home`/`End`/`Enter` 操作、`Esc` 關閉；手機為全高底部面板（支援下拉關閉） |
-| `Toaster` + `toast()` | `stable` | `Toaster`: `maxVisible` (預設 3), `closeLabel`; `toast({ message, tone, actionLabel, onAction, duration })` | `.ui-toaster`（`popover="manual"` 進 top layer） | `aria-live="polite"`；指令式佇列管理，永遠疊於已開啟之 `<dialog>` 之上，懸停／聚焦暫停自動消失 |
+| `Toaster` + `toast()` / `dismissToast()` | `stable` | `Toaster`: `maxVisible` (預設 3), `closeLabel`; `toast({ message, tone, actionLabel, onAction, duration })`; `dismissToast(id?)` | `.ui-toaster`（`popover="manual"` 進 top layer） | `aria-live="polite"`；指令式佇列管理，永遠疊於已開啟之 `<dialog>` 之上，懸停／聚焦暫停自動消失 |
 | `Toast` | `stable` | `message`, `tone` (`neutral`/`danger`), `actionLabel`, `onAction`, `onDismiss`, `closeLabel`, `closeIcon` | `.ui-toast`, `.ui-toast--danger`, `.ui-toast-actions` | `role="status"`（`danger` 為 `role="alert"`） |
 
 ### 僅 CSS 樣式（無對應 React 元件）
@@ -294,4 +298,5 @@ const { dismiss } = toast({
 1. 「目前所在」只使用第 3 節的兩種選取類別，不用 hover 灰底代替。
 2. 觸控點擊區一律 ≥ 44px；視覺外觀可小於點擊區（透過 `.ui-hit-ext` 延伸）。
 3. 不依賴 hover 表達關鍵狀態或隱藏唯一操作入口；鍵盤焦點統一使用 `:focus-visible` 外框。
-4. 全站同一語意使用同一款 Linear 風格圖示，不用文字字元或 emoji 取代系統圖示。
+4. 禁止非必要、冗長的註釋與說明文字；同頁不得有兩個同功能按鈕；搜尋欄一律在 `PageBar`（見 `patterns.md`）。
+5. 全站同一語意使用同一款 Linear 風格圖示，不用文字字元或 emoji 取代系統圖示。

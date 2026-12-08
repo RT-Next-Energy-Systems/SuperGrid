@@ -1,5 +1,6 @@
 // 設定 › 外部整合（SYS-1、NTF-3、NTF-6、ADR 0051）：通知整合（Slack、Discord、Zulip）與外部系統（KiVo）。GitHub App 的憑證只放在伺服器的 .env，介面看不到也不能改。
 // 個人的 Google 日曆在個人設定；全組織共用的 Google Calendar 已移除（ADR 0022）。
+import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Forbidden } from "../../components/app/StateView";
@@ -91,14 +92,14 @@ function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         </>
       )}
       <ErrorText error={error} />
-      <div className="flex gap-2">
-        <button type="submit" className={button.primary} disabled={busy}>
-          {t("integrations.add")}
-        </button>
+      <Actions pinned="bottom">
         <button type="button" className={button.secondary} onClick={onClose}>
           {t("integrations.close")}
         </button>
-      </div>
+        <button type="submit" className={button.primary} disabled={busy}>
+          {t("integrations.add")}
+        </button>
+      </Actions>
     </form>
   );
 }

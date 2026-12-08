@@ -1,6 +1,6 @@
 // 日曆事件的抽屜（CAL-6、CAL-8）：檢視、新增、編輯 SuperGrid 事件；任務、專案日期、Google 事件只能查看並前往來源。
 // 用全站唯一的 Drawer（design.md 7.2）；刪除可復原，所以直接刪並給「復原」提示（UX-2）。
-import { DatePicker } from "@kit/UI";
+import { DatePicker, Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { addHours, format, parseISO } from "date-fns";
@@ -302,17 +302,17 @@ export function EventDrawer({
         </div>
       )}
       <ErrorText error={error} />
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={busy || !draft.title.trim() || (draft.scope === "project" && !draft.projectId)}>
-          {state?.mode === "new" ? t("cal.event.create") : t("cal.event.save")}
-        </button>
+      <Actions pinned="bottom">
         {item?.eventId && (
-          <button type="button" className={`${button.danger} w-full sm:ml-auto sm:w-auto`} disabled={busy} onClick={() => void remove()}>
+          <button type="button" className={button.danger} disabled={busy} onClick={() => void remove()}>
             <G.remove size={16} aria-hidden />
             {t("cal.event.delete")}
           </button>
         )}
-      </div>
+        <button type="submit" className={button.primary} disabled={busy || !draft.title.trim() || (draft.scope === "project" && !draft.projectId)}>
+          {state?.mode === "new" ? t("cal.event.create") : t("cal.event.save")}
+        </button>
+      </Actions>
     </form>
   );
 

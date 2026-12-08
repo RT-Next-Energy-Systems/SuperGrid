@@ -1452,12 +1452,14 @@ export const SplitPane = forwardRef<HTMLDivElement, SplitPaneProps>(function Spl
 
 export interface ActionsProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
+  /** 釘在捲動區底部（表單、建立流程）或頂部，不隨內容捲動；省略則為一般按鈕列。 */
+  pinned?: "top" | "bottom";
 }
 
 /** 按鈕列：依「危險 → 次要 → 主要」排（CSS 會把 .ui-btn--danger 推到最左），主要動作放最右（patterns.md 第 3 節）。 */
-export const Actions = forwardRef<HTMLDivElement, ActionsProps>(function Actions({ children, className, ...rest }, ref) {
+export const Actions = forwardRef<HTMLDivElement, ActionsProps>(function Actions({ children, className, pinned, ...rest }, ref) {
   return (
-    <div ref={ref} className={join("ui-actions", className)} {...rest}>
+    <div ref={ref} className={join("ui-actions", pinned && `ui-actions--pinned-${pinned}`, className)} {...rest}>
       {children}
     </div>
   );
@@ -1926,7 +1928,7 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
   const device = useDevice(breakpoint, anchorRef);
   const useSheet = sheetOnTouch && device === "phone";
   const kbInset = useVisualViewportInset(open && !useSheet);
-  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open && !useSheet, 180);
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open && !useSheet, 120);
 
   const resolvedAutoFocus = autoFocus ?? (role === "dialog" || role === "menu" ? "first" : "none");
 
@@ -2301,7 +2303,7 @@ function ListSelectInner<T extends string>(
                 onClick={() => selectByIndex(idx)}
               >
                 {opt.icon}
-                <span>{opt.label}</span>
+                <span className="ui-listselect-option-label">{opt.label}</span>
                 {selected && (
                   <span className="ui-listselect-check" aria-hidden="true">
                     <CheckSvg />
@@ -2860,7 +2862,7 @@ export const BottomSheet = forwardRef<HTMLDialogElement, BottomSheetProps>(funct
 ) {
   const ui = useUI();
   const titleId = useId();
-  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open, 250);
+  const { mounted, state, handleAnimationEnd } = useAnimatedPresence(open, 120);
   const kbInset = useVisualViewportInset(mounted);
   const { dialogRef, modalId, handleCancel, handleClick } = useModalDialog(mounted, onClose, closeOnBackdrop);
   const swipe = useSheetSwipeToClose(dialogRef, open, swipeToClose, onClose);
@@ -3284,8 +3286,14 @@ export function dismissToast(id?: string) {
   toastClosingTimers.set(id, timer);
 }
 
+let warnedMissingToaster = false;
+
 /** 指令式呼叫 Toast，回傳 { id, dismiss }。搭配 <Toaster /> 自動管理佇列（最多同時 3 則、懸停暫停計時、進 top layer 不被對話框遮擋）。 */
 export function toast(options: ToastOptions): { id: string; dismiss: () => void } {
+  if (typeof window !== "undefined" && !toasterConfig.mounted && !warnedMissingToaster) {
+    warnedMissingToaster = true;
+    console.warn("[RTnexen UI Kit] toast() 已呼叫但畫面上未掛載 <Toaster />，通知將不會顯示。請在應用根層加入 <Toaster />。");
+  }
   const id = `ui-toast-${++toastSeq}`;
   const defaultDuration = options.actionLabel && options.onAction ? 8000 : 5000;
   const duration = options.duration ?? defaultDuration;
@@ -3877,7 +3885,7 @@ function PickerMenuInner<T extends string>(
                 }}
               >
                 {opt.icon}
-                <span>{opt.label}</span>
+                <span className="ui-listselect-option-label">{opt.label}</span>
                 {selected && (
                   <span className="ui-listselect-check" aria-hidden="true">
                     <CheckSvg />
@@ -4144,16 +4152,32 @@ function formatIsoDate(y: number, m: number, d: number): string {
 
 function parseIsoDate(iso?: string): { year: number; month: number; day: number } | null {
   if (!iso) return null;
-  const parts = iso.split("-").map((n) => Number(n));
+  const datePart = iso.split("T")[0];
+  if (!datePart) return null;
+  const parts = datePart.split("-").map((n) => Number(n));
   const [y, m, d] = parts;
   if (!y || !m || !d) return null;
   return { year: y, month: m - 1, day: d };
 }
 
+function splitDateTime(val?: string, fallbackTime = "00:00"): { date: string; time: string } {
+  if (!val) return { date: "", time: fallbackTime };
+  const [d, t] = val.split("T");
+  return { date: d ?? "", time: t && /^\d{2}:\d{2}/.test(t) ? t.slice(0, 5) : fallbackTime };
+}
+
+function combineDateTime(date: string, time: string, includeTime: boolean): string {
+  if (!date) return "";
+  return includeTime ? `${date}T${time || "00:00"}` : date;
+}
+
 function formatDisplayDate(iso: string): string {
   const parsed = parseIsoDate(iso);
   if (!parsed) return iso;
-  return `${parsed.year}/${String(parsed.month + 1).padStart(2, "0")}/${String(parsed.day).padStart(2, "0")}`;
+  const dateStr = `${parsed.year}/${String(parsed.month + 1).padStart(2, "0")}/${String(parsed.day).padStart(2, "0")}`;
+  if (!iso.includes("T")) return dateStr;
+  const { time } = splitDateTime(iso);
+  return `${dateStr} ${time}`;
 }
 
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -4162,7 +4186,10 @@ function formatAccessibleDate(iso: string): string {
   const parsed = parseIsoDate(iso);
   if (!parsed) return iso;
   const wd = WEEKDAYS[new Date(parsed.year, parsed.month, parsed.day).getDay()];
-  return `${parsed.year} 年 ${parsed.month + 1} 月 ${parsed.day} 日 星期${wd}`;
+  const base = `${parsed.year} 年 ${parsed.month + 1} 月 ${parsed.day} 日 星期${wd}`;
+  if (!iso.includes("T")) return base;
+  const { time } = splitDateTime(iso);
+  return `${base} ${time}`;
 }
 
 interface CalendarGridProps {
@@ -4174,10 +4201,17 @@ interface CalendarGridProps {
   onSelectDate: (iso: string) => void;
   onClear?: () => void;
   clearLabel?: string;
+  timeSection?: ReactNode;
+  footerExtra?: ReactNode;
 }
 
-function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate, onClear, clearLabel = "清除" }: CalendarGridProps) {
-  const initial = parseIsoDate(selected ?? rangeStart) ?? (() => {
+function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate, onClear, clearLabel = "清除", timeSection, footerExtra }: CalendarGridProps) {
+  const selDate = selected?.slice(0, 10);
+  const startDate = rangeStart?.slice(0, 10);
+  const endDate = rangeEnd?.slice(0, 10);
+  const minDate = min?.slice(0, 10);
+  const maxDate = max?.slice(0, 10);
+  const initial = parseIsoDate(selDate ?? startDate) ?? (() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
   })();
@@ -4224,9 +4258,9 @@ function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate, 
         ))}
         {cells.map((c) => {
           if (c.outside) return <span key={c.iso} aria-hidden="true" />;
-          const disabled = Boolean((min && c.iso < min) || (max && c.iso > max));
-          const isSel = c.iso === selected || c.iso === rangeStart || c.iso === rangeEnd;
-          const inRange = Boolean(rangeStart && rangeEnd && c.iso > rangeStart && c.iso < rangeEnd);
+          const disabled = Boolean((minDate && c.iso < minDate) || (maxDate && c.iso > maxDate));
+          const isSel = c.iso === selDate || c.iso === startDate || c.iso === endDate;
+          const inRange = Boolean(startDate && endDate && c.iso > startDate && c.iso < endDate);
           return (
             <DayCell
               key={c.iso}
@@ -4240,11 +4274,17 @@ function CalendarGrid({ selected, rangeStart, rangeEnd, min, max, onSelectDate, 
           );
         })}
       </div>
-      {onClear && (
+      {timeSection}
+      {(onClear || footerExtra) && (
         <div className="ui-calendar-foot">
-          <Button variant="ghost" size="s" onClick={onClear}>
-            {clearLabel}
-          </Button>
+          {onClear ? (
+            <Button variant="ghost" size="s" onClick={onClear}>
+              {clearLabel}
+            </Button>
+          ) : (
+            <span />
+          )}
+          {footerExtra}
         </div>
       )}
     </div>
@@ -4262,12 +4302,16 @@ export interface DatePickerProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   required?: boolean;
   clearable?: boolean;
   clearLabel?: string;
+  includeTime?: boolean;
+  defaultTime?: string;
+  timeLabel?: string;
+  confirmLabel?: string;
   formatDisplay?: (iso: string) => string;
   sheetOnTouch?: boolean;
   closeLabel?: string;
 }
 
-/** 日期選擇器 DatePicker：重用 DayCell 月曆網格，支援清除、原生必填驗證、繁中日期顯示與手機底部面板。 */
+/** 日期選擇器 DatePicker：重用 DayCell 月曆網格，支援清除、原生必填驗證、可選時間、繁中日期顯示與手機底部面板。 */
 export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(function DatePicker(
   {
     value,
@@ -4280,6 +4324,10 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
     required = false,
     clearable,
     clearLabel = "清除日期",
+    includeTime = false,
+    defaultTime = "00:00",
+    timeLabel = "時間",
+    confirmLabel = "確定",
     formatDisplay = formatDisplayDate,
     sheetOnTouch = true,
     closeLabel = "關閉",
@@ -4290,12 +4338,29 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
   ref,
 ) {
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value ?? "");
+  const prevOpenRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const timeInputId = useId();
   const canClear = clearable ?? !required;
   const showClear = canClear && Boolean(value) && !disabled;
 
+  useEffect(() => {
+    if (open && !prevOpenRef.current) setDraft(value ?? "");
+    prevOpenRef.current = open;
+  }, [open, value]);
+
   const handleClear = () => {
+    setDraft("");
     onChange("");
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const draftParts = splitDateTime(draft, defaultTime);
+
+  const handleConfirm = () => {
+    if (draft) onChange(draft);
     setOpen(false);
     triggerRef.current?.focus();
   };
@@ -4368,15 +4433,49 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
         closeLabel={closeLabel}
       >
         <CalendarGrid
-          selected={value}
+          selected={includeTime ? draft : value}
           min={min}
           max={max}
           onClear={showClear ? handleClear : undefined}
           clearLabel={clearLabel}
+          timeSection={
+            includeTime ? (
+              <div className="ui-datetime-times">
+                <div className="ui-datetime-time-field">
+                  <label htmlFor={timeInputId} className="ui-datetime-label">
+                    {timeLabel}
+                  </label>
+                  <input
+                    id={timeInputId}
+                    type="time"
+                    className="ui-input ui-time-input"
+                    value={draftParts.time}
+                    onChange={(e) => {
+                      const t = e.target.value || defaultTime;
+                      const date =
+                        draftParts.date || formatIsoDate(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+                      setDraft(combineDateTime(date, t, true));
+                    }}
+                  />
+                </div>
+              </div>
+            ) : undefined
+          }
+          footerExtra={
+            includeTime ? (
+              <Button variant="primary" size="s" disabled={!draft} onClick={handleConfirm}>
+                {confirmLabel}
+              </Button>
+            ) : undefined
+          }
           onSelectDate={(iso) => {
-            onChange(iso);
-            setOpen(false);
-            triggerRef.current?.focus();
+            if (includeTime) {
+              setDraft(combineDateTime(iso, draftParts.time, true));
+            } else {
+              onChange(iso);
+              setOpen(false);
+              triggerRef.current?.focus();
+            }
           }}
         />
       </Popover>
@@ -4400,12 +4499,22 @@ export interface DateRangePickerProps extends Omit<ButtonHTMLAttributes<HTMLButt
   required?: boolean;
   clearable?: boolean;
   clearLabel?: string;
+  includeTime?: boolean;
+  onIncludeTimeChange?: (includeTime: boolean) => void;
+  showTimeToggle?: boolean;
+  showEndToggle?: boolean;
+  defaultTime?: string;
+  startTimeLabel?: string;
+  endTimeLabel?: string;
+  includeTimeLabel?: string;
+  endDateLabel?: string;
+  confirmLabel?: string;
   formatDisplay?: (iso: string) => string;
   sheetOnTouch?: boolean;
   closeLabel?: string;
 }
 
-/** 日期區間選擇器 DateRangePicker：重用 DayCell 月曆網格，支援清除、原生必填驗證、繁中日期顯示與 Esc 不改值。 */
+/** 日期區間選擇器 DateRangePicker：支援起訖區間、可選結束日與包含時間切換、結束不早於開始自動對齊、清除與原生必填驗證。 */
 export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProps>(function DateRangePicker(
   {
     value,
@@ -4418,6 +4527,16 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
     required = false,
     clearable,
     clearLabel = "清除日期區間",
+    includeTime: controlledIncludeTime,
+    onIncludeTimeChange,
+    showTimeToggle,
+    showEndToggle = false,
+    defaultTime = "00:00",
+    startTimeLabel = "開始時間",
+    endTimeLabel = "結束時間",
+    includeTimeLabel = "包含時間",
+    endDateLabel = "結束日期",
+    confirmLabel = "確定",
     formatDisplay = formatDisplayDate,
     sheetOnTouch = true,
     closeLabel = "關閉",
@@ -4428,19 +4547,48 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
   ref,
 ) {
   const [open, setOpen] = useState(false);
+  const inferredTime = Boolean(value?.start?.includes("T") || value?.end?.includes("T"));
+  const [uncontrolledTime, setUncontrolledTime] = useState(inferredTime);
+  const isTimeEnabled = controlledIncludeTime ?? uncontrolledTime;
+  const hasTimeToggle = showTimeToggle ?? onIncludeTimeChange !== undefined;
+  const isStructuredMode = isTimeEnabled || hasTimeToggle || showEndToggle;
+
   const [draftStart, setDraftStart] = useState<string | null>(null);
+  const [draftEnd, setDraftEnd] = useState<string | null>(null);
+  const [draftHasEnd, setDraftHasEnd] = useState<boolean>(!showEndToggle || Boolean(value?.end));
+  const prevOpenRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const startTimeId = useId();
+  const endTimeId = useId();
+
   const canClear = clearable ?? !required;
   const hasValue = Boolean(value?.start || value?.end);
   const showClear = canClear && hasValue && !disabled;
 
+  useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      if (isStructuredMode) {
+        setDraftStart(value?.start ?? null);
+        setDraftEnd(value?.end ?? null);
+        setDraftHasEnd(showEndToggle ? Boolean(value?.end) : true);
+      } else {
+        setDraftStart(null);
+        setDraftEnd(null);
+        setDraftHasEnd(true);
+      }
+    }
+    prevOpenRef.current = open;
+  }, [open, value?.start, value?.end, isStructuredMode, showEndToggle]);
+
   const closePopover = () => {
     setDraftStart(null);
+    setDraftEnd(null);
     setOpen(false);
   };
 
   const handleClear = () => {
     setDraftStart(null);
+    setDraftEnd(null);
     onChange({});
     setOpen(false);
     triggerRef.current?.focus();
@@ -4450,30 +4598,86 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
     value?.start && value?.end
       ? `${formatDisplay(value.start)} ~ ${formatDisplay(value.end)}`
       : value?.start
-        ? `${formatDisplay(value.start)} ~`
+        ? showEndToggle && !value?.end
+          ? formatDisplay(value.start)
+          : `${formatDisplay(value.start)} ~`
         : placeholder;
 
   const accessibleText =
     value?.start && value?.end
       ? `${formatAccessibleDate(value.start)} 至 ${formatAccessibleDate(value.end)}`
       : value?.start
-        ? `${formatAccessibleDate(value.start)} 起`
+        ? showEndToggle && !value?.end
+          ? formatAccessibleDate(value.start)
+          : `${formatAccessibleDate(value.start)} 起`
         : undefined;
 
+  const startParts = splitDateTime(draftStart ?? undefined, defaultTime);
+  const endParts = splitDateTime(draftEnd ?? undefined, defaultTime);
+  const todayIso = formatIsoDate(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+
+  const handleToggleTime = (next: boolean) => {
+    if (controlledIncludeTime === undefined) setUncontrolledTime(next);
+    onIncludeTimeChange?.(next);
+
+    const nextDraftStart = draftStart ? combineDateTime(splitDateTime(draftStart, defaultTime).date, splitDateTime(draftStart, defaultTime).time, next) : null;
+    const nextDraftEnd = draftEnd ? combineDateTime(splitDateTime(draftEnd, defaultTime).date, splitDateTime(draftEnd, defaultTime).time, next) : null;
+    setDraftStart(nextDraftStart);
+    setDraftEnd(nextDraftStart && nextDraftEnd && nextDraftEnd < nextDraftStart ? nextDraftStart : nextDraftEnd);
+  };
+
+  const handleToggleEnd = (next: boolean) => {
+    setDraftHasEnd(next);
+    if (!next) setDraftEnd(null);
+  };
+
   const handleSelectDate = (iso: string) => {
-    if (!draftStart) {
-      setDraftStart(iso);
+    if (!isStructuredMode) {
+      if (!draftStart) {
+        setDraftStart(iso);
+        return;
+      }
+      if (iso < draftStart) {
+        onChange({ start: iso, end: draftStart });
+      } else {
+        onChange({ start: draftStart, end: iso });
+      }
+      setDraftStart(null);
+      setOpen(false);
+      triggerRef.current?.focus();
       return;
     }
-    if (iso < draftStart) {
-      onChange({ start: iso, end: draftStart });
-    } else {
-      onChange({ start: draftStart, end: iso });
+
+    if (!draftHasEnd) {
+      setDraftStart(combineDateTime(iso, startParts.time, isTimeEnabled));
+      setDraftEnd(null);
+      return;
     }
+
+    if (!draftStart || (draftStart && draftEnd)) {
+      setDraftStart(combineDateTime(iso, startParts.time, isTimeEnabled));
+      setDraftEnd(null);
+      return;
+    }
+
+    const candidateEnd = combineDateTime(iso, endParts.time, isTimeEnabled);
+    setDraftEnd(candidateEnd < draftStart ? draftStart : candidateEnd);
+  };
+
+  const handleConfirm = () => {
+    if (!draftStart) {
+      closePopover();
+      return;
+    }
+    const finalEnd = draftHasEnd ? (draftEnd && draftEnd < draftStart ? draftStart : draftEnd ?? undefined) : undefined;
+    onChange({ start: draftStart, end: finalEnd });
     setDraftStart(null);
+    setDraftEnd(null);
     setOpen(false);
     triggerRef.current?.focus();
   };
+
+  const isRequiredFilled = showEndToggle ? Boolean(value?.start) : Boolean(value?.start && value?.end);
 
   return (
     <>
@@ -4486,7 +4690,7 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
           name={name}
           required={required}
           disabled={disabled}
-          value={value?.start && value?.end ? `${value.start}~${value.end}` : ""}
+          value={isRequiredFilled ? `${value?.start ?? ""}${value?.end ? `~${value.end}` : ""}` : ""}
           onChange={() => {}}
         />
       )}
@@ -4546,13 +4750,83 @@ export const DateRangePicker = forwardRef<HTMLButtonElement, DateRangePickerProp
         sheetTitle={placeholder}
         closeLabel={closeLabel}
       >
+        {(showEndToggle || hasTimeToggle) && (
+          <div className="ui-datetime-toggles">
+            {showEndToggle && (
+              <Switch
+                checked={draftHasEnd}
+                onChange={(e) => handleToggleEnd(e.target.checked)}
+                label={endDateLabel}
+              />
+            )}
+            {hasTimeToggle && (
+              <Switch
+                checked={isTimeEnabled}
+                onChange={(e) => handleToggleTime(e.target.checked)}
+                label={includeTimeLabel}
+              />
+            )}
+          </div>
+        )}
         <CalendarGrid
-          rangeStart={draftStart ?? value?.start}
-          rangeEnd={draftStart ? undefined : value?.end}
+          selected={isStructuredMode && !draftHasEnd ? (draftStart ?? undefined) : undefined}
+          rangeStart={isStructuredMode ? (draftHasEnd ? (draftStart ?? undefined) : undefined) : (draftStart ?? value?.start)}
+          rangeEnd={isStructuredMode ? (draftHasEnd ? (draftEnd ?? undefined) : undefined) : (draftStart ? undefined : value?.end)}
           min={min}
           max={max}
           onClear={showClear ? handleClear : undefined}
           clearLabel={clearLabel}
+          timeSection={
+            isTimeEnabled ? (
+              <div className="ui-datetime-times">
+                <div className="ui-datetime-time-field">
+                  <label htmlFor={startTimeId} className="ui-datetime-label">
+                    {draftHasEnd ? startTimeLabel : "時間"}
+                  </label>
+                  <input
+                    id={startTimeId}
+                    type="time"
+                    className="ui-input ui-time-input"
+                    value={startParts.time}
+                    onChange={(e) => {
+                      const t = e.target.value || defaultTime;
+                      const nextStart = combineDateTime(startParts.date || todayIso, t, true);
+                      setDraftStart(nextStart);
+                      if (draftHasEnd && draftEnd && draftEnd < nextStart) {
+                        setDraftEnd(nextStart);
+                      }
+                    }}
+                  />
+                </div>
+                {draftHasEnd && (
+                  <div className="ui-datetime-time-field">
+                    <label htmlFor={endTimeId} className="ui-datetime-label">
+                      {endTimeLabel}
+                    </label>
+                    <input
+                      id={endTimeId}
+                      type="time"
+                      className="ui-input ui-time-input"
+                      value={endParts.time}
+                      onChange={(e) => {
+                        const t = e.target.value || defaultTime;
+                        const baseDate = endParts.date || startParts.date || todayIso;
+                        const nextEnd = combineDateTime(baseDate, t, true);
+                        setDraftEnd(draftStart && nextEnd < draftStart ? draftStart : nextEnd);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : undefined
+          }
+          footerExtra={
+            isStructuredMode ? (
+              <Button variant="primary" size="s" disabled={!draftStart} onClick={handleConfirm}>
+                {confirmLabel}
+              </Button>
+            ) : undefined
+          }
           onSelectDate={handleSelectDate}
         />
       </Popover>

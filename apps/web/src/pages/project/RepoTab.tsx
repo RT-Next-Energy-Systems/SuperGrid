@@ -5,6 +5,7 @@ import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
 import { G } from "../../components/app/glyphs";
 import { useState } from "react";
+import { SearchInput } from "@kit/UI";
 import { PageBar } from "../../components/app/PageBar";
 import { PageBarFilters } from "../../components/app/PageBarFilters";
 import { button } from "../../components/app/styles";
@@ -185,6 +186,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
   const view = (views.includes(search.get("view") as View) ? search.get("view") : search.get("item") ? "issues" : views[0]) as View;
   const [sha, setSha] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [libQuery, setLibQuery] = useState("");
   const [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null);
   const [syncError, setSyncError] = useState<ApiError | null>(null);
 
@@ -214,6 +216,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
     <div className="flex flex-col gap-3">
       <PageBar bare secondary>
         <Tabs label={t("repo.views")} value={view} onChange={(v) => setParam("view", v)} items={views.map((v) => ({ value: v, label: t(`repo.${v}`) }))} />
+        {view === "components" && <SearchInput value={libQuery} onChange={setLibQuery} placeholder={t("kicad.search")} aria-label={t("kicad.search")} />}
         <div ref={setPreviewSlot} className="flex min-w-0 items-center gap-2" />
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <PageBarFilters label={t("repo.switch")}>
@@ -254,7 +257,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
         </div>
       </PageBar>
       <ErrorText error={syncError} />
-      {view === "components" && <ComponentLibrary project={project} />}
+      {view === "components" && <ComponentLibrary project={project} query={libQuery} />}
       {view === "issues" && category !== "library" && <WorkItemsPanel project={project} tab={category} repos={repos} />}
       {view === "preview" && (
         <div className="flex flex-col gap-4">

@@ -1,5 +1,6 @@
 // 設定 › 部門（SYS-3、KB-35）：新增、改名、排序、刪除部門，設定負責人。
 // 部門清單是整個系統唯一的來源：知識庫團隊空間的頂層與任務的「相關部門」都讀這份。
+import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { EmptyState, Forbidden } from "../../components/app/StateView";
@@ -58,14 +59,14 @@ function Form({ department, onClose, onSaved }: { department: Department | null;
         </Select>
       </Field>
       <ErrorText error={error} />
-      <div className="flex gap-2">
-        <button type="submit" className={button.primary} disabled={saving || name.trim() === ""}>
-          {t("dept.save")}
-        </button>
+      <Actions pinned="bottom">
         <button type="button" className={button.secondary} onClick={onClose}>
           {t("task.close")}
         </button>
-      </div>
+        <button type="submit" className={button.primary} disabled={saving || name.trim() === ""}>
+          {t("dept.save")}
+        </button>
+      </Actions>
     </form>
   );
 }

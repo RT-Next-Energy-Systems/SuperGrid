@@ -1,5 +1,6 @@
 // 知識庫的「匯入」與「連結」（KB-54、KB-55、ADR 0036）：兩個抽屜，由頁面樹的「＋」選單開啟。
 // 匯入：本機 .md 檔，或專案 repo 裡的 .md；連結：把其他知識庫的頁面連進來（雙向同步或不同步）。
+import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -201,11 +202,11 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose, i
         )}
 
         <ErrorText error={error} />
-        <div className="flex justify-end gap-2">
+        <Actions pinned="bottom">
           <button type="button" className={button.primary} disabled={count === 0 || busy} onClick={() => void run()}>
             {busy ? t("kb.import.running") : t("kb.import.run", { count })}
           </button>
-        </div>
+        </Actions>
       </div>
     </Drawer>
   );
@@ -327,12 +328,12 @@ export function LinkDrawer({ spaceId, parentId, hrefFor, onClose }: { spaceId: s
         )}
 
         <ErrorText error={error} />
-        <div className="flex justify-end gap-2">
+        <Actions pinned="bottom">
           <button type="button" className={button.primary} disabled={!pick || busy} onClick={() => void run()}>
             <G.link size={16} aria-hidden />
             {t("kb.link.run")}
           </button>
-        </div>
+        </Actions>
       </div>
     </Drawer>
   );

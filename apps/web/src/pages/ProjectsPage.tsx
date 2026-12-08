@@ -1,5 +1,5 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
-import { DatePicker } from "@kit/UI";
+import { DatePicker, Actions } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -160,11 +160,11 @@ export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: s
         </Field>
       </div>
       <ErrorText error={error} />
-      <div>
+      <Actions pinned="bottom">
         <button type="submit" className={button.primary} disabled={saving}>
           {t("project.create")}
         </button>
-      </div>
+      </Actions>
     </form>
   );
 }
@@ -240,7 +240,7 @@ export function ProjectsPage({ me }: { me: Me }) {
           {t("project.filter.archived")}
         </label>
         </PageBarFilters>
-        {canCreate && (
+        {canCreate && !(state.status === "ready" && state.data.projects.length === 0 && !hasFilters) && (
           <button type="button" aria-label={t("project.new")} className={`${button.sm.primary} ml-auto shrink-0`} onClick={() => setCreating(true)}>
             <G.add size={16} aria-hidden />
             <span className="phone-sr-only">{t("project.new")}</span>

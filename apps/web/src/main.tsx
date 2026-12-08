@@ -1,3 +1,4 @@
+import "@kit/layer-order.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { UIProvider } from "@kit/UI";

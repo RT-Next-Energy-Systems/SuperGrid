@@ -1,4 +1,5 @@
 // 總覽上方的區塊：團隊置頂公告（OVR-11）、待我處理（OVR-12）、知識庫捷徑。
+import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { AiApprovals } from "../../components/app/AiApprovals";
@@ -76,11 +77,11 @@ function NoticeForm({ pages, onDone }: { pages: KbShortcut[]; onDone: () => Prom
         </Select>
       </Field>
       <ErrorText error={error} />
-      <div>
+      <Actions pinned="bottom">
         <button type="submit" disabled={saving || title.trim() === ""} className={button.primary}>
           {t("overview.notice.publish")}
         </button>
-      </div>
+      </Actions>
     </form>
   );
 }

@@ -236,7 +236,7 @@ function TokenRow({
         </Popover>
       </div>
       <Reveal open={editing}>
-        <div className="mt-3 flex flex-col gap-3 rounded-md border bg-muted/30 p-3">
+        <div className="mt-3 flex flex-col gap-3 rounded-md bg-muted/30 p-3">
           <div className="flex flex-wrap items-end gap-2">
             <AiScopeFields idPrefix={`ai-edit-${tk.id}`} value={scope} onChange={setScope} projects={projects} days={null} />
           </div>
@@ -330,7 +330,7 @@ function CreateToken({ projects, onCreated }: { projects: { id: string; name: st
 
   if (created) {
     return (
-      <div className="flex flex-col gap-3 rounded-md border p-3">
+      <div className="flex flex-col gap-3 rounded-md bg-muted/30 p-3">
         <p className="text-sm text-warn">{t("ai.created")}</p>
         <div className="flex items-center gap-2">
           <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs">{created}</code>

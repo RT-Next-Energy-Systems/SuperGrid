@@ -89,16 +89,18 @@
   --ui-dur-close: 100ms;
   --ui-dur-slide: 180ms;
   --ui-dur-modal: 180ms;
-  --ui-dur-sheet: 220ms;
+  --ui-dur-sheet: 180ms;
+  --ui-dur-sheet-close: 100ms;
   --ui-dur-drawer: 220ms;
   --ui-dur-popover: 140ms;
+  --ui-dur-popover-close: 100ms;
   --ui-dur-toast: 180ms;
   --ui-dur-collapse: 180ms;
   --ui-dur-tooltip-delay: 300ms;
   --ui-ease: ease-out;
   --ui-ease-slide: cubic-bezier(0.2, 0, 0, 1);
   --ui-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-  --ui-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ui-ease-exit: ease-out;
 
   /* 原生 Select 下拉箭頭 */
   --ui-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363636e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -231,20 +233,26 @@
 }
 
 /* 細捲軸（僅作用於本元件庫捲動容器） */
-:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list) {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list) {
   scrollbar-width: thin;
   scrollbar-color: var(--ui-border) transparent;
 }
-:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar-track {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar-track {
   background: transparent;
 }
-:where(.ui-tabs, .ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar-thumb {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list)::-webkit-scrollbar-thumb {
   border-radius: var(--ui-radius-full);
   background-color: var(--ui-border);
+}
+:where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs) {
+  scrollbar-width: none;
+}
+:where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs)::-webkit-scrollbar {
+  display: none;
 }
 
 /* 觸控點擊區延伸（44×44px，外觀尺寸不變） */
@@ -494,10 +502,10 @@
 :where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs)[data-overflow="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
 :where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs)[data-overflow="left"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2rem); mask-image: linear-gradient(to right, transparent, #000 2rem); }
 :where(.ui-scrollstrip, .ui-tabs, .ui-segmented, .ui-breadcrumbs)[data-overflow="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
-.ui-scrollstrip { position: relative; display: flex; align-items: center; gap: 0.25rem; overflow-x: auto; max-width: 100%; }
+.ui-scrollstrip { position: relative; display: flex; align-items: center; gap: 0.25rem; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
 
 /* 分頁 Tabs（橫向）與滑動指示器、群組標題、捲動溢位淡出 */
-.ui-tabs { position: relative; display: flex; align-items: center; gap: 0.25rem; overflow-x: auto; }
+.ui-tabs { position: relative; display: flex; align-items: center; gap: 0.25rem; overflow-x: auto; overflow-y: hidden; }
 .ui-tabs-group-sep { width: 1px; height: 1rem; align-self: center; background: var(--ui-border); flex-shrink: 0; margin: 0 0.25rem; }
 .ui-tabs-group-label { display: inline-flex; align-items: center; padding: 0 0.375rem; font-size: var(--ui-text-xs); font-weight: 500; color: var(--ui-muted-foreground); white-space: nowrap; flex-shrink: 0; user-select: none; }
 .ui-tab { position: relative; z-index: 1; height: var(--ui-control-h); padding: 0 0.75rem; border-radius: var(--ui-radius-md); color: var(--ui-muted-foreground); flex-shrink: 0; }
@@ -507,7 +515,7 @@
 [data-ui-touch="true"] .ui-tabs { padding-block: calc((var(--ui-touch-min) - var(--ui-control-h)) / 2); margin-block: calc((var(--ui-control-h) - var(--ui-touch-min)) / 2); }
 
 /* 切換器 Segmented（橫向）：外框 8、項目 6，內距 2px 同心，外框與標準控制項同高（32/36），內層項目扣 4px */
-.ui-segmented { position: relative; display: inline-flex; width: fit-content; max-width: 100%; overflow-x: auto; padding: 2px; border-radius: var(--ui-radius-md); background: var(--ui-muted); }
+.ui-segmented { position: relative; display: inline-flex; width: fit-content; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 2px; border-radius: var(--ui-radius-md); background: var(--ui-muted); }
 .ui-segment { position: relative; z-index: 1; height: calc(var(--ui-control-h) - 4px); padding: 0 0.75rem; border-radius: var(--ui-radius-sm); color: var(--ui-muted-foreground); }
 .ui-segment:hover:not(.ui-selected):not(:disabled) { color: var(--ui-foreground); }
 .ui-segment:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
@@ -616,6 +624,7 @@
   background: var(--ui-popover);
   color: var(--ui-foreground);
   box-shadow: var(--ui-shadow-md);
+  overflow-x: hidden;
 }
 .ui-popover--floating { position: fixed; margin: 0; }
 .ui-menuitem { justify-content: flex-start; width: 100%; min-height: var(--ui-control-h); padding: 0 0.625rem 0 calc(0.625rem + var(--ui-indent, 0) * 0.75rem); border-radius: var(--ui-radius-md); color: var(--ui-foreground); text-align: left; }
@@ -798,7 +807,9 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
   color: var(--ui-foreground);
   box-shadow: var(--ui-shadow-lg);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
@@ -866,7 +877,7 @@ dialog.ui-cmd:not([open]) { display: none; }
   font-size: var(--ui-text-m);
 }
 .ui-cmd-input::placeholder { color: var(--ui-muted-foreground); opacity: 1; }
-.ui-cmd-list { flex: 1; overflow-y: auto; overscroll-behavior-y: contain; padding: 0.375rem; display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-cmd-list { flex: 1; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; padding: 0.375rem; display: flex; flex-direction: column; gap: 0.125rem; }
 .ui-cmd-group { display: flex; flex-direction: column; gap: 0.125rem; }
 .ui-cmd-group + .ui-cmd-group { margin-top: 0.375rem; }
 .ui-cmd-group-title { padding: 0.25rem 0.625rem; font-size: var(--ui-text-s); font-weight: 500; color: var(--ui-muted-foreground); }
@@ -955,16 +966,19 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-listselect-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-listselect-placeholder { color: var(--ui-muted-foreground); }
 .ui-listselect-caret { color: var(--ui-muted-foreground); flex-shrink: 0; }
-.ui-listselect-list { max-height: 16rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-listselect-list { max-height: 16rem; min-width: 0; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 0.125rem; }
 .ui-listselect-option {
   justify-content: flex-start;
   width: 100%;
+  min-width: 0;
   min-height: var(--ui-control-h);
   padding: 0 0.625rem;
   border-radius: var(--ui-radius-md);
   color: var(--ui-foreground);
   text-align: left;
 }
+.ui-listselect-option-label,
+.ui-listselect-option > span:not(.ui-listselect-check) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-listselect-option[data-active="true"], .ui-listselect-option:hover:not(:disabled) { background-color: var(--ui-accent); }
 .ui-listselect-option[aria-selected="true"] { font-weight: 500; }
 .ui-listselect-option:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
@@ -1044,12 +1058,17 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-calendar-title { font-size: var(--ui-text-m); font-weight: 600; color: var(--ui-foreground); }
 .ui-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.125rem; justify-items: center; }
 .ui-calendar-weekday { width: var(--ui-control-h); text-align: center; font-size: var(--ui-text-xs); font-weight: 500; color: var(--ui-muted-foreground); padding: 0.25rem 0; }
-.ui-calendar-foot { display: flex; justify-content: flex-end; padding-top: 0.25rem; border-top: 1px solid var(--ui-border); }
+.ui-calendar-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-top: 0.375rem; border-top: 1px solid var(--ui-border); }
 .ui-day--in-range:not(.ui-selected) { background-color: var(--ui-accent); color: var(--ui-foreground); }
 .ui-day--outside { opacity: 0.4; }
 .ui-datepicker-wrap { position: relative; display: flex; align-items: center; width: 100%; }
 .ui-datepicker-trigger--clearable { padding-right: 3.5rem; }
 .ui-datepicker-clear { right: 2rem; top: 50%; transform: translateY(-50%); }
+.ui-datetime-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.375rem 0.375rem 0.5rem; border-bottom: 1px solid var(--ui-border); margin-bottom: 0.25rem; }
+.ui-datetime-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; padding: 0.5rem 0.375rem 0.25rem; border-top: 1px solid var(--ui-border); }
+.ui-datetime-time-field { display: grid; gap: 0.25rem; }
+.ui-datetime-label { font-size: var(--ui-text-xs); font-weight: 500; color: var(--ui-muted-foreground); }
+.ui-time-input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
 
 .ui-inline-rename { display: inline-flex; align-items: center; gap: 0.25rem; min-height: var(--ui-control-h); padding: 0 0.375rem; border-radius: var(--ui-radius-md); border: 1px solid transparent; background: transparent; color: inherit; font: inherit; cursor: text; }
 .ui-inline-rename:hover { background: var(--ui-accent); }
@@ -1132,7 +1151,7 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-dropzone[data-active="true"] { border-color: var(--ui-primary); background: color-mix(in oklab, var(--ui-primary) 6%, transparent); color: var(--ui-foreground); }
 
 /* 資料表 Table（僅 CSS 樣式：.ui-table-wrap / .ui-table）、分頁 Pager、批次浮動列 BulkActionBar */
-.ui-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-container); }
+.ui-table-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-container); }
 .ui-table { width: 100%; border-collapse: collapse; font-size: var(--ui-text-m); text-align: left; }
 .ui-table th, .ui-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--ui-border); vertical-align: middle; font-variant-numeric: tabular-nums; }
 .ui-table th { font-size: var(--ui-text-s); font-weight: 500; color: var(--ui-muted-foreground); background: var(--ui-container); white-space: nowrap; }
@@ -1194,7 +1213,7 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-pagebar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-shrink: 0; }
 .ui-pagebar-actions .ui-btn svg { width: var(--ui-icon-m); height: var(--ui-icon-m); }
 .ui-pagebar-back { display: inline-flex; }
-.ui-breadcrumbs { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
+.ui-breadcrumbs { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
 .ui-breadcrumb-item { display: inline-flex; align-items: center; gap: 0.25rem; }
 .ui-breadcrumbs a { color: inherit; text-decoration: none; }
 .ui-breadcrumbs a:hover { color: var(--ui-foreground); }
@@ -1257,6 +1276,9 @@ dialog.ui-cmd:not([open]) { display: none; }
    例外：ConfirmDialog 內的實心危險鈕（.ui-btn--danger-solid）本身即為主要確認動作，維持在最右。 */
 .ui-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .ui-actions > .ui-btn--danger { margin-right: auto; }
+.ui-actions--pinned-top, .ui-actions--pinned-bottom { position: sticky; z-index: 2; padding: 0.75rem 0; background: var(--ui-background); }
+.ui-actions--pinned-top { top: 0; border-bottom: 1px solid var(--ui-border); }
+.ui-actions--pinned-bottom { bottom: 0; padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--ui-border); }
 
 /* 摺疊群組 Collapsible：群組列（箭頭＋標題＋摘要＋「＋」）加縮排導線 */
 .ui-group { display: flex; flex-direction: column; }
@@ -1301,8 +1323,8 @@ dialog.ui-cmd:not([open]) { display: none; }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes ui-sheet-out {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(100%); }
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
 }
 @keyframes ui-drawer-right-in {
   from { opacity: 0; transform: translateX(100%); }
@@ -1347,15 +1369,16 @@ dialog[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-mod
 
 @media (pointer: coarse), (max-width: 639px) {
   .ui-dialog--confirm[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
-  .ui-dialog--confirm[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+  .ui-dialog--confirm[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet-close) var(--ui-ease-exit) forwards; }
 }
 [data-ui-touch="true"] .ui-dialog--confirm[data-state="open"],
 [data-ui-device="phone"] .ui-dialog--confirm[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
 [data-ui-touch="true"] .ui-dialog--confirm[data-state="closing"],
-[data-ui-device="phone"] .ui-dialog--confirm[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+[data-ui-device="phone"] .ui-dialog--confirm[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet-close) var(--ui-ease-exit) forwards; }
 
 .ui-sheet[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
-.ui-sheet[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+.ui-sheet[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet-close) var(--ui-ease-exit) forwards; }
+.ui-sheet[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-sheet-close) var(--ui-ease-exit) forwards; }
 
 .ui-drawer[data-state="open"] { animation: ui-drawer-right-in var(--ui-dur-drawer) var(--ui-ease-enter); }
 .ui-drawer[data-state="closing"] { animation: ui-drawer-right-out var(--ui-dur-drawer) var(--ui-ease-exit) forwards; }
@@ -1368,15 +1391,15 @@ dialog[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-mod
 [data-ui-device="desktop"] .ui-cmd[data-state="closing"] { animation: ui-modal-center-out var(--ui-dur-modal) var(--ui-ease-exit) forwards; }
 @media (pointer: coarse), (max-width: 639px) {
   :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
-  :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+  :root:not([data-ui-device="desktop"]):not([data-ui-device="tablet"]) .ui-cmd[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet-close) var(--ui-ease-exit) forwards; }
 }
 [data-ui-touch="true"] .ui-cmd[data-state="open"],
 [data-ui-device="phone"] .ui-cmd[data-state="open"] { animation: ui-sheet-in var(--ui-dur-sheet) var(--ui-ease-enter); }
 [data-ui-touch="true"] .ui-cmd[data-state="closing"],
-[data-ui-device="phone"] .ui-cmd[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet) var(--ui-ease-exit) forwards; }
+[data-ui-device="phone"] .ui-cmd[data-state="closing"] { animation: ui-sheet-out var(--ui-dur-sheet-close) var(--ui-ease-exit) forwards; }
 
 .ui-popover[data-state="open"] { animation: ui-popover-in var(--ui-dur-popover) var(--ui-ease-enter); }
-.ui-popover[data-state="closing"] { animation: ui-popover-out var(--ui-dur-popover) var(--ui-ease-exit) forwards; }
+.ui-popover[data-state="closing"] { animation: ui-popover-out var(--ui-dur-popover-close) var(--ui-ease-exit) forwards; }
 
 .ui-toast[data-state="open"] { animation: ui-toast-in var(--ui-dur-toast) var(--ui-ease-enter); }
 .ui-toast[data-state="closing"] { animation: ui-toast-out var(--ui-dur-toast) var(--ui-ease-exit) forwards; }

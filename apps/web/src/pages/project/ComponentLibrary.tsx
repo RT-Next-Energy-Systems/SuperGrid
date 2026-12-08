@@ -1,6 +1,5 @@
 // KiCad 元件庫的「元件」頁面（PRJ-12、ADR 0037、ADR 0039：符號與封裝由後端畫成 SVG）：左邊是元件清單（可搜尋），右邊預覽符號、封裝與 3D 模型。
 // 它是特殊專案知識庫裡唯一的內建子頁面，其餘頁面與一般專案一致。
-import { Input } from "@/components/ui/input";
 import { Suspense, lazy, useMemo, useState } from "react";
 import { ExpandPanel } from "../../components/app/ExpandPanel";
 import { Select } from "../../components/app/Select";
@@ -161,9 +160,8 @@ function PartDetail({ projectId, name, onBack }: { projectId: string; name: stri
   );
 }
 
-export function ComponentLibrary({ project }: { project: ProjectDetail }) {
+export function ComponentLibrary({ project, query }: { project: ProjectDetail; query: string }) {
   const { state, reload } = useApi<{ sha: string; components: Component[] }>(`/projects/${project.id}/kicad-library`);
-  const [query, setQuery] = useState("");
   const { isDesktop, isTabletLandscape } = useDevice();
   const splitPane = isDesktop || isTabletLandscape;
   const search = useSearch();
@@ -199,7 +197,6 @@ export function ComponentLibrary({ project }: { project: ProjectDetail }) {
 
   const listPane = (
     <div className="flex min-w-0 flex-col gap-2">
-      <Input type="search" placeholder={t("kicad.search")} aria-label={t("kicad.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
       <p className="text-xs text-muted-foreground">{t("kicad.count", { count: list.length })}</p>
       {list.length === 0 ? (
         <EmptyState compact>{t("kb.noMatch")}</EmptyState>

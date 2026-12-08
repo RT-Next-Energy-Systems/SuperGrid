@@ -1,6 +1,6 @@
 // 專案設定（PRJ-2 至 PRJ-4、PRJ-7、PRJ-8、AUTH-3 至 AUTH-5、NTF-2、CAL-3）。
 // 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
-import { DatePicker } from "@kit/UI";
+import { DatePicker, Actions } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -447,11 +447,11 @@ function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; 
             ))}
           </ul>
           <ErrorText error={error} />
-          <div className="flex justify-end">
+          <Actions pinned="bottom">
             <button type="button" className={button.primary} onClick={() => void convert()}>
               {t("project.kind.convert")}
             </button>
-          </div>
+          </Actions>
         </div>
       </Drawer>
     </SectionCard>
