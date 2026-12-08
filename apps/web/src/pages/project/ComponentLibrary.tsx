@@ -1,6 +1,7 @@
 // KiCad 元件庫的「元件」頁面（PRJ-12、ADR 0037、ADR 0039：符號與封裝由後端畫成 SVG）：左邊是元件清單（可搜尋），右邊預覽符號、封裝與 3D 模型。
 // 它是特殊專案知識庫裡唯一的內建子頁面，其餘頁面與一般專案一致。
 import { Suspense, lazy, useMemo, useState } from "react";
+import { BackButton } from "@kit/UI";
 import { ExpandPanel } from "../../components/app/ExpandPanel";
 import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
@@ -62,12 +63,7 @@ function PartDetail({ projectId, name, onBack }: { projectId: string; name: stri
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        {onBack && (
-          <button type="button" className={button.sm.ghost} onClick={onBack}>
-            <G.chevronLeft size={16} strokeWidth={1.5} aria-hidden />
-            {t("kicad.components")}
-          </button>
-        )}
+        {onBack && <BackButton label={t("kicad.components")} onClick={onBack} />}
         {/* 窄螢幕：名稱獨佔一列放最上面，返回與切換在下一列，名稱才不會被擠成「…」。 */}
         <h2 className="order-first min-w-0 basis-full truncate text-lg font-semibold md:order-none md:flex-1 md:basis-auto">{part.name}</h2>
         <Segmented

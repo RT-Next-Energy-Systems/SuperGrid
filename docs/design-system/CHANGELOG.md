@@ -2,6 +2,27 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.9.1] - 2026-12-08
+
+### 修正
+- `MANIFEST.json` 雜湊改以 LF 計算，修正 v0.9.0 在下游 `--verify` 失敗（v0.9.0 請勿使用）。
+
+## [0.9.0] - 2026-12-08
+
+### 新增
+- **規範變更（強制套用）— 設定列排序改由元件強制**：新增 `SettingsCard`／`SettingsRow`（`control`: `toggle`／`segmented`／`select`／`input`），卡內列自動依「開關 → Segmented → 選單 → 輸入」排序。既有設定頁須改用，不得再手寫 `.ui-settings` 列。
+- **規範變更 — 返回按鈕**：新增 `BackButton`，`PageBar` 的 `onBack` 改用它；`patterns.md` 新增「返回按鈕」規範（位置、語意、未儲存變更、觸控區）。
+- **`AGENTS.md`「升級 kit 後必做」**：升級後須逐條套用 CHANGELOG 的規範變更並附已套用清單。
+
+- **`AppShell`**：整個應用外殼一次到位——桌面側欄、平板／手機底部導覽、頂列、返回按鈕（`level="child"` 型別強制 `onBack`）、工具箱（必填 `tools`，桌面／平板抽屜、手機底部面板）。`UILabels` 新增 `toolboxLabel`、`navLabel`。新專案只傳導覽、工具與頁面內容即可得到與既有專案一致的 UI／UX。
+
+- **全自動操作**：新增 `kit-request.mjs`（代理直接對 kit repo 開 Issue，取代人類複製貼上 Prompt；僅 `gh` 未登入時退回）、`check-project.mjs --json`（機讀輸出）、範本 `npm run ui:update`（同步→驗證→掃描→型別）、範本根目錄 `AGENTS.md`／`CLAUDE.md`（代理自動載入規範）、`create-app` 預設自動安裝並跑檢查（`--no-install` 可略過）。
+- **啟動範本 `create-rtnexen-app <目錄>`**：產生已接好 `AppShell`、layer-order、viewport-fit、`UIProvider`、CI（`check-project`、整合檢查、複本驗證、型別、build）的空白 Vite 專案（`templates/starter`）。
+- **`check-project.mjs`**：隨 kit 同步的專案掃描腳本（零相依、零 token），硬規則失敗、軟規則警告，可接 CI。
+
+### 改善
+- `PageBar` 的 `backLabel` 預設改讀 `UIProvider` 的 `labels.backLabel`。
+
 ## [0.8.0] - 2026-12-08
 
 參考 Material、Ant Design、Carbon、Polaris、Radix／shadcn、Apple HIG 的元件覆蓋與使用規則，補齊缺口（僅借鑑元件清單、規則與場景，視覺沿用本庫既有風格）。

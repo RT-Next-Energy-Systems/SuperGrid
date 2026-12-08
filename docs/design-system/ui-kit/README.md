@@ -138,6 +138,9 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Avatar` | `stable` | `src`, `name`, `size` (`s`/`m`/`l`) | `.ui-avatar`, `.ui-avatar--*` | 非互動；無圖時 `role="img"` 讀出 `name` |
 | `AvatarGroup` | `stable` | `people`, `max`, `size` | `.ui-avatar-group` | 超過 `max` 顯示「+N」；整組 `aria-label` 讀出全部姓名 |
 | `PageBar` | `stable` | `title`, `breadcrumbs`, `breadcrumbLabel`, `onBack`, `backLabel`, `backIcon`, `search`, `filters`, `children` | `.ui-pagebar`, `.ui-pagebar--has-back`, `.ui-breadcrumbs`, `.ui-pagebar-actions` | 依內部連結與按鈕 |
+| `AppShell` | `stable` | `nav`, `current`, `tools`, `title`, `level` (`root`/`child`，`child` 必須 `onBack`), `breadcrumbs`, `search`, `filters`, `actions`, `brand` | `.ui-shell`, `.ui-shell-side`, `.ui-shell-main`, `.ui-shell-content` | 整個應用外殼：桌面側欄、平板／手機底部導覽、頂列、返回、工具箱（桌面／平板抽屜、手機底部面板）；`data-ui-device` 可強制三種模式 |
+| `BackButton` | `stable` | `onClick`, `label`, `icon` | `.ui-btn--ghost` | 左上角返回；預設讀 `labels.backLabel`；`PageBar` 的 `onBack` 即使用它 |
+| `SettingsCard` / `SettingsRow` | `stable` | `SettingsCard`: `title`；`SettingsRow`: `label`, `description`, `control` (`toggle`/`segmented`/`select`/`input`) | `.ui-settings-card`, `.ui-settings-row` | 卡內列依 `control` 自動排序（開關→Segmented→選單→輸入），不可排錯 |
 | `SplitPane` | `stable` | `side`, `children` | `.ui-split`, `.ui-split-side`, `.ui-split-main` | 依內部子元件 |
 | `Actions` | `stable` | `children`、`pinned`（`"top"`／`"bottom"`，釘在捲動區不隨捲動） | `.ui-actions`（`.ui-btn--danger` 自動推最左；`danger-solid` 例外維持最右） | 依內部按鈕 |
 | `Collapsible` | `stable` | `title`, `summary`, `open`, `onToggle`, `onAdd`, `addLabel`, `addIcon`, `chevron`, `variant` | `.ui-group`, `.ui-grouprow`, `.ui-groupbody`, `.ui-card--collapsible` | `Enter` / `Space` 展開收合 |
@@ -189,7 +192,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Label`（僅 CSS） | `.ui-label`, `.ui-required`, `.ui-helper`, `.ui-error-text` | 表單標籤與說明文字（亦可透過 `Field` 使用） |
 | `Table`（僅 CSS） | `.ui-table-wrap`, `.ui-table` | 資料表外框與欄位樣式（含 `tabular-nums`） |
 | `List`（僅 CSS） | `.ui-list`, `.ui-list-row` | 單欄清單列（桌面 36px、觸控 44px） |
-| `Settings`（僅 CSS） | `.ui-settings` | 設定頁卡片縱向堆疊容器 |
+| `Settings`（僅 CSS） | `.ui-settings` | 設定頁卡片縱向堆疊容器；卡片內一律用 `SettingsCard`／`SettingsRow` |
 | `Board`（僅 CSS） | `.ui-board`, `.ui-board-col` | 看板橫向捲動貼齊與欄內縱向捲動 |
 | `Scrim`（僅 CSS） | `.ui-scrim` | 非 `<dialog>` 靜態預覽或自訂浮層遮罩 |
 

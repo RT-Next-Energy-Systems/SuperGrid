@@ -19,6 +19,8 @@
 
 規則：每頁只有**一條**黏頂頂列；標題、分頁、搜尋、篩選、檢視切換、動作併在同一列，不堆疊多列，**不把搜尋框單獨放進內容區佔一列**。所有頁面的搜尋欄（`SearchInput`）一律放在 `PageBar`，緊接標題之後，位置全站一致；不在內容區、側欄、卡片內另設搜尋欄（選單內建搜尋 `MenuSearch`、`Combobox` 不在此限）。使用 `BottomNav`（`docked`）時，主內容底部應預留 `calc(var(--ui-bottom-nav-h) + env(safe-area-inset-bottom, 0px))`。
 
+**所有頁面一律包在 `AppShell` 內**：使用方不自行組側欄、底部導覽、頂列、返回與工具箱，只傳 `nav`、`tools`（必填）、`title` 與頁面內容；深層頁面設 `level="child"` 並提供 `onBack`（型別強制）。桌面＝側欄，平板／手機＝底部導覽，工具箱入口固定在頂列動作區最左。
+
 ## 2. 頂列內的順序（左 → 右）
 
 `PageBar` 的左側（`.ui-pagebar-left`）與右側（`.ui-pagebar-actions`）維持固定順序，不因裝置尺寸重排：
@@ -27,6 +29,12 @@
 2. **搜尋**（`SearchInput`，有的話；頁內過濾用頂列 `SearchInput`，跨頁全域搜尋用內建 `CommandPalette` 的 `Ctrl/Cmd+K` 指令面板）
 3. **篩選與檢視切換**（`Segmented` 切換器 → `Select` 或 `ListSelect` 下拉 → 清除；`ListSelect` 與設為 `sheetOnTouch` 的 `Popover` 在觸控或窄螢幕會自動改以 `BottomSheet` 呈現，篩選列整體收合條件由應用層自行處理）
 4. **靠右**：次要動作（ghost 圖示鈕，放不下收進「⋯」`Popover`）→ **主要動作在最右**（`primary` 新增鈕；手機摺疊為純圖示鈕由應用層自行處理）
+
+### 返回按鈕（BackButton）
+
+- 深層頁面（由列表／父層進入的詳情、編輯、流程頁）必須提供返回；一律用 `PageBar` 的 `onBack`（或獨立的 `BackButton`），位於頂列最左、標題之前，不自刻、不放內容區、不用文字連結或「取消」代替。
+- 返回＝回到上一層（父層級），不是瀏覽器歷史；有未儲存變更時先走 `ConfirmDialog`。頂層頁面（側欄／底部導覽的直接目的地）不顯示返回。
+- 圖示鈕固定為 ghost＋左箭頭，文字只作 `aria-label`／Tooltip（預設「返回上一層」，可由 `labels.backLabel` 覆寫）；觸控點擊區 ≥ 44px。
 
 ### 雙欄版面（SplitPane）的頂列與「＋」歸屬
 
@@ -55,7 +63,7 @@
 
 同一區塊內縱向堆疊的選擇器／輸入元件（`Segmented`、`Select`、`ListSelect`、`DatePicker`、`Input`…），由上到下寬度**由窄到寬**（例如：優先級 → 狀態 → 負責人 → 標題）；橫向並排則由左到右同樣由窄到寬。同寬度元件維持同一欄寬，不交錯。
 
-**設定列（偏好、帳號等 `.ui-settings` 卡片內一列一設定）套用同一規則**：依右側控制項類型由窄到寬固定排序——開關（`ToggleButton`）→ `Segmented` → `Select`／`ListSelect` → `Input`；同類型連續排在一起，不交錯（例如不得開關、下拉、開關混排）；同類型內依使用頻率。
+**設定列（偏好、帳號等 `.ui-settings` 卡片內一列一設定）套用同一規則**：依右側控制項類型由窄到寬固定排序——開關（`ToggleButton`）→ `Segmented` → `Select`／`ListSelect` → `Input`；同類型連續排在一起，不交錯（例如不得開關、下拉、開關混排）；同類型內依使用頻率。**此排序由元件強制**：設定卡必須用 `SettingsCard` + `SettingsRow control="…"`，卡內自動依類型排序，使用方傳入順序不影響結果；不得再用 `.ui-settings` 內自刻列。
 
 ### 安全區（Safe Area）
 

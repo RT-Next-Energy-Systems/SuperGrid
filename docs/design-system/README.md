@@ -2,6 +2,15 @@
 
 元件本身零執行期相依、可直接逐位元組複製到任何 React（>= 18）專案使用的團隊通用 UI 元件庫與設計規範。
 
+## 新專案
+
+```bash
+node tools/create-app.mjs ../my-app   # 發佈後：npx create-rtnexen-app my-app
+cd ../my-app && npm i && npm run dev
+```
+
+產出已含 `AppShell` 三種版面、返回、工具箱與 CI 檢查；只需加入導覽、工具與頁面內容。
+
 ## 目錄結構
 
 | 路徑 | 內容 |

@@ -1,31 +1,41 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "0.8.0",
+  "version": "0.9.1",
   "files": [
     {
       "path": "AGENTS.md",
-      "bytes": 9655,
-      "sha256": "7a10984767f5b64f73e421fe18816c4f840e1c32235c4b1f95b9fccac59ca7b9"
+      "bytes": 11170,
+      "sha256": "ae85a545ac0840b761e20f7b6824efbcf258bfb303ddbd30c5f062a494dd89e5"
     },
     {
       "path": "KNOWN-GAPS.md",
-      "bytes": 2979,
-      "sha256": "c3aaaa4c4400e753d0c2c1bdc417653b2964049171482927c418e8c743564485"
+      "bytes": 2939,
+      "sha256": "ee38eb5a94658c45379d39104fa487f906742642dd0b3322fc0f2f9e65cb8533"
     },
     {
       "path": "README.md",
-      "bytes": 34981,
-      "sha256": "bfd0a0dccb3d97fd897b64c7574fa92919978e24d2ea4c414e8e040924da750e"
+      "bytes": 35605,
+      "sha256": "1800d3bc2c8122758df092129607f5c9e7568ea40ab9576cb9334ef01b7914d8"
     },
     {
       "path": "UI.tsx",
-      "bytes": 187601,
-      "sha256": "7c1a3b53fc7c1944c80e5abe4b0024972a85a128ea1a2fd379b2402db198e094"
+      "bytes": 193851,
+      "sha256": "8b42a6f58bb443401c4afae55934158fc0343fcfa02a8da4764788fdf8df67d9"
+    },
+    {
+      "path": "check-project.mjs",
+      "bytes": 2742,
+      "sha256": "6814cfb7a9c604271c863fa1626865afb4e1f1858073d701970fea9dc894b462"
+    },
+    {
+      "path": "kit-request.mjs",
+      "bytes": 1870,
+      "sha256": "1953b6734512d02f5bdb37538e32ecc60b00eef16935e8e785acf6fc5a44a8a7"
     },
     {
       "path": "VERSION",
-      "bytes": 7,
-      "sha256": "9330aed58d10936f589760929172cc76c9d8b14ef40ee8f63f05d822ae2e14d7"
+      "bytes": 5,
+      "sha256": "7ac30d6dd8fe24038eb74aa6fc06d44e2079c377eda39241dec4176b000cf8c1"
     },
     {
       "path": "layer-order.css",
@@ -34,8 +44,8 @@
     },
     {
       "path": "patterns.md",
-      "bytes": 16983,
-      "sha256": "abacf0fcd1b3a5a7c186b8c75337e50f00ba756d6e4c12421261ca437f881648"
+      "bytes": 18051,
+      "sha256": "a06b5bd0252d9f94852502bc6abccd0a3feb48e7449d0d2e20974a26e891c676"
     },
     {
       "path": "preview.html",
@@ -44,8 +54,8 @@
     },
     {
       "path": "ui.css",
-      "bytes": 78948,
-      "sha256": "134815b49caa400a0d7122107aba4c24baa1fcbe1ebe628d6800ff8a422f6d69"
+      "bytes": 80239,
+      "sha256": "9a731ad769961b2b3049abd8342050a797949f56d32bbd234df10006e89b2ed4"
     }
   ]
 }

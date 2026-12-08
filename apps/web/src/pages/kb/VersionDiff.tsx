@@ -1,8 +1,8 @@
 // 版本歷史的雙欄預覽（KB-45）：左邊是所選版本、右邊是目前內容，標出文字的新增與刪除；確認後才還原。
 // 顏色之外一律有符號與文字（＋、－ 與圖例），不只靠顏色（design.md 第 11 節）。
 import { useMemo, useState } from "react";
+import { BackButton } from "@kit/UI";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
-import { G } from "../../components/app/glyphs";
 import { button } from "../../components/app/styles";
 import { ErrorText, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
@@ -32,10 +32,7 @@ export function VersionDiff({ pageId, versionId, canEdit, onBack, onRestored }: 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <button type="button" className={button.sm.ghost} onClick={onBack}>
-          <G.chevronLeft size={16} aria-hidden />
-          {t("kb.versions.back")}
-        </button>
+        <BackButton label={t("kb.versions.back")} onClick={onBack} />
         {canEdit && data && (
           <button type="button" className={`${button.sm.primary} ml-auto`} onClick={() => setConfirm(true)}>
             {t("kb.restore")}

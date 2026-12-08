@@ -2,6 +2,7 @@
 // 與 Solar Icons 互補：圖示可由呼叫端傳入 @solar-icons/react 的元件（icon={<CalendarIcon />}），內建基本 SVG 備援。
 // 只依賴 React（>= 18）與同資料夾的 ui.css（不分層載入）；不綁定特定路由、狀態管理或 CSS 框架。
 import {
+  Children,
   cloneElement,
   createContext,
   forwardRef,
@@ -51,6 +52,8 @@ export interface UILabels {
   selectPlaceholder: string;
   commandPlaceholder: string;
   commandEmptyText: string;
+  toolboxLabel: string;
+  navLabel: string;
 }
 
 export interface UIIcons {
@@ -80,6 +83,8 @@ const DEFAULT_UI_LABELS: UILabels = {
   selectPlaceholder: "請選擇…",
   commandPlaceholder: "輸入指令或搜尋…",
   commandEmptyText: "找不到符合的指令",
+  toolboxLabel: "工具箱",
+  navLabel: "主要導覽",
 };
 
 const UIContext = createContext<UIContextValue>({
@@ -1179,6 +1184,159 @@ export const Card = forwardRef<HTMLElement, CardProps>(function Card({ children,
   );
 });
 
+/** 設定列右側控制項類型；順序即強制排序（窄 → 寬），patterns.md 第 3 節。 */
+export type SettingsControl = "toggle" | "segmented" | "select" | "input";
+const SETTINGS_ORDER: SettingsControl[] = ["toggle", "segmented", "select", "input"];
+
+export interface SettingsRowProps extends HTMLAttributes<HTMLDivElement> {
+  label: ReactNode;
+  description?: ReactNode;
+  control: SettingsControl;
+  children: ReactNode;
+}
+
+export function SettingsRow({ label, description, control: _control, children, className, ...rest }: SettingsRowProps) {
+  return (
+    <div className={join("ui-settings-row", className)} {...rest}>
+      <div className="ui-settings-text">
+        <span className="ui-settings-label">{label}</span>
+        {description && <span className="ui-helper">{description}</span>}
+      </div>
+      <div className="ui-settings-control">{children}</div>
+    </div>
+  );
+}
+
+export interface SettingsCardProps extends Omit<CardProps, "title"> {
+  title: ReactNode;
+}
+
+/** 設定卡：子層 SettingsRow 依 control 類型自動排序（同類型保持傳入順序），使用方無法排錯。 */
+export const SettingsCard = forwardRef<HTMLElement, SettingsCardProps>(function SettingsCard(
+  { title, children, className, ...rest },
+  ref,
+) {
+  const rank = (c: ReactNode) => {
+    const i = isValidElement<SettingsRowProps>(c) ? SETTINGS_ORDER.indexOf(c.props.control) : -1;
+    return i < 0 ? SETTINGS_ORDER.length : i;
+  };
+  const rows = Children.toArray(children).sort((a, b) => rank(a) - rank(b));
+  return (
+    <Card ref={ref} className={join("ui-settings-card", className)} {...rest}>
+      <h2 className="ui-settings-title">{title}</h2>
+      {rows}
+    </Card>
+  );
+});
+
+/* ── AppShell ─────────────────────────────────────────────────────────────── */
+
+export interface ShellTool {
+  label: string;
+  icon: Icon;
+  href?: string;
+  onClick?: () => void;
+  badge?: number | string;
+}
+
+type ShellPage = { level?: "root"; onBack?: never } | { level: "child"; onBack: () => void };
+
+export type AppShellProps = ShellPage & {
+  nav: SideNavProps["groups"];
+  /** 目前所在頁的 href（對應 nav 項目） */
+  current: string;
+  /** 工具箱項目（必填，全站固定入口） */
+  tools: ShellTool[];
+  brand?: ReactNode;
+  title: string;
+  breadcrumbs?: PageBarProps["breadcrumbs"];
+  search?: ReactNode;
+  filters?: ReactNode;
+  /** 頂列右側動作：次要在前、唯一 primary 在最右 */
+  actions?: ReactNode;
+  children: ReactNode;
+};
+
+function ToolboxSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="4" width="6" height="6" rx="1.5" />
+      <rect x="14" y="4" width="6" height="6" rx="1.5" />
+      <rect x="4" y="14" width="6" height="6" rx="1.5" />
+      <rect x="14" y="14" width="6" height="6" rx="1.5" />
+    </svg>
+  );
+}
+
+/**
+ * 整個應用外殼（patterns.md 第 1 節）：版面、導覽、頂列、返回、工具箱全部內建，使用方只傳資料與頁面內容。
+ * 桌面＝左側欄；平板／手機＝底部膠囊導覽（可用 data-ui-device 強制三種模式測試）。
+ * 工具箱入口固定在頂列動作區最左；桌面／平板開側邊抽屜，手機開底部面板。
+ * level="child" 必須提供 onBack，型別即強制深層頁面有返回。
+ */
+export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, actions, level, onBack, children }: AppShellProps) {
+  const ui = useUI();
+  const device = useDevice();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const bottomItems = nav
+    .flatMap((g) => g.items)
+    .filter((i): i is typeof i & { icon: Icon } => Boolean(i.icon))
+    .slice(0, 5)
+    .map((i) => ({ value: i.href, href: i.href, label: i.label, icon: i.icon }));
+  const toolGrid = (
+    <ToolTiles>
+      {tools.map((t) => (
+        <ToolTile
+          key={t.label}
+          icon={t.icon}
+          label={t.label}
+          href={t.href}
+          badge={t.badge}
+          active={false}
+          as={t.href ? "a" : "button"}
+          onClick={() => {
+            setToolsOpen(false);
+            t.onClick?.();
+          }}
+        />
+      ))}
+    </ToolTiles>
+  );
+  return (
+    <div className="ui-shell" data-device={device}>
+      {device === "desktop" && (
+        <aside className="ui-shell-side">
+          {brand && <div className="ui-shell-brand">{brand}</div>}
+          <SideNav groups={nav} current={current} label={ui.labels.navLabel} />
+        </aside>
+      )}
+      <div className="ui-shell-main">
+        <PageBar
+          title={title}
+          breadcrumbs={breadcrumbs}
+          onBack={level === "child" ? onBack : undefined}
+          search={search}
+          filters={filters}
+        >
+          <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={() => setToolsOpen(true)} />
+          {actions}
+        </PageBar>
+        <main className="ui-shell-content">{children}</main>
+      </div>
+      {device !== "desktop" && <BottomNav docked items={bottomItems} current={current} label={ui.labels.navLabel} />}
+      {device === "phone" ? (
+        <BottomSheet open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
+          {toolGrid}
+        </BottomSheet>
+      ) : (
+        <Drawer open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
+          {toolGrid}
+        </Drawer>
+      )}
+    </div>
+  );
+}
+
 /* ── Tabs & Segmented ─────────────────────────────────────────────────────── */
 
 /** 分頁（橫向）：支援按鈕分頁與連結分頁（Option.href）、群組標題（Option.group）、滑動指示器、自動捲入可視範圍與溢位淡出。 */
@@ -1825,6 +1983,20 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(function
 
 /* ── Layout & Feedback ────────────────────────────────────────────────────── */
 
+export interface BackButtonProps extends Omit<ButtonProps, "variant" | "size" | "icon" | "label" | "children"> {
+  label?: string;
+  icon?: Icon;
+}
+
+/** 返回上一層（patterns.md 第 2 節）：全站唯一的返回按鈕，固定為左上角 ghost 圖示鈕；不得自刻或改放他處。 */
+export const BackButton = forwardRef<HTMLButtonElement, BackButtonProps>(function BackButton(
+  { label, icon, ...rest },
+  ref,
+) {
+  const ui = useUI();
+  return <Button ref={ref} variant="ghost" size="s" icon={icon ?? <BackSvg />} label={label ?? ui.labels.backLabel} {...rest} />;
+});
+
 export interface PageBarProps extends HTMLAttributes<HTMLElement> {
   title: string;
   breadcrumbs?: { label: string; href?: string }[];
@@ -1848,7 +2020,7 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
     breadcrumbs,
     breadcrumbLabel = "麵包屑",
     onBack,
-    backLabel = "返回上一層",
+    backLabel,
     backIcon,
     search,
     filters,
@@ -1869,14 +2041,7 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
     >
       <div className="ui-pagebar-left">
         {onBack && (
-          <Button
-            variant="ghost"
-            size="s"
-            icon={backIcon ?? <BackSvg />}
-            label={backLabel}
-            className="ui-pagebar-back"
-            onClick={onBack}
-          />
+          <BackButton icon={backIcon} label={backLabel} className="ui-pagebar-back" onClick={onBack} />
         )}
         {hasBreadcrumbs && breadcrumbs && (
           <nav ref={bcRef} aria-label={breadcrumbLabel} data-overflow={bcOverflow} className="ui-breadcrumbs">
