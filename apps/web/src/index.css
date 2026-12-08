@@ -337,8 +337,8 @@ html {
   label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 html:not([data-device="desktop"]) {
-  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl), select:not(.ctl), a.inline-flex:is(.h-8, .h-9):not(.ctl), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"], .ctl)) { min-height: var(--touch-min); }
-  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl, .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); }
+  & :is(button:not(.prose-kb *, [role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl), select:not(.ctl), a.inline-flex:is(.h-8, .h-9):not(.ctl), a[data-slot="pagination-link"], input:not([type="checkbox"]):not([type="radio"], .ctl)) { min-height: var(--touch-min); } /* KIT-GAP: SG-OVERLAY */
+  & :is(button:not([role="switch"], [role="checkbox"], [data-close-button], .hit-ext, .ui-hit-ext, .ctl, .touch-compact), a[data-slot="pagination-link"]) { min-width: var(--touch-min); } /* KIT-GAP: SG-OVERLAY */
   & label:has(> input[type="checkbox"]), & label:has(> [role="checkbox"]), & label:has(> input[type="radio"]) { min-height: var(--touch-min); }
 }
 
@@ -475,29 +475,29 @@ button:not(:disabled),
      關閉時還要把浮層留在畫面上等計時器（140～180ms）才移除，使用者感覺是「點了沒反應再慢慢消失」。
    - 手機底部面板：開 180ms 快速減速滑入（--sg-ease-slide），關 100ms ease-out 滑出，只位移不淡出。
      kit 的 220ms + ease-exit（起步慢再猛然加速）+ 淡出，關起來拖泥帶水。 */
-.ui-popover[data-state="open"] { animation: none; }
-.ui-popover[data-state="closing"] { display: none; animation: none; }
-.ui-sheet[data-state="open"] { animation: sg-slide-in-up var(--sg-dur-slide) var(--sg-ease-slide) both; }
-.ui-sheet[data-state="closing"] { animation: sg-sheet-drag-out var(--sg-dur-close) ease-out both; }
+.ui-popover[data-state="open"] { animation: none; } /* KIT-GAP: SG-OVERLAY */
+.ui-popover[data-state="closing"] { display: none; animation: none; } /* KIT-GAP: SG-OVERLAY */
+.ui-sheet[data-state="open"] { animation: sg-slide-in-up var(--sg-dur-slide) var(--sg-ease-slide) both; } /* KIT-GAP: SG-OVERLAY */
+.ui-sheet[data-state="closing"] { animation: sg-sheet-drag-out var(--sg-dur-close) ease-out both; } /* KIT-GAP: SG-OVERLAY */
 dialog.ui-sheet[data-state="open"]::backdrop { animation: sg-fade-in var(--sg-dur) ease-out both; }
 dialog.ui-sheet[data-state="closing"]::backdrop { animation: sg-fade-out var(--sg-dur-close) ease-out both; }
-.ui-sheet[data-state="open"], .ui-sheet[data-state="closing"] { will-change: transform; }
+.ui-sheet[data-state="open"], .ui-sheet[data-state="closing"] { will-change: transform; } /* KIT-GAP: SG-OVERLAY */
 /* 浮層、底部面板與選擇器清單的橫向捲軸（Issue #85）。成因有三層，要一起處理：
    1) kit 的 .ui-sheet、.ui-popover、.ui-listselect-list 只設 overflow-y:auto，另一軸被瀏覽器算成 auto；
    2) .ui-sheet 是 display:grid，欄寬預設跟內容走（min-content），內容一寬整個面板就比螢幕寬；
    3) 選項文字不會截斷（沒有 min-width:0），長標籤把選項、清單、面板一路撐寬。
    所以：橫向一律不捲、grid 欄寬鎖在容器內、選項文字超出時用刪節號；捲動不傳到底下的頁面。 */
-.ui-sheet, .ui-popover, .ui-drawer-body, .ui-listselect-list, .ui-cmd-list { overflow-x: hidden; overscroll-behavior: contain; }
+.ui-sheet, .ui-popover, .ui-drawer-body, .ui-listselect-list, .ui-cmd-list { overflow-x: hidden; overscroll-behavior: contain; } /* KIT-GAP: SG-OVERLAY */
 /* 只該橫向捲動的 kit 容器（分段控制、分頁列、捲動列、麵包屑，Issue #90）：它們只設 overflow-x:auto，
    另一軸被算成 auto；每個按鈕的 44px 觸控延伸區（.ui-hit-ext::after）又超出容器幾 px，
    所以控制項右側和底下就冒出多餘的灰色捲軸（手機實機截圖）。縱向不捲、捲軸隱藏（kit 已用 data-overflow 漸層提示可橫向捲動）。
    表格容器同理，只保留橫向。 */
-.ui-segmented, .ui-tabs, .ui-scrollstrip, .ui-breadcrumbs, .ui-table-wrap { overflow-y: hidden; }
-.ui-segmented, .ui-tabs, .ui-scrollstrip, .ui-breadcrumbs { scrollbar-width: none; }
-.ui-segmented::-webkit-scrollbar, .ui-tabs::-webkit-scrollbar, .ui-scrollstrip::-webkit-scrollbar, .ui-breadcrumbs::-webkit-scrollbar { display: none; }
-.ui-sheet { grid-template-columns: minmax(0, 1fr); }
-.ui-sheet > *, .ui-listselect-list, .ui-listselect-option { min-width: 0; }
-.ui-listselect-option > span:not(.ui-listselect-check) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-segmented, .ui-tabs, .ui-scrollstrip, .ui-breadcrumbs, .ui-table-wrap { overflow-y: hidden; } /* KIT-GAP: SG-OVERLAY */
+.ui-segmented, .ui-tabs, .ui-scrollstrip, .ui-breadcrumbs { scrollbar-width: none; } /* KIT-GAP: SG-OVERLAY */
+.ui-segmented::-webkit-scrollbar, .ui-tabs::-webkit-scrollbar, .ui-scrollstrip::-webkit-scrollbar, .ui-breadcrumbs::-webkit-scrollbar { display: none; } /* KIT-GAP: SG-OVERLAY */
+.ui-sheet { grid-template-columns: minmax(0, 1fr); } /* KIT-GAP: SG-OVERLAY */
+.ui-sheet > *, .ui-listselect-list, .ui-listselect-option { min-width: 0; } /* KIT-GAP: SG-OVERLAY */
+.ui-listselect-option > span:not(.ui-listselect-check) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* KIT-GAP: SG-OVERLAY */
 
 /* 對話框、提示、遮罩：只淡入淡出（不縮放、不位移）。 */
 [data-motion="modal"][data-state="open"],
@@ -547,16 +547,16 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
   *,
   *::before,
   *::after {
-    transition-duration: 0ms !important;
-    animation-duration: 0ms !important;
+    transition-duration: 0ms !important; /* KIT-GAP: SG-MOTION */
+    animation-duration: 0ms !important; /* KIT-GAP: SG-MOTION */
   }
 }
 /* 偏好設定「減少動態」：和系統設定同效果。 */
 [data-reduce-motion] *,
 [data-reduce-motion] *::before,
 [data-reduce-motion] *::after {
-  transition-duration: 0ms !important;
-  animation-duration: 0ms !important;
+  transition-duration: 0ms !important; /* KIT-GAP: SG-MOTION */
+  animation-duration: 0ms !important; /* KIT-GAP: SG-MOTION */
 }
 
 /* 知識庫編輯區（design.md 4、8.5）：editor 字級 15/26，單行寬度上限 760px。 */
@@ -728,13 +728,13 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 
 /* 列印（KB-42）：只印頁面內容——側邊欄、頂列、把手、目錄軌在元件上以 print:hidden 隱藏；這裡處理內容本身。 */
 @media print {
-  html, body { height: auto !important; overflow: visible !important; background: Canvas !important; color: CanvasText !important; }
-  .prose-kb .code-block-bar { display: none !important; }
+  html, body { height: auto !important; overflow: visible !important; background: Canvas !important; color: CanvasText !important; } /* KIT-GAP: SG-PRINT */
+  .prose-kb .code-block-bar { display: none !important; } /* KIT-GAP: SG-PRINT */
   .prose-kb pre, .prose-kb .mermaid-block, .prose-kb table, .prose-kb img, .prose-kb blockquote { break-inside: avoid; }
   .prose-kb h1, .prose-kb h2, .prose-kb h3 { break-after: avoid; }
   .prose-kb a { color: inherit; text-decoration: underline; }
-  [data-state] { animation: none !important; }
-  dialog { display: none !important; }
+  [data-state] { animation: none !important; } /* KIT-GAP: SG-PRINT */
+  dialog { display: none !important; } /* KIT-GAP: SG-PRINT */
 }
 /* 公式與 Mermaid（KB-41）。 */
 .prose-kb .math-block { margin: 8px 0; }
@@ -889,7 +889,7 @@ dialog[data-motion][data-state="closed"]::backdrop { animation: sg-fade-out var(
 html:not([data-device="desktop"]) [data-pagebar] {
   padding-block: 4px;
 }
-html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .ui-hit-ext, .ctl) {
+html:not([data-device="desktop"]) [data-pagebar] :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .ui-hit-ext, .ctl) { /* KIT-GAP: SG-TOUCH */
   min-height: var(--touch-min);
 }
 /* 頂列的標題連結是 block（為了 truncate）：被撐到 44px 時文字會貼頂，用行高置中，寬度也補到 44px。 */
@@ -977,12 +977,12 @@ html[data-device="tablet"][data-tablet-layout="landscape"] {
    即使 Radix 或程式把焦點移到按鈕、分頁、樹節點，瀏覽器判定 :focus-visible，也一律不畫框。
    文字輸入框保留焦點樣式（告訴使用者現在打字會打到哪裡）。不分層，所以贏過 Tailwind 的 focus-visible:ring-*。 */
 html[data-input="pointer"] :focus-visible:not(input, textarea, select, [contenteditable="true"], [role="combobox"]) {
-  outline: none !important;
-  --tw-ring-shadow: 0 0 transparent !important;
-  --tw-ring-offset-shadow: 0 0 transparent !important;
+  outline: none !important; /* KIT-GAP: SG-FOCUS */
+  --tw-ring-shadow: 0 0 transparent !important; /* KIT-GAP: SG-FOCUS */
+  --tw-ring-offset-shadow: 0 0 transparent !important; /* KIT-GAP: SG-FOCUS */
 }
 html[data-input="pointer"] :is([data-slot="tabs-trigger"], [data-slot="switch"], [data-slot="badge"]):focus-visible {
-  border-color: transparent !important;
+  border-color: transparent !important; /* KIT-GAP: SG-FOCUS */
 }
 
 /* 選取底色（--selected）上的次要文字與圖示：元件內常有 text-muted-foreground 的小圖示、計數與標籤，
