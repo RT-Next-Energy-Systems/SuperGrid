@@ -116,7 +116,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | 元件 | 穩定度 | 主要 Props | 對應 CSS 類別 | 鍵盤操作 |
 |---|---|---|---|---|
 | `UIProvider` | `stable` | `locale`, `labels`, `icons`, `children` | — | 全域設定提供者（非互動） |
-| `Button` | `stable` | `variant` (`primary`/`secondary`/`ghost`/`danger`/`danger-solid`), `size` (`s`/`m`/`l`), `icon`, `label` | `.ui-btn`, `.ui-btn--*`, `.ui-hit-ext` | `Enter` / `Space` 觸發 |
+| `Button` | `stable` | `variant` (`primary`/`secondary`/`ghost`/`danger`/`danger-solid`), `size` (`s`/`m`/`l`), `icon`, `label`, `loading` | `.ui-btn`, `.ui-btn--*`, `.ui-hit-ext` | `Enter` / `Space` 觸發；`loading` 時 `aria-busy` 且停用 |
 | `ToggleButton` | `stable` | `pressed`, `onChange`, `icon`, `children` | `.ui-btn`, `.ui-btn--secondary`, `.ui-btn--s`, `.ui-selected` | `Enter` / `Space` 切換 `aria-pressed` |
 | `Tooltip` | `stable` | `content`, `shortcut`, `open`, `children` | `.ui-tooltip-wrap`, `.ui-tooltip`, `.ui-kbd` | `Tab` 聚焦顯示，`Esc` 立即關閉 |
 | `Input` | `stable` | 原生 `<input>` 屬性 | `.ui-input` | 原生輸入行為 |
@@ -124,7 +124,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Select` | `stable` | 原生 `<select>` 屬性 | `.ui-select` | `Space` / 方向鍵選取 |
 | `SearchInput` | `stable` | `value`, `onChange`, `onClear`, `icon`, `clearIcon`, `clearLabel`, `compact` | `.ui-search`, `.ui-search--compact`, `.ui-search-input`, `.ui-search-clear` | 原生搜尋輸入；`Tab` 至清除鈕 |
 | `ListSelect` | `stable` | `options`, `value`, `onChange`, `size` (`s`/`m`), `placeholder`, `label`, `name`, `required`, `sheetOnTouch`, `closeLabel`, `breakpoint`, `disabled` | `.ui-listselect-trigger`, `.ui-listselect-trigger--s`, `.ui-listselect-list`, `.ui-listselect-option`, `.ui-listselect-check` | `↑`/`↓`/`Home`/`End`、字母跳選、`Enter` 選取、`Esc` 關閉並還原焦點；支援 `aria-invalid`、`required` 與空字串 `""` 值；手機自動改 `BottomSheet` |
-| `Field` | `stable` | `id`, `label`, `required`, `helper`, `error`, `children` | `.ui-field`, `.ui-label`, `.ui-required`, `.ui-helper`, `.ui-error-text` | 點擊標籤聚焦對應 `id` 控制項 |
+| `Field` | `stable` | `id`, `label`, `required`, `helper`, `error`, `counter`, `children` | `.ui-field`, `.ui-label`, `.ui-required`, `.ui-helper`, `.ui-error-text` | 點擊標籤聚焦對應 `id` 控制項 |
 | `Checkbox` | `stable` | `label` + 原生 `<input type="checkbox">` | `.ui-check-row`, `.ui-checkbox`, `.ui-hit-ext` | `Space` 切換 |
 | `Switch` | `stable` | `label` + 原生 `<input type="checkbox">` | `.ui-check-row`, `.ui-switch`, `.ui-hit-ext` | `Space` 切換 |
 | `Card` | `stable` | `children` + `<section>` 屬性 | `.ui-card` | 依內部子元件 |
@@ -136,6 +136,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `DayCell` | `stable` | `day`, `selected`, `label`, `onSelect` | `.ui-day`, `.ui-hit-ext`, `.ui-selected` | `Enter` / `Space` 選取 |
 | `Badge` | `stable` | `icon`, `selected`, `tone` (`neutral`/`ok`/`warn`/`danger`) | `.ui-badge`, `.ui-badge--*`, `.ui-selected` | 非互動（靜態標籤） |
 | `Avatar` | `stable` | `src`, `name`, `size` (`s`/`m`/`l`) | `.ui-avatar`, `.ui-avatar--*` | 非互動；無圖時 `role="img"` 讀出 `name` |
+| `AvatarGroup` | `stable` | `people`, `max`, `size` | `.ui-avatar-group` | 超過 `max` 顯示「+N」；整組 `aria-label` 讀出全部姓名 |
 | `PageBar` | `stable` | `title`, `breadcrumbs`, `breadcrumbLabel`, `onBack`, `backLabel`, `backIcon`, `search`, `filters`, `children` | `.ui-pagebar`, `.ui-pagebar--has-back`, `.ui-breadcrumbs`, `.ui-pagebar-actions` | 依內部連結與按鈕 |
 | `SplitPane` | `stable` | `side`, `children` | `.ui-split`, `.ui-split-side`, `.ui-split-main` | 依內部子元件 |
 | `Actions` | `stable` | `children`、`pinned`（`"top"`／`"bottom"`，釘在捲動區不隨捲動） | `.ui-actions`（`.ui-btn--danger` 自動推最左；`danger-solid` 例外維持最右） | 依內部按鈕 |
@@ -144,10 +145,20 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Skeleton` | `stable` | `width`, `height`, `delay` (預設 400ms) | `.ui-skeleton` | `aria-hidden="true"`；延遲期間版面佔位但不可見 |
 | `StatusDot` | `stable` | `tone` (`idle`/`progress`/`ok`/`warn`/`danger`), `label` | `.ui-status-dot`, `.ui-status-dot-circle` | 非互動；8px 圓點之外必含文字 |
 | `ScrollStrip` | `beta` | `activeSelector`, `activeKey`, `itemCount`, `children`（另匯出 `useScrollStrip()`） | `.ui-scrollstrip[data-overflow]` | 自動捲入可視範圍並依溢位方向淡出 |
-| `Banner` | `stable` | `tone` (`info`/`ok`/`warn`/`danger`), `icon`, `action`, `children` | `.ui-banner`, `.ui-banner--*` | `role="status"` |
+| `Banner` | `stable` | `tone` (`info`/`ok`/`warn`/`danger`), `icon`, `action`, `onDismiss`, `children` | `.ui-banner`, `.ui-banner--*` | `info`/`ok` 為 `role="status"`，`warn`/`danger` 為 `role="alert"` |
 | `LoadError` | `stable` | `message`, `onRetry`, `retryLabel` | `.ui-empty` | `Tab` 至重試鈕 |
 | `Forbidden` | `stable` | `message` | `.ui-empty` | 非互動 |
-| `ProgressBar` | `stable` | `value`, `max`, `label` | `.ui-progress`, `.ui-progress-bar` | `role="progressbar"` |
+| `ProgressBar` | `stable` | `value`, `max`, `label`, `tone` | `.ui-progress`, `.ui-progress-bar` | `role="progressbar"` |
+| `Spinner` | `stable` | `size` (`s`/`m`/`l`), `label` | `.ui-spinner` | `role="status"`；不確定進度的區塊載入；按鈕內用 `Button loading` |
+| `RadioGroup` | `stable` | `options`, `value`, `onChange`, `label`, `name`, `orientation`, `invalid`, `disabled` | `.ui-radiogroup`, `.ui-radio` | 原生 radio、方向鍵切換；選項 2–5 個 |
+| `Slider` | `stable` | `value`, `onChange`, `min`, `max`, `step`, `label`, `formatValue` | `.ui-slider` | 原生 range；精確數值改用 `NumberInput` |
+| `NumberInput` | `stable` | `value`(`number\|null`), `onChange`, `min`, `max`, `step`, `decrementLabel`, `incrementLabel` | `.ui-numberinput` | −／＋ 步進、↑↓ 鍵、失焦夾回範圍 |
+| `Tag` | `stable` | `icon`, `onRemove`, `removeLabel` | `.ui-tag` | 可移除標籤（使用者選入的值）；狀態用 `Badge` |
+| `Steps` | `stable` | `steps`, `current`, `label`, `onStepClick` | `.ui-steps`, `.ui-step` | `<ol>` + `aria-current="step"`；不可點擊跳步 |
+| `Accordion` | `stable` | `items`, `value`, `onChange`, `type` (`single`/`multiple`) | `.ui-accordion` | 以 `Collapsible` 組成，`aria-expanded` |
+| `Rating` | `stable` | `value`, `onChange`, `max`, `label`, `formatValue` | `.ui-rating` | 無 `onChange` 為唯讀 `role="img"`；有則 `radiogroup`，方向鍵調整 |
+| `RangeSlider` | `stable` | `value`(`[lo,hi]`), `onChange`, `min`, `max`, `step`, `labels`, `formatValue` | `.ui-range` | 兩個原生 range，端點不交錯 |
+| `Tree` | `stable` | `nodes`, `expanded`, `onExpandedChange`, `selected`, `onSelect`, `label` | `.ui-tree`, `.ui-treeitem` | `role="tree"`；↑↓←→、Home／End、Enter |
 | `Pager` | `stable` | `page`, `totalPages`, `onChange`, `getHref`, `onNavigate`, `total`, `pageSize`, `hideWhenSingle`, `labels` | `.ui-pager`, `.ui-pager-actions` | `Tab` / `Enter` 翻頁；提供 `getHref` 時渲染為 `<a href>` |
 | `BulkActionBar` | `stable` | `count`, `onClear`, `labels`, `children` | `.ui-bulkbar` | `Tab` 操作批次鈕與取消選取 |
 | `Dropzone` | `stable` | `active`, `icon`, `children` | `.ui-dropzone` | 需搭配點擊／鍵盤選檔按鈕 |
@@ -227,10 +238,15 @@ const { dismiss } = toast({
 ## 7. 與使用方整合（CSS 變數、Tailwind、Top Layer 疊放與責任歸屬）
 
 ### 系統層與環境政策（由使用方與元件庫分工）
-- **不縮放政策**：使用方應於 `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">` 或搭配 `touch-action: manipulation` 避免雙擊縮放；元件庫在手機／觸控模式將所有輸入框字級設為 `1rem`（16px），避免 iOS Safari 聚焦自動放大。
+- **不縮放政策**：使用方應於 `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">` 或搭配 `touch-action: manipulation` 避免雙擊縮放；元件庫在手機／觸控模式將所有輸入框字級設為 `1rem`（16px），避免 iOS Safari 聚焦自動放大。
 - **焦點框只給鍵盤**：元件庫統一以 `:focus-visible` 顯示焦點外框，滑鼠點擊後不會殘留焦點框。
 - **捲軸樣式**：`ui.css` 僅對元件庫自身捲動容器（`.ui-tabs`、`.ui-table-wrap`、`.ui-drawer-body`、`.ui-sheet`、`.ui-board`、`.ui-cmd-list`、`.ui-listselect-list`）套用細捲軸，不污染全域 `html`/`body` 捲軸。
 - **視窗按鈕與底部分頁列避讓**：桌面 PWA（Window Controls Overlay）由使用方注入 `--ui-titlebar-h`，`Drawer` 與 `Popover` 自動避讓；手機底部分頁列高度 `--ui-bottom-nav-h`（預設 `4.5rem`）由使用方在主內容區預留底部內距，`Toaster` 會自動避開。
+- **安全區（Safe Area）**：
+  - 入口 HTML 的 viewport 必須含 `viewport-fit=cover`，否則瀏覽器不填 `env(safe-area-inset-*)`，下列自動避讓全部失效；`npm run check:integration -- <入口檔> <index.html>` 會檢查。
+  - 元件庫負責（已內建，使用方不必再加內距）：`PageBar`（頂／左／右）、`BottomNav` dock、`Toaster`、`BulkBar`、`Actions pinned="bottom"`、`Drawer`、`BottomSheet`、`Dialog`、`CommandPalette`。
+  - 使用方負責：整頁主內容與側欄貼著螢幕邊緣時的左右內距、`BottomNav` docked 時主內容底部預留 `calc(var(--ui-bottom-nav-h) + env(safe-area-inset-bottom, 0px))`；不得在 kit 元件外再疊一層相同的 safe-area 內距（避免雙倍）。
+  - 使用方自己的固定／黏性元素（例如自訂浮動按鈕）一律以 `env(safe-area-inset-*, 0px)` 累加，不寫死像素。
 
 ### 由使用方提供或調整的 CSS 變數
 

@@ -610,6 +610,10 @@
 .ui-avatar { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: var(--ui-radius-full); background: var(--ui-muted); color: var(--ui-foreground); font-size: var(--ui-text-s); font-weight: 500; overflow: hidden; flex-shrink: 0; }
 .ui-avatar--s { width: 1.5rem; height: 1.5rem; font-size: var(--ui-text-xs); }
 .ui-avatar--l { width: 2.5rem; height: 2.5rem; font-size: var(--ui-text-m); }
+.ui-avatar-group { display: inline-flex; align-items: center; }
+.ui-avatar-group > .ui-avatar { border: 1px solid var(--ui-border); box-shadow: 0 0 0 2px var(--ui-background); }
+.ui-avatar-group > .ui-avatar + .ui-avatar { margin-left: -0.5rem; }
+.ui-field-counter { align-self: flex-end; font-variant-numeric: tabular-nums; }
 .ui-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 /* 浮層 Popover、選單項目 MenuItem、對話框 Dialog、抽屜 Drawer、底部面板 BottomSheet、Tooltip */
@@ -678,8 +682,8 @@ dialog.ui-dialog:not([open]), dialog.ui-drawer:not([open]), dialog.ui-sheet:not(
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
   z-index: var(--ui-z-dialog);
-  width: min(28rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
+  width: min(28rem, calc(100vw - 2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   padding: 1.25rem;
   border: 1px solid var(--ui-border);
@@ -841,11 +845,11 @@ dialog.ui-cmd::backdrop { background: var(--ui-scrim); }
 dialog.ui-cmd:not([open]) { display: none; }
 .ui-cmd {
   position: fixed;
-  inset: min(14vh, 6rem) auto auto 50%;
+  inset: calc(min(14vh, 6rem) + env(safe-area-inset-top, 0px)) auto auto 50%;
   transform: translateX(-50%);
   z-index: var(--ui-z-dialog);
-  width: min(36rem, calc(100vw - 2rem));
-  max-height: min(32rem, calc(100dvh - 8rem));
+  width: min(36rem, calc(100vw - 2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: min(32rem, calc(100dvh - 8rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   padding: 0;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-lg);
@@ -1086,6 +1090,9 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-banner--danger { background: var(--ui-danger-soft); color: var(--ui-danger); border-color: color-mix(in oklab, var(--ui-danger) 25%, transparent); }
 
 .ui-progress { width: 100%; height: 0.375rem; border-radius: var(--ui-radius-full); background: var(--ui-muted); overflow: hidden; }
+.ui-progress--ok .ui-progress-bar { background: var(--ui-ok); }
+.ui-progress--warn .ui-progress-bar { background: var(--ui-warn); }
+.ui-progress--danger .ui-progress-bar { background: var(--ui-danger); }
 .ui-progress-bar { height: 100%; border-radius: var(--ui-radius-full); background: var(--ui-primary); transition: width var(--ui-dur-slide) var(--ui-ease-slide); }
 
 .ui-toaster {
@@ -1203,8 +1210,8 @@ dialog.ui-cmd:not([open]) { display: none; }
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
-  min-height: 2.75rem;
-  padding: 0.375rem 1rem;
+  min-height: calc(2.75rem + env(safe-area-inset-top, 0px));
+  padding: calc(0.375rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px)) 0.375rem calc(1rem + env(safe-area-inset-left, 0px));
   background: var(--ui-container);
   border-bottom: 1px solid var(--ui-border);
 }
@@ -1406,6 +1413,94 @@ dialog[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-mod
 
 .ui-collapse-body { animation: ui-fade-in var(--ui-dur-collapse) var(--ui-ease-enter); }
 
+/* ── 擴充元件：Spinner、Button loading、Radio、Slider、NumberInput、Tag、Steps ── */
+.ui-spinner { display: inline-block; flex-shrink: 0; width: var(--ui-icon-s); height: var(--ui-icon-s); border: 2px solid color-mix(in oklab, currentColor 25%, transparent); border-top-color: currentColor; border-radius: var(--ui-radius-full); animation: ui-spin 0.8s linear infinite; }
+.ui-spinner--s { width: var(--ui-icon-xs); height: var(--ui-icon-xs); border-width: 1.5px; }
+.ui-spinner--l { width: var(--ui-icon-xl); height: var(--ui-icon-xl); }
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+.ui-btn--loading { cursor: progress; }
+.ui-btn--loading:disabled { opacity: 0.7; }
+
+.ui-radiogroup { display: flex; flex-direction: column; gap: 0.5rem; }
+.ui-radiogroup--horizontal { flex-direction: row; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.ui-radiogroup[aria-invalid="true"] { outline: 1px solid var(--ui-danger); outline-offset: 4px; border-radius: var(--ui-radius-md); }
+.ui-radio-row { align-items: flex-start; }
+.ui-radio-desc { display: block; }
+.ui-radio {
+  appearance: none; flex-shrink: 0; width: 1rem; height: 1rem; margin: 0.125rem 0 0; border: 1px solid var(--ui-input); border-radius: var(--ui-radius-full);
+  background: var(--ui-background); cursor: pointer; transition: border-color var(--ui-dur) var(--ui-ease), background-color var(--ui-dur) var(--ui-ease);
+}
+.ui-radio:checked { border: 5px solid var(--ui-primary); background: var(--ui-primary-foreground); }
+.ui-radio:disabled { opacity: 0.5; cursor: not-allowed; }
+.ui-radio:focus-visible { outline: 2px solid var(--ui-ring, var(--ui-primary)); outline-offset: 2px; }
+@media (pointer: coarse) { .ui-radio { width: 1.25rem; height: 1.25rem; } .ui-radio:checked { border-width: 6px; } }
+[data-ui-touch="true"] .ui-radio { width: 1.25rem; height: 1.25rem; }
+[data-ui-touch="true"] .ui-radio:checked { border-width: 6px; }
+
+.ui-slider-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; }
+.ui-slider-value { min-width: 3rem; text-align: right; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); font-variant-numeric: tabular-nums; }
+.ui-slider { appearance: none; flex: 1; min-width: 0; height: 1.5rem; margin: 0; background: transparent; cursor: pointer; }
+.ui-slider::-webkit-slider-runnable-track { height: 0.375rem; border-radius: var(--ui-radius-full); background: linear-gradient(to right, var(--ui-primary) var(--ui-slider-pct, 0%), var(--ui-border) var(--ui-slider-pct, 0%)); }
+.ui-slider::-moz-range-track { height: 0.375rem; border-radius: var(--ui-radius-full); background: var(--ui-border); }
+.ui-slider::-moz-range-progress { height: 0.375rem; border-radius: var(--ui-radius-full); background: var(--ui-primary); }
+.ui-slider::-webkit-slider-thumb { appearance: none; width: 1.125rem; height: 1.125rem; margin-top: -0.3125rem; border: 2px solid var(--ui-primary); border-radius: var(--ui-radius-full); background: var(--ui-background); }
+.ui-slider::-moz-range-thumb { width: 0.875rem; height: 0.875rem; border: 2px solid var(--ui-primary); border-radius: var(--ui-radius-full); background: var(--ui-background); }
+.ui-slider:focus-visible { outline: 2px solid var(--ui-ring, var(--ui-primary)); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
+.ui-slider:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ui-numberinput { display: inline-flex; align-items: center; gap: 0.375rem; }
+.ui-numberinput-field { width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+
+.ui-tag { padding-right: 0.5rem; max-width: 100%; }
+.ui-tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-tag-remove { display: inline-flex; align-items: center; justify-content: center; width: 1rem; height: 1rem; padding: 0; border: 0; border-radius: var(--ui-radius-full); background: transparent; color: var(--ui-muted-foreground); cursor: pointer; line-height: 1; }
+.ui-tag-remove:hover { background: var(--ui-accent); color: var(--ui-foreground); }
+.ui-tag-remove:focus-visible { outline: 2px solid var(--ui-ring, var(--ui-primary)); outline-offset: 1px; }
+
+.ui-steps { display: flex; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.ui-step { display: flex; flex: 1; align-items: flex-start; gap: 0.5rem; min-width: 0; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
+.ui-step:not(:last-child)::after { content: ""; flex: 1; min-width: 1rem; height: 1px; margin: 0.75rem 0 0 0.25rem; background: var(--ui-border); }
+.ui-step[data-state="done"]:not(:last-child)::after { background: var(--ui-primary); }
+.ui-step-dot { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-full); background: var(--ui-background); font-size: var(--ui-text-s); font-variant-numeric: tabular-nums; }
+.ui-step[data-state="current"] { color: var(--ui-foreground); font-weight: 500; }
+.ui-step[data-state="current"] .ui-step-dot, .ui-step[data-state="done"] .ui-step-dot { border-color: var(--ui-primary); background: var(--ui-primary); color: var(--ui-primary-foreground); }
+.ui-step-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ui-step-link:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
+.ui-step-text { display: flex; flex-direction: column; min-width: 0; padding-top: 0.125rem; }
+.ui-step:last-child { flex: none; }
+@media (max-width: 40rem) { .ui-step-text { display: none; } .ui-step[data-state="current"] .ui-step-text { display: flex; } .ui-step[data-state="current"] { flex: 3; } }
+
+.ui-accordion { display: flex; flex-direction: column; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); overflow: hidden; }
+.ui-accordion > .ui-group + .ui-group { border-top: 1px solid var(--ui-border); }
+
+.ui-rating { display: inline-flex; gap: 0.125rem; }
+.ui-rating-star { padding: 0; border: 0; background: none; font-size: 1.25rem; line-height: 1; color: var(--ui-border); cursor: pointer; }
+.ui-rating--readonly .ui-rating-star { cursor: default; }
+.ui-rating-star[data-filled="true"] { color: var(--ui-warn); }
+.ui-rating-star:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
+
+.ui-range { position: relative; flex: 1; min-width: 0; height: 1.5rem; }
+.ui-range::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 0.375rem; transform: translateY(-50%); border-radius: var(--ui-radius-full); background: linear-gradient(to right, var(--ui-border) var(--ui-range-lo, 0%), var(--ui-primary) var(--ui-range-lo, 0%), var(--ui-primary) var(--ui-range-hi, 100%), var(--ui-border) var(--ui-range-hi, 100%)); }
+.ui-range-input { position: absolute; inset: 0; width: 100%; pointer-events: none; }
+.ui-range-input::-webkit-slider-runnable-track { background: transparent; }
+.ui-range-input::-moz-range-track { background: transparent; }
+.ui-range-input::-moz-range-progress { background: transparent; }
+.ui-range-input::-webkit-slider-thumb { pointer-events: auto; }
+.ui-range-input::-moz-range-thumb { pointer-events: auto; }
+.ui-range-value { min-width: 5rem; }
+
+.ui-tree { margin: 0; padding: 0; list-style: none; font-size: var(--ui-text-m); }
+.ui-tree li { list-style: none; }
+.ui-treeitem { display: flex; align-items: center; gap: 0.375rem; min-height: var(--ui-control-h); padding-right: 0.5rem; border-radius: var(--ui-radius-md); cursor: pointer; }
+.ui-treeitem:hover { background: var(--ui-accent); }
+.ui-treeitem[aria-selected="true"] { background: var(--ui-selected); color: var(--ui-selected-foreground); }
+.ui-treeitem[aria-selected="true"] .ui-treeitem-caret { color: inherit; }
+.ui-treeitem:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: -2px; }
+.ui-treeitem svg { width: var(--ui-icon-s); height: var(--ui-icon-s); flex-shrink: 0; }
+.ui-treeitem-caret { display: inline-flex; width: var(--ui-icon-s); height: var(--ui-icon-s); flex-shrink: 0; color: var(--ui-muted-foreground); transition: transform var(--ui-dur) var(--ui-ease); }
+.ui-treeitem-caret[data-open="true"] { transform: rotate(90deg); }
+.ui-treeitem-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* 動態節制：所有元件轉場遵守 prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   [class*="ui-"],
@@ -1417,6 +1512,7 @@ dialog[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-mod
     animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .ui-spinner { animation: ui-spin 2s linear infinite !important; } /* 載入指示需持續可見，減速而非停止 */
 }
 
 @media print {

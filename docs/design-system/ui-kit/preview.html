@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>RTnexen UI Kit 預覽</title>
 <link rel="stylesheet" href="ui.css" />
 <style>
@@ -338,11 +338,59 @@
       <div class="ui-skeleton" style="width:75%;height:0.875rem"></div>
     </div>
 
+    <h2>擴充元件 Spinner、Button loading、RadioGroup、Slider、NumberInput、Tag、Steps</h2>
+    <div class="row">
+      <button type="button" class="ui-btn ui-btn--primary ui-btn--loading ui-hit-ext" disabled aria-busy="true"><span class="ui-spinner" aria-hidden="true"></span>儲存中</button>
+      <span class="ui-spinner ui-spinner--s" role="status" aria-label="載入中"></span>
+      <span class="ui-spinner" role="status" aria-label="載入中"></span>
+      <span class="ui-spinner ui-spinner--l" role="status" aria-label="載入中"></span>
+    </div>
+    <div class="ui-radiogroup" role="radiogroup" aria-label="通知頻率">
+      <label class="ui-check-row ui-radio-row"><input type="radio" class="ui-radio ui-hit-ext" checked><span>即時<span class="ui-helper ui-radio-desc">有更新就通知</span></span></label>
+      <label class="ui-check-row ui-radio-row"><input type="radio" class="ui-radio ui-hit-ext"><span>每日摘要</span></label>
+      <label class="ui-check-row ui-radio-row"><input type="radio" class="ui-radio ui-hit-ext" disabled><span>每週摘要（停用）</span></label>
+    </div>
+    <div class="ui-slider-row"><input type="range" class="ui-slider ui-hit-ext" aria-label="音量" value="40" style="--ui-slider-pct:40%"><span class="ui-slider-value">40%</span></div>
+    <div class="ui-numberinput">
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-btn--icon ui-hit-ext" aria-label="減少">−</button>
+      <input class="ui-input ui-numberinput-field" value="3" inputmode="numeric" aria-label="數量">
+      <button type="button" class="ui-btn ui-btn--secondary ui-btn--s ui-btn--icon ui-hit-ext" aria-label="增加">＋</button>
+    </div>
+    <div class="row">
+      <span class="ui-badge ui-tag"><span class="ui-tag-text">設計</span><button type="button" class="ui-tag-remove ui-hit-ext" aria-label="移除：設計"><span aria-hidden="true">×</span></button></span>
+      <span class="ui-badge ui-tag"><span class="ui-tag-text">前端</span><button type="button" class="ui-tag-remove ui-hit-ext" aria-label="移除：前端"><span aria-hidden="true">×</span></button></span>
+    </div>
+    <div class="row">
+      <div class="ui-avatar-group" role="group" aria-label="成員"><span class="ui-avatar" aria-hidden="true">王</span><span class="ui-avatar" aria-hidden="true">李</span><span class="ui-avatar" aria-hidden="true">張</span><span class="ui-avatar" aria-hidden="true">+2</span></div>
+      <div class="ui-field" style="width:12rem"><label class="ui-label" for="pv-cnt">備註</label><textarea id="pv-cnt" class="ui-textarea"></textarea><p class="ui-helper ui-field-counter">0 / 200</p></div>
+    </div>
+    <ol class="ui-steps" aria-label="進度">
+      <li class="ui-step" data-state="done"><span class="ui-step-dot" aria-hidden="true">✓</span><span class="ui-step-text"><span class="ui-step-label">基本資料</span></span></li>
+      <li class="ui-step" data-state="current" aria-current="step"><span class="ui-step-dot" aria-hidden="true">2</span><span class="ui-step-text"><span class="ui-step-label">付款方式</span><span class="ui-helper">選擇信用卡或轉帳</span></span></li>
+      <li class="ui-step" data-state="todo"><span class="ui-step-dot" aria-hidden="true">3</span><span class="ui-step-text"><span class="ui-step-label">確認</span></span></li>
+    </ol>
+
+    <h2>Accordion、Rating、RangeSlider、Tree</h2>
+    <div class="ui-accordion">
+      <section class="ui-group"><div class="ui-grouprow-wrap"><button type="button" aria-expanded="true" class="ui-btn ui-btn--ghost ui-grouprow ui-grouprow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>常見問題一</span></button></div><div class="ui-groupbody">展開的內容</div></section>
+      <section class="ui-group"><div class="ui-grouprow-wrap"><button type="button" aria-expanded="false" class="ui-btn ui-btn--ghost ui-grouprow ui-grouprow-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><span>常見問題二</span></button></div></section>
+    </div>
+    <div class="ui-rating" role="radiogroup" aria-label="評分"><button type="button" role="radio" aria-checked="false" aria-label="1 / 5" data-filled="true" class="ui-rating-star ui-hit-ext">★</button><button type="button" role="radio" aria-checked="false" aria-label="2 / 5" data-filled="true" class="ui-rating-star ui-hit-ext">★</button><button type="button" role="radio" aria-checked="true" aria-label="3 / 5" data-filled="true" class="ui-rating-star ui-hit-ext">★</button><button type="button" role="radio" aria-checked="false" aria-label="4 / 5" data-filled="false" class="ui-rating-star ui-hit-ext">★</button><button type="button" role="radio" aria-checked="false" aria-label="5 / 5" data-filled="false" class="ui-rating-star ui-hit-ext">★</button></div>
+    <div class="ui-slider-row" role="group"><div class="ui-range" style="--ui-range-lo:20%;--ui-range-hi:70%"><input type="range" class="ui-slider ui-range-input ui-hit-ext" min="0" max="100" value="20" aria-label="最低價"><input type="range" class="ui-slider ui-range-input ui-hit-ext" min="0" max="100" value="70" aria-label="最高價"></div><span class="ui-slider-value ui-range-value">20 – 70</span></div>
+    <ul class="ui-tree" role="tree" aria-label="分類">
+      <li role="none"><div role="treeitem" aria-level="1" aria-expanded="true" aria-selected="false" tabindex="0" class="ui-treeitem ui-hit-ext" style="padding-left:0.5rem"><span class="ui-treeitem-caret" data-open="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="ui-treeitem-label">設備</span></div></li>
+      <li role="none"><div role="treeitem" aria-level="2" aria-selected="true" tabindex="-1" class="ui-treeitem ui-hit-ext" style="padding-left:1.25rem"><span class="ui-treeitem-caret"></span><span class="ui-treeitem-label">逆變器（已選）</span></div></li>
+      <li role="none"><div role="treeitem" aria-level="2" aria-selected="false" tabindex="-1" class="ui-treeitem ui-hit-ext" style="padding-left:1.25rem"><span class="ui-treeitem-caret"></span><span class="ui-treeitem-label">電池</span></div></li>
+    </ul>
+
     <h2>狀態回饋 Banner、ProgressBar、Toast、Dropzone</h2>
     <div class="ui-banner ui-banner--info"><div class="ui-banner-body">已有新版本可用</div><button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext">重新整理</button></div>
     <div class="ui-banner ui-banner--ok"><div class="ui-banner-body">設定已儲存</div></div>
     <div class="ui-banner ui-banner--warn"><div class="ui-banner-body">即將達到配額上限</div></div>
     <div class="ui-banner ui-banner--danger"><div class="ui-banner-body">無法連線至遠端站點</div></div>
+    <div class="ui-progress ui-progress--ok" role="progressbar" aria-label="完成" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><div class="ui-progress-bar" style="width:100%"></div></div>
+    <div class="ui-progress ui-progress--warn" role="progressbar" aria-label="配額" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100"><div class="ui-progress-bar" style="width:85%"></div></div>
+    <div class="ui-progress ui-progress--danger" role="progressbar" aria-label="失敗" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100"><div class="ui-progress-bar" style="width:40%"></div></div>
     <div class="ui-progress" role="progressbar" aria-label="上傳進度" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100"><div class="ui-progress-bar" style="width:65%"></div></div>
     <div class="row">
       <div class="ui-toast"><span>已移至垃圾桶</span><button type="button" class="ui-btn ui-btn--ghost ui-btn--s ui-hit-ext">復原</button></div>

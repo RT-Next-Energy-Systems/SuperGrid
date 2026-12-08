@@ -334,16 +334,15 @@ export function useDevice(breakpoint = 640, elRef?: RefObject<HTMLElement | null
 /** 開合動畫生命週期：open=false 時先標記 data-state="closing"，待動畫結束或逾時才卸載 */
 function useAnimatedPresence(open: boolean, fallbackMs = 240) {
   const [mounted, setMounted] = useState(open);
-  const [state, setState] = useState<"open" | "closing">(open ? "open" : "closing");
+  // state 與 mounted 由 open 同步推導，避免多一次 render 才開始動畫（關閉起跑延遲）
+  const state: "open" | "closing" = open ? "open" : "closing";
 
   useEffect(() => {
     if (open) {
       setMounted(true);
-      setState("open");
       return;
     }
     if (!mounted) return;
-    setState("closing");
     const reduced =
       typeof window !== "undefined" &&
       (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
@@ -360,7 +359,7 @@ function useAnimatedPresence(open: boolean, fallbackMs = 240) {
     [state],
   );
 
-  return { mounted, state, handleAnimationEnd };
+  return { mounted: open || mounted, state, handleAnimationEnd };
 }
 
 /** 讀取頂端視窗標題列高度（var(--ui-titlebar-h, 0px)）供 Popover 碰撞避讓 */
@@ -487,20 +486,25 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: "s" | "m" | "l";
   icon?: Icon;
   label?: string;
+  /** 送出中：顯示轉圈、停用點擊並標示 aria-busy；寬度不變，避免版面跳動 */
+  loading?: boolean;
 }
 
 /** 按鈕：variant 決定外觀，size 決定尺寸階層（標準 S/M 32、L 40；觸控 S/M 36、L 48）。只有圖示時要給 label 當無障礙名稱。 */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "secondary", size = "m", icon, label, children, className, type = "button", ...rest },
+  { variant = "secondary", size = "m", icon, label, loading = false, disabled, children, className, type = "button", ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type={type}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       aria-label={rest["aria-label"] ?? (children ? undefined : label)}
       className={join(
         "ui-btn ui-hit-ext",
+        loading && "ui-btn--loading",
         `ui-btn--${variant}`,
         size !== "m" && `ui-btn--${size}`,
         !children && "ui-btn--icon",
@@ -508,10 +512,21 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       )}
       {...rest}
     >
-      {icon}
+      {loading ? <span className="ui-spinner" aria-hidden="true" /> : icon}
       {children}
     </button>
   );
+});
+
+export interface SpinnerProps extends HTMLAttributes<HTMLSpanElement> {
+  size?: "s" | "m" | "l";
+  /** 無障礙名稱（讀屏讀出「載入中」） */
+  label: string;
+}
+
+/** 不確定進度的載入指示（區塊、頁面中央）；已知進度改用 ProgressBar，按鈕內請用 Button loading。 */
+export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(function Spinner({ size = "m", label, className, ...rest }, ref) {
+  return <span ref={ref} role="status" aria-label={label} className={join("ui-spinner", size !== "m" && `ui-spinner--${size}`, className)} {...rest} />;
 });
 
 export interface ToggleButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> {
@@ -724,17 +739,32 @@ export interface FieldProps extends HTMLAttributes<HTMLDivElement> {
   required?: boolean;
   helper?: string;
   error?: string;
+  /** 字數計數顯示於右下（例「12 / 200」）；數值由應用層計算 */
+  counter?: string;
   children: ReactNode;
 }
 
 /** 表單欄位容器：統一處理標籤、必填星號、輔助說明與錯誤訊息。 */
 export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
-  { id, label, required, helper, error, children, className, ...rest },
+  { id, label, required, helper, error, counter, children, className, ...rest },
   ref,
 ) {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  const msgId = `${fieldId}-msg`;
+  // 單一控制項子元素時自動接線：id、aria-describedby、aria-invalid、aria-required（子元素已自帶者不覆蓋）
+  const control =
+    isValidElement<Record<string, unknown>>(children) && children.type !== Fragment
+      ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+          id: (children as ReactElement<Record<string, unknown>>).props.id ?? fieldId,
+          "aria-describedby": (children as ReactElement<Record<string, unknown>>).props["aria-describedby"] ?? (error || helper ? msgId : undefined),
+          "aria-invalid": (children as ReactElement<Record<string, unknown>>).props["aria-invalid"] ?? (error ? true : undefined),
+          "aria-required": (children as ReactElement<Record<string, unknown>>).props["aria-required"] ?? (required ? true : undefined),
+        })
+      : children;
   return (
     <div ref={ref} className={join("ui-field", className)} {...rest}>
-      <label htmlFor={id} className="ui-label">
+      <label htmlFor={(isValidElement<Record<string, unknown>>(children) && (children.props.id as string | undefined)) || fieldId} className="ui-label">
         {label}
         {required && (
           <span className="ui-required" aria-hidden="true">
@@ -742,24 +772,31 @@ export const Field = forwardRef<HTMLDivElement, FieldProps>(function Field(
           </span>
         )}
       </label>
-      {children}
+      {control}
       {error ? (
-        <p className="ui-error-text" role="alert">
+        <p id={msgId} className="ui-error-text" role="alert">
           {error}
         </p>
       ) : helper ? (
-        <p className="ui-helper">{helper}</p>
+        <p id={msgId} className="ui-helper">{helper}</p>
       ) : null}
+      {counter ? <p className="ui-helper ui-field-counter" aria-hidden="true">{counter}</p> : null}
     </div>
   );
 });
 
 export interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: ReactNode;
+  /** 部分選取（全選框用）：顯示橫線，點擊時由 checked 決定下一步 */
+  indeterminate?: boolean;
 }
 
-export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox({ label, className, ...rest }, ref) {
-  const input = <input ref={ref} type="checkbox" {...rest} className={join("ui-checkbox ui-hit-ext", className)} />;
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox({ label, indeterminate, className, ...rest }, ref) {
+  const innerRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (innerRef.current) innerRef.current.indeterminate = Boolean(indeterminate);
+  }, [indeterminate]);
+  const input = <input ref={mergeRefs(ref, innerRef)} type="checkbox" aria-checked={indeterminate ? "mixed" : undefined} {...rest} className={join("ui-checkbox ui-hit-ext", className)} />;
   return label ? (
     <label className="ui-check-row">
       {input}
@@ -783,6 +820,350 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
     </label>
   ) : (
     input
+  );
+});
+
+export interface RadioOption {
+  value: string;
+  label: ReactNode;
+  description?: ReactNode;
+  disabled?: boolean;
+}
+
+export interface RadioGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+  options: RadioOption[];
+  value: string | null;
+  onChange: (value: string) => void;
+  /** 群組名稱（無障礙，必填） */
+  label: string;
+  /** 表單 name；省略時自動產生 */
+  name?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  orientation?: "vertical" | "horizontal";
+}
+
+/** 單選群組：選項 2–5 個且需要一眼看全時使用（>5 個改 ListSelect；2 個互斥且為檢視切換用 Segmented）。原生 radio，方向鍵切換。 */
+export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(function RadioGroup(
+  { options, value, onChange, label, name, disabled, invalid, orientation = "vertical", className, ...rest },
+  ref,
+) {
+  const autoName = useId();
+  return (
+    <div
+      ref={ref}
+      role="radiogroup"
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      className={join("ui-radiogroup", orientation === "horizontal" && "ui-radiogroup--horizontal", className)}
+      {...rest}
+    >
+      {options.map((o) => (
+        <label key={o.value} className="ui-check-row ui-radio-row">
+          <input
+            type="radio"
+            name={name ?? autoName}
+            value={o.value}
+            checked={value === o.value}
+            disabled={disabled || o.disabled}
+            onChange={() => onChange(o.value)}
+            className="ui-radio ui-hit-ext"
+          />
+          <span>
+            {o.label}
+            {o.description ? <span className="ui-helper ui-radio-desc">{o.description}</span> : null}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+});
+
+export interface SliderProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> {
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** 無障礙名稱（必填） */
+  label: string;
+  /** 在滑桿右側顯示目前值（含單位格式化） */
+  formatValue?: (v: number) => string;
+}
+
+/** 單值滑桿（音量、縮放、閾值等「大約即可」的連續數值）；需精確輸入請用 NumberInput。 */
+export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
+  { value, onChange, min = 0, max = 100, step = 1, label, formatValue, className, ...rest },
+  ref,
+) {
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  return (
+    <div className={join("ui-slider-row", className)}>
+      <input
+        ref={ref}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={label}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="ui-slider ui-hit-ext"
+        style={{ "--ui-slider-pct": `${pct}%` } as CSSProperties}
+        {...rest}
+      />
+      {formatValue ? <span className="ui-slider-value" aria-hidden="true">{formatValue(value)}</span> : null}
+    </div>
+  );
+});
+
+export interface NumberInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange" | "size"> {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  decrementLabel?: string;
+  incrementLabel?: string;
+}
+
+/** 數量／數值輸入：可直接鍵入，亦有 −／＋ 步進鈕（↑↓ 鍵同效）；超出範圍時於失焦夾回 min／max。 */
+export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(function NumberInput(
+  { value, onChange, min, max, step = 1, decrementLabel = "減少", incrementLabel = "增加", disabled, className, onBlur, ...rest },
+  ref,
+) {
+  const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
+  const bump = (d: number) => onChange(clamp((value ?? 0) + d * step));
+  return (
+    <div className={join("ui-numberinput", className)}>
+      <Button variant="secondary" size="s" label={decrementLabel} disabled={disabled || (min !== undefined && value !== null && value <= min)} onClick={() => bump(-1)} icon={<span aria-hidden="true">−</span>} />
+      <input
+        ref={ref}
+        type="text"
+        inputMode={step % 1 === 0 ? "numeric" : "decimal"}
+        value={value ?? ""}
+        disabled={disabled}
+        className="ui-input ui-numberinput-field"
+        onChange={(e) => {
+          const t = e.target.value.trim();
+          if (t === "" || t === "-") return onChange(null);
+          const n = Number(t);
+          if (!Number.isNaN(n)) onChange(n);
+        }}
+        onBlur={(e) => {
+          if (value !== null) onChange(clamp(value));
+          onBlur?.(e);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp") { e.preventDefault(); bump(1); }
+          if (e.key === "ArrowDown") { e.preventDefault(); bump(-1); }
+        }}
+        {...rest}
+      />
+      <Button variant="secondary" size="s" label={incrementLabel} disabled={disabled || (max !== undefined && value !== null && value >= max)} onClick={() => bump(1)} icon={<span aria-hidden="true">＋</span>} />
+    </div>
+  );
+});
+
+function ChevronRightSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+export interface AccordionItem {
+  value: string;
+  title: string;
+  summary?: ReactNode;
+  content: ReactNode;
+}
+
+export interface AccordionProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+  items: AccordionItem[];
+  /** 目前展開的項目 */
+  value: string[];
+  onChange: (value: string[]) => void;
+  /** single：同時只展開一項（FAQ、設定分節）；multiple：可多項（預設） */
+  type?: "single" | "multiple";
+}
+
+/** 手風琴：多個 Collapsible 組成一組，single 模式展開一項時自動收合其他項。 */
+export const Accordion = forwardRef<HTMLDivElement, AccordionProps>(function Accordion({ items, value, onChange, type = "multiple", className, ...rest }, ref) {
+  const toggle = (v: string) => {
+    const open = value.includes(v);
+    onChange(open ? value.filter((x) => x !== v) : type === "single" ? [v] : [...value, v]);
+  };
+  return (
+    <div ref={ref} className={join("ui-accordion", className)} {...rest}>
+      {items.map((it) => (
+        <Collapsible key={it.value} title={it.title} summary={it.summary} open={value.includes(it.value)} onToggle={() => toggle(it.value)} chevron={<ChevronRightSvg />}>
+          {it.content}
+        </Collapsible>
+      ))}
+    </div>
+  );
+});
+
+export interface RatingProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+  value: number;
+  onChange?: (value: number) => void;
+  max?: number;
+  /** 群組名稱（無障礙，必填） */
+  label: string;
+  /** 星數的讀出文字，預設「N / max」 */
+  formatValue?: (value: number, max: number) => string;
+}
+
+/** 評分：整數星等；省略 onChange 為唯讀顯示（平均評價）。方向鍵調整、Home／End 跳首尾。 */
+export const Rating = forwardRef<HTMLDivElement, RatingProps>(function Rating({ value, onChange, max = 5, label, formatValue, className, ...rest }, ref) {
+  const readOnly = !onChange;
+  const text = (n: number) => (formatValue ? formatValue(n, max) : `${n} / ${max}`);
+  return (
+    <div
+      ref={ref}
+      role={readOnly ? "img" : "radiogroup"}
+      aria-label={readOnly ? `${label}：${text(value)}` : label}
+      className={join("ui-rating", readOnly && "ui-rating--readonly", className)}
+      {...rest}
+    >
+      {Array.from({ length: max }, (_, i) => {
+        const n = i + 1;
+        const filled = n <= value;
+        return readOnly ? (
+          <span key={n} className="ui-rating-star" data-filled={filled} aria-hidden="true">★</span>
+        ) : (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={n === value}
+            aria-label={text(n)}
+            tabIndex={n === value || (value === 0 && n === 1) ? 0 : -1}
+            data-filled={filled}
+            className="ui-rating-star ui-hit-ext"
+            onClick={() => onChange(n === value ? 0 : n)}
+            onKeyDown={(e) => {
+              const next = e.key === "ArrowRight" || e.key === "ArrowUp" ? Math.min(max, value + 1) : e.key === "ArrowLeft" || e.key === "ArrowDown" ? Math.max(1, value - 1) : e.key === "Home" ? 1 : e.key === "End" ? max : null;
+              if (next === null) return;
+              e.preventDefault();
+              onChange(next);
+              (e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=radio]")[next - 1])?.focus();
+            }}
+          >
+            ★
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+export interface RangeSliderProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+  value: [number, number];
+  onChange: (value: [number, number]) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** 兩端點的無障礙名稱，例：["最低價", "最高價"] */
+  labels: [string, string];
+  formatValue?: (v: number) => string;
+}
+
+/** 雙端點區間滑桿（價格區間、時間範圍）；兩端點不可交錯。精確輸入請搭配兩個 NumberInput。 */
+export const RangeSlider = forwardRef<HTMLDivElement, RangeSliderProps>(function RangeSlider(
+  { value, onChange, min = 0, max = 100, step = 1, labels, formatValue, className, ...rest },
+  ref,
+) {
+  const [lo, hi] = value;
+  const pct = (v: number) => (max > min ? ((v - min) / (max - min)) * 100 : 0);
+  return (
+    <div ref={ref} role="group" className={join("ui-slider-row", className)} {...rest}>
+      <div className="ui-range" style={{ "--ui-range-lo": `${pct(lo)}%`, "--ui-range-hi": `${pct(hi)}%` } as CSSProperties}>
+        <input type="range" className="ui-slider ui-range-input ui-hit-ext" min={min} max={max} step={step} value={lo} aria-label={labels[0]} onChange={(e) => onChange([Math.min(Number(e.target.value), hi), hi])} />
+        <input type="range" className="ui-slider ui-range-input ui-hit-ext" min={min} max={max} step={step} value={hi} aria-label={labels[1]} onChange={(e) => onChange([lo, Math.max(Number(e.target.value), lo)])} />
+      </div>
+      {formatValue ? <span className="ui-slider-value ui-range-value" aria-hidden="true">{formatValue(lo)} – {formatValue(hi)}</span> : null}
+    </div>
+  );
+});
+
+export interface TreeNode {
+  id: string;
+  label: string;
+  icon?: Icon;
+  children?: TreeNode[];
+}
+
+export interface TreeProps extends Omit<HTMLAttributes<HTMLUListElement>, "onSelect"> {
+  nodes: TreeNode[];
+  expanded: string[];
+  onExpandedChange: (ids: string[]) => void;
+  selected?: string | null;
+  onSelect?: (id: string) => void;
+  /** 樹的名稱（無障礙，必填） */
+  label: string;
+}
+
+/** 樹狀檢視（檔案、分類階層）：↑↓ 移動、→ 展開／進入子層、← 收合／回父層、Enter 選取。層級過深（>4）請改用 Drawer 分層導覽。 */
+export const Tree = forwardRef<HTMLUListElement, TreeProps>(function Tree({ nodes, expanded, onExpandedChange, selected, onSelect, label, className, ...rest }, ref) {
+  const rootRef = useRef<HTMLUListElement | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const visible: { node: TreeNode; level: number; parent: string | null }[] = [];
+  const walk = (list: TreeNode[], level: number, parent: string | null) => {
+    for (const n of list) {
+      visible.push({ node: n, level, parent });
+      if (n.children?.length && expanded.includes(n.id)) walk(n.children, level + 1, n.id);
+    }
+  };
+  walk(nodes, 1, null);
+  const tabId = visible.some((v) => v.node.id === focusId) ? focusId : (selected && visible.some((v) => v.node.id === selected) ? selected : visible[0]?.node.id);
+  const focusNode = (id: string) => {
+    setFocusId(id);
+    rootRef.current?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`)?.focus();
+  };
+  const toggle = (id: string) => onExpandedChange(expanded.includes(id) ? expanded.filter((x) => x !== id) : [...expanded, id]);
+  return (
+    <ul ref={mergeRefs(ref, rootRef)} role="tree" aria-label={label} className={join("ui-tree", className)} {...rest}>
+      {visible.map(({ node, level, parent }, idx) => {
+        const hasKids = Boolean(node.children?.length);
+        const open = expanded.includes(node.id);
+        return (
+          <li key={node.id} role="none">
+            <div
+              role="treeitem"
+              data-node-id={node.id}
+              aria-level={level}
+              aria-expanded={hasKids ? open : undefined}
+              aria-selected={selected === node.id}
+              tabIndex={node.id === tabId ? 0 : -1}
+              className="ui-treeitem ui-hit-ext"
+              style={{ paddingLeft: `calc(${level - 1} * 0.75rem + 0.5rem)` }}
+              onFocus={() => setFocusId(node.id)}
+              onClick={() => {
+                onSelect?.(node.id);
+                if (hasKids) toggle(node.id);
+              }}
+              onKeyDown={(e) => {
+                const go = (i: number) => visible[i] && focusNode(visible[i].node.id);
+                if (e.key === "ArrowDown") { e.preventDefault(); go(idx + 1); }
+                else if (e.key === "ArrowUp") { e.preventDefault(); go(idx - 1); }
+                else if (e.key === "Home") { e.preventDefault(); go(0); }
+                else if (e.key === "End") { e.preventDefault(); go(visible.length - 1); }
+                else if (e.key === "ArrowRight") { e.preventDefault(); if (hasKids && !open) toggle(node.id); else if (hasKids) go(idx + 1); }
+                else if (e.key === "ArrowLeft") { e.preventDefault(); if (hasKids && open) toggle(node.id); else if (parent) focusNode(parent); }
+                else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(node.id); if (hasKids) toggle(node.id); }
+              }}
+            >
+              <span className="ui-treeitem-caret" data-open={open} aria-hidden="true">{hasKids ? <ChevronRightSvg /> : null}</span>
+              {node.icon}
+              <span className="ui-treeitem-label">{node.label}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 });
 
@@ -862,8 +1243,14 @@ export function useScrollStrip(
 
   useEffect(() => {
     if (!activeSelector) return;
-    const activeEl = containerRef.current?.querySelector<HTMLElement>(activeSelector);
-    activeEl?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const c = containerRef.current;
+    const a = c?.querySelector<HTMLElement>(activeSelector);
+    if (!c || !a) return;
+    // 只捲容器本身；scrollIntoView 會連整頁一起捲，造成進頁面不在最上方
+    const cr = c.getBoundingClientRect();
+    const ar = a.getBoundingClientRect();
+    if (ar.left < cr.left) c.scrollLeft += ar.left - cr.left;
+    else if (ar.right > cr.right) c.scrollLeft += ar.right - cr.right;
   }, [containerRef, activeSelector, activeKey]);
 
   return overflow;
@@ -1332,6 +1719,67 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
   );
 });
 
+export interface TagProps extends HTMLAttributes<HTMLSpanElement> {
+  icon?: Icon;
+  /** 提供後顯示移除鈕（輸入的篩選條件、已選項目）；純顯示的狀態請用 Badge */
+  onRemove?: () => void;
+  removeLabel?: string;
+  children: ReactNode;
+}
+
+/** 可移除標籤（Chip）：代表「使用者選入的值」，例如已套用的篩選、收件人、標籤。 */
+export const Tag = forwardRef<HTMLSpanElement, TagProps>(function Tag(
+  { icon, onRemove, removeLabel = "移除", children, className, ...rest },
+  ref,
+) {
+  return (
+    <span ref={ref} className={join("ui-badge ui-tag", className)} {...rest}>
+      {icon}
+      <span className="ui-tag-text">{children}</span>
+      {onRemove ? (
+        <button type="button" className="ui-tag-remove ui-hit-ext" aria-label={`${removeLabel}：${typeof children === "string" ? children : ""}`.replace(/：$/, "")} onClick={onRemove}>
+          <span aria-hidden="true">×</span>
+        </button>
+      ) : null}
+    </span>
+  );
+});
+
+export interface StepItem {
+  label: string;
+  description?: string;
+}
+
+export interface StepsProps extends HTMLAttributes<HTMLOListElement> {
+  steps: StepItem[];
+  /** 目前步驟索引（0 起算）；之前為已完成 */
+  current: number;
+  label?: string;
+  /** 提供後，已完成的步驟可點擊返回修改（未到的步驟仍不可跳）；回傳點擊的索引 */
+  onStepClick?: (index: number) => void;
+}
+
+/** 流程步驟指示（結帳、精靈、匯入）：預設僅顯示進度；傳 onStepClick 時已完成步驟可點擊返回，未到步驟不可跳；步驟 ≤ 5，超過請拆頁。 */
+export const Steps = forwardRef<HTMLOListElement, StepsProps>(function Steps({ steps, current, label = "進度", onStepClick, className, ...rest }, ref) {
+  return (
+    <ol ref={ref} aria-label={label} className={join("ui-steps", className)} {...rest}>
+      {steps.map((s, i) => (
+        <li key={`${i}-${s.label}`} className="ui-step" data-state={i < current ? "done" : i === current ? "current" : "todo"} aria-current={i === current ? "step" : undefined}>
+          <span className="ui-step-dot" aria-hidden="true">{i < current ? "✓" : i + 1}</span>
+          <span className="ui-step-text">
+            {onStepClick && i < current ? (
+              <button type="button" className="ui-step-label ui-step-link ui-hit-ext" onClick={() => onStepClick(i)}>{s.label}</button>
+            ) : (
+              <span className="ui-step-label">{s.label}</span>
+            )}
+            {s.description ? <span className="ui-helper">{s.description}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+});
+
 export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   src?: string;
   name: string;
@@ -1351,6 +1799,27 @@ export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar({
     >
       {src ? <img src={src} alt={name} /> : <span aria-hidden="true">{initials}</span>}
     </span>
+  );
+});
+
+export interface AvatarGroupProps extends HTMLAttributes<HTMLDivElement> {
+  people: { name: string; src?: string }[];
+  /** 最多顯示幾個，其餘收成「+N」；預設 4 */
+  max?: number;
+  size?: "s" | "m" | "l";
+}
+
+/** 多人重疊頭像（成員、指派對象）；超過 max 顯示「+N」，整組以 aria-label 讀出全部姓名。 */
+export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(function AvatarGroup({ people, max = 4, size = "m", className, ...rest }, ref) {
+  const shown = people.slice(0, max);
+  const extra = people.length - shown.length;
+  return (
+    <div ref={ref} role="group" aria-label={people.map((p) => p.name).join("、")} className={join("ui-avatar-group", className)} {...rest}>
+      {shown.map((p, i) => (
+        <Avatar key={`${i}-${p.name}`} name={p.name} src={p.src} size={size} aria-hidden="true" role="presentation" />
+      ))}
+      {extra > 0 ? <span className={join("ui-avatar", size !== "m" && `ui-avatar--${size}`)} aria-hidden="true">+{extra}</span> : null}
+    </div>
   );
 });
 
@@ -1587,18 +2056,23 @@ export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
   tone?: "info" | "ok" | "warn" | "danger";
   icon?: Icon;
   action?: ReactNode;
+  /** 提供後顯示關閉鈕（可忽略的提示）；離線、配額等需持續可見的狀態不要傳 */
+  onDismiss?: () => void;
+  dismissLabel?: string;
   children: ReactNode;
 }
 
 export const Banner = forwardRef<HTMLDivElement, BannerProps>(function Banner(
-  { tone = "info", icon, action, children, className, ...rest },
+  { tone = "info", icon, action, onDismiss, dismissLabel, children, className, ...rest },
   ref,
 ) {
+  const ui = useUI();
   return (
-    <div ref={ref} role="status" className={join("ui-banner", `ui-banner--${tone}`, className)} {...rest}>
+    <div ref={ref} role={tone === "danger" || tone === "warn" ? "alert" : "status"} className={join("ui-banner", `ui-banner--${tone}`, className)} {...rest}>
       {icon}
       <div className="ui-banner-body">{children}</div>
       {action}
+      {onDismiss ? <Button variant="ghost" size="s" icon={ui.icons.close ?? <CloseSvg />} label={dismissLabel ?? ui.labels.closeLabel} onClick={onDismiss} /> : null}
     </div>
   );
 });
@@ -1648,13 +2122,15 @@ export const Forbidden = forwardRef<HTMLDivElement, ForbiddenProps>(function For
 });
 
 export interface ProgressBarProps extends HTMLAttributes<HTMLDivElement> {
+  /** 結果語意：失敗（danger）、完成（ok）、接近上限（warn）；預設為主色 */
+  tone?: "ok" | "warn" | "danger";
   value: number;
   max?: number;
   label: string;
 }
 
 export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(function ProgressBar(
-  { value, max = 100, label, className, ...rest },
+  { value, max = 100, label, tone, className, ...rest },
   ref,
 ) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
@@ -1666,7 +2142,7 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(function
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={max}
-      className={join("ui-progress", className)}
+      className={join("ui-progress", tone && `ui-progress--${tone}`, className)}
       {...rest}
     >
       <div className="ui-progress-bar" style={{ width: `${pct}%` }} />
@@ -1981,7 +2457,8 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
   }, [anchorRef, align]);
 
   useSafeLayoutEffect(() => {
-    if (!open || useSheet || !anchorRef?.current) {
+    // 關閉動畫期間保留座標，否則 fixed 浮層會跳回原位
+    if (!mounted || useSheet || !anchorRef?.current) {
       setPos(undefined);
       return;
     }
@@ -1994,7 +2471,7 @@ export const Popover = forwardRef<HTMLDivElement, PopoverProps>(function Popover
       window.removeEventListener("scroll", updatePosition, true);
       window.visualViewport?.removeEventListener("resize", updatePosition);
     };
-  }, [open, useSheet, anchorRef, updatePosition, kbInset]);
+  }, [mounted, useSheet, anchorRef, updatePosition, kbInset]);
 
   useEffect(() => {
     if (!open || useSheet) return;
@@ -4028,6 +4505,8 @@ export interface MultiSelectProps<T extends string> extends Omit<ButtonHTMLAttri
   searchPlaceholder?: string;
   emptyText?: string;
   maxTags?: number;
+  /** 超過 maxTags 時顯示於數量前的文字（預設「已選」） */
+  selectedLabel?: string;
   size?: "s" | "m";
   sheetOnTouch?: boolean;
   closeLabel?: string;
@@ -4043,6 +4522,7 @@ function MultiSelectInner<T extends string>(
     searchPlaceholder = "搜尋選項…",
     emptyText = "找不到符合的選項",
     maxTags = 2,
+    selectedLabel = "已選",
     size = "m",
     sheetOnTouch = true,
     closeLabel = "關閉",
@@ -4077,7 +4557,7 @@ function MultiSelectInner<T extends string>(
         ref={mergeRefs(ref, triggerRef)}
         type="button"
         disabled={disabled}
-        aria-haspopup="listbox"
+        aria-haspopup="menu"
         aria-expanded={open}
         className={join("ui-listselect-trigger ui-hit-ext", size === "s" && "ui-listselect-trigger--s", className)}
         onClick={() => !disabled && setOpen((p) => !p)}
@@ -4093,7 +4573,7 @@ function MultiSelectInner<T extends string>(
           </span>
         ) : (
           <span className="ui-multiselect-tags">
-            <span>已選</span>
+            <span>{selectedLabel}</span>
             <span className="ui-multiselect-count">{selectedOptions.length}</span>
           </span>
         )}
@@ -4127,6 +4607,8 @@ function MultiSelectInner<T extends string>(
               <MenuItem
                 key={o.value}
                 icon={o.icon}
+                role="menuitemcheckbox"
+                aria-checked={checked}
                 current={checked}
                 disabled={o.disabled}
                 trailing={checked ? <CheckSvg /> : undefined}
@@ -4987,6 +5469,8 @@ export interface DataTableProps<T> extends Omit<HTMLAttributes<HTMLDivElement>, 
   emptySlot?: ReactNode;
   onRowClick?: (row: T) => void;
   selectAllLabel?: string;
+  /** 單列勾選的無障礙名稱，傳入列序號（預設「選取列 N」） */
+  selectRowLabel?: (index: number) => string;
 }
 
 /** 資料表 DataTable：支援欄位排序（th[aria-sort]）、列選取、sticky 表頭、載入與空狀態插槽。 */
@@ -5007,6 +5491,7 @@ function DataTableInner<T>(
     emptySlot,
     onRowClick,
     selectAllLabel = "全選列",
+    selectRowLabel = (n) => `選取列 ${n}`,
     className,
     ...rest
   }: DataTableProps<T>,
@@ -5101,7 +5586,7 @@ function DataTableInner<T>(
                   <td onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      aria-label={`選取列 ${idx + 1}`}
+                      aria-label={selectRowLabel(idx + 1)}
                       checked={selected}
                       className="ui-checkbox ui-hit-ext"
                       onChange={() => toggleRow(key)}

@@ -2,6 +2,40 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.8.0] - 2026-12-08
+
+參考 Material、Ant Design、Carbon、Polaris、Radix／shadcn、Apple HIG 的元件覆蓋與使用規則，補齊缺口（僅借鑑元件清單、規則與場景，視覺沿用本庫既有風格）。
+
+### 新增
+- **`Button` 新增 `loading`**：自動停用、轉圈、`aria-busy`，寬度不變。
+- **`AvatarGroup`**（重疊頭像＋「+N」）、**`Field` 新增 `counter`**（字數計數）。
+- **新元件**：`Spinner`、`RadioGroup`、`Slider`、`RangeSlider`（雙端點）、`NumberInput`、`Tag`（可移除標籤）、`Steps`（流程步驟）、`Accordion`（單開／多開）、`Rating`、`Tree`（樹狀檢視，完整鍵盤操作）。
+- **`patterns.md`**：新增 §11「文案與命名規範」（動詞＋對象按鈕、錯誤三要素、一詞一義）；§9 選型表新增單選／連續數值／標籤／步驟／載入指示；新增 §10「回饋層級與送出狀態」（欄位旁→頁內→暫時→阻斷、送出中、樂觀更新失敗、錯誤文案、Spinner 與 Skeleton 取捨）。
+
+### 改善
+- **`Field` 自動接線**：單一控制項子元素自動取得 `id`、`aria-describedby`（指向說明／錯誤）、`aria-invalid`、`aria-required`；未傳 `id` 時自動產生，子元素已自帶者不覆蓋。
+- **`Banner`**：新增 `onDismiss`／`dismissLabel`（可忽略的提示顯示關閉鈕）；`warn`／`danger` 改用 `role="alert"`，`info`／`ok` 維持 `status`。
+- **`Steps`**：新增 `onStepClick`，已完成步驟可點擊返回修改，未到步驟仍不可跳。
+- **`MultiSelect` 無障礙**：選項改為 `role="menuitemcheckbox"` + `aria-checked`、觸發鈕 `aria-haspopup="menu"`（原為 `listbox` 與 `menu` 混用）。
+- **逐元件複查補強**：`Checkbox` 新增 `indeterminate`（`aria-checked="mixed"`）、`ProgressBar` 新增 `tone`（`ok`／`warn`／`danger`，例：上傳失敗轉紅）。
+- **在地化缺口**：`MultiSelect` 新增 `selectedLabel`、`DataTable` 新增 `selectRowLabel`（原本寫死中文無法覆寫）。
+- `check:motion` 守門略過 `infinite` 循環載入動畫；減少動態偏好下 `Spinner` 改為慢速旋轉而非停止。
+
+## [0.7.2] - 2026-12-08
+
+### 新增
+- **安全區（Safe Area）規範**：`README.md` §7 與 `patterns.md` 新增責任分工（元件庫自動避讓、使用方負責貼邊內容區）；viewport 須含 `viewport-fit=cover`（`preview.html` 已補）；`check-integration` 新增 `index.html` viewport 檢查（警告）。
+
+### 修正
+- **`PageBar`** 補上頂／左／右 safe-area 內距；**`Dialog`**、**`CommandPalette`** 的寬高與頂端位置扣除 safe-area。
+- **下拉（`Popover`）關閉動畫卡頓**：關閉時不再清除定位座標（原本 fixed 浮層會在淡出途中跳回原位）；`open`／`closing` 狀態改由 `open` 同步推導，關閉動畫不再晚一個 render 才開始（同步改善 `Dialog`／`Drawer`／`BottomSheet`／`CommandPalette` 等共用 `useAnimatedPresence` 的元件）。
+- **`Tabs`／`Segmented`／`ScrollStrip`** 載入時改為只捲動容器本身（原 `scrollIntoView` 會連整頁一起捲，造成進頁面不在最上方）。
+
+## [0.7.1] - 2026-12-08
+
+### 改善
+- **`patterns.md` 設定列排序規範**：設定卡內一列一設定時，依右側控制項類型由窄到寬固定排序（開關 → `Segmented` → `Select`／`ListSelect` → `Input`），同類型連續不交錯；與既有「選擇器由窄到寬」規則合併為同一套。
+
 ## [0.7.0] - 2026-12-08
 
 ### 新增
