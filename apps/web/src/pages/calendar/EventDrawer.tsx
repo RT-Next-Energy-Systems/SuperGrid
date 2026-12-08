@@ -1,15 +1,15 @@
 // 日曆事件的抽屜（CAL-6、CAL-8）：檢視、新增、編輯 SuperGrid 事件；任務、專案日期、Google 事件只能查看並前往來源。
 // 用全站唯一的 Drawer（design.md 7.2）；刪除可復原，所以直接刪並給「復原」提示（UX-2）。
-import { DatePicker, Actions } from "@kit/UI";
+import { DatePicker } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { addHours, format, parseISO } from "date-fns";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Segmented } from "../../components/app/Segmented";
 import { Select } from "../../components/app/Select";
 import { button } from "../../components/app/styles";
 import { Switch } from "../../components/app/Switch";
-import { Drawer, ErrorText, Field, Link } from "../../components/app/ui";
+import { Drawer, DrawerFooter, ErrorText, Field, Link } from "../../components/app/ui";
 import { G } from "../../components/app/glyphs";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -119,6 +119,7 @@ export function EventDrawer({
   googleLinked: boolean;
   onLinkGoogle: () => void;
 }) {
+  const formId = useId();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [initial, setInitial] = useState<string>("");
   const [error, setError] = useState<ApiError | null>(null);
@@ -206,6 +207,7 @@ export function EventDrawer({
 
   const form = draft && editable && (
     <form
+      id={formId}
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -302,17 +304,17 @@ export function EventDrawer({
         </div>
       )}
       <ErrorText error={error} />
-      <Actions pinned="bottom">
+      <DrawerFooter>
         {item?.eventId && (
           <button type="button" className={button.danger} disabled={busy} onClick={() => void remove()}>
             <G.remove size={16} aria-hidden />
             {t("cal.event.delete")}
           </button>
         )}
-        <button type="submit" className={button.primary} disabled={busy || !draft.title.trim() || (draft.scope === "project" && !draft.projectId)}>
+        <button type="submit" form={formId} className={button.primary} disabled={busy || !draft.title.trim() || (draft.scope === "project" && !draft.projectId)}>
           {state?.mode === "new" ? t("cal.event.create") : t("cal.event.save")}
         </button>
-      </Actions>
+      </DrawerFooter>
     </form>
   );
 

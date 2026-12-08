@@ -9,7 +9,7 @@ import { MarkdownField } from "../../components/app/MarkdownField";
 import { shrinkImage } from "../kb/images";
 import { EmptyState } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "../../components/app/Avatar";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
@@ -18,8 +18,8 @@ import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
 import { Pager, usePage } from "../../components/app/Pager";
 import { Segmented } from "../../components/app/Segmented";
-import { PickerMenu, DatePicker, Actions } from "@kit/UI";
-import { Drawer, ErrorText, Field, LoadError, Skeleton, useDrawerHeaderSlot } from "../../components/app/ui";
+import { PickerMenu, DatePicker } from "@kit/UI";
+import { Drawer, DrawerFooter, ErrorText, Field, LoadError, Skeleton, useDrawerHeaderSlot } from "../../components/app/ui";
 import { MenuItem, Popover } from "../../components/app/Popover";
 import { errorMessage, t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
@@ -990,6 +990,7 @@ export function WorkItemForm({
   onAutoSaved?: () => void;
   onDone: (queued?: boolean) => Promise<void> | void;
 }) {
+  const formId = useId();
   const isNative = tab === "general";
   const statuses = isNative ? (["todo", "in_progress", "done"] as const) : (["open", "in_review", "closed"] as const);
   const [title, setTitle] = useState(item?.title ?? initialTitle ?? "");
@@ -1218,6 +1219,7 @@ export function WorkItemForm({
     <>
     {templateMenu && headerSlot ? createPortal(templateMenu, headerSlot) : null}
     <form
+      id={formId}
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -1393,7 +1395,7 @@ export function WorkItemForm({
       {item && <TaskPages projectId={project.id} itemId={item.id} editable={editable} />}
       <ErrorText error={error} />
       {editable && (
-        <Actions pinned="bottom">
+        <DrawerFooter>
           {item && item.source === "native" && (
             <button type="button" className={button.danger} onClick={() => setConfirmDelete(true)}>
               {t("task.delete")}
@@ -1410,10 +1412,10 @@ export function WorkItemForm({
               {t("task.pending")}
             </span>
           )}
-          <button type="submit" className={button.primary} disabled={saving}>
+          <button type="submit" form={formId} className={button.primary} disabled={saving}>
             {item ? t("task.save") : t("task.create")}
           </button>
-        </Actions>
+        </DrawerFooter>
       )}
       <ConfirmDialog
         open={confirmDelete}

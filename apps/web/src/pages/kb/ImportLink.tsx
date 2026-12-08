@@ -1,6 +1,5 @@
 // 知識庫的「匯入」與「連結」（KB-54、KB-55、ADR 0036）：兩個抽屜，由頁面樹的「＋」選單開啟。
 // 匯入：本機 .md 檔，或專案 repo 裡的 .md；連結：把其他知識庫的頁面連進來（雙向同步或不同步）。
-import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +9,7 @@ import { Select } from "../../components/app/Select";
 import { PageIcon, type PageNode, type TreeSpace } from "../../components/app/PageTree";
 import { button } from "../../components/app/styles";
 import { G } from "../../components/app/glyphs";
-import { Drawer, ErrorText, LoadError, Skeleton } from "../../components/app/ui";
+import { Drawer, DrawerFooter, ErrorText, LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { showToast } from "../../lib/toast";
@@ -202,11 +201,11 @@ export function ImportDrawer({ spaceId, spaceKind, parentId, hrefFor, onClose, i
         )}
 
         <ErrorText error={error} />
-        <Actions pinned="bottom">
+        <DrawerFooter>
           <button type="button" className={button.primary} disabled={count === 0 || busy} onClick={() => void run()}>
             {busy ? t("kb.import.running") : t("kb.import.run", { count })}
           </button>
-        </Actions>
+        </DrawerFooter>
       </div>
     </Drawer>
   );
@@ -328,12 +327,12 @@ export function LinkDrawer({ spaceId, parentId, hrefFor, onClose }: { spaceId: s
         )}
 
         <ErrorText error={error} />
-        <Actions pinned="bottom">
+        <DrawerFooter>
           <button type="button" className={button.primary} disabled={!pick || busy} onClick={() => void run()}>
             <G.link size={16} aria-hidden />
             {t("kb.link.run")}
           </button>
-        </Actions>
+        </DrawerFooter>
       </div>
     </Drawer>
   );

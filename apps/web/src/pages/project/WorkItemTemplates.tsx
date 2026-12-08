@@ -1,6 +1,5 @@
 // 工作項 / Issue 範本管理抽屜（#17）：新增、編輯、刪除範本，並支援從目前表單內容「存為範本」。
-import { Actions } from "@kit/UI";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
@@ -8,7 +7,7 @@ import { MarkdownField } from "../../components/app/MarkdownField";
 import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
 import { button } from "../../components/app/styles";
-import { Drawer, ErrorText, Field } from "../../components/app/ui";
+import { Drawer, DrawerFooter, ErrorText, Field } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { showToast } from "../../lib/toast";
@@ -47,6 +46,7 @@ export function TemplateManagerDrawer({
   initialDraft?: TemplateDraft | null;
   onChanged: () => Promise<void> | void;
 }) {
+  const formId = useId();
   const [editing, setEditing] = useState<WorkItemTemplate | "new" | null>(null);
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -125,7 +125,7 @@ export function TemplateManagerDrawer({
   return (
     <Drawer open={open} title={t("task.template.manage")} onClose={onClose}>
       {editing ? (
-        <form className="flex flex-col gap-4" onSubmit={(e) => void saveTemplate(e)}>
+        <form id={formId} className="flex flex-col gap-4" onSubmit={(e) => void saveTemplate(e)}>
           <Field label={t("task.template.name")} htmlFor="tpl-name" required>
             <Input id="tpl-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoFocus />
           </Field>
@@ -149,14 +149,14 @@ export function TemplateManagerDrawer({
             <Input id="tpl-labels" value={labels} onChange={(e) => setLabels(e.target.value)} />
           </Field>
           <ErrorText error={error} />
-          <Actions pinned="bottom">
+          <DrawerFooter>
             <button type="button" className={button.ghost} disabled={saving} onClick={() => setEditing(null)}>
               {t("role.cancel")}
             </button>
-            <button type="submit" className={button.primary} disabled={saving}>
+            <button type="submit" form={formId} className={button.primary} disabled={saving}>
               {editing === "new" ? t("task.create") : t("task.save")}
             </button>
-          </Actions>
+          </DrawerFooter>
         </form>
       ) : (
         <div className="flex flex-col gap-3">

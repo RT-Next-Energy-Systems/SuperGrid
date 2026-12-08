@@ -1,14 +1,13 @@
 // 設定 › 外部整合（SYS-1、NTF-3、NTF-6、ADR 0051）：通知整合（Slack、Discord、Zulip）與外部系統（KiVo）。GitHub App 的憑證只放在伺服器的 .env，介面看不到也不能改。
 // 個人的 Google 日曆在個人設定；全組織共用的 Google Calendar 已移除（ADR 0022）。
-import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Forbidden } from "../../components/app/StateView";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G, providerGlyph } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
 import { button } from "../../components/app/styles";
-import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
+import { Drawer, DrawerFooter, ErrorText, Field, LoadError, SectionCard, Skeleton, StatusDot } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { formatRelative } from "../../lib/format";
@@ -37,6 +36,7 @@ const providerName = (p: string) => PROVIDERS.find((x) => x.value === p)?.label 
 
 /** 統一的新增視窗：選系統後表單動態切換。 */
 function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () => Promise<void> }) {
+  const formId = useId();
   const [provider, setProvider] = useState<Provider>("slack");
   const [form, setForm] = useState({ name: "", webhookUrl: "", siteUrl: "", botEmail: "", apiKey: "", stream: "", topic: "SuperGrid" });
   const [error, setError] = useState<(ApiError & { field?: string }) | null>(null);
@@ -58,7 +58,7 @@ function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
       <Segmented label={t("integrations.provider")} value={provider} onChange={setProvider} options={PROVIDERS} />
       {provider === "zulip" ? (
         <>
@@ -92,14 +92,14 @@ function AddConnection({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         </>
       )}
       <ErrorText error={error} />
-      <Actions pinned="bottom">
+      <DrawerFooter>
         <button type="button" className={button.secondary} onClick={onClose}>
           {t("integrations.close")}
         </button>
-        <button type="submit" className={button.primary} disabled={busy}>
+        <button type="submit" form={formId} className={button.primary} disabled={busy}>
           {t("integrations.add")}
         </button>
-      </Actions>
+      </DrawerFooter>
     </form>
   );
 }

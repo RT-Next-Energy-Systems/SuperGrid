@@ -1,10 +1,11 @@
 // SuperGrid 共用的小元件。Badge、Progress、Skeleton、Field 的外觀來自 RTnexen UI Kit（docs/design-system/ui-kit，ADR 0055）。
-import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
+import { type ReactNode, createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { errorMessage, t, tx } from "../../i18n";
 import type { ApiError } from "../../lib/api";
 import { useDevice } from "../../lib/device";
 import { linkClick } from "../../lib/router";
-import { Badge as KitBadge, Drawer as KitDrawer, Field as KitField, ProgressBar as KitProgressBar, StatusDot as KitStatusDot } from "@kit/UI";
+import { Actions, Badge as KitBadge, Drawer as KitDrawer, Field as KitField, ProgressBar as KitProgressBar, StatusDot as KitStatusDot } from "@kit/UI";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { button } from "./styles";
 
@@ -99,6 +100,24 @@ export function useDrawerHeaderSlot() {
   return useContext(DrawerHeaderSlotContext);
 }
 
+/** 抽屜底部固定動作列的槽（UI Kit 0.11.3 的 Drawer footer）：slot 是 footer 內的容器，claim 讓抽屜知道要不要畫出 footer。 */
+const DrawerFooterContext = createContext<{ slot: HTMLElement | null; claim: (on: boolean) => void } | null>(null);
+
+/**
+ * 抽屜的主要動作（建立、儲存、送出）：放進 kit 的 Drawer footer，永遠貼齊抽屜底端，不受 form／wrapper 層級影響（kit 0.11.3）。
+ * 在抽屜裡的 <form> 內使用時，送出鈕要加 form="<form id>"（footer 在 form 之外）。不在抽屜裡時退回一般的貼底動作列。
+ */
+export function DrawerFooter({ children }: { children: ReactNode }) {
+  const ctx = useContext(DrawerFooterContext);
+  const claim = ctx?.claim;
+  useLayoutEffect(() => {
+    claim?.(true);
+    return () => claim?.(false);
+  }, [claim]);
+  if (!ctx) return <Actions pinned="bottom">{children}</Actions>;
+  return ctx.slot ? createPortal(<Actions>{children}</Actions>, ctx.slot) : null;
+}
+
 /**
  * 抽屜：用於檢視與編輯詳情（ADR 0055）：RTnexen UI Kit 的 Drawer（原生 dialog + showModal()），
  * 焦點鎖定、Esc、焦點還原、頂端讓出視窗按鈕（--ui-titlebar-h）、避開螢幕鍵盤、觸控右滑關閉都由 kit 處理。
@@ -108,6 +127,9 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
   const { isPhone, isTablet } = useDevice();
   const [asking, setAsking] = useState(false);
   const [headerSlot, setHeaderSlot] = useState<HTMLSpanElement | null>(null);
+  const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
+  const [hasFooter, setHasFooter] = useState(false);
+  const footerCtx = useMemo(() => ({ slot: footerSlot, claim: setHasFooter }), [footerSlot]);
   return (
     <>
       <KitDrawer
@@ -118,6 +140,7 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
         beforeClose={dirty ? () => (setAsking(true), false) : undefined}
         closeLabel={t("task.close")}
         swipeToClose={isPhone || isTablet}
+        footer={hasFooter ? <div ref={setFooterSlot} /> : undefined}
         headerAction={
           <>
             {headerAction}
@@ -125,7 +148,9 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
           </>
         }
       >
-        <DrawerHeaderSlotContext.Provider value={headerSlot}>{children}</DrawerHeaderSlotContext.Provider>
+        <DrawerHeaderSlotContext.Provider value={headerSlot}>
+          <DrawerFooterContext.Provider value={footerCtx}>{children}</DrawerFooterContext.Provider>
+        </DrawerHeaderSlotContext.Provider>
       </KitDrawer>
       <ConfirmDialog
         open={asking}

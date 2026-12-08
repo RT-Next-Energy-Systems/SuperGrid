@@ -1,7 +1,6 @@
 // 總覽上方的區塊：團隊置頂公告（OVR-11）、待我處理（OVR-12）、知識庫捷徑。
-import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AiApprovals } from "../../components/app/AiApprovals";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
@@ -10,7 +9,7 @@ import { Segmented } from "../../components/app/Segmented";
 import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
 import { button } from "../../components/app/styles";
-import { Drawer, ErrorText, Field, Link } from "../../components/app/ui";
+import { Drawer, DrawerFooter, ErrorText, Field, Link } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import { useDevice } from "../../lib/device";
@@ -23,6 +22,7 @@ import type { ActionQueue, Alerts, KbShortcut, Notice } from "./types";
 // ---------- 團隊置頂公告 ----------
 
 function NoticeForm({ pages, onDone }: { pages: KbShortcut[]; onDone: () => Promise<void> }) {
+  const formId = useId();
   const departments = useApi<{ departments: { id: string; name: string }[] }>("/kb/departments");
   const [title, setTitle] = useState("");
   const [pageId, setPageId] = useState("");
@@ -40,6 +40,7 @@ function NoticeForm({ pages, onDone }: { pages: KbShortcut[]; onDone: () => Prom
   }
   return (
     <form
+      id={formId}
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -77,11 +78,11 @@ function NoticeForm({ pages, onDone }: { pages: KbShortcut[]; onDone: () => Prom
         </Select>
       </Field>
       <ErrorText error={error} />
-      <Actions pinned="bottom">
-        <button type="submit" disabled={saving || title.trim() === ""} className={button.primary}>
+      <DrawerFooter>
+        <button type="submit" form={formId} disabled={saving || title.trim() === ""} className={button.primary}>
           {t("overview.notice.publish")}
         </button>
-      </Actions>
+      </DrawerFooter>
     </form>
   );
 }

@@ -1,6 +1,6 @@
 // 專案設定（PRJ-2 至 PRJ-4、PRJ-7、PRJ-8、AUTH-3 至 AUTH-5、NTF-2、CAL-3）。
 // 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
-import { DatePicker, Actions } from "@kit/UI";
+import { DatePicker } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,7 +13,7 @@ import { providerGlyph } from "../../components/app/glyphs";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { button } from "../../components/app/styles";
 import { SettingRow, Switch } from "../../components/app/Switch";
-import { Drawer, ErrorText, Field, SectionCard } from "../../components/app/ui";
+import { Drawer, DrawerFooter, ErrorText, Field, SectionCard } from "../../components/app/ui";
 import { G } from "../../components/app/glyphs";
 import { errorMessage, t, tx } from "../../i18n";
 import { showToast } from "../../lib/toast";
@@ -447,11 +447,11 @@ function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; 
             ))}
           </ul>
           <ErrorText error={error} />
-          <Actions pinned="bottom">
+          <DrawerFooter>
             <button type="button" className={button.primary} onClick={() => void convert()}>
               {t("project.kind.convert")}
             </button>
-          </Actions>
+          </DrawerFooter>
         </div>
       </Drawer>
     </SectionCard>

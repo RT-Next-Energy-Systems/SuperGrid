@@ -1,14 +1,13 @@
 // 設定 › 部門（SYS-3、KB-35）：新增、改名、排序、刪除部門，設定負責人。
 // 部門清單是整個系統唯一的來源：知識庫團隊空間的頂層與任務的「相關部門」都讀這份。
-import { Actions } from "@kit/UI";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { EmptyState, Forbidden } from "../../components/app/StateView";
 import { Select } from "../../components/app/Select";
 import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
 import { button } from "../../components/app/styles";
-import { Drawer, ErrorText, Field, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
+import { Drawer, DrawerFooter, ErrorText, Field, LoadError, SectionCard, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
@@ -24,6 +23,7 @@ interface Department {
 }
 
 function Form({ department, onClose, onSaved }: { department: Department | null; onClose: () => void; onSaved: () => void }) {
+  const formId = useId();
   const { state: people } = useApi<{ users: { id: string; name: string }[] }>("/users");
   const [name, setName] = useState(department?.name ?? "");
   const [ownerId, setOwnerId] = useState(department?.ownerId ?? "");
@@ -43,7 +43,7 @@ function Form({ department, onClose, onSaved }: { department: Department | null;
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
       <Field label={t("dept.name")} htmlFor="dept-name" required>
         <Input id="dept-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
       </Field>
@@ -59,14 +59,14 @@ function Form({ department, onClose, onSaved }: { department: Department | null;
         </Select>
       </Field>
       <ErrorText error={error} />
-      <Actions pinned="bottom">
+      <DrawerFooter>
         <button type="button" className={button.secondary} onClick={onClose}>
           {t("task.close")}
         </button>
-        <button type="submit" className={button.primary} disabled={saving || name.trim() === ""}>
+        <button type="submit" form={formId} className={button.primary} disabled={saving || name.trim() === ""}>
           {t("dept.save")}
         </button>
-      </Actions>
+      </DrawerFooter>
     </form>
   );
 }

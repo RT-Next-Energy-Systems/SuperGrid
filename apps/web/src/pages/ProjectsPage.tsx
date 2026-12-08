@@ -1,18 +1,18 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
-import { DatePicker, Actions } from "@kit/UI";
+import { DatePicker } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../components/app/glyphs";
 import { Select } from "../components/app/Select";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Avatar } from "../components/app/Avatar";
 import { PageBar, PageTitle } from "../components/app/PageBar";
 import { PageBarFilters } from "../components/app/PageBarFilters";
 import { Segmented } from "../components/app/Segmented";
 import { EmptyState } from "../components/app/StateView";
 import { button } from "../components/app/styles";
-import { Badge, Drawer, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, Skeleton, StatusDot } from "../components/app/ui";
+import { Badge, Drawer, DrawerFooter, ErrorText, Field, Link, LoadError, PROJECT_STATUS_TONE, Progress, Skeleton, StatusDot } from "../components/app/ui";
 import { t, tx } from "../i18n";
 import { type ApiError, api } from "../lib/api";
 import type { Me } from "../lib/auth-client";
@@ -107,6 +107,7 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
 }
 
 export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: string) => void; onDirtyChange?: (dirty: boolean) => void }) {
+  const formId = useId();
   const [form, setForm] = useState({ name: "", description: "", startDate: "", dueDate: "", visibility: "internal", status: "planning" });
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
@@ -116,6 +117,7 @@ export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: s
 
   return (
     <form
+      id={formId}
       className="flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -160,11 +162,11 @@ export function NewProjectForm({ onCreated, onDirtyChange }: { onCreated: (id: s
         </Field>
       </div>
       <ErrorText error={error} />
-      <Actions pinned="bottom">
-        <button type="submit" className={button.primary} disabled={saving}>
+      <DrawerFooter>
+        <button type="submit" form={formId} className={button.primary} disabled={saving}>
           {t("project.create")}
         </button>
-      </Actions>
+      </DrawerFooter>
     </form>
   );
 }

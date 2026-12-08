@@ -100,6 +100,8 @@ API 的跨模組共用：`http.ts`（輸入驗證、錯誤回應、`clientIp`）
 
 23. **`docs/design-system/` 是 RTnexen UI Kit 的逐位元組複本**（ADR 0055）：不准手改裡面任何檔案；要更新就複製 kit repo 的新版本整個覆蓋（`node scripts/ui-kit-sync.mjs <kit 的 clone>`，會更新 `scripts/ui-kit.lock.json`），`shared-folder-guard.test.ts` 會檢查。kit 的規範有問題或不夠用，到 kit repo 修，不要在 SuperGrid 改。
 
+24. **每次更新 UI Kit 都要一併修正 SuperGrid**：同步後讀新版 `docs/design-system/CHANGELOG.md`，跑 `node docs/design-system/ui-kit/check-project.mjs apps/web/src` 並把新增的警告全部修掉（改用 kit 的新 API、移除已被 kit 取代的 KIT-GAP 覆蓋與 `docs/plans/ui-kit-0.9-gaps.md` 的對應列），再跑 typecheck 與測試；不是只覆蓋檔案就打 tag。抽屜的主要動作用 `components/app/ui.tsx` 的 `DrawerFooter`（kit 的 Drawer footer）。
+
 ## 參考專案：Grid
 
 - 文件與對話中提到的「Grid」，一律指 https://github.com/RT-Next-Energy-Systems/grid。
