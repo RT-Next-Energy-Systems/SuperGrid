@@ -91,9 +91,9 @@ describe("狀態與回饋（ux-guidelines）", () => {
     expect(ui).toMatch(/httpStatus !== 404/);
   });
 
-  it("離線橫幅掛在 Shell", () => {
-    expect(read("components/app/Shell.tsx")).toContain("<OfflineBanner />");
-    expect(read("components/app/OfflineBanner.tsx")).toContain("useOnline");
+  it("離線橫幅掛在 Shell（AppShell 內建 useOnline）", () => {
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("useOnline");
   });
 
   it("手機的確認視窗與浮層是底部面板", () => {

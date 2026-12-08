@@ -64,10 +64,11 @@ describe("視窗控制列覆蓋（WCO）", () => {
     expect(offenders, "貼著視窗頂端的 fixed 元素會被視窗按鈕壓住").toEqual([]);
   });
 
-  it("提示（Toaster，RTnexen UI Kit）由 kit 處理安全區與底部分頁列，Shell 要把分頁列高度寫進 kit 讀的 --ui-bottom-nav-h", () => {
+  it("提示（Toaster，RTnexen UI Kit）由 kit 處理安全區與底部分頁列，AppShell 要把分頁列高度寫進 kit 讀的 --ui-bottom-nav-h", () => {
     const toaster = readFileSync(join(SRC, "components/app/Toaster.tsx"), "utf8");
     expect(toaster).toContain('from "@kit/UI"');
-    expect(readFileSync(join(SRC, "components/app/Shell.tsx"), "utf8")).toContain('setProperty("--ui-bottom-nav-h"');
+    expect(readFileSync(join(SRC, "components/app/Shell.tsx"), "utf8")).toContain("<AppShell");
+    expect(readFileSync(join(SRC, "../../../docs/design-system/ui-kit/UI.tsx"), "utf8")).toContain('setProperty("--ui-bottom-nav-h"');
     const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");
     expect(kitCss).toContain("env(safe-area-inset-bottom");
     expect(kitCss).toContain("var(--ui-bottom-nav-h)");

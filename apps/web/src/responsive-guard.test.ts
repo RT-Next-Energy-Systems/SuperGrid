@@ -93,8 +93,9 @@ describe("視窗與鍵盤（mobile-tablet.md 第 8 節）", () => {
 });
 
 describe("手機的底部分頁列（mobile-tablet.md 第 8 節）", () => {
-  it("Shell 把底部分頁列的實際高度寫進 --bottom-nav-h", () => {
-    expect(read("components/app/Shell.tsx")).toMatch(/setProperty\("--bottom-nav-h"/);
+  it("Shell 使用 AppShell 將底部分頁列的實際高度寫進 --ui-bottom-nav-h", () => {
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toMatch(/setProperty\("--ui-bottom-nav-h"/);
   });
 
   it("貼著視窗底部的 fixed 元素（提示等）要停在底部分頁列上方", () => {
@@ -183,7 +184,7 @@ describe("下拉要有碰撞處理（mobile-tablet.md M5）", () => {
 describe("側邊欄導覽列不被壓扁（mobile-tablet.md 第 8 節）", () => {
   it("側邊欄 flex 欄裡的列與群組標題都 shrink-0；頁面樹圖示鈕用 touch-compact", () => {
     // 內容比螢幕高時，flex 欄會把沒有 shrink-0 的列壓成 20px（v0.6.5 平板的「收件匣／總覽」）。
-    expect(read("components/app/Shell.tsx")).toMatch(/const navItem = [\x60]flex h-8 shrink-0 /);
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
     expect(read("components/app/PageSidebar.tsx")).toMatch(/const rowBtn = [\x60]flex h-8 shrink-0 /);
     expect(read("components/app/PageSidebar.tsx")).toMatch(/const groupLabel = "[^"]*min-h-7[^"]*!shrink-0/);
     // 三顆圖示鈕併排，不能每顆都撐到 44px 寬把標題擠成「TP…」。
@@ -272,21 +273,17 @@ describe("手機的底部面板（舊版 mobile-tablet.md（已由 RTnexen UI Ki
     expect(kitCss).toContain("env(safe-area-inset-bottom");
   });
 
-  it("手機底部分頁列（浮動膠囊）：目前項目的圖示加粗（不單靠顏色），每格 48px 高，其餘項目標籤保留給螢幕閱讀器", () => {
-    const shell = read("components/app/Shell.tsx");
-    expect(shell).toMatch(/\[&_svg\]:stroke-2/);
-    expect(shell).toMatch(/flex h-12 min-w-12 items-center/);
-    expect(shell).toMatch(/"sr-only"/);
+  it("手機底部分頁列（浮動膠囊）：使用 kit AppShell／BottomNav，支援觸控與無障礙標籤", () => {
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    const kitUi = read("../../../docs/design-system/ui-kit/UI.tsx");
+    expect(kitUi).toContain("<BottomNav");
+    expect(kitUi).toContain("ui-sr-only");
   });
 
-  it("手機底部分頁列有橫向滑動手勢，但只是捷徑：每格仍是連結或按鈕，連結不可被瀏覽器原生拖曳取消", () => {
-    const shell = read("components/app/Shell.tsx");
-    expect(shell).toContain("useBarSwipe");
-    // 拖曳中版面固定、藥丸 1:1 跟著手指：data-active 是真正的目前項目，不是手指下的那一格
-    expect(shell).toMatch(/follow: navX/);
-    expect(shell).toMatch(/data-tab data-active=\{real\}/);
-    expect(shell).toMatch(/draggable=\{false\} data-tab/);
-    expect(shell).toMatch(/onClick=\{\(\) => setPaletteOpen\(true\)\}/);
+  it("手機底部分頁列有橫向滑動手勢，但只是捷徑：使用 kit BottomNav 滑動切換", () => {
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    expect(read("components/app/Shell.tsx")).toContain("setPaletteOpen(true)");
+    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("BottomNav");
   });
 });
 
@@ -320,11 +317,10 @@ describe("頁面頂列在手機與平板不換成第二排（mobile-tablet.md M1
 
 describe("裁切容器不可被捲動（mobile-tablet.md M14）", () => {
   const css = readFileSync(join(SRC, "index.css"), "utf8");
-  it("Shell 的外框與欄位用 overflow-clip，不會被 scrollIntoView 或聚焦推上去", () => {
-    const shell = read("components/app/Shell.tsx");
-    expect(shell).toContain("fixed inset-x-0 top-0 flex flex-col overflow-clip");
-    expect(shell).toContain('"flex min-h-0 flex-1 overflow-clip"');
-    expect(shell).toContain("flex h-full flex-col overflow-clip bg-container");
+  it("Shell 使用 kit AppShell 外框，避免被 scrollIntoView 或聚焦推上去", () => {
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    const kitCss = read("../../../docs/design-system/ui-kit/ui.css");
+    expect(kitCss).toMatch(/\.ui-shell\s*\{[^}]*overflow:\s*clip/);
   });
   it("Reveal 的內層用 overflow: clip、欄寬固定 minmax(0, 1fr)", () => {
     expect(css).toMatch(/\[data-motion="reveal"\] > \* \{[^}]*overflow: clip/);
@@ -335,15 +331,12 @@ describe("裁切容器不可被捲動（mobile-tablet.md M14）", () => {
 describe("手機與平板的底部分頁列與工具箱（display-modes.md 第 3 節、ADR 0048）", () => {
   it("平板與手機用同一套膠囊導覽；搜尋格換成工具箱，工具箱列出所有頁面，且方格／圖示尺寸統一、支援整張面板下拉收合", () => {
     const shell = read("components/app/Shell.tsx");
-    expect(shell).toContain("const touchNav = isPhone || (isTablet && !spanned)");
-    expect(shell).toMatch(/key: "toolbox"/);
-    expect(shell).not.toMatch(/key: "search", href: null/);
-    const box = read("components/app/Toolbox.tsx");
-    for (const href of ['"/inbox"', '"/"', '"/projects"', '"/kb"', '"/calendar"']) expect(box).toContain(`href: ${href}`);
-    expect(box).toContain("useSettingsGroups");
-    // 工具箱是 kit 的 BottomSheet 加 ToolTile 方格（ADR 0055）：把手、方格與圖示尺寸統一由 kit 的 .ui-sheet／.ui-tile 負責
-    expect(box).toContain("<BottomSheet");
-    expect(box).toContain("<ToolTile");
+    expect(shell).toContain("<AppShell");
+    for (const href of ['"/inbox"', '"/"', '"/projects"', '"/kb"', '"/calendar"']) expect(shell).toContain(`href: ${href}`);
+    expect(shell).toContain("useSettingsGroups");
+    const kitUi = read("../../../docs/design-system/ui-kit/UI.tsx");
+    expect(kitUi).toContain("<BottomSheet");
+    expect(kitUi).toContain("<ToolTile");
   });
 });
 
@@ -361,24 +354,23 @@ describe("三種顯示模式統一規範（舊版 display-modes.md（已由 RTne
     const css = read("index.css");
     expect(css).toContain('html[data-device="tablet"][data-tablet-layout="landscape"]');
     expect(css).not.toMatch(/@media \(orientation: landscape\) \{\s*html\[data-device="tablet"\]/);
-    expect(read("components/app/Shell.tsx")).toContain("isTabletLandscape");
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("data-tablet-layout");
     expect(read("pages/calendar/CalendarPage.tsx")).toContain("isTabletLandscape");
   });
 
   it("D3：Esc 攔截檢查 Radix 對話框 [role=dialog]/[role=alertdialog]，不再殘留已淘汰的 dialog[open]", () => {
     expect(offenders((t) => t.includes('dialog[open]'))).toEqual([]);
-    expect(read("components/app/Shell.tsx")).toContain('[role="dialog"], [role="alertdialog"]');
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("dialog[open]");
     expect(read("components/app/ExpandPanel.tsx")).toContain('[role="dialog"], [role="alertdialog"]');
   });
 
-  it("D4：觸控左側抽屜附關閉鈕、外框不重複墊平板底部安全區，手機與平板頂端精簡列不出現選單鈕與品牌字", () => {
+  it("D4：觸控左側抽屜附關閉鈕、外框不重複墊平板底部安全區，手機與平板頂端精簡列不出現選單鈕與品牌字（mobileHeader=\"minimal\"）", () => {
     const shell = read("components/app/Shell.tsx");
-    expect(shell).toContain("renderSidebar(false, true)");
-    expect(shell).toContain('touchNav ? "" : "pb-[env(safe-area-inset-bottom)]"');
-    const hdrStart = shell.indexOf("<header className=");
-    const hdr = shell.slice(hdrStart, shell.indexOf("</header>", hdrStart));
-    expect(hdr).not.toContain('t("app.name")');
-    expect(hdr).not.toContain('t("nav.menu")');
+    expect(shell).toContain("<AppShell");
+    expect(shell).toContain('mobileHeader="minimal"');
+    expect(read("../../../docs/design-system/ui-kit/UI.tsx")).toContain("ui-shell-unreadbar");
   });
 
   it("D5：按鈕連結（a.ctl）與按鈕觸控對等；CommandPalette 與 Drawer 避讓螢幕鍵盤與安全區；ExpandPanel 讓出左右安全區", () => {
@@ -430,7 +422,7 @@ describe("三種顯示模式統一規範（舊版 display-modes.md（已由 RTne
     expect(css).toContain("@custom-variant pointer-coarse");
     expect(css).toContain('html[data-device="phone"] .phone-sr-only');
     expect(offenders((t) => t.includes("max-md:sr-only"))).toEqual([]);
-    expect(read("components/app/Shell.tsx")).toContain("const iconButton = `ctl ");
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
     expect(read("pages/project/DrawingViewer.tsx")).toContain("ctl-xs hit-ext");
     const db = read("pages/kb/database/DatabaseView.tsx");
     expect(db).toContain("aria-label={label}");

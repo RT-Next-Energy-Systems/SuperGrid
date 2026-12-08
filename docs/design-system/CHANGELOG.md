@@ -2,6 +2,30 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.13.0] - 2026-12-08
+
+回應 **SuperGrid** 三項整合需求：
+
+- **SPA 導覽攔截（`UIProvider.onNavigate` / `AppShell.onNavigate`）**：
+  - `UIProvider` 與 `AppShell` 新增 `onNavigate?: (href: string, event: MouseEvent<HTMLAnchorElement>) => void`。
+  - 全套站內連結（`SideNav` 主項與子項、`BottomNav`、`ToolTile`、`AppShell` `account`、`PageBar` `breadcrumbs`、`PageErrorBoundary` `homeHref`、`Tabs` 連結分頁、`Pager` 連結分頁）於一般左鍵點擊（無 `Ctrl`/`Cmd`/`Shift`/`Alt` 修飾鍵、`button === 0`、非 `target`／`download`／`#`）時自動 `preventDefault()` 並呼叫 `onNavigate(href, event)`；中鍵、修飾鍵開新分頁與右鍵複製連結維持原生 `<a>` 行為。
+- **`AppShell` 與頁面級 `PageBar` 整合（`title` 可選、`subbar`、`flush`、`shellActions`、`useShell`）**：
+  - `AppShell` 的 `title` 改為可選（省略時不渲染外殼 `<PageBar>`，改由各頁自行渲染 `<PageBar>` 避免雙頂列）；新增 `flush`（移除 `.ui-shell-content` 預設 `1rem` 內距，供日曆、知識庫等滿寬／全高頁面使用）。
+  - `PageBar` 的 `title` 升級為 `ReactNode`（支援標題旁附狀態 `Badge`、私密鎖圖示等）；新增 `subbar`（緊接主頂列下方的第二層黏頂工具列，共享 `z-index` 與黏頂容器）與 `shellActions`（頁面自管 `PageBar` 時自動帶入外殼動作鈕）；另匯出 `useShell()` 供頁面取得外殼抽屜、工具箱、指令面板與未讀通知控制。
+- **手機／平板精簡頂列（`AppShell.mobileHeader`）**：
+  - `AppShell` 新增 `mobileHeader?: "full" | "minimal" | "none"`（預設 `"full"` 維持既有行為）。設為 `"minimal"` 時，平板不顯示頂端選單／通知列，手機僅於 `unread > 0` 時於頂端顯示未讀通知入口（`.ui-shell-unreadbar`，不含選單鈕與品牌字），其餘頁面由 `BottomNav` 與「工具箱」承接，並支援 `BottomNav` 橫向滑動手勢切換與 SPA 導覽。
+
+## [0.12.0] - 2026-12-08
+
+- **規範變更 — 全站常用圖示語意對照表（`ui-kit/icons.ts`、`ui-kit/ICONS.md`）**：
+  - 以 **SuperGrid** 圖示表為基底（136 項），合併 **KIVO** 擴充（27 項，同義衝突一律以 SuperGrid 命名與圖示為準，37 項 KIVO 舊鍵收錄於 `ICON_ALIASES` 供對照收斂），並補齊常用介面圖示（87 項，如首頁、返回、儲存、分享、主題切換、通知、書籤、Git、媒體、雲端、商務等），合計 **250 項**，全數對照 `@solar-icons/react` v2.8.0（Linear 風格，實心切換態採 Bold）驗證存在。
+  - 維持零執行期相依：`ui-kit/icons.ts`（`package.json` 匯出 `@rtnexen/ui-kit/icons`）僅提供純資料、型別（`IconName`、`ICON_REGISTRY`、`ICON_ALIASES`）與輔助解析函式（`resolveCanonicalIconName`、`resolveViewIconName`、`resolveDeviceIconName`、`resolveProviderIconName`）；使用方於專案內以單一 `glyphs.ts` 集中匯入實際用到的 Solar Icons 以維持 tree-shaking。
+  - `patterns.md` 新增 §12「圖示語意統一」；`check-project.mjs` 新增軟規則警告：一般元件禁止直接 `import` `@solar-icons/react`。
+
+## [0.11.4] - 2026-12-08
+
+- **`AppShell` 浮動側欄**：修正桌面未釘選時浮動側欄只有內容高度、底部露出頁面。`.ui-shell-side--float` 補 `align-self: stretch`（abspos 子元素在 flex 容器中遵守 `align-self`，`flex-start` 會讓 top/bottom 不再撐滿）。KIVO 回報。
+
 ## [0.11.3] - 2026-12-08
 
 - **`Drawer` 新增 `footer` 槽**：底部固定動作列放在 body 之外，永遠貼齊抽屜底端（短／長內容、鍵盤、安全區皆是），不依賴 DOM 層級。`pinned="bottom"` 只在是 `.ui-drawer-body` 直接子元素時有效；被 form／wrapper 包住時請改用 `footer`（送出鈕加 `form="<id>"`）。`check-project` 對 Drawer 內的 `pinned="bottom"` 發警告；preview 加入短內容＋巢狀 form 案例。

@@ -43,7 +43,9 @@ describe("捲軸規範（design.md 7.3）", () => {
   });
 
   it("側邊欄與頁面樹不橫向捲動", () => {
-    expect(read("components/app/Shell.tsx")).toMatch(/<nav aria-label=\{t\("app\.name"\)\} className=\{`[^`]*overflow-y-auto overflow-x-hidden/);
+    expect(read("components/app/Shell.tsx")).toContain("<AppShell");
+    const kitCss = read("../../../docs/design-system/ui-kit/ui.css");
+    expect(kitCss).toMatch(/\.ui-shell-sidenav\s*\{[^}]*overflow-x:\s*hidden/);
     for (const f of ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx"]) {
       expect(read(f), f).not.toMatch(/overflow-x-(auto|scroll)|overflow-(auto|scroll)\b/);
     }

@@ -1,11 +1,16 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "0.11.3",
+  "version": "0.13.0",
   "files": [
     {
       "path": "AGENTS.md",
-      "bytes": 11170,
-      "sha256": "ae85a545ac0840b761e20f7b6824efbcf258bfb303ddbd30c5f062a494dd89e5"
+      "bytes": 13602,
+      "sha256": "ab74217f8280ca509270a0f6b3dc2090a6f5b26d98763321a43861b993877c7c"
+    },
+    {
+      "path": "ICONS.md",
+      "bytes": 23879,
+      "sha256": "d14eb4764e23a4d1445b80bc04f23784c210cff19c9482a0b90e65335e9a6e6b"
     },
     {
       "path": "KNOWN-GAPS.md",
@@ -14,18 +19,23 @@
     },
     {
       "path": "README.md",
-      "bytes": 37238,
-      "sha256": "3196f631f3ee0c057f4c2c0c7f38ecc68316db9601fd46c695dc510c95cd1be2"
+      "bytes": 38483,
+      "sha256": "a79d5ad13eacde63ba2604b35da7d05f02629b4e4cdff6b857c57d31bf149b8a"
     },
     {
       "path": "UI.tsx",
-      "bytes": 238720,
-      "sha256": "57db2232273c05000ff351413cbdcc3b64c935968798574055476ddff5851d18"
+      "bytes": 253337,
+      "sha256": "2c93a4b3a8f2b2b0758c03a59abd0deab08ef25b7f4d40699aac414792005dda"
     },
     {
       "path": "check-project.mjs",
-      "bytes": 3030,
-      "sha256": "b9d103160a57a5e00315cbe472fc6a620b66d7ed291ad3703543589960657fcc"
+      "bytes": 3257,
+      "sha256": "045a9e63a8f2200b45f4f9698a49a4607eaba67985118c803263a5ad0f598b99"
+    },
+    {
+      "path": "icons.ts",
+      "bytes": 34378,
+      "sha256": "464c5ee0a2528b67ab4394f10803ca81b60ecbcd028376c719e2f9aea5ae7a0a"
     },
     {
       "path": "kit-request.mjs",
@@ -34,8 +44,8 @@
     },
     {
       "path": "VERSION",
-      "bytes": 6,
-      "sha256": "67625afc8f2648ffc5dafaa4d4d2b835a3ec8d4a243675e0719791ce0febabc4"
+      "bytes": 7,
+      "sha256": "d84c9e596c7d6a94e5f74579ef8d8912a807b0d28582474900ad35dfb3edfcf4"
     },
     {
       "path": "layer-order.css",
@@ -44,18 +54,18 @@
     },
     {
       "path": "patterns.md",
-      "bytes": 19006,
-      "sha256": "a534e4270be6eb84051302d2492069c6fbfbe2accebe3f080aa58f403f1e41c7"
+      "bytes": 20313,
+      "sha256": "888a94801c6cebc645c9950a5379abcffdf6c81b80e80824fcc640bf023dbbf0"
     },
     {
       "path": "preview.html",
-      "bytes": 49979,
-      "sha256": "e0ef5e3fbb3f7329ff82747b024455b844bd7f53917d85cb18df9813b58870db"
+      "bytes": 50240,
+      "sha256": "b467595b05b45efd38d1aef3d291b0ec5ecee202902b9c7ef20a40ccf4d3404e"
     },
     {
       "path": "ui.css",
-      "bytes": 90883,
-      "sha256": "138f0957c6426998a851238106697ef54e31b97dca567c986585c5bf54c79bf8"
+      "bytes": 99830,
+      "sha256": "ca209ad02fd2585aabab23e9db51696058cec7e932554dcfe445d37bff485fc2"
     }
   ]
 }

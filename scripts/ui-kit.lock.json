@@ -1,21 +1,23 @@
 {
   "source": "https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit",
-  "commit": "f3341762b93fc60bffd7b689e5028c51f9afcc73",
+  "commit": "fcfe8993e2227e46802a3f63ac0a5b153e391ccc",
   "files": {
-    "CHANGELOG.md": "c393d7c76eb3eb12738809d6aa2eb787429201c997eea07a01d12a91fc807d9d",
+    "CHANGELOG.md": "3b09b4c06b2d2c9ed64bda05d406a9b7d35b48ad5e670c495bd7d89c0614b11a",
     "LICENSE": "8133a13ba7a4dfe5029c5e517385db773baf50876e8c22620901462c1f0bc0b7",
     "README.md": "b558a6347935ec21e2dd47d3b24c5bd67074d1930f24875f2fa560b879a82474",
-    "ui-kit/AGENTS.md": "ae85a545ac0840b761e20f7b6824efbcf258bfb303ddbd30c5f062a494dd89e5",
+    "ui-kit/AGENTS.md": "ab74217f8280ca509270a0f6b3dc2090a6f5b26d98763321a43861b993877c7c",
+    "ui-kit/ICONS.md": "d14eb4764e23a4d1445b80bc04f23784c210cff19c9482a0b90e65335e9a6e6b",
     "ui-kit/KNOWN-GAPS.md": "e45529caca6e9ea6ee40d7088f4601b768473ca840c96e6d557056e12c5dc359",
-    "ui-kit/MANIFEST.json": "28ad85aa7aac9e4082e641d42aea59491cab589fae8940e50236c1631f32d4fe",
-    "ui-kit/README.md": "3196f631f3ee0c057f4c2c0c7f38ecc68316db9601fd46c695dc510c95cd1be2",
-    "ui-kit/UI.tsx": "57db2232273c05000ff351413cbdcc3b64c935968798574055476ddff5851d18",
-    "ui-kit/VERSION": "67625afc8f2648ffc5dafaa4d4d2b835a3ec8d4a243675e0719791ce0febabc4",
-    "ui-kit/check-project.mjs": "b9d103160a57a5e00315cbe472fc6a620b66d7ed291ad3703543589960657fcc",
+    "ui-kit/MANIFEST.json": "0212d9277f7d1ecc355bc503ecf1810d15457890bcd9064a57032d3e9c4bd44e",
+    "ui-kit/README.md": "a79d5ad13eacde63ba2604b35da7d05f02629b4e4cdff6b857c57d31bf149b8a",
+    "ui-kit/UI.tsx": "2c93a4b3a8f2b2b0758c03a59abd0deab08ef25b7f4d40699aac414792005dda",
+    "ui-kit/VERSION": "d84c9e596c7d6a94e5f74579ef8d8912a807b0d28582474900ad35dfb3edfcf4",
+    "ui-kit/check-project.mjs": "045a9e63a8f2200b45f4f9698a49a4607eaba67985118c803263a5ad0f598b99",
+    "ui-kit/icons.ts": "464c5ee0a2528b67ab4394f10803ca81b60ecbcd028376c719e2f9aea5ae7a0a",
     "ui-kit/kit-request.mjs": "1953b6734512d02f5bdb37538e32ecc60b00eef16935e8e785acf6fc5a44a8a7",
     "ui-kit/layer-order.css": "9e44b3878e29e18ce7348d29d541dc6f83f02c72bc953769e93a8c4ecea38fab",
-    "ui-kit/patterns.md": "a534e4270be6eb84051302d2492069c6fbfbe2accebe3f080aa58f403f1e41c7",
-    "ui-kit/preview.html": "e0ef5e3fbb3f7329ff82747b024455b844bd7f53917d85cb18df9813b58870db",
-    "ui-kit/ui.css": "138f0957c6426998a851238106697ef54e31b97dca567c986585c5bf54c79bf8"
+    "ui-kit/patterns.md": "888a94801c6cebc645c9950a5379abcffdf6c81b80e80824fcc640bf023dbbf0",
+    "ui-kit/preview.html": "b467595b05b45efd38d1aef3d291b0ec5ecee202902b9c7ef20a40ccf4d3404e",
+    "ui-kit/ui.css": "ca209ad02fd2585aabab23e9db51696058cec7e932554dcfe445d37bff485fc2"
   }
 }

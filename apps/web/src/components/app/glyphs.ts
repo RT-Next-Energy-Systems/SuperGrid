@@ -131,6 +131,7 @@ import {
 } from "@solar-icons/react/linear";
 import { StarIcon as StarIconBold } from "@solar-icons/react/bold";
 import type { Icon } from "@solar-icons/react/lib/types";
+import type { IconName } from "@kit/icons";
 
 export type Glyph = Icon;
 
@@ -284,7 +285,7 @@ export const G = {
   formula: BracesIcon,
   button: CursorClickIcon,
   saveTemplate: BookmarkPlusIcon,
-} as const satisfies Record<string, Glyph>;
+} as const satisfies Partial<Record<IconName, Glyph>>;
 
 export type GlyphName = keyof typeof G;
 

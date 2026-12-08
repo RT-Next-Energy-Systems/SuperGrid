@@ -79,10 +79,13 @@ export interface UIIcons {
   check?: Icon;
 }
 
+export type UINavigateHandler = (href: string, event: MouseEvent<HTMLAnchorElement>) => void;
+
 export interface UIContextValue {
   locale: string;
   labels: UILabels;
   icons: UIIcons;
+  onNavigate?: UINavigateHandler;
 }
 
 const DEFAULT_UI_LABELS: UILabels = {
@@ -131,11 +134,13 @@ export interface UIProviderProps {
   manageTheme?: boolean;
   /** 偵測 PWA 安裝提示（預設 true），供 usePwaInstall 使用 */
   managePwa?: boolean;
+  /** SPA 路由攔截：一般左鍵點擊套件內站內連結時呼叫（自動 e.preventDefault()）；中鍵與 Ctrl/Cmd/Shift/Alt 修飾鍵保留原生開新分頁行為 */
+  onNavigate?: UINavigateHandler;
   children: ReactNode;
 }
 
 /** 全域介面設定提供者：一次覆寫所有元件的預設文字、內建圖示與語系；並接管裝置屬性、主題與 PWA 安裝偵測，使全新專案開箱即有一致行為。 */
-export function UIProvider({ locale = "zh-Hant", labels, icons, manageDevice = true, manageTheme = true, managePwa = true, children }: UIProviderProps) {
+export function UIProvider({ locale = "zh-Hant", labels, icons, manageDevice = true, manageTheme = true, managePwa = true, onNavigate, children }: UIProviderProps) {
   useEffect(() => (manageDevice ? startUiDevice() : undefined), [manageDevice]);
   useEffect(() => (manageTheme ? startUiTheme() : undefined), [manageTheme]);
   useEffect(() => (managePwa ? startUiPwa() : undefined), [managePwa]);
@@ -144,8 +149,9 @@ export function UIProvider({ locale = "zh-Hant", labels, icons, manageDevice = t
       locale,
       labels: { ...DEFAULT_UI_LABELS, ...labels },
       icons: icons ?? {},
+      onNavigate,
     }),
-    [locale, labels, icons],
+    [locale, labels, icons, onNavigate],
   );
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
 }
@@ -153,6 +159,15 @@ export function UIProvider({ locale = "zh-Hant", labels, icons, manageDevice = t
 /** 讀取目前 UIProvider 設定（未包 UIProvider 時回傳繁體中文預設值）。 */
 export function useUI(): UIContextValue {
   return useContext(UIContext);
+}
+
+function handleUiNavigate(ui: UIContextValue, e: MouseEvent<HTMLAnchorElement>, href?: string) {
+  if (!ui.onNavigate || !href || href.startsWith("#")) return;
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const target = e.currentTarget.target;
+  if ((target && target !== "_self") || e.currentTarget.hasAttribute("download")) return;
+  e.preventDefault();
+  ui.onNavigate(href, e);
 }
 
 /** 圖示插槽：可傳 Solar 圖示元件（例如 <MagnifierIcon />）或任意 SVG；尺寸由 CSS 依元件決定，不必傳 size。 */
@@ -1694,7 +1709,11 @@ function PageCrashed({ onRetry, homeHref }: { onRetry: () => void; homeHref?: st
         action={
           <div className="ui-pageerror-actions">
             <Button variant="secondary" size="s" onClick={onRetry}>{ui.labels.retryLabel}</Button>
-            {homeHref && <a className="ui-btn ui-btn--secondary ui-btn--s" href={homeHref}>{ui.labels.backHomeLabel}</a>}
+            {homeHref && (
+              <a className="ui-btn ui-btn--secondary ui-btn--s" href={homeHref} onClick={(e) => handleUiNavigate(ui, e, homeHref)}>
+                {ui.labels.backHomeLabel}
+              </a>
+            )}
           </div>
         }
       >
@@ -1777,6 +1796,26 @@ export interface ShellAccount {
 
 type ShellPage = { level?: "root"; onBack?: never } | { level: "child"; onBack: () => void };
 
+export type MobileHeaderMode = "full" | "minimal" | "none";
+
+export interface ShellContextValue {
+  device: UiDevice;
+  sideLayout: boolean;
+  mobileHeader: MobileHeaderMode;
+  unread: number;
+  openDrawer: () => void;
+  openTools: () => void;
+  openCommand?: () => void;
+  onUnread?: () => void;
+}
+
+const ShellContext = createContext<ShellContextValue | null>(null);
+
+/** 讀取外層 AppShell 提供的裝置、側欄抽屜、工具箱、指令面板與未讀通知控制介面（未在 AppShell 內時回傳 null）。 */
+export function useShell(): ShellContextValue | null {
+  return useContext(ShellContext);
+}
+
 export type AppShellProps = ShellPage & {
   nav: SideNavProps["groups"];
   /** 目前所在頁的 href（對應 nav 項目或其子項） */
@@ -1784,12 +1823,21 @@ export type AppShellProps = ShellPage & {
   /** 工具箱項目（必填，全站固定入口） */
   tools: ShellTool[];
   brand?: ReactNode;
-  title: string;
+  /** 頁面標題；省略時 AppShell 不渲染外殼 PageBar，改由各頁面自行渲染 <PageBar>（避免雙頂列） */
+  title?: ReactNode;
   breadcrumbs?: PageBarProps["breadcrumbs"];
   search?: ReactNode;
   filters?: ReactNode;
+  /** 緊接外殼 PageBar 下方的第二層黏頂工具列（僅在提供 title 時顯示） */
+  subbar?: ReactNode;
   /** 頂列右側動作：次要在前、唯一 primary 在最右 */
   actions?: ReactNode;
+  /** 移除內容區預設 1rem 內距（適用於日曆、知識庫等滿寬／全高頁面） */
+  flush?: boolean;
+  /** 手機／平板頂端列模式：full（預設，含選單鈕與搜尋）、minimal（僅手機於 unread > 0 時顯示通知入口；平板不顯示）、none */
+  mobileHeader?: MobileHeaderMode;
+  /** 覆寫外殼內站內連結的 SPA 導覽攔截（若已在 UIProvider 設定則可省略） */
+  onNavigate?: UINavigateHandler;
   /** 導覽群組之外的側欄內容（專案樹、頁面樹、可展開區塊，可用 SidebarSection 分區）；平板／手機放在左側抽屜。傳函式可同時提供窄軌版本（rail 為 true 時只留圖示） */
   sidebar?: ReactNode | ((ctx: { rail: boolean }) => ReactNode);
   /** 目前使用者：側欄底部帳號列；平板／手機成為底部分頁的最後一格 */
@@ -1864,6 +1912,24 @@ function MenuSvg() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
       <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}
+
+function SidebarOpenSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M13 10l2 2-2 2" />
+    </svg>
+  );
+}
+
+function SidebarCloseSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M15 10l-2 2 2 2" />
     </svg>
   );
 }
@@ -1958,8 +2024,9 @@ const PIN_MIN_WIDTH = 1024;
  * 桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。可用 data-ui-device 強制三種模式測試。
  * level="child" 必須提供 onBack，型別即強制深層頁面有返回。
  */
-export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, actions, sidebar, account, defaultPinned = true, onPinnedChange, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
-  const ui = useUI();
+export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, subbar, actions, flush = false, mobileHeader = "full", onNavigate, sidebar, account, defaultPinned = true, onPinnedChange, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
+  const parentUi = useUI();
+  const ui = useMemo(() => (onNavigate ? { ...parentUi, onNavigate } : parentUi), [parentUi, onNavigate]);
   const device = useDevice();
   const wide = useMediaQuery(`(min-width: ${PIN_MIN_WIDTH}px)`);
   const segments = useSpannedScreens();
@@ -1976,9 +2043,11 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   // 強制手機時不分左右螢幕；其餘雙螢幕視為側欄版面
   const spanned = segments && device !== "phone";
   const sideLayout = device === "desktop" || spanned;
+  const landscape = device === "tablet" && wide;
   const canPin = wide && device === "desktop" && !spanned;
   const docked = spanned || (canPin && pinned);
   const titlebar = overlay && device !== "phone";
+  const scrim = useAnimatedPresence(!docked && expanded, 150);
 
   const setPin = (v: boolean) => {
     setPinned(v);
@@ -2014,16 +2083,15 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     return () => window.removeEventListener("keydown", onKey);
   }, [onCommand, sideLayout, docked, expanded]);
 
-  // 底部分頁列實際高度寫進 --ui-bottom-nav-h，讓 Toast 等貼底浮層與內容內距停在它上方（膠囊高度＋容器上下內距 1.25rem）
+  // 底部分頁列實際高度（含安全區）寫進 --ui-bottom-nav-h，讓 Toast 等貼底浮層停在它上方
   useLayoutEffect(() => {
     const el = bottomRef.current;
     const root = document.documentElement;
     if (sideLayout || !el) return;
-    const pill = el.firstElementChild as HTMLElement | null;
-    const set = () => root.style.setProperty("--ui-bottom-nav-h", `${(pill?.offsetHeight ?? 0) + 20}px`);
+    const set = () => root.style.setProperty("--ui-bottom-nav-h", `${el.offsetHeight}px`);
     set();
     const ro = new ResizeObserver(set);
-    if (pill) ro.observe(pill);
+    ro.observe(el);
     return () => {
       ro.disconnect();
       root.style.removeProperty("--ui-bottom-nav-h");
@@ -2062,34 +2130,80 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   }, []);
 
   const accountActive = account?.href === current;
-  const accountRow = (rail: boolean) =>
-    account && (
-      <a
-        href={account.href}
-        aria-current={accountActive ? "page" : undefined}
-        title={rail ? account.name : undefined}
-        className={join("ui-navitem ui-shell-account", rail && "ui-navitem--rail", accountActive && "ui-nav-active")}
-      >
-        <Avatar name={account.name} src={account.src} size="s" />
-        {rail ? <span className="ui-sr-only">{account.name}</span> : <span className="ui-shell-account-name">{account.name}</span>}
-      </a>
-    );
   const sideContent = (rail: boolean) => (typeof sidebar === "function" ? sidebar({ rail }) : rail ? null : sidebar);
-  const sideBody = (
-    <>
-      <SideNav groups={nav} current={current} label={ui.labels.navLabel} />
-      {sideContent(false)}
-      {accountRow(false)}
-    </>
-  );
-  const sideHead = (where: "dock" | "float") => (
-    <div className="ui-shell-sidehead">
-      {!titlebar && brand && <div className="ui-shell-brand">{brand}</div>}
-      {where === "float" && canPin && <Button variant="ghost" size="s" icon={<PinSvg />} label={ui.labels.pinLabel} onClick={() => setPin(true)} />}
-      {where === "float" && <Button variant="ghost" size="s" icon={ui.icons.close ?? <CloseSvg />} label={ui.labels.collapseSidebarLabel} onClick={() => setExpanded(false)} />}
-      {where === "dock" && !spanned && <Button variant="ghost" size="s" icon={<PinSvg />} label={ui.labels.unpinLabel} onClick={() => setPin(false)} />}
-    </div>
-  );
+  const renderSidebar = (rail: boolean, inDrawer = false) => {
+    const onRepeat = () => {
+      if (inDrawer) setDrawerOpen(false);
+      else if (!spanned && !docked) setExpanded((v) => !v);
+    };
+    return (
+      <>
+        {(!titlebar || inDrawer) && (
+          <div className={join("ui-shell-sidehead", rail && "ui-shell-sidehead--rail")}>
+            {!rail && brand && <div className="ui-shell-brand">{brand}</div>}
+            {inDrawer ? (
+              <Button variant="ghost" size="s" className="ui-shell-side-icon" icon={ui.icons.close ?? <CloseSvg />} label={ui.labels.closeLabel} onClick={() => setDrawerOpen(false)} />
+            ) : !spanned && !docked ? (
+              <>
+                {!rail && canPin && (
+                  <Button variant="ghost" size="s" className="ui-shell-side-icon" icon={<PinSvg />} label={ui.labels.pinLabel} onClick={() => setPin(true)} />
+                )}
+                <Button
+                  variant="ghost"
+                  size="s"
+                  className="ui-shell-side-icon"
+                  icon={rail ? <SidebarOpenSvg /> : <SidebarCloseSvg />}
+                  label={rail ? ui.labels.sidebarLabel : ui.labels.collapseSidebarLabel}
+                  aria-expanded={!rail}
+                  onClick={() => setExpanded(rail)}
+                />
+              </>
+            ) : !spanned && docked ? (
+              <Button variant="ghost" size="s" className="ui-shell-side-icon" icon={<PinSvg />} label={ui.labels.unpinLabel} onClick={() => setPin(false)} />
+            ) : null}
+          </div>
+        )}
+        <div className={join("ui-shell-sidenav", rail && "ui-shell-sidenav--rail")}>
+          <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail={rail} onRepeat={onRepeat} />
+          {sideContent(rail)}
+        </div>
+        {(onCommand || account) && (
+          <div className={join("ui-shell-sidefoot", rail && "ui-shell-sidefoot--rail")}>
+            {onCommand && (
+              <button
+                type="button"
+                title={rail ? `${ui.labels.commandLabel} (Ctrl K)` : undefined}
+                onClick={() => {
+                  if (inDrawer) setDrawerOpen(false);
+                  onCommand();
+                }}
+                className={join("ui-navitem", rail && "ui-navitem--rail")}
+              >
+                {ui.icons.search ?? <SearchSvg />}
+                {rail ? <span className="ui-sr-only">{ui.labels.commandLabel}</span> : <span className="ui-navitem-label">{ui.labels.commandLabel}</span>}
+                {!rail && device === "desktop" && <kbd className="ui-shell-kbd">Ctrl K</kbd>}
+              </button>
+            )}
+            {account && (
+              <a
+                href={account.href}
+                aria-current={accountActive ? "page" : undefined}
+                title={rail ? account.name : undefined}
+                onClick={(e) => {
+                  if (accountActive) onRepeat();
+                  handleUiNavigate(ui, e, account.href);
+                }}
+                className={join("ui-navitem ui-shell-account", rail && "ui-navitem--rail", accountActive && "ui-nav-active")}
+              >
+                <Avatar name={account.name} src={account.src} size="s" />
+                {rail ? <span className="ui-sr-only">{account.name}</span> : <span className="ui-shell-account-name">{account.name}</span>}
+              </a>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
 
   // 底部分頁：導覽項目（手機 5 格、平板 7 格，扣掉工具箱與帳號）＋工具箱＋帳號；不在任何一格的頁面視為工具箱的內容
   const slots = (device === "phone" ? 5 : 7) - 1 - (account ? 1 : 0);
@@ -2138,90 +2252,146 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
       ))}
     </div>
   );
-  return (
-    <div className="ui-shell" data-device={device} data-tablet-layout={device === "tablet" ? (wide ? "landscape" : "portrait") : undefined} data-nav={sideLayout ? "side" : "bottom"} data-spanned={spanned || undefined}>
-      <a
-        className="ui-skip"
-        href="#ui-shell-main"
-        onClick={(e) => {
-          e.preventDefault();
-          main.current?.focus();
-        }}
-      >
-        {ui.labels.skipLabel}
-      </a>
-      {titlebar && <div className="ui-shell-titlebar">{brand}</div>}
-      {sideLayout &&
-        (docked ? (
-          <aside className="ui-shell-side">
-            {sideHead("dock")}
-            {sideBody}
-          </aside>
-        ) : (
-          <>
-            <aside className="ui-shell-side ui-shell-side--rail">
-              <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} aria-expanded={expanded} onClick={() => setExpanded(true)} />
-              <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail />
-              {sideContent(true)}
-              {accountRow(true)}
-            </aside>
-            {expanded && (
-              <>
-                <button type="button" tabIndex={-1} aria-label={ui.labels.collapseSidebarLabel} className="ui-scrim ui-shell-scrim" onClick={() => setExpanded(false)} />
-                <aside className="ui-shell-side ui-shell-side--float">
-                  {sideHead("float")}
-                  {sideBody}
-                </aside>
-              </>
-            )}
-          </>
-        ))}
-      <div className="ui-shell-main">
-        <PageBar
-          title={title}
-          breadcrumbs={breadcrumbs}
-          onBack={level === "child" ? onBack : undefined}
-          search={search}
-          filters={filters}
+  const shellCtx = useMemo<ShellContextValue>(
+    () => ({
+      device,
+      sideLayout,
+      mobileHeader,
+      unread,
+      openDrawer: () => setDrawerOpen(true),
+      openTools: () => setToolsOpen(true),
+      openCommand: onCommand,
+      onUnread,
+    }),
+    [device, sideLayout, mobileHeader, unread, onCommand, onUnread],
+  );
+  const unreadButton = onUnread ? (
+    <span className="ui-shell-bell">
+      <Button variant="ghost" size="s" icon={<BellSvg />} label={unread > 0 ? `${ui.labels.unreadLabel} ${unread}` : ui.labels.unreadLabel} onClick={onUnread} />
+      {unread > 0 && <Badge tone="danger" aria-hidden="true">{unread > 99 ? "99+" : unread}</Badge>}
+    </span>
+  ) : null;
+  const showShellPageBar = title !== undefined;
+  const showPhoneUnreadOnly = !showShellPageBar && mobileHeader === "minimal" && device === "phone" && onUnread && unread > 0;
+  const shellTree = (
+    <ShellContext.Provider value={shellCtx}>
+      <div className="ui-shell" data-device={device} data-tablet-layout={device === "tablet" ? (landscape ? "landscape" : "portrait") : undefined} data-nav={sideLayout ? "side" : "bottom"} data-spanned={spanned || undefined}>
+        <a
+          className="ui-skip"
+          href="#ui-shell-main"
+          onClick={(e) => {
+            e.preventDefault();
+            main.current?.focus();
+          }}
         >
-          {!sideLayout && <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={() => setDrawerOpen(true)} />}
-          {onCommand && <Button variant="ghost" size="s" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={onCommand} />}
-          {onUnread && (
-            <span className="ui-shell-bell">
-              <Button variant="ghost" size="s" icon={<BellSvg />} label={unread > 0 ? `${ui.labels.unreadLabel} ${unread}` : ui.labels.unreadLabel} onClick={onUnread} />
-              {unread > 0 && <Badge tone="danger" aria-hidden="true">{unread > 99 ? "99+" : unread}</Badge>}
-            </span>
-          )}
-          {sideLayout && <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={() => setToolsOpen(true)} />}
-          {actions}
-        </PageBar>
-        {!online && (
-          <div className="ui-shell-banner">
-            <Banner tone="warn" aria-live="polite">{ui.labels.offlineLabel}</Banner>
+          {ui.labels.skipLabel}
+        </a>
+        {titlebar && (
+          <div className="ui-shell-titlebar">
+            {brand && <div className="ui-wco-nodrag">{brand}</div>}
+            {!docked && sideLayout && (
+              <Button
+                variant="ghost"
+                size="s"
+                className="ui-wco-nodrag ui-shell-side-icon"
+                icon={expanded ? <SidebarCloseSvg /> : <SidebarOpenSvg />}
+                label={expanded ? ui.labels.collapseSidebarLabel : ui.labels.sidebarLabel}
+                aria-expanded={expanded}
+                onClick={() => setExpanded((v) => !v)}
+              />
+            )}
           </div>
         )}
-        <main id="ui-shell-main" ref={main} tabIndex={-1} className="ui-shell-content">
-          <PageErrorBoundary resetKey={current} homeHref={homeHref}>{children}</PageErrorBoundary>
-        </main>
+        <div className="ui-shell-body">
+          {spanned && (
+            <aside className="ui-shell-side ui-shell-side--spanned">
+              <div className="ui-shell-side-inner ui-shell-side-inner--full">{renderSidebar(false)}</div>
+            </aside>
+          )}
+          {sideLayout && !spanned && (
+            <div className={join("ui-shell-side-wrap", docked && "ui-shell-side-wrap--docked")}>
+              {!docked && scrim.mounted && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={ui.labels.collapseSidebarLabel}
+                  data-state={scrim.state}
+                  className="ui-scrim ui-shell-scrim"
+                  onClick={() => setExpanded(false)}
+                />
+              )}
+              <aside className={join("ui-shell-side", docked ? "ui-shell-side--docked" : expanded && "ui-shell-side--open")}>
+                <div className={join("ui-shell-side-inner", !docked && !expanded && "ui-shell-side-inner--rail")}>
+                  {renderSidebar(!docked && !expanded)}
+                </div>
+              </aside>
+            </div>
+          )}
+          <div className="ui-shell-main">
+            {showShellPageBar && (
+              <PageBar
+                title={title}
+                breadcrumbs={breadcrumbs}
+                onBack={level === "child" ? onBack : undefined}
+                search={search}
+                filters={filters}
+                subbar={subbar}
+              >
+                {!sideLayout && mobileHeader === "full" && (
+                  <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={() => setDrawerOpen(true)} />
+                )}
+                {!sideLayout && mobileHeader === "full" && onCommand && (
+                  <Button variant="ghost" size="s" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={onCommand} />
+                )}
+                {(sideLayout || mobileHeader === "full" || (mobileHeader === "minimal" && device === "phone" && unread > 0)) && unreadButton}
+                {sideLayout && <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={() => setToolsOpen(true)} />}
+                {actions}
+              </PageBar>
+            )}
+            {showPhoneUnreadOnly && (
+              <div className="ui-shell-unreadbar">
+                {unreadButton}
+              </div>
+            )}
+            {!online && (
+              <div className="ui-shell-banner">
+                <Banner tone="warn" aria-live="polite">{ui.labels.offlineLabel}</Banner>
+              </div>
+            )}
+            <main id="ui-shell-main" ref={main} tabIndex={-1} className={join("ui-shell-content", flush && "ui-shell-content--flush")}>
+              <PageErrorBoundary resetKey={current} homeHref={homeHref}>{children}</PageErrorBoundary>
+            </main>
+            {!sideLayout && (
+              <BottomNav
+                ref={bottomRef}
+                className="ui-shell-bottomnav"
+                items={bottomItems}
+                current={toolsOpen ? "__tools" : activeTab}
+                allLabels={landscape}
+                label={ui.labels.navLabel}
+              />
+            )}
+          </div>
+        </div>
+        {!sideLayout && (
+          <Drawer open={drawerOpen} side="left" title={ui.labels.sidebarLabel} className="ui-shell-drawer" onClose={() => setDrawerOpen(false)}>
+            <div className="ui-shell-side-inner ui-shell-side-inner--full">{renderSidebar(false, true)}</div>
+          </Drawer>
+        )}
+        {toaster && <Toaster />}
+        {!sideLayout ? (
+          <BottomSheet open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
+            {toolGrid}
+          </BottomSheet>
+        ) : (
+          <Drawer open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
+            {toolGrid}
+          </Drawer>
+        )}
       </div>
-      {!sideLayout && <BottomNav ref={bottomRef} docked items={bottomItems} current={toolsOpen ? "__tools" : activeTab} label={ui.labels.navLabel} />}
-      {!sideLayout && (
-        <Drawer open={drawerOpen} side="left" title={ui.labels.sidebarLabel} onClose={() => setDrawerOpen(false)}>
-          {sideBody}
-        </Drawer>
-      )}
-      {toaster && <Toaster />}
-      {device === "phone" ? (
-        <BottomSheet open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
-          {toolGrid}
-        </BottomSheet>
-      ) : (
-        <Drawer open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
-          {toolGrid}
-        </Drawer>
-      )}
-    </div>
+    </ShellContext.Provider>
   );
+  return onNavigate ? <UIContext.Provider value={ui}>{shellTree}</UIContext.Provider> : shellTree;
 }
 
 /* ── Tabs & Segmented ─────────────────────────────────────────────────────── */
@@ -2326,6 +2496,7 @@ function TabsInner<T extends string>(
   { items, value, onChange, label, onNavigate, idPrefix, getPanelId, className, style, onKeyDown, ...rest }: TabsProps<T>,
   ref: ForwardedRef<HTMLDivElement>,
 ) {
+  const ui = useUI();
   const autoPrefix = useId();
   const prefix = idPrefix ?? autoPrefix;
   const listRef = useRef<HTMLDivElement>(null);
@@ -2391,6 +2562,7 @@ function TabsInner<T extends string>(
                 return;
               }
               onNavigate?.(i.value, e);
+              handleUiNavigate(ui, e, i.href);
               onChange(i.value);
             }}
           >
@@ -2541,10 +2713,12 @@ export interface SideNavProps extends HTMLAttributes<HTMLElement> {
   label: string;
   /** 窄軌：只留圖示（文字轉為 title 與螢幕閱讀器文字），群組標題與子項隱藏 */
   rail?: boolean;
+  /** 點擊目前已在的項目時觸發（例：側欄 rail 切換展開／收合） */
+  onRepeat?: () => void;
 }
 
 /** 分組導覽（縱向）：選中與左側導覽相同（往右緣漸層 + 右緣實線）。群組標題不可點；支援徽章、可展開子項與窄軌。 */
-export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ groups, current, label, rail = false, className, ...rest }, ref) {
+export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ groups, current, label, rail = false, onRepeat, className, ...rest }, ref) {
   const ui = useUI();
   const [open, setOpen] = useState<Set<string>>(
     () => new Set(groups.flatMap((g) => g.items).filter((i) => i.children?.some((c) => c.href === current)).map((i) => i.href)),
@@ -2557,64 +2731,89 @@ export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ 
     });
   return (
     <nav ref={ref} aria-label={label} className={join("ui-sidenav", className)} {...rest}>
-      {groups.map((g) => (
-        <div key={g.title} className="ui-sidenav">
-          {!rail && <div className="ui-sidenav-title">{g.title}</div>}
-          {g.items.map((i) => {
-            const cur = i.href === current;
-            const kids = !rail && i.children?.length ? i.children : null;
-            const isOpen = Boolean(kids) && open.has(i.href);
-            const link = (
-              <a
-                href={i.href}
-                aria-current={cur ? "page" : undefined}
-                title={rail ? i.label : undefined}
-                className={join("ui-navitem", rail && "ui-navitem--rail", !kids && cur && "ui-nav-active")}
-              >
-                {i.icon}
-                {rail ? <span className="ui-sr-only">{i.label}</span> : i.label}
-                {i.badge && i.badge > 0 ? (
-                  rail ? (
-                    <>
-                      <span className="ui-navitem-dot" aria-hidden="true" />
-                      <span className="ui-sr-only">{i.badge}</span>
-                    </>
-                  ) : (
-                    <span className="ui-navitem-badge">{i.badge > 99 ? "99+" : i.badge}</span>
-                  )
-                ) : null}
-              </a>
-            );
-            if (!kids) return <Fragment key={i.href}>{link}</Fragment>;
-            return (
-              <Fragment key={i.href}>
-                <div className={join("ui-navgroup", cur && "ui-nav-active")}>
-                  {link}
-                  <Button
-                    variant="ghost"
-                    size="s"
-                    icon={<span className="ui-navgroup-caret" data-open={isOpen}><ChevronRightSvg /></span>}
-                    label={`${isOpen ? ui.labels.collapseGroupLabel : ui.labels.expandGroupLabel} ${i.label}`}
-                    aria-expanded={isOpen}
-                    onClick={() => toggle(i.href)}
-                  />
+      {groups
+        .filter((g) => g.items.length > 0)
+        .map((g, gi) => {
+          const groupId = g.title ? `ui-sidenav-${gi}-${g.title}` : undefined;
+          return (
+            <div key={g.title || gi} role={groupId ? "group" : undefined} aria-labelledby={!rail ? groupId : undefined} className="ui-sidenav-group">
+              {!rail && g.title && (
+                <div id={groupId} className="ui-sidenav-title">
+                  {g.title}
                 </div>
-                {isOpen && (
-                  <ul className="ui-navgroup-list">
-                    {kids.map((c) => (
-                      <li key={c.href}>
-                        <a href={c.href} aria-current={c.href === current ? "page" : undefined} className={join("ui-navitem ui-navitem--child", c.href === current && "ui-nav-active")}>
-                          {c.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Fragment>
-            );
-          })}
-        </div>
-      ))}
+              )}
+              {g.items.map((i) => {
+                const cur = i.href === current;
+                const childActive = Boolean(i.children?.some((c) => c.href === current));
+                const kids = !rail && i.children?.length ? i.children : null;
+                const isOpen = Boolean(kids) && open.has(i.href);
+                const link = (
+                  <a
+                    href={i.href}
+                    aria-current={cur ? "page" : undefined}
+                    title={rail ? i.label : undefined}
+                    onClick={(e) => {
+                      if (cur || childActive) onRepeat?.();
+                      handleUiNavigate(ui, e, i.href);
+                    }}
+                    className={join("ui-navitem", rail && "ui-navitem--rail", !kids && (cur || (rail && childActive)) && "ui-nav-active")}
+                  >
+                    {i.icon}
+                    {rail ? <span className="ui-sr-only">{i.label}</span> : <span className="ui-navitem-label">{i.label}</span>}
+                    {i.badge && i.badge > 0 ? (
+                      rail ? (
+                        <>
+                          <span className="ui-navitem-dot" aria-hidden="true" />
+                          <span className="ui-sr-only">{i.badge}</span>
+                        </>
+                      ) : (
+                        <span className="ui-navitem-badge">{i.badge > 99 ? "99+" : i.badge}</span>
+                      )
+                    ) : null}
+                  </a>
+                );
+                if (!kids) return <Fragment key={i.href}>{link}</Fragment>;
+                return (
+                  <Fragment key={i.href}>
+                    <div className={join("ui-navgroup", cur && "ui-nav-active")}>
+                      {link}
+                      <Button
+                        variant="ghost"
+                        size="s"
+                        className="ui-navgroup-toggle ui-shell-side-icon"
+                        icon={<span className="ui-navgroup-caret" data-open={isOpen}><ChevronRightSvg /></span>}
+                        label={`${isOpen ? ui.labels.collapseGroupLabel : ui.labels.expandGroupLabel} ${i.label}`}
+                        aria-expanded={isOpen}
+                        onClick={() => toggle(i.href)}
+                      />
+                    </div>
+                    <div className="ui-navgroup-reveal" data-open={isOpen}>
+                      <div>
+                        <ul className="ui-navgroup-list">
+                          {kids.map((c) => (
+                            <li key={c.href}>
+                              <a
+                                href={c.href}
+                                aria-current={c.href === current ? "page" : undefined}
+                                onClick={(e) => {
+                                  if (c.href === current) onRepeat?.();
+                                  handleUiNavigate(ui, e, c.href);
+                                }}
+                                className={join("ui-navitem ui-navitem--child", c.href === current && "ui-nav-active")}
+                              >
+                                <span className="ui-navitem-label">{c.label}</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </Fragment>
+                );
+              })}
+            </div>
+          );
+        })}
     </nav>
   );
 });
@@ -2625,29 +2824,62 @@ export interface BottomNavProps extends HTMLAttributes<HTMLElement> {
   current: string;
   label: string;
   docked?: boolean;
+  /** 平板橫式：每格都顯示文字標籤；預設 false（只有選中格展開並顯示文字） */
+  allLabels?: boolean;
 }
 
 const SWIPE_THRESHOLD = 10;
 
 /**
- * 手機與平板的底部分頁膠囊（橫向）：圖示 24px，選中是實心膠囊。設 docked 可貼底並自動處理安全區。
- * 橫向滑動時選取跟著手指，放開才切換（只是點擊的捷徑，每一格仍可點）。
+ * 手機與平板的底部分頁膠囊（橫向）：完全對齊 SuperGrid 樣式——圖示 24px、選中項展開顯示文字（平板橫式全顯示）、
+ * 滑動底色藥丸指示器（180ms），橫向滑動時藥丸 1:1 跟著手指、放開才切換。
  */
 export const BottomNav = forwardRef<HTMLElement, BottomNavProps>(function BottomNav(
-  { items, current, label, docked = false, className, ...rest },
+  { items, current, label, docked = false, allLabels = false, className, ...rest },
   ref,
 ) {
-  const listRef = useRef<HTMLDivElement>(null);
+  const ui = useUI();
+  const [listEl, setListEl] = useState<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
+  const [dragX, setDragX] = useState<number | null>(null);
+  const [box, setBox] = useState<{ animate: boolean; x: number; y: number; w: number; h: number } | null>(null);
+  const measured = useRef(false);
+  const settling = useRef(false);
   const swipe = useRef<{ id: number; x: number; rects: { l: number; r: number }[]; moved: boolean; idx: number | null } | null>(null);
   const swallow = useRef(false);
+
+  const dragging = dragX !== null;
+  if (dragging) settling.current = true;
+  useLayoutEffect(() => {
+    if (dragging || !settling.current) return;
+    const id = setTimeout(() => (settling.current = false), 300);
+    return () => clearTimeout(id);
+  }, [dragging]);
+
+  useLayoutEffect(() => {
+    if (!listEl) return;
+    const measure = (select: boolean) => {
+      const a = listEl.querySelector<HTMLElement>('[data-active="true"]');
+      if (!a || a.offsetWidth === 0) return;
+      const next = { x: a.offsetLeft, y: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight, animate: select && measured.current };
+      measured.current = true;
+      setBox((p) => (p && p.x === next.x && p.y === next.y && p.w === next.w && p.h === next.h && (p.animate === next.animate || !next.animate) ? p : next));
+    };
+    measure(true);
+    const ro = new ResizeObserver(() => measure(false));
+    ro.observe(listEl);
+    listEl.querySelectorAll("[data-active]").forEach((c) => ro.observe(c));
+    return () => ro.disconnect();
+  }, [listEl, current, allLabels, items.length]);
+
   const end = () => {
     swipe.current = null;
     setDrag(null);
+    setDragX(null);
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    const rects = [...e.currentTarget.children].map((el) => {
+    const rects = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-tab]")].map((el) => {
       const b = el.getBoundingClientRect();
       return { l: b.left, r: b.right };
     });
@@ -2661,11 +2893,13 @@ export const BottomNav = forwardRef<HTMLElement, BottomNavProps>(function Bottom
       s.moved = true;
       e.currentTarget.setPointerCapture(e.pointerId);
     }
+    setDragX(e.clientX);
     const hit = s.rects.findIndex((c) => e.clientX >= c.l && e.clientX < c.r);
     const idx = hit >= 0 ? hit : e.clientX < (s.rects[0]?.l ?? 0) ? 0 : s.rects.length - 1;
     if (idx !== s.idx) {
       s.idx = idx;
       setDrag(idx);
+      if (idx !== null) navigator.vibrate?.(6);
     }
   };
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -2675,16 +2909,28 @@ export const BottomNav = forwardRef<HTMLElement, BottomNavProps>(function Bottom
     const moved = s.moved;
     end();
     if (!moved) return;
-    if (idx !== null) (listRef.current?.children[idx] as HTMLElement | undefined)?.click();
+    if (idx !== null) {
+      const tabs = listEl?.querySelectorAll<HTMLElement>("[data-tab]");
+      tabs?.[idx]?.click();
+    }
     // 滑動結束後瀏覽器仍可能補一個 click；吃掉避免重複切換
     swallow.current = true;
     setTimeout(() => (swallow.current = false), 0);
   };
+
+  let dragBox: { x: number; w: number } | null = null;
+  if (dragging && listEl && box) {
+    const r = listEl.getBoundingClientRect();
+    const w = 48;
+    dragBox = { w, x: Math.min(Math.max(dragX - r.left - listEl.clientLeft - w / 2, 0), Math.max(0, listEl.clientWidth - w)) };
+  }
+  const settle = Boolean(box?.animate || settling.current);
+
   return (
     <nav ref={ref} aria-label={label} className={join(docked && "ui-bottomnav-dock", className)} {...rest}>
       <div
-        ref={listRef}
-        className="ui-bottomnav"
+        ref={setListEl}
+        className={join("ui-bottomnav", box && "ui-bottomnav--animated", allLabels && "ui-bottomnav--all-labels")}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -2696,8 +2942,22 @@ export const BottomNav = forwardRef<HTMLElement, BottomNavProps>(function Bottom
           }
         }}
       >
+        {box && (
+          <span
+            aria-hidden="true"
+            data-dragging={dragBox ? "true" : undefined}
+            data-settle={!dragBox && settle ? "true" : undefined}
+            className="ui-bottomnav-indicator"
+            style={{
+              width: dragBox ? dragBox.w : box.w,
+              height: box.h,
+              transform: `translate(${dragBox ? dragBox.x : box.x}px, ${box.y}px)`,
+            }}
+          />
+        )}
         {items.map((i, n) => {
-          const selected = drag === null ? i.value === current : drag === n;
+          const real = i.value === current;
+          const on = drag === null ? real : drag === n;
           const name = typeof i.label === "string" ? i.label : i.value;
           const content = (
             <>
@@ -2705,16 +2965,30 @@ export const BottomNav = forwardRef<HTMLElement, BottomNavProps>(function Bottom
                 {i.icon}
                 {i.badge && i.badge > 0 ? <span className="ui-navitem-dot" aria-hidden="true" /> : null}
               </span>
+              <span className={real || allLabels ? "ui-bottomnav-label" : "ui-sr-only"}>{i.label}</span>
               {i.badge && i.badge > 0 ? <span className="ui-sr-only">{i.badge}</span> : null}
             </>
           );
-          const cls = join("ui-bottomnav-item", selected && "ui-selected");
+          const cls = join("ui-bottomnav-item", on && "ui-selected");
           return i.href ? (
-            <a key={i.value} href={i.href} draggable={false} aria-label={name} aria-current={i.value === current ? "page" : undefined} className={cls} onClick={i.onClick}>
+            <a
+              key={i.value}
+              href={i.href}
+              draggable={false}
+              data-tab=""
+              data-active={real}
+              aria-label={name}
+              aria-current={real ? "page" : undefined}
+              className={cls}
+              onClick={(e) => {
+                i.onClick?.();
+                handleUiNavigate(ui, e, i.href);
+              }}
+            >
               {content}
             </a>
           ) : (
-            <button key={i.value} type="button" aria-label={name} aria-haspopup="dialog" className={cls} onClick={i.onClick}>
+            <button key={i.value} type="button" data-tab="" data-active={real} aria-label={name} aria-haspopup="dialog" className={cls} onClick={i.onClick}>
               {content}
             </button>
           );
@@ -2775,6 +3049,7 @@ export const ToolTile = forwardRef<HTMLElement, ToolTileProps>(function ToolTile
   { icon, label, href, active, badge, badgeLabel, as = "a", className, onClick, ...rest },
   ref,
 ) {
+  const ui = useUI();
   const badgeText = formatTileBadge(badge);
   const content = (
     <>
@@ -2810,7 +3085,10 @@ export const ToolTile = forwardRef<HTMLElement, ToolTileProps>(function ToolTile
       href={href ?? "#"}
       aria-current={active ? "page" : undefined}
       className={join("ui-tile", active && "ui-selected", className)}
-      onClick={onClick}
+      onClick={(e) => {
+        onClick?.(e);
+        if (href) handleUiNavigate(ui, e, href);
+      }}
       {...rest}
     >
       {content}
@@ -3022,8 +3300,8 @@ export const BackButton = forwardRef<HTMLButtonElement, BackButtonProps>(functio
   return <Button ref={ref} variant="ghost" size="s" icon={icon ?? <BackSvg />} label={label ?? ui.labels.backLabel} {...rest} />;
 });
 
-export interface PageBarProps extends HTMLAttributes<HTMLElement> {
-  title: string;
+export interface PageBarProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
+  title: ReactNode;
   breadcrumbs?: { label: string; href?: string }[];
   breadcrumbLabel?: string;
   onBack?: () => void;
@@ -3031,13 +3309,17 @@ export interface PageBarProps extends HTMLAttributes<HTMLElement> {
   backIcon?: Icon;
   search?: ReactNode;
   filters?: ReactNode;
+  /** 第二層黏頂工具列（緊接主頂列下方，共享黏頂定位） */
+  subbar?: ReactNode;
+  /** 頁面自行渲染 PageBar 時（AppShell 未傳 title），自動附帶外殼動作鈕（桌面工具箱／未讀通知／手機完整模式抽屜與指令面板） */
+  shellActions?: boolean;
   children?: ReactNode;
 }
 
 /**
  * 頂列（patterns.md 第 2 節）：
  * 左側依序為「標題／麵包屑 → 搜尋 → 篩選／檢視切換」，右側 children 為「次要動作 → 最右唯一 Primary 動作」。
- * 同時提供 breadcrumbs 與 onBack 時，窄螢幕會自動將麵包屑摺疊為「返回上一層」按鈕。
+ * 同時提供 breadcrumbs 與 onBack 時，窄螢幕會自動將麵包屑摺疊為「返回上一層」按鈕；傳入 subbar 可於下方附掛第二層黏頂工具列。
  */
 export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
   {
@@ -3049,21 +3331,46 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
     backIcon,
     search,
     filters,
+    subbar,
+    shellActions = false,
     children,
     className,
     ...rest
   },
   ref,
 ) {
+  const ui = useUI();
+  const shell = useShell();
   const hasBreadcrumbs = Boolean(breadcrumbs && breadcrumbs.length > 0);
   const bcRef = useRef<HTMLElement>(null);
   const bcOverflow = useScrollStrip(bcRef, ".ui-breadcrumb-item:last-of-type", breadcrumbs?.length ?? 0, breadcrumbs?.length ?? 0);
-  return (
-    <header
-      ref={ref}
-      className={join("ui-pagebar", hasBreadcrumbs && onBack && "ui-pagebar--has-back", className)}
-      {...rest}
-    >
+  const extraShellActions = shellActions && shell ? (
+    <>
+      {!shell.sideLayout && shell.mobileHeader === "full" && (
+        <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={shell.openDrawer} />
+      )}
+      {!shell.sideLayout && shell.mobileHeader === "full" && shell.openCommand && (
+        <Button variant="ghost" size="s" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={shell.openCommand} />
+      )}
+      {shell.onUnread && (shell.sideLayout || shell.mobileHeader === "full") && (
+        <span className="ui-shell-bell">
+          <Button
+            variant="ghost"
+            size="s"
+            icon={<BellSvg />}
+            label={shell.unread > 0 ? `${ui.labels.unreadLabel} ${shell.unread}` : ui.labels.unreadLabel}
+            onClick={shell.onUnread}
+          />
+          {shell.unread > 0 && <Badge tone="danger" aria-hidden="true">{shell.unread > 99 ? "99+" : shell.unread}</Badge>}
+        </span>
+      )}
+      {shell.sideLayout && (
+        <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={shell.openTools} />
+      )}
+    </>
+  ) : null;
+  const mainRow = (
+    <>
       <div className="ui-pagebar-left">
         {onBack && (
           <BackButton icon={backIcon} label={backLabel} className="ui-pagebar-back" onClick={onBack} />
@@ -3074,7 +3381,7 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
               <span key={`${b.href ?? ""}-${b.label}-${idx}`} className="ui-breadcrumb-item">
                 {idx > 0 && <span aria-hidden="true">/</span>}
                 {b.href ? (
-                  <a href={b.href} className="ui-hit-ext">
+                  <a href={b.href} className="ui-hit-ext" onClick={(e) => handleUiNavigate(ui, e, b.href)}>
                     {b.label}
                   </a>
                 ) : (
@@ -3089,7 +3396,28 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
         {search}
         {filters}
       </div>
-      {children && <div className="ui-pagebar-actions">{children}</div>}
+      {(extraShellActions || children) && (
+        <div className="ui-pagebar-actions">
+          {extraShellActions}
+          {children}
+        </div>
+      )}
+    </>
+  );
+  return (
+    <header
+      ref={ref}
+      className={join("ui-pagebar", hasBreadcrumbs && onBack && "ui-pagebar--has-back", Boolean(subbar) && "ui-pagebar--with-subbar", className)}
+      {...rest}
+    >
+      {subbar ? (
+        <>
+          <div className="ui-pagebar-main">{mainRow}</div>
+          <div className="ui-pagebar-sub">{subbar}</div>
+        </>
+      ) : (
+        mainRow
+      )}
     </header>
   );
 });
@@ -3364,6 +3692,7 @@ export const Pager = forwardRef<HTMLDivElement, PagerProps>(function Pager(
   { page, totalPages, onChange, getHref, onNavigate, total, pageSize, hideWhenSingle = false, labels, className, ...rest },
   ref,
 ) {
+  const ui = useUI();
   if (hideWhenSingle && totalPages <= 1) return null;
 
   const prevDisabled = page <= 1;
@@ -3380,26 +3709,30 @@ export const Pager = forwardRef<HTMLDivElement, PagerProps>(function Pager(
     summaryText = labels?.page ? labels.page(page, totalPages) : `第 ${page} / ${totalPages} 頁`;
   }
 
-  const renderLink = (targetPage: number, disabled: boolean, text: string) => (
-    <a
-      href={disabled ? undefined : getHref?.(targetPage)}
-      aria-disabled={disabled ? "true" : undefined}
-      tabIndex={disabled ? -1 : undefined}
-      className="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext"
-      onClick={(e) => {
-        if (disabled) {
-          e.preventDefault();
-          return;
-        }
-        onNavigate?.(targetPage, e);
-        if (!e.defaultPrevented) {
-          onChange(targetPage);
-        }
-      }}
-    >
-      {text}
-    </a>
-  );
+  const renderLink = (targetPage: number, disabled: boolean, text: string) => {
+    const targetHref = disabled ? undefined : getHref?.(targetPage);
+    return (
+      <a
+        href={targetHref}
+        aria-disabled={disabled ? "true" : undefined}
+        tabIndex={disabled ? -1 : undefined}
+        className="ui-btn ui-btn--secondary ui-btn--s ui-hit-ext"
+        onClick={(e) => {
+          if (disabled) {
+            e.preventDefault();
+            return;
+          }
+          onNavigate?.(targetPage, e);
+          handleUiNavigate(ui, e, targetHref);
+          if (!e.defaultPrevented) {
+            onChange(targetPage);
+          }
+        }}
+      >
+        {text}
+      </a>
+    );
+  };
 
   return (
     <div ref={ref} className={join("ui-pager", className)} {...rest}>

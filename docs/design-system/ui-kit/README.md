@@ -10,7 +10,7 @@
 | 負責 | 用什麼 | 範圍 |
 |---|---|---|
 | **介面元件** | 本資料夾 **`ui-kit`** | 色彩、語意狀態色、圓角、尺寸階層、選取狀態、基礎／表單／浮層／狀態／資料元件與圖示尺寸控制 |
-| **圖示（選用建議）** | [Solar Icons](https://www.npmjs.com/package/@solar-icons/react)（`@solar-icons/react`，MIT，Linear 風格）或任意自訂 SVG | 圖形本身與語意表達 |
+| **圖示（選用建議）** | [Solar Icons](https://www.npmjs.com/package/@solar-icons/react)（`@solar-icons/react`，MIT，Linear 風格）；語意標準對照見 [`ICONS.md`](ICONS.md) 與 [`icons.ts`](icons.ts) | 圖形本身與語意表達 |
 
 兩者職責分離：元件庫不綁定特定圖示庫，提供圖示插槽（`icon={<CalendarIcon />}`）並由 CSS 統一控制大小；若不安裝圖示庫，系統控制項（清除、關閉、返回）會使用內建純 SVG 備援，其餘 `icon` 插槽可省略或傳入自訂 SVG。
 
@@ -36,7 +36,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 // 若為複製使用：import { UIProvider, PageBar, ... } from "./ui-kit/UI";
 ```
 
-- **全域預設文字與圖示**：可在應用根層包一層 `<UIProvider labels={...} icons={...} locale="zh-Hant">`，一次覆寫所有元件的 `closeLabel`、`cancelLabel`、`closeIcon` 等，不必逐一傳入（子元件可透過 `useUI()` 讀取）。
+- **全域預設文字、圖示與 SPA 導覽**：可在應用根層包一層 `<UIProvider labels={...} icons={...} locale="zh-Hant" onNavigate={(href) => router.push(href)}>`，一次覆寫所有元件的預設文字、圖示，並統一接管 `AppShell`／`SideNav`／`BottomNav`／`ToolTile`／`PageBar` 麵包屑／`PageErrorBoundary` 回首頁／`Tabs`／`Pager` 的一般左鍵點擊（中鍵、Ctrl/Cmd/Shift/Alt 修飾鍵與外部連結保留原生 `<a>` 開新分頁／複製連結行為）。子元件可透過 `useUI()` 讀取。
 - **層級順序必須最先宣告**：入口第一行 import `@rtnexen/ui-kit/layer-order.css`（內容為 `@layer theme, base, ui-kit, components, utilities;`），早於任何載入 `ui.css` 的模組，否則 `ui-kit` 層會排在 Tailwind `base` 之前被 preflight 蓋掉（Tabs 無內距、選取白塊）。以 `npm run check:integration -- <入口檔>` 驗證，並確認 `npm run build` 後 CSS 層級順序一致。
 - **CSS Cascade Layer（Tailwind v4／v3 共存）**：`ui.css` 已包在 `@layer ui-kit { ... }` 中。若專案使用 Tailwind v4，請在入口 CSS 最上方宣告層級順序：
   ```css
@@ -115,7 +115,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 
 | 元件 | 穩定度 | 主要 Props | 對應 CSS 類別 | 鍵盤操作 |
 |---|---|---|---|---|
-| `UIProvider` | `stable` | `locale`, `labels`, `icons`, `children` | — | 全域設定提供者（非互動） |
+| `UIProvider` | `stable` | `locale`, `labels`, `icons`, `onNavigate`, `manageDevice`, `manageTheme`, `managePwa`, `children` | — | 全域設定提供者；`onNavigate(href, event)` 接管站內連結一般左鍵 SPA 導覽 |
 | `Button` | `stable` | `variant` (`primary`/`secondary`/`ghost`/`danger`/`danger-solid`), `size` (`s`/`m`/`l`), `icon`, `label`, `loading` | `.ui-btn`, `.ui-btn--*`, `.ui-hit-ext` | `Enter` / `Space` 觸發；`loading` 時 `aria-busy` 且停用 |
 | `ToggleButton` | `stable` | `pressed`, `onChange`, `icon`, `children` | `.ui-btn`, `.ui-btn--secondary`, `.ui-btn--s`, `.ui-selected` | `Enter` / `Space` 切換 `aria-pressed` |
 | `Tooltip` | `stable` | `content`, `shortcut`, `open`, `children` | `.ui-tooltip-wrap`, `.ui-tooltip`, `.ui-kbd` | `Tab` 聚焦顯示，`Esc` 立即關閉 |
@@ -137,8 +137,8 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Badge` | `stable` | `icon`, `selected`, `tone` (`neutral`/`ok`/`warn`/`danger`) | `.ui-badge`, `.ui-badge--*`, `.ui-selected` | 非互動（靜態標籤） |
 | `Avatar` | `stable` | `src`, `name`, `size` (`s`/`m`/`l`) | `.ui-avatar`, `.ui-avatar--*` | 非互動；無圖時 `role="img"` 讀出 `name` |
 | `AvatarGroup` | `stable` | `people`, `max`, `size` | `.ui-avatar-group` | 超過 `max` 顯示「+N」；整組 `aria-label` 讀出全部姓名 |
-| `PageBar` | `stable` | `title`, `breadcrumbs`, `breadcrumbLabel`, `onBack`, `backLabel`, `backIcon`, `search`, `filters`, `children` | `.ui-pagebar`, `.ui-pagebar--has-back`, `.ui-breadcrumbs`, `.ui-pagebar-actions` | 依內部連結與按鈕 |
-| `AppShell` | `stable` | `nav`, `current`, `tools`, `title`, `level` (`root`/`child`，`child` 必須 `onBack`), `breadcrumbs`, `search`, `filters`, `actions`, `brand`, `sidebar`, `account`, `defaultPinned`/`onPinnedChange`, `onCommand`, `onUnread`/`unread` | `.ui-shell`, `.ui-shell-side`, `.ui-shell-main`, `.ui-shell-content` | 整個應用外殼。桌面：≥1024px 釘選側欄（固定佔位），否則窄軌，點開以疊蓋＋遮罩展開（`Ctrl/Cmd+\` 切換、`Esc` 收回）；`onCommand` 同時啟用 `Ctrl/Cmd+K`。雙螢幕（折疊裝置）：側欄在左螢幕、內容在右螢幕。平板／手機：底部分頁＝導覽項目＋工具箱＋帳號（不在任何一格的頁面視為工具箱），頂列選單開左側抽屜（完整導覽、`sidebar`、帳號）。桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。`tools` 項目可設 `group` 分區；`sidebar` 可傳 `({ rail }) => …`，內容用 `SidebarSection` 分區。內建：指標輸入後不畫焦點框（`html[data-ui-input]`）、跳到主要內容連結、換頁後焦點移到內容區、離線橫幅、`--ui-bottom-nav-h` 自動量測、iOS 主畫面高度修正、列印隱藏導覽。`data-ui-device` 可強制三種模式 |
+| `PageBar` | `stable` | `title`（`ReactNode`）, `breadcrumbs`, `breadcrumbLabel`, `onBack`, `backLabel`, `backIcon`, `search`, `filters`, `subbar`, `shellActions`, `children` | `.ui-pagebar`, `.ui-pagebar--has-back`, `.ui-pagebar--with-subbar`, `.ui-pagebar-sub`, `.ui-breadcrumbs`, `.ui-pagebar-actions` | 依內部連結與按鈕；`subbar` 可附掛第二層黏頂工具列；`shellActions` 於頁面自管 `PageBar` 時自動帶入外殼動作鈕 |
+| `AppShell` | `stable` | `nav`, `current`, `tools`, `title`（可選）, `level` (`root`/`child`，`child` 必須 `onBack`), `breadcrumbs`, `search`, `filters`, `subbar`, `actions`, `flush`, `mobileHeader` (`full`/`minimal`/`none`), `onNavigate`, `brand`, `sidebar`, `account`, `defaultPinned`/`onPinnedChange`, `onCommand`, `onUnread`/`unread` | `.ui-shell`, `.ui-shell-side`, `.ui-shell-main`, `.ui-shell-content`, `.ui-shell-content--flush`, `.ui-shell-unreadbar` | 整個應用外殼。省略 `title` 時不渲染外殼 `PageBar`，由各頁自行渲染 `<PageBar>`（可搭 `shellActions` 或 `useShell()`）避免雙頂列；`flush` 移除內容區 `1rem` 內距供滿寬／全高頁使用；`mobileHeader="minimal"` 僅於手機有未讀通知時顯示頂端通知入口、平板不顯示。桌面：≥1024px 釘選側欄（固定佔位），否則窄軌，點開以疊蓋＋遮罩展開（`Ctrl/Cmd+\` 切換、`Esc` 收回）；`onCommand` 同時啟用 `Ctrl/Cmd+K`。雙螢幕（折疊裝置）：側欄在左螢幕、內容在右螢幕。平板／手機：底部分頁＝導覽項目＋工具箱＋帳號（不在任何一格的頁面視為工具箱），`full` 模式頂列選單開左側抽屜（完整導覽、`sidebar`、帳號）。桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。`tools` 項目可設 `group` 分區；`sidebar` 可傳 `({ rail }) => …`，內容用 `SidebarSection` 分區。內建：指標輸入後不畫焦點框（`html[data-ui-input]`）、跳到主要內容連結、換頁後焦點移到內容區、離線橫幅、`--ui-bottom-nav-h` 自動量測、iOS 主畫面高度修正、列印隱藏導覽。`data-ui-device` 可強制三種模式 |
 | `BackButton` | `stable` | `onClick`, `label`, `icon` | `.ui-btn--ghost` | 左上角返回；預設讀 `labels.backLabel`；`PageBar` 的 `onBack` 即使用它 |
 | `SettingsCard` / `SettingsRow` | `stable` | `SettingsCard`: `title`；`SettingsRow`: `label`, `description`, `control` (`toggle`/`segmented`/`select`/`input`) | `.ui-settings-card`, `.ui-settings-row` | 卡內列依 `control` 自動排序（開關→Segmented→選單→輸入），不可排錯 |
 | `SplitPane` | `stable` | `side`, `children` | `.ui-split`, `.ui-split-side`, `.ui-split-main` | 依內部子元件 |
@@ -320,4 +320,4 @@ const { dismiss } = toast({
 2. 觸控點擊區一律 ≥ 44px；視覺外觀可小於點擊區（透過 `.ui-hit-ext` 延伸）。
 3. 不依賴 hover 表達關鍵狀態或隱藏唯一操作入口；鍵盤焦點統一使用 `:focus-visible` 外框。
 4. 禁止非必要、冗長的註釋與說明文字；同頁不得有兩個同功能按鈕；搜尋欄一律在 `PageBar`（見 `patterns.md`）。
-5. 全站同一語意使用同一款 Linear 風格圖示，不用文字字元或 emoji 取代系統圖示。
+5. 全站同一語意使用同一款 Linear 風格圖示（標準對照表見 [`ICONS.md`](ICONS.md) 與 [`icons.ts`](icons.ts)），不用文字字元或 emoji 取代系統圖示，不在一般元件直接 `import` `@solar-icons/react`。

@@ -2,6 +2,22 @@
 
 > 本檔案隨 `ui-kit/` 一起複製至使用方專案。**UI／UX 的設計權只在 RTnexen UI Kit repo；使用方（含 AI 代理）只提需求，不自行設計。**
 
+## 跨團隊交接 Prompt（HARD GATE — 強制，未輸出不得結束回覆）
+
+凡 Project Team 在任何任務中發現歸屬於 **UI Team** 的問題（類型 A：Bug／破版／型別錯誤、類型 B：需求缺口，或升級 kit 後無法照規範套用的項目），**結束回覆前必須主動在對話中產出給 UI Team 的交接 Prompt**：
+
+- **主動產出，禁止詢問**：不得問「要不要我幫你整理給 UI Team 的回報？」或省略不給；必須在當次回覆直接附上。
+- **一律包在單一四反引號 Markdown 程式碼區塊（```` ````markdown ```` … ```` ```` ````）內**：供人類一鍵複製直接貼給 UI Team 的 AI 代理；禁止拆成純文字段落、禁止自創格式。
+- **單次合併**：同一次任務發現的所有 UI Team 項目（Bug、需求或混合）強制合併進**同一份**區塊，依序編號 `Issue 1`、`Issue 2`…，嚴格套用下方 `d)`、`d-1)`、`d-2)` 欄位（不可省略 `--verify` 與環境資訊；類型 B 只寫需求不寫視覺設計）。
+- **即使已用 `kit-request.mjs` 自動開立 Issue，仍必須在對話中輸出這份 Prompt 區塊**（並於區塊開頭附上已建立的 Issue 網址），讓對方團隊的代理可直接接手。
+
+## 開工自動同步（跨裝置、不開 PR、省時省 token）
+
+- 每次開始任何涉及 UI 的任務前，代理**主動執行一次** `npm run ui:update`（或 `npx rtnexen-ui-sync <ui-kit目錄>`），**一律從遠端 `RTnexen_UI_Kit` repo 的 `main` 同步**（不從本機相鄰資料夾同步，確保多裝置版本一致）。
+- **省時省 token 短路規則**：
+  - 指令輸出 `UP-TO-DATE` → 本地複本已與 `main` 最新 commit 逐位元組一致，**直接開工**，不得重讀整份 `CHANGELOG.md` 或重跑全專案規範核對。
+  - 指令輸出 `Synced`（有更新）→ 只閱讀終端機印出的增量 `CHANGELOG` 差異；若含「規範變更」再依下方「升級 kit 後必做」套用，無規範變更則直接開工。
+
 ## 全自動操作（代理自行執行，不需人類下指令）
 
 | 目的 | 指令 |
@@ -18,9 +34,9 @@
 - 入口（`main.tsx`／entry）的**第一行** import 必須是 `import "@rtnexen/ui-kit/layer-order.css";`（複本使用則 `./ui-kit/layer-order.css`），早於 App、元件、路由與任何會載入 `ui.css` 的模組；全專案只載入一次 `ui.css`。
 - 驗證：`node tools/check-integration.mjs <入口檔>`（或 `npm run check:integration -- <入口檔>`）須 PASS；`npm run dev` 的第一個 `<style>` 必須是層級宣告；Tabs／Segmented／Button 須有內距與正確選取外觀。
 
-## 升級 kit 後必做（強制，未完成不得回報完成）
+## 升級 kit 後必做（僅在同步輸出 `Synced` 且有新版時執行，未完成不得回報完成）
 
-1. 同步後讀 `CHANGELOG.md` 自上次鎖定版本以來的所有條目，逐條對照專案，列出受影響的頁面。
+1. 僅閱讀同步指令印出的增量 `CHANGELOG` 差異（已是 `UP-TO-DATE` 則跳過），列出受影響的頁面。
 2. 凡 CHANGELOG 標示「規範變更」者，必須在同一次修改中套用到全專案，不得只改新頁面；以搜尋確認無遺漏（例：設定頁不得再出現手寫的 `.ui-settings` 列，須改用 `SettingsCard`／`SettingsRow`；返回一律 `PageBar onBack`／`BackButton`）。
 3. 回報時附「已套用清單」：每條規範變更對應的檔案；無法套用者依 c) 流程提需求，不得略過。
 
@@ -75,11 +91,11 @@
 1. **查證與驗證複本**：
    - 先從 kit `main`（或最新 tag）取最新版，再讀 `README.md`、`patterns.md`、`CHANGELOG.md`、`KNOWN-GAPS.md`、`UI.tsx`，確認是否已修復或已有解法（寫出查過哪裡）。
    - 若為**類型 A（異常／Bug）**，先執行 `npx rtnexen-ui-sync <ui-kit目錄> --verify`，確認本地複本未被修改（`PASS`）並取得版本與 commit。
-2. **立刻停止該 UI 部分並自動回報（全程不需人類操作）**：
+2. **立刻停止該 UI 部分、開立 Issue 並主動輸出交接 Prompt（強制）**：
    - 確認問題或需求歸屬於 **UI Team（元件、樣式、互動、版型、token、規範）而非 Project Team（業務邏輯、資料、路由、狀態、API）**，立刻停止該 UI 部分的修改，該處留空或原樣用最接近的元件並標註 `// KIT-GAP: <編號>`。
    - **合併為單一回報（強制）**：同一次執行發現的所有 Issue（類型 A、B 或混合）寫進同一份內文，依序編號 `Issue 1`、`Issue 2`…。
-   - **由代理直接開 Issue**：把內文寫入暫存檔後執行 `node ui-kit/kit-request.mjs --type bug|request --title "<標題>" --body-file <檔>`（混合時用 `bug`）；成功會印出 Issue 網址。先用 `--dry-run` 檢查內文亦可。
-   - 僅在指令以 exit 3 失敗（`gh` 不可用或未登入）時，才把印出的內文放進單一四反引號 ` ````markdown ` 區塊請人類代為貼上；其餘情況不得要求人類複製貼上。
+   - **由代理開立 Issue**：把內文寫入暫存檔後執行 `node ui-kit/kit-request.mjs --type bug|request --title "<標題>" --body-file <檔>`（混合時用 `bug`）；成功會印出 Issue 網址。先用 `--dry-run` 檢查內文亦可。
+   - **強制於對話中主動輸出交接 Prompt 區塊（無例外）**：無論 `kit-request.mjs` 是否成功執行，都**必須**在當次回覆中把完整回報內容（若已開 Issue 則於開頭補上 Issue 網址）包在**單一四反引號 ` ````markdown ` 程式碼區塊**內直接交給人類轉交 UI Team；不得省略、不得詢問是否需要、不得改用非規範格式。
 3. **產出回報內容（依 d) 格式合併）**：每個 Issue 依類型套用 `d-1)` Bug 回報或 `d-2)` 需求說明欄位。
 4. **紀錄待辦**：在專案待辦或文件記一筆：Issue／需求編號、對應的 `KIT-GAP` 標註位置（若有）、等待 kit 的哪個版本。
 5. **kit 發版後替換**：kit 團隊回覆已發版後，從 kit `main` 同步最新版（見 e），把 `KIT-GAP` 處換成 kit 提供的元件或規範，移除標註與所有暫時處理，跑專案測試與四種視窗檢查（手機、平板、桌面、深色）。
@@ -87,12 +103,12 @@
 
 ---
 
-## d) 給 UI Team 的合併內文格式（作為 `kit-request.mjs` 的內文）
+## d) 給 UI Team 的合併交接 Prompt 格式（對話區塊與 `kit-request.mjs` 共用）
 
-當發現問題歸屬於 UI Team 時，Agent 以下列結構組成**單一內文**（所有 Issue 合併於同一份）：
+當發現問題歸屬於 UI Team 時，Agent **必須主動**在對話回覆中以下列結構組成**單一四反引號 ` ````markdown ` 區塊**（所有 Issue 合併於同一份，直接供人類一鍵複製交給 UI Team）：
 
 ````markdown
-請 UI Team 協助處理以下來自 `<專案名稱>` 的 UI Kit 問題／需求（共 N 項，已合併於本份回報）：
+請 UI Team 協助處理以下來自 `<專案名稱>` 的 UI Kit 問題／需求（共 N 項，已合併於本份回報；GitHub Issue：<網址，若無則寫未開立>）：
 
 ## 共用環境與複本驗證（貼上 `npx rtnexen-ui-sync <目錄> --verify` 輸出）
 - 專案名稱：<名稱>

@@ -27,6 +27,7 @@ const SOFT = [
   [/\sstyle=\{\{/, "inline style：kit 元件不得用自訂樣式改外觀", /\.[jt]sx$/],
   [/#[0-9a-fA-F]{3,8}\b/, "寫死色碼：請用 --ui-* token", /\.css$/],
   [/<(nav|header|aside)[\s>]/, "原生 <nav>／<header>／<aside>：版面請用 AppShell", /\.[jt]sx$/],
+  [/from\s+["']@solar-icons\/react/, "請透過專案單一 glyphs.ts 依 ui-kit/ICONS.md 語意鍵取用圖示，勿在一般元件直接匯入 @solar-icons/react", /^(?!.*(?:^|[\\/])(?:glyphs|icons)\.[jt]sx?$).*\.[jt]sx?$/],
 ];
 
 const errors = [], warns = [];

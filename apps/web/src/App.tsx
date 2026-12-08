@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Shell } from "./components/app/Shell";
 import { button } from "./components/app/styles";
-import { Toaster } from "./components/app/Toaster";
 import { Link, Skeleton } from "./components/app/ui";
 import { t } from "./i18n";
 import { fetchMe, type MeResult, safeNext } from "./lib/auth-client";
@@ -110,7 +109,6 @@ export function App() {
           <div className={path === "/calendar" ? "h-full" : undefined}>{page}</div>
         </ErrorBoundary>
       </Suspense>
-      <Toaster />
     </Shell>
   );
 }
