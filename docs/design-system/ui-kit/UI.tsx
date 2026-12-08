@@ -4,6 +4,7 @@
 import {
   Children,
   cloneElement,
+  Component,
   createContext,
   forwardRef,
   Fragment,
@@ -32,6 +33,7 @@ import {
   type RefObject,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
+  type PointerEvent as ReactPointerEvent,
   type TouchEvent,
 } from "react";
 import "./ui.css";
@@ -54,6 +56,19 @@ export interface UILabels {
   commandEmptyText: string;
   toolboxLabel: string;
   navLabel: string;
+  sidebarLabel: string;
+  collapseSidebarLabel: string;
+  skipLabel: string;
+  offlineLabel: string;
+  expandGroupLabel: string;
+  collapseGroupLabel: string;
+  pinLabel: string;
+  unpinLabel: string;
+  commandLabel: string;
+  unreadLabel: string;
+  backHomeLabel: string;
+  pageCrashedMessage: string;
+  copyFailedMessage: string;
 }
 
 export interface UIIcons {
@@ -85,6 +100,19 @@ const DEFAULT_UI_LABELS: UILabels = {
   commandEmptyText: "找不到符合的指令",
   toolboxLabel: "工具箱",
   navLabel: "主要導覽",
+  sidebarLabel: "側欄",
+  collapseSidebarLabel: "收起側欄",
+  skipLabel: "跳到主要內容",
+  offlineLabel: "目前離線，部分功能暫時無法使用。",
+  expandGroupLabel: "展開",
+  collapseGroupLabel: "收合",
+  pinLabel: "釘選側欄",
+  unpinLabel: "收合側欄",
+  commandLabel: "指令面板",
+  unreadLabel: "未讀通知",
+  backHomeLabel: "回首頁",
+  pageCrashedMessage: "這個頁面發生錯誤，請重試。",
+  copyFailedMessage: "無法自動複製，請手動複製：",
 };
 
 const UIContext = createContext<UIContextValue>({
@@ -97,11 +125,20 @@ export interface UIProviderProps {
   locale?: string;
   labels?: Partial<UILabels>;
   icons?: UIIcons;
+  /** 接管 <html> 的裝置屬性與顯示模式（預設 true）；已自行寫入 data-ui-device 的專案載入時會自動不接管 */
+  manageDevice?: boolean;
+  /** 接管主題（.dark class）：套用已存主題並跟隨系統（預設 true）；自行管理主題的專案設 false */
+  manageTheme?: boolean;
+  /** 偵測 PWA 安裝提示（預設 true），供 usePwaInstall 使用 */
+  managePwa?: boolean;
   children: ReactNode;
 }
 
-/** 全域介面設定提供者：一次覆寫所有元件的預設文字、內建圖示與語系。 */
-export function UIProvider({ locale = "zh-Hant", labels, icons, children }: UIProviderProps) {
+/** 全域介面設定提供者：一次覆寫所有元件的預設文字、內建圖示與語系；並接管裝置屬性、主題與 PWA 安裝偵測，使全新專案開箱即有一致行為。 */
+export function UIProvider({ locale = "zh-Hant", labels, icons, manageDevice = true, manageTheme = true, managePwa = true, children }: UIProviderProps) {
+  useEffect(() => (manageDevice ? startUiDevice() : undefined), [manageDevice]);
+  useEffect(() => (manageTheme ? startUiTheme() : undefined), [manageTheme]);
+  useEffect(() => (managePwa ? startUiPwa() : undefined), [managePwa]);
   const value = useMemo<UIContextValue>(
     () => ({
       locale,
@@ -310,8 +347,10 @@ export function useDevice(breakpoint = 640, elRef?: RefObject<HTMLElement | null
         elRef?.current?.closest?.('[data-ui-touch="true"]') ??
           document.querySelector('[data-ui-touch="true"]'),
       );
-      if (narrow) setDevice("phone");
-      else if (coarse || forcedTouch) setDevice("tablet");
+      // 觸控為主且短邊 <600 是手機（手機橫放寬度雖大仍是手機）；觸控為主且寬度 ≤1366 是平板，更寬視為桌面
+      const phoneTouch = coarse && Math.min(window.innerWidth, window.innerHeight) < 600;
+      if (narrow || phoneTouch) setDevice("phone");
+      else if (forcedTouch || (coarse && window.innerWidth <= 1366)) setDevice("tablet");
       else setDevice("desktop");
     };
     check();
@@ -1094,11 +1133,23 @@ export const RangeSlider = forwardRef<HTMLDivElement, RangeSliderProps>(function
   );
 });
 
+export type TreeDropPosition = "before" | "inside" | "after";
+
 export interface TreeNode {
   id: string;
   label: string;
   icon?: Icon;
   children?: TreeNode[];
+  /** 提供後標籤渲染成連結（可中鍵／右鍵開新分頁）；一般點擊不跳轉，交給 onSelect 處理前端路由 */
+  href?: string;
+  /** 取代標籤顯示的內容（例：InlineRename 進入改名）；label 仍用於連結與拖曳的無障礙名稱 */
+  content?: ReactNode;
+  /** 列尾動作（更多選單、新增子頁）：游標移入或焦點在列內才顯示，觸控裝置常駐；點擊不會觸發選取 */
+  actions?: ReactNode;
+  /** 可被拖曳（需同時提供 Tree 的 onMove）；拖曳不是唯一途徑，請同時在 actions 提供「移到…」 */
+  draggable?: boolean;
+  /** 可作為「放進去」的目標（變成子項）；預設 true */
+  nest?: boolean;
 }
 
 export interface TreeProps extends Omit<HTMLAttributes<HTMLUListElement>, "onSelect"> {
@@ -1109,12 +1160,30 @@ export interface TreeProps extends Omit<HTMLAttributes<HTMLUListElement>, "onSel
   onSelect?: (id: string) => void;
   /** 樹的名稱（無障礙，必填） */
   label: string;
+  /** 拖曳放開時呼叫：把 id 移到 targetId 的前／裡面／後；已排除放到自己或自己的子孫 */
+  onMove?: (id: string, targetId: string, position: TreeDropPosition) => void;
 }
 
 /** 樹狀檢視（檔案、分類階層）：↑↓ 移動、→ 展開／進入子層、← 收合／回父層、Enter 選取。層級過深（>4）請改用 Drawer 分層導覽。 */
-export const Tree = forwardRef<HTMLUListElement, TreeProps>(function Tree({ nodes, expanded, onExpandedChange, selected, onSelect, label, className, ...rest }, ref) {
+export const Tree = forwardRef<HTMLUListElement, TreeProps>(function Tree({ nodes, expanded, onExpandedChange, selected, onSelect, label, onMove, className, ...rest }, ref) {
   const rootRef = useRef<HTMLUListElement | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ id: string; pos: TreeDropPosition } | null>(null);
+  const subtreeIds = (id: string): Set<string> => {
+    const out = new Set<string>();
+    const find = (list: TreeNode[]): TreeNode | undefined => {
+      for (const n of list) {
+        if (n.id === id) return n;
+        const hit = n.children && find(n.children);
+        if (hit) return hit;
+      }
+    };
+    const add = (n: TreeNode) => { out.add(n.id); n.children?.forEach(add); };
+    const root = find(nodes);
+    if (root) add(root);
+    return out;
+  };
   const visible: { node: TreeNode; level: number; parent: string | null }[] = [];
   const walk = (list: TreeNode[], level: number, parent: string | null) => {
     for (const n of list) {
@@ -1143,14 +1212,45 @@ export const Tree = forwardRef<HTMLUListElement, TreeProps>(function Tree({ node
               aria-expanded={hasKids ? open : undefined}
               aria-selected={selected === node.id}
               tabIndex={node.id === tabId ? 0 : -1}
-              className="ui-treeitem ui-hit-ext"
+              className={join("ui-treeitem ui-hit-ext", selected === node.id && "ui-nav-active", drag === node.id && "ui-treeitem--dragging")}
+              data-drop={drop?.id === node.id ? drop.pos : undefined}
               style={{ paddingLeft: `calc(${level - 1} * 0.75rem + 0.5rem)` }}
+              draggable={Boolean(onMove && node.draggable)}
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", node.id);
+                setDrag(node.id);
+              }}
+              onDragEnd={() => {
+                setDrag(null);
+                setDrop(null);
+              }}
+              onDragOver={(e) => {
+                if (!onMove || !drag || drag === node.id || subtreeIds(drag).has(node.id)) return;
+                const r = e.currentTarget.getBoundingClientRect();
+                const y = (e.clientY - r.top) / r.height;
+                const pos: TreeDropPosition = node.nest !== false && y > 0.28 && y < 0.72 ? "inside" : y < 0.5 ? "before" : "after";
+                e.preventDefault();
+                if (drop?.id !== node.id || drop.pos !== pos) setDrop({ id: node.id, pos });
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop((d) => (d?.id === node.id ? null : d));
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const from = drag;
+                const pos = drop?.id === node.id ? drop.pos : "inside";
+                setDrag(null);
+                setDrop(null);
+                if (from) onMove?.(from, node.id, pos);
+              }}
               onFocus={() => setFocusId(node.id)}
               onClick={() => {
                 onSelect?.(node.id);
                 if (hasKids) toggle(node.id);
               }}
               onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return; // 列尾動作鈕自己的按鍵不當成樹導覽
                 const go = (i: number) => visible[i] && focusNode(visible[i].node.id);
                 if (e.key === "ArrowDown") { e.preventDefault(); go(idx + 1); }
                 else if (e.key === "ArrowUp") { e.preventDefault(); go(idx - 1); }
@@ -1163,7 +1263,30 @@ export const Tree = forwardRef<HTMLUListElement, TreeProps>(function Tree({ node
             >
               <span className="ui-treeitem-caret" data-open={open} aria-hidden="true">{hasKids ? <ChevronRightSvg /> : null}</span>
               {node.icon}
-              <span className="ui-treeitem-label">{node.label}</span>
+              {node.content ?? (
+                <span className="ui-treeitem-label">
+                  {node.href ? (
+                    <a
+                      href={node.href}
+                      tabIndex={-1}
+                      draggable={false}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) e.stopPropagation(); // 開新分頁不觸發選取
+                        else e.preventDefault();
+                      }}
+                    >
+                      {node.label}
+                    </a>
+                  ) : (
+                    node.label
+                  )}
+                </span>
+              )}
+              {node.actions && (
+                <span className="ui-treeitem-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  {node.actions}
+                </span>
+              )}
             </div>
           </li>
         );
@@ -1229,6 +1352,399 @@ export const SettingsCard = forwardRef<HTMLElement, SettingsCardProps>(function 
   );
 });
 
+/* ── 平台層：裝置屬性、顯示模式、主題、PWA 安裝、共用輔助（全新專案開箱即得一致行為） ───────── */
+
+const storage = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string | null) {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {
+      /* 無痕模式：本次有效，重新整理後恢復預設 */
+    }
+  },
+};
+
+export type UiDisplayMode = "auto" | UiDevice;
+export type UiFold = "none" | "spanned" | "stacked";
+
+const DISPLAY_KEY = "ui:display";
+const THEME_KEY = "ui:theme";
+const WIDE_MIN = 1024;
+
+function detectFold(win: Window = window): UiFold {
+  const mq = (q: string) => win.matchMedia?.(q).matches ?? false;
+  const segs = (win.visualViewport as { segments?: unknown[] } | null | undefined)?.segments;
+  if (mq("(horizontal-viewport-segments: 2)") || (Array.isArray(segs) && segs.length === 2)) return "spanned";
+  if (mq("(vertical-viewport-segments: 2)")) return "stacked";
+  return "none";
+}
+
+/**
+ * 自動偵測裝置類型：並排雙螢幕＝平板；觸控為主且短邊 <600 ＝手機（手機橫放仍是手機）；
+ * 寬度 <640 手機、<1024 平板；觸控為主且寬度 ≤1366 ＝平板（橫放 iPad 不被當電腦），其餘電腦。
+ */
+export function detectUiDevice(win: Window = window): UiDevice {
+  const w = win.innerWidth;
+  if (detectFold(win) === "spanned") return "tablet";
+  const coarse = win.matchMedia?.("(pointer: coarse)").matches ?? false;
+  if (coarse && Math.min(w, win.innerHeight) < 600) return "phone";
+  if (w < 640) return "phone";
+  if (w < WIDE_MIN) return "tablet";
+  if (coarse && w <= 1366) return "tablet";
+  return "desktop";
+}
+
+interface DeviceState {
+  mode: UiDisplayMode;
+  detected: UiDevice;
+  wide: boolean;
+  fold: UiFold;
+}
+
+const SERVER_DEVICE: DeviceState = { mode: "auto", detected: "desktop", wide: true, fold: "none" };
+let deviceState: DeviceState | null = null;
+let deviceOwner = false;
+const deviceListeners = new Set<() => void>();
+
+function readDevice(): DeviceState {
+  const m = storage.get(DISPLAY_KEY);
+  return { mode: m === "phone" || m === "tablet" || m === "desktop" ? m : "auto", detected: detectUiDevice(), wide: window.innerWidth >= WIDE_MIN, fold: detectFold() };
+}
+
+function paintDevice(s: DeviceState) {
+  const d = document.documentElement.dataset;
+  const device = s.mode === "auto" ? s.detected : s.mode;
+  d.uiDevice = device;
+  d.uiTouch = String(device !== "desktop");
+  if (device === "tablet") d.uiTabletLayout = s.wide ? "landscape" : "portrait";
+  else delete d.uiTabletLayout;
+  d.uiFold = s.fold;
+}
+
+function updateDevice(next: Partial<DeviceState>) {
+  const cur = (deviceState ??= readDevice());
+  const merged = { ...cur, ...next };
+  if (merged.mode === cur.mode && merged.detected === cur.detected && merged.wide === cur.wide && merged.fold === cur.fold) return;
+  deviceState = merged;
+  paintDevice(merged);
+  deviceListeners.forEach((l) => l());
+}
+
+/**
+ * 把裝置類型寫到 <html>（data-ui-device／data-ui-touch／data-ui-tablet-layout／data-ui-fold），kit 的 CSS 與元件都依這些屬性切換電腦、平板、手機行為。
+ * UIProvider 預設呼叫；若頁面載入時 <html> 已有 data-ui-device（使用方自行管理）則不接管。回傳停止監聽的函式。
+ */
+export function startUiDevice(): () => void {
+  if (typeof window === "undefined") return () => {};
+  if (!deviceOwner && document.documentElement.dataset.uiDevice) return () => {};
+  deviceOwner = true;
+  deviceState ??= readDevice();
+  paintDevice(deviceState);
+  const refresh = () => updateDevice({ detected: detectUiDevice(), wide: window.innerWidth >= WIDE_MIN, fold: detectFold() });
+  refresh();
+  const queries = [`(min-width: 640px)`, `(min-width: ${WIDE_MIN}px)`, "(orientation: portrait)", "(pointer: coarse)", "(horizontal-viewport-segments: 2)", "(vertical-viewport-segments: 2)"].map((q) => window.matchMedia(q));
+  window.addEventListener("resize", refresh);
+  window.addEventListener("orientationchange", refresh);
+  window.visualViewport?.addEventListener("resize", refresh);
+  queries.forEach((m) => m.addEventListener?.("change", refresh));
+  return () => {
+    window.removeEventListener("resize", refresh);
+    window.removeEventListener("orientationchange", refresh);
+    window.visualViewport?.removeEventListener("resize", refresh);
+    queries.forEach((m) => m.removeEventListener?.("change", refresh));
+  };
+}
+
+/** 使用者強制指定顯示模式（個人設定用）：auto 為自動偵測；其餘三種強制，並記在本機瀏覽器。 */
+export function setUiDisplayMode(mode: UiDisplayMode) {
+  storage.set(DISPLAY_KEY, mode === "auto" ? null : mode);
+  updateDevice({ mode });
+}
+
+/** 目前的顯示模式與實際生效的裝置類型；搭配 SettingsRow 的 segmented 做「顯示模式：自動／電腦／平板／手機」。 */
+export function useDisplayMode(): { mode: UiDisplayMode; device: UiDevice; fold: UiFold; setMode: (m: UiDisplayMode) => void } {
+  const s = useSyncExternalStore(
+    (cb) => {
+      deviceListeners.add(cb);
+      return () => deviceListeners.delete(cb);
+    },
+    () => (deviceState ??= readDevice()),
+    () => SERVER_DEVICE,
+  );
+  return { mode: s.mode, device: s.mode === "auto" ? s.detected : s.mode, fold: s.fold, setMode: setUiDisplayMode };
+}
+
+export type UiTheme = "system" | "light" | "dark";
+
+let themeValue: UiTheme | null = null;
+const themeListeners = new Set<() => void>();
+
+function currentTheme(): UiTheme {
+  if (themeValue === null) {
+    const v = typeof window === "undefined" ? null : storage.get(THEME_KEY);
+    themeValue = v === "light" || v === "dark" ? v : "system";
+  }
+  return themeValue;
+}
+
+function paintTheme() {
+  const t = currentTheme();
+  document.documentElement.classList.toggle("dark", t === "dark" || (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches));
+}
+
+/** 設定主題：system 跟隨系統，light／dark 強制；以 <html> 的 .dark class 切換，偏好記在本機瀏覽器。 */
+export function setUiTheme(theme: UiTheme) {
+  themeValue = theme;
+  storage.set(THEME_KEY, theme === "system" ? null : theme);
+  paintTheme();
+  themeListeners.forEach((l) => l());
+}
+
+/** 主題狀態（全站共用同一份，多處切換鈕不會不同步）。 */
+export function useTheme(): [UiTheme, (theme: UiTheme) => void] {
+  const theme = useSyncExternalStore(
+    (cb) => {
+      themeListeners.add(cb);
+      return () => themeListeners.delete(cb);
+    },
+    currentTheme,
+    () => "system" as UiTheme,
+  );
+  return [theme, setUiTheme];
+}
+
+/** 套用已存的主題並在系統深淺色變化時更新（UIProvider 預設呼叫）；首屏防閃爍請在 index.html 內嵌啟動腳本（見啟動範本）。 */
+export function startUiTheme(): () => void {
+  if (typeof window === "undefined") return () => {};
+  paintTheme();
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener?.("change", paintTheme);
+  return () => mq.removeEventListener?.("change", paintTheme);
+}
+
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+let installEvent: InstallPromptEvent | null = null;
+let installedFlag = false;
+let installSnap = { canInstall: false, installed: false };
+const installListeners = new Set<() => void>();
+const publishInstall = () => {
+  installSnap = { canInstall: installEvent !== null, installed: installedFlag };
+  installListeners.forEach((l) => l());
+};
+
+function startUiPwa(): () => void {
+  if (typeof window === "undefined") return () => {};
+  installedFlag = window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui)").matches;
+  publishInstall();
+  const onPrompt = (e: Event) => {
+    e.preventDefault();
+    installEvent = e as InstallPromptEvent;
+    publishInstall();
+  };
+  const onInstalled = () => {
+    installEvent = null;
+    installedFlag = true;
+    publishInstall();
+  };
+  window.addEventListener("beforeinstallprompt", onPrompt);
+  window.addEventListener("appinstalled", onInstalled);
+  return () => {
+    window.removeEventListener("beforeinstallprompt", onPrompt);
+    window.removeEventListener("appinstalled", onInstalled);
+  };
+}
+
+/** PWA 安裝：canInstall 為 true 時可呼叫 install() 顯示瀏覽器的安裝提示（回傳是否接受）；installed 表示已在獨立視窗執行。 */
+export function usePwaInstall(): { canInstall: boolean; installed: boolean; install: () => Promise<boolean> } {
+  const snap = useSyncExternalStore(
+    (cb) => {
+      installListeners.add(cb);
+      return () => installListeners.delete(cb);
+    },
+    () => installSnap,
+    () => installSnap,
+  );
+  const install = useCallback(async () => {
+    const p = installEvent;
+    if (!p) return false;
+    await p.prompt();
+    const { outcome } = await p.userChoice;
+    installEvent = null;
+    publishInstall();
+    return outcome === "accepted";
+  }, []);
+  return { ...snap, install };
+}
+
+/** 是否在線上（navigator.onLine）。 */
+export function useOnline(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("online", cb);
+      window.addEventListener("offline", cb);
+      return () => {
+        window.removeEventListener("online", cb);
+        window.removeEventListener("offline", cb);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
+  );
+}
+
+/**
+ * 「確定」的 Enter：排除注音／拼音選字時用來確認候選字的 Enter（Safari 在選字時送 isComposing，部分瀏覽器送 keyCode 229）。
+ * 所有「按 Enter 送出」的輸入框都該用它判斷。
+ */
+export function isCommitEnter(e: { key: string; nativeEvent: { isComposing?: boolean; keyCode?: number } }): boolean {
+  return e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229;
+}
+
+const TAP_SLOP = 10;
+
+/**
+ * 開啟期間，點到 inside 以外的地方時呼叫 onOutside。滑鼠在 pointerdown 就關；觸控等到 pointerup 且手指沒移動（點擊而非捲動）才關，
+ * 避免 iOS 點在沒有處理器的空白處收不到滑鼠事件而關不掉。inside 與 onOutside 每次渲染可以換。
+ */
+export function useOutsidePress(enabled: boolean, inside: (target: Node) => boolean, onOutside: () => void) {
+  const insideRef = useRef(inside);
+  const outsideRef = useRef(onOutside);
+  insideRef.current = inside;
+  outsideRef.current = onOutside;
+  useEffect(() => {
+    if (!enabled) return;
+    let start: { x: number; y: number } | null = null;
+    const isOutside = (e: PointerEvent) => e.target instanceof Node && !insideRef.current(e.target);
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        start = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      start = null;
+      if (isOutside(e)) outsideRef.current();
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || !start) return;
+      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y) > TAP_SLOP;
+      start = null;
+      if (!moved && isOutside(e)) outsideRef.current();
+    };
+    const cancel = () => {
+      start = null;
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", cancel, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", cancel, true);
+    };
+  }, [enabled]);
+}
+
+/** 複製文字：全站唯一的複製入口。失敗（權限被拒、非安全環境）時用提示顯示內容讓使用者手動複製。 */
+export async function copyText(text: string, failedMessage = DEFAULT_UI_LABELS.copyFailedMessage): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    toast({ tone: "danger", message: `${failedMessage}${text}` });
+    return false;
+  }
+}
+
+export interface PageErrorBoundaryProps {
+  children: ReactNode;
+  /** 換頁時重置（例：目前路徑），讓使用者離開壞掉的頁面後其他頁面照常 */
+  resetKey?: string;
+  /** 提供後顯示「回首頁」連結 */
+  homeHref?: string;
+}
+
+function PageCrashed({ onRetry, homeHref }: { onRetry: () => void; homeHref?: string }) {
+  const ui = useUI();
+  return (
+    <div role="alert">
+      <EmptyState
+        action={
+          <div className="ui-pageerror-actions">
+            <Button variant="secondary" size="s" onClick={onRetry}>{ui.labels.retryLabel}</Button>
+            {homeHref && <a className="ui-btn ui-btn--secondary ui-btn--s" href={homeHref}>{ui.labels.backHomeLabel}</a>}
+          </div>
+        }
+      >
+        {ui.labels.pageCrashedMessage}
+      </EmptyState>
+    </div>
+  );
+}
+
+/** 頁面層級錯誤邊界：頁面渲染丟出例外時只換掉頁面內容（外殼與導覽仍可用），並給「重試」與「回首頁」。AppShell 已內建。 */
+export class PageErrorBoundary extends Component<PageErrorBoundaryProps, { failed: boolean; key?: string }> {
+  state = { failed: false, key: this.props.resetKey };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  static getDerivedStateFromProps(props: PageErrorBoundaryProps, state: { failed: boolean; key?: string }) {
+    return props.resetKey !== state.key ? { failed: false, key: props.resetKey } : null;
+  }
+  componentDidCatch(error: unknown) {
+    console.error("page crashed", error);
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <PageCrashed homeHref={this.props.homeHref} onRetry={() => this.setState({ failed: false })} />;
+  }
+}
+
+/** 全螢幕專注檢視：內容容器展開成整個視窗（頂端讓出 PWA 標題列），內容不重新建立；Esc 關閉，焦點進出展開／關閉鈕。 */
+export function ExpandPanel({ title, openLabel = "全螢幕", children }: { title: string; openLabel?: string; children: (expanded: boolean) => ReactNode }) {
+  const ui = useUI();
+  const [expanded, setExpanded] = useState(false);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const was = useRef(false);
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="alertdialog"]')) setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
+  useEffect(() => {
+    if (expanded) closeRef.current?.focus();
+    else if (was.current) openRef.current?.focus();
+    was.current = expanded;
+  }, [expanded]);
+  return (
+    <div className="ui-expand" data-expanded={expanded || undefined}>
+      {expanded ? (
+        <div className="ui-expand-bar">
+          <strong>{title}</strong>
+          <Button ref={closeRef} variant="ghost" onClick={() => setExpanded(false)}>{ui.labels.closeLabel}</Button>
+        </div>
+      ) : (
+        <Button ref={openRef} variant="ghost" size="s" className="ui-expand-open" onClick={() => setExpanded(true)}>{openLabel}</Button>
+      )}
+      <div className="ui-expand-body">{children(expanded)}</div>
+    </div>
+  );
+}
+
 /* ── AppShell ─────────────────────────────────────────────────────────────── */
 
 export interface ShellTool {
@@ -1237,13 +1753,21 @@ export interface ShellTool {
   href?: string;
   onClick?: () => void;
   badge?: number | string;
+  /** 工具箱分組標題；同標題的項目併成一區，未設的排最前且無標題 */
+  group?: string;
+}
+
+export interface ShellAccount {
+  name: string;
+  href: string;
+  src?: string;
 }
 
 type ShellPage = { level?: "root"; onBack?: never } | { level: "child"; onBack: () => void };
 
 export type AppShellProps = ShellPage & {
   nav: SideNavProps["groups"];
-  /** 目前所在頁的 href（對應 nav 項目） */
+  /** 目前所在頁的 href（對應 nav 項目或其子項） */
   current: string;
   /** 工具箱項目（必填，全站固定入口） */
   tools: ShellTool[];
@@ -1254,8 +1778,64 @@ export type AppShellProps = ShellPage & {
   filters?: ReactNode;
   /** 頂列右側動作：次要在前、唯一 primary 在最右 */
   actions?: ReactNode;
+  /** 導覽群組之外的側欄內容（專案樹、頁面樹、可展開區塊，可用 SidebarSection 分區）；平板／手機放在左側抽屜。傳函式可同時提供窄軌版本（rail 為 true 時只留圖示） */
+  sidebar?: ReactNode | ((ctx: { rail: boolean }) => ReactNode);
+  /** 目前使用者：側欄底部帳號列；平板／手機成為底部分頁的最後一格 */
+  account?: ShellAccount;
+  /** 桌面（≥1024px）側欄是否釘選：固定佔位、推開內容；否則為窄軌，點開以疊蓋方式展開 */
+  defaultPinned?: boolean;
+  onPinnedChange?: (pinned: boolean) => void;
+  /** 提供後頂列顯示全站指令面板入口，並啟用 Ctrl/Cmd+K */
+  onCommand?: () => void;
+  /** 提供後頂列顯示通知入口；unread > 0 顯示未讀數徽章 */
+  onUnread?: () => void;
+  unread?: number;
+  /** 頁面錯誤時顯示「回首頁」連結 */
+  homeHref?: string;
+  /** 內建右下角提示（Toaster）；專案自行掛載時設 false（預設 true） */
+  toaster?: boolean;
   children: ReactNode;
 };
+
+export interface SidebarSectionProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
+  title: ReactNode;
+  /** 標題可點擊收合；未設 open 時由 defaultOpen（預設展開）決定初始狀態 */
+  collapsible?: boolean;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** 標題列右側動作（例：新增頁面） */
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+/** 側欄分區（我的最愛、團隊知識、專案知識…）：小標題＋可選的收合與動作鈕；內容放 Tree 或清單。 */
+export function SidebarSection({ title, collapsible = false, open, defaultOpen = true, onOpenChange, action, children, className, ...rest }: SidebarSectionProps) {
+  const [inner, setInner] = useState(defaultOpen);
+  const isOpen = collapsible ? (open ?? inner) : true;
+  const toggle = () => {
+    if (open === undefined) setInner(!isOpen);
+    onOpenChange?.(!isOpen);
+  };
+  return (
+    <section className={join("ui-sidesection", className)} {...rest}>
+      <div className="ui-sidesection-head">
+        <h2 className="ui-sidesection-title">
+          {collapsible ? (
+            <button type="button" className="ui-sidesection-toggle" aria-expanded={isOpen} onClick={toggle}>
+              <span className="ui-navgroup-caret" data-open={isOpen} aria-hidden="true"><ChevronRightSvg /></span>
+              {title}
+            </button>
+          ) : (
+            title
+          )}
+        </h2>
+        {action}
+      </div>
+      {isOpen && <div className="ui-sidesection-body">{children}</div>}
+    </section>
+  );
+}
 
 function ToolboxSvg() {
   return (
@@ -1268,48 +1848,322 @@ function ToolboxSvg() {
   );
 }
 
+function MenuSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}
+
+function PinSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
+
+function BellSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+function UserSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
+    </svg>
+  );
+}
+
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(query);
+      m.addEventListener?.("change", cb);
+      return () => m.removeEventListener?.("change", cb);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
+type WindowControlsOverlay = EventTarget & { visible: boolean };
+const getWco = () => (typeof navigator === "undefined" ? undefined : (navigator as unknown as { windowControlsOverlay?: WindowControlsOverlay }).windowControlsOverlay);
+
+/** 桌面 PWA 啟用視窗控制列覆蓋（window-controls-overlay）時為 true；並在 <html> 設 data-ui-wco 讓出標題列高度。 */
+function useWindowControlsOverlay(): boolean {
+  const on = useSyncExternalStore(
+    (cb) => {
+      const o = getWco();
+      o?.addEventListener("geometrychange", cb);
+      return () => o?.removeEventListener("geometrychange", cb);
+    },
+    () => getWco()?.visible ?? false,
+    () => false,
+  );
+  useEffect(() => {
+    document.documentElement.dataset.uiWco = on ? "on" : "off";
+    return () => {
+      delete document.documentElement.dataset.uiWco;
+    };
+  }, [on]);
+  return on;
+}
+
+/** 並排雙螢幕（折疊裝置）：標準 media feature，並以 visualViewport.segments 作為舊版瀏覽器的退路 */
+function useSpannedScreens(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia("(horizontal-viewport-segments: 2)");
+      m.addEventListener?.("change", cb);
+      window.visualViewport?.addEventListener("resize", cb);
+      return () => {
+        m.removeEventListener?.("change", cb);
+        window.visualViewport?.removeEventListener("resize", cb);
+      };
+    },
+    () =>
+      window.matchMedia("(horizontal-viewport-segments: 2)").matches ||
+      (window.visualViewport as { segments?: unknown[] } | null | undefined)?.segments?.length === 2,
+    () => false,
+  );
+}
+
+const PIN_MIN_WIDTH = 1024;
+
 /**
  * 整個應用外殼（patterns.md 第 1 節）：版面、導覽、頂列、返回、工具箱全部內建，使用方只傳資料與頁面內容。
- * 桌面＝左側欄；平板／手機＝底部膠囊導覽（可用 data-ui-device 強制三種模式測試）。
- * 工具箱入口固定在頂列動作區最左；桌面／平板開側邊抽屜，手機開底部面板。
+ * 桌面：預設釘選的側欄（≥1024px），否則為窄軌圖示列，點開以疊蓋方式展開（Ctrl/Cmd+\ 切換、Esc 收回）。
+ * 並排雙螢幕（折疊裝置）：側欄在左螢幕、內容在右螢幕。
+ * 平板／手機：底部膠囊導覽（導覽項目、工具箱、帳號；可橫滑切換）＋頂列選單開啟左側抽屜（完整導覽與自訂側欄）。
+ * 桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。可用 data-ui-device 強制三種模式測試。
  * level="child" 必須提供 onBack，型別即強制深層頁面有返回。
  */
-export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, actions, level, onBack, children }: AppShellProps) {
+export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, actions, sidebar, account, defaultPinned = true, onPinnedChange, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
   const ui = useUI();
   const device = useDevice();
+  const wide = useMediaQuery(`(min-width: ${PIN_MIN_WIDTH}px)`);
+  const segments = useSpannedScreens();
+  const overlay = useWindowControlsOverlay();
+  const online = useOnline();
+  const [pinned, setPinned] = useState(defaultPinned);
+  const [expanded, setExpanded] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const bottomItems = nav
+  const main = useRef<HTMLElement>(null);
+  const bottomRef = useRef<HTMLElement>(null);
+  const firstCurrent = useRef(current);
+
+  // 強制手機時不分左右螢幕；其餘雙螢幕視為側欄版面
+  const spanned = segments && device !== "phone";
+  const sideLayout = device === "desktop" || spanned;
+  const canPin = wide && device === "desktop" && !spanned;
+  const docked = spanned || (canPin && pinned);
+  const titlebar = overlay && device !== "phone";
+
+  const setPin = (v: boolean) => {
+    setPinned(v);
+    setExpanded(false);
+    onPinnedChange?.(v);
+  };
+
+  useEffect(() => {
+    setExpanded(false);
+    setDrawerOpen(false);
+    setToolsOpen(false);
+    // 換頁後把焦點移到內容區，讓鍵盤與螢幕閱讀器使用者從新頁面開頭開始
+    if (firstCurrent.current !== current) main.current?.focus({ preventScroll: true });
+    firstCurrent.current = current;
+  }, [current]);
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "k" && onCommand) {
+        e.preventDefault();
+        onCommand();
+      } else if (mod && e.key === "\\" && sideLayout && !docked) {
+        const el = e.target as HTMLElement | null;
+        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+        e.preventDefault();
+        setExpanded((v) => !v);
+      } else if (e.key === "Escape" && expanded && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
+        setExpanded(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCommand, sideLayout, docked, expanded]);
+
+  // 底部分頁列實際高度寫進 --ui-bottom-nav-h，讓 Toast 等貼底浮層與內容內距停在它上方（膠囊高度＋容器上下內距 1.25rem）
+  useLayoutEffect(() => {
+    const el = bottomRef.current;
+    const root = document.documentElement;
+    if (sideLayout || !el) return;
+    const pill = el.firstElementChild as HTMLElement | null;
+    const set = () => root.style.setProperty("--ui-bottom-nav-h", `${(pill?.offsetHeight ?? 0) + 20}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    if (pill) ro.observe(pill);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--ui-bottom-nav-h");
+    };
+  }, [sideLayout]);
+
+  // 焦點框只給鍵盤：記下最後一次輸入方式，ui.css 在指標輸入之後不畫按鈕、分頁等的 :focus-visible 框
+  useEffect(() => {
+    const root = document.documentElement;
+    const pointer = () => (root.dataset.uiInput = "pointer");
+    const keyboard = () => (root.dataset.uiInput = "keyboard");
+    window.addEventListener("pointerdown", pointer, true);
+    window.addEventListener("keydown", keyboard, true);
+    return () => {
+      window.removeEventListener("pointerdown", pointer, true);
+      window.removeEventListener("keydown", keyboard, true);
+      delete root.dataset.uiInput;
+    };
+  }, []);
+
+  // iOS 主畫面 App 的 dvh 比實際螢幕矮，底部會露出一截：外框高度撐到實際螢幕高度
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!/iPhone|iPad|iPod/.test(navigator.userAgent) || !window.matchMedia("(display-mode: standalone)").matches) return;
+    const sync = () => {
+      const portrait = window.innerHeight >= window.innerWidth;
+      const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      root.style.setProperty("--ui-app-height", `${Math.max(window.innerHeight, full)}px`);
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    return () => {
+      window.removeEventListener("resize", sync);
+      root.style.removeProperty("--ui-app-height");
+    };
+  }, []);
+
+  const accountActive = account?.href === current;
+  const accountRow = (rail: boolean) =>
+    account && (
+      <a
+        href={account.href}
+        aria-current={accountActive ? "page" : undefined}
+        title={rail ? account.name : undefined}
+        className={join("ui-navitem ui-shell-account", rail && "ui-navitem--rail", accountActive && "ui-nav-active")}
+      >
+        <Avatar name={account.name} src={account.src} size="s" />
+        {rail ? <span className="ui-sr-only">{account.name}</span> : <span className="ui-shell-account-name">{account.name}</span>}
+      </a>
+    );
+  const sideContent = (rail: boolean) => (typeof sidebar === "function" ? sidebar({ rail }) : rail ? null : sidebar);
+  const sideBody = (
+    <>
+      <SideNav groups={nav} current={current} label={ui.labels.navLabel} />
+      {sideContent(false)}
+      {accountRow(false)}
+    </>
+  );
+  const sideHead = (where: "dock" | "float") => (
+    <div className="ui-shell-sidehead">
+      {!titlebar && brand && <div className="ui-shell-brand">{brand}</div>}
+      {where === "float" && canPin && <Button variant="ghost" size="s" icon={<PinSvg />} label={ui.labels.pinLabel} onClick={() => setPin(true)} />}
+      {where === "float" && <Button variant="ghost" size="s" icon={ui.icons.close ?? <CloseSvg />} label={ui.labels.collapseSidebarLabel} onClick={() => setExpanded(false)} />}
+      {where === "dock" && !spanned && <Button variant="ghost" size="s" icon={<PinSvg />} label={ui.labels.unpinLabel} onClick={() => setPin(false)} />}
+    </div>
+  );
+
+  // 底部分頁：導覽項目（手機 5 格、平板 7 格，扣掉工具箱與帳號）＋工具箱＋帳號；不在任何一格的頁面視為工具箱的內容
+  const slots = (device === "phone" ? 5 : 7) - 1 - (account ? 1 : 0);
+  const navTabs = nav
     .flatMap((g) => g.items)
-    .filter((i): i is typeof i & { icon: Icon } => Boolean(i.icon))
-    .slice(0, 5)
-    .map((i) => ({ value: i.href, href: i.href, label: i.label, icon: i.icon }));
+    .filter((i): i is SideNavItem & { icon: Icon } => Boolean(i.icon))
+    .slice(0, slots);
+  const activeTab =
+    navTabs.find((i) => i.href === current || i.children?.some((c) => c.href === current))?.href ?? (accountActive ? account!.href : "__tools");
+  const bottomItems = [
+    ...navTabs.map((i) => ({ value: i.href, href: i.href, label: i.label, icon: i.icon, badge: i.badge })),
+    { value: "__tools", label: ui.labels.toolboxLabel, icon: <ToolboxSvg />, onClick: () => setToolsOpen(true) },
+    ...(account ? [{ value: account.href, href: account.href, label: account.name, icon: account.src ? <Avatar name={account.name} src={account.src} size="s" /> : <UserSvg /> }] : []),
+  ];
+
+  const toolGroups = tools.reduce<{ title?: string; items: ShellTool[] }[]>((acc, t) => {
+    const g = acc.find((x) => x.title === t.group);
+    if (g) g.items.push(t);
+    else acc.push({ title: t.group, items: [t] });
+    return acc;
+  }, []);
+  toolGroups.sort((a, b) => Number(Boolean(a.title)) - Number(Boolean(b.title)));
   const toolGrid = (
-    <ToolTiles>
-      {tools.map((t) => (
-        <ToolTile
-          key={t.label}
-          icon={t.icon}
-          label={t.label}
-          href={t.href}
-          badge={t.badge}
-          active={false}
-          as={t.href ? "a" : "button"}
-          onClick={() => {
-            setToolsOpen(false);
-            t.onClick?.();
-          }}
-        />
+    <div className="ui-shell-tools">
+      {toolGroups.map((g) => (
+        <section key={g.title ?? ""}>
+          {g.title && <h3 className="ui-shell-toolgroup">{g.title}</h3>}
+          <ToolTiles>
+            {g.items.map((t) => (
+              <ToolTile
+                key={t.href ?? t.label}
+                icon={t.icon}
+                label={t.label}
+                href={t.href}
+                badge={t.badge}
+                active={Boolean(t.href) && t.href === current}
+                as={t.href ? "a" : "button"}
+                onClick={() => {
+                  setToolsOpen(false);
+                  t.onClick?.();
+                }}
+              />
+            ))}
+          </ToolTiles>
+        </section>
       ))}
-    </ToolTiles>
+    </div>
   );
   return (
-    <div className="ui-shell" data-device={device}>
-      {device === "desktop" && (
-        <aside className="ui-shell-side">
-          {brand && <div className="ui-shell-brand">{brand}</div>}
-          <SideNav groups={nav} current={current} label={ui.labels.navLabel} />
-        </aside>
-      )}
+    <div className="ui-shell" data-device={device} data-tablet-layout={device === "tablet" ? (wide ? "landscape" : "portrait") : undefined} data-nav={sideLayout ? "side" : "bottom"} data-spanned={spanned || undefined}>
+      <a
+        className="ui-skip"
+        href="#ui-shell-main"
+        onClick={(e) => {
+          e.preventDefault();
+          main.current?.focus();
+        }}
+      >
+        {ui.labels.skipLabel}
+      </a>
+      {titlebar && <div className="ui-shell-titlebar">{brand}</div>}
+      {sideLayout &&
+        (docked ? (
+          <aside className="ui-shell-side">
+            {sideHead("dock")}
+            {sideBody}
+          </aside>
+        ) : (
+          <>
+            <aside className="ui-shell-side ui-shell-side--rail">
+              <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} aria-expanded={expanded} onClick={() => setExpanded(true)} />
+              <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail />
+              {sideContent(true)}
+              {accountRow(true)}
+            </aside>
+            {expanded && (
+              <>
+                <button type="button" tabIndex={-1} aria-label={ui.labels.collapseSidebarLabel} className="ui-scrim ui-shell-scrim" onClick={() => setExpanded(false)} />
+                <aside className="ui-shell-side ui-shell-side--float">
+                  {sideHead("float")}
+                  {sideBody}
+                </aside>
+              </>
+            )}
+          </>
+        ))}
       <div className="ui-shell-main">
         <PageBar
           title={title}
@@ -1318,12 +2172,33 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
           search={search}
           filters={filters}
         >
-          <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={() => setToolsOpen(true)} />
+          {!sideLayout && <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={() => setDrawerOpen(true)} />}
+          {onCommand && <Button variant="ghost" size="s" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={onCommand} />}
+          {onUnread && (
+            <span className="ui-shell-bell">
+              <Button variant="ghost" size="s" icon={<BellSvg />} label={unread > 0 ? `${ui.labels.unreadLabel} ${unread}` : ui.labels.unreadLabel} onClick={onUnread} />
+              {unread > 0 && <Badge tone="danger" aria-hidden="true">{unread > 99 ? "99+" : unread}</Badge>}
+            </span>
+          )}
+          {sideLayout && <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={() => setToolsOpen(true)} />}
           {actions}
         </PageBar>
-        <main className="ui-shell-content">{children}</main>
+        {!online && (
+          <div className="ui-shell-banner">
+            <Banner tone="warn" aria-live="polite">{ui.labels.offlineLabel}</Banner>
+          </div>
+        )}
+        <main id="ui-shell-main" ref={main} tabIndex={-1} className="ui-shell-content">
+          <PageErrorBoundary resetKey={current} homeHref={homeHref}>{children}</PageErrorBoundary>
+        </main>
       </div>
-      {device !== "desktop" && <BottomNav docked items={bottomItems} current={current} label={ui.labels.navLabel} />}
+      {!sideLayout && <BottomNav ref={bottomRef} docked items={bottomItems} current={toolsOpen ? "__tools" : activeTab} label={ui.labels.navLabel} />}
+      {!sideLayout && (
+        <Drawer open={drawerOpen} side="left" title={ui.labels.sidebarLabel} onClose={() => setDrawerOpen(false)}>
+          {sideBody}
+        </Drawer>
+      )}
+      {toaster && <Toaster />}
       {device === "phone" ? (
         <BottomSheet open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
           {toolGrid}
@@ -1638,30 +2513,94 @@ export const Segmented = forwardRef(SegmentedInner) as <T extends string>(
 
 /* ── Navigation & Display ─────────────────────────────────────────────────── */
 
-export interface SideNavProps extends HTMLAttributes<HTMLElement> {
-  groups: { title: string; items: { href: string; label: string; icon?: Icon }[] }[];
-  current: string;
+export interface SideNavItem {
+  href: string;
   label: string;
+  icon?: Icon;
+  /** 未讀數：>0 顯示數字徽章（窄軌為小圓點） */
+  badge?: number;
+  /** 可展開的子項（例：專案清單）；窄軌不顯示 */
+  children?: { href: string; label: string }[];
 }
 
-/** 分組導覽（縱向）：選中與左側導覽相同（往右緣漸層 + 右緣實線）。群組標題不可點。 */
-export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ groups, current, label, className, ...rest }, ref) {
+export interface SideNavProps extends HTMLAttributes<HTMLElement> {
+  groups: { title: string; items: SideNavItem[] }[];
+  current: string;
+  label: string;
+  /** 窄軌：只留圖示（文字轉為 title 與螢幕閱讀器文字），群組標題與子項隱藏 */
+  rail?: boolean;
+}
+
+/** 分組導覽（縱向）：選中與左側導覽相同（往右緣漸層 + 右緣實線）。群組標題不可點；支援徽章、可展開子項與窄軌。 */
+export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ groups, current, label, rail = false, className, ...rest }, ref) {
+  const ui = useUI();
+  const [open, setOpen] = useState<Set<string>>(
+    () => new Set(groups.flatMap((g) => g.items).filter((i) => i.children?.some((c) => c.href === current)).map((i) => i.href)),
+  );
+  const toggle = (href: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(href)) next.add(href);
+      return next;
+    });
   return (
     <nav ref={ref} aria-label={label} className={join("ui-sidenav", className)} {...rest}>
       {groups.map((g) => (
         <div key={g.title} className="ui-sidenav">
-          <div className="ui-sidenav-title">{g.title}</div>
-          {g.items.map((i) => (
-            <a
-              key={i.href}
-              href={i.href}
-              aria-current={i.href === current ? "page" : undefined}
-              className={join("ui-navitem", i.href === current && "ui-nav-active")}
-            >
-              {i.icon}
-              {i.label}
-            </a>
-          ))}
+          {!rail && <div className="ui-sidenav-title">{g.title}</div>}
+          {g.items.map((i) => {
+            const cur = i.href === current;
+            const kids = !rail && i.children?.length ? i.children : null;
+            const isOpen = Boolean(kids) && open.has(i.href);
+            const link = (
+              <a
+                href={i.href}
+                aria-current={cur ? "page" : undefined}
+                title={rail ? i.label : undefined}
+                className={join("ui-navitem", rail && "ui-navitem--rail", !kids && cur && "ui-nav-active")}
+              >
+                {i.icon}
+                {rail ? <span className="ui-sr-only">{i.label}</span> : i.label}
+                {i.badge && i.badge > 0 ? (
+                  rail ? (
+                    <>
+                      <span className="ui-navitem-dot" aria-hidden="true" />
+                      <span className="ui-sr-only">{i.badge}</span>
+                    </>
+                  ) : (
+                    <span className="ui-navitem-badge">{i.badge > 99 ? "99+" : i.badge}</span>
+                  )
+                ) : null}
+              </a>
+            );
+            if (!kids) return <Fragment key={i.href}>{link}</Fragment>;
+            return (
+              <Fragment key={i.href}>
+                <div className={join("ui-navgroup", cur && "ui-nav-active")}>
+                  {link}
+                  <Button
+                    variant="ghost"
+                    size="s"
+                    icon={<span className="ui-navgroup-caret" data-open={isOpen}><ChevronRightSvg /></span>}
+                    label={`${isOpen ? ui.labels.collapseGroupLabel : ui.labels.expandGroupLabel} ${i.label}`}
+                    aria-expanded={isOpen}
+                    onClick={() => toggle(i.href)}
+                  />
+                </div>
+                {isOpen && (
+                  <ul className="ui-navgroup-list">
+                    {kids.map((c) => (
+                      <li key={c.href}>
+                        <a href={c.href} aria-current={c.href === current ? "page" : undefined} className={join("ui-navitem ui-navitem--child", c.href === current && "ui-nav-active")}>
+                          {c.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Fragment>
+            );
+          })}
         </div>
       ))}
     </nav>
@@ -1669,31 +2608,105 @@ export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ 
 });
 
 export interface BottomNavProps extends HTMLAttributes<HTMLElement> {
-  items: (Option<string> & { href: string; icon: Icon })[];
+  /** 有 href 渲染成連結；沒有 href 渲染成按鈕（例：開啟工具箱），以 onClick 處理 */
+  items: (Option<string> & { icon: Icon; onClick?: () => void; badge?: number })[];
   current: string;
   label: string;
   docked?: boolean;
 }
 
-/** 手機與平板的底部分頁膠囊（橫向）：圖示 24px，選中是實心膠囊。設 docked 可貼底並自動處理安全區。 */
+const SWIPE_THRESHOLD = 10;
+
+/**
+ * 手機與平板的底部分頁膠囊（橫向）：圖示 24px，選中是實心膠囊。設 docked 可貼底並自動處理安全區。
+ * 橫向滑動時選取跟著手指，放開才切換（只是點擊的捷徑，每一格仍可點）。
+ */
 export const BottomNav = forwardRef<HTMLElement, BottomNavProps>(function BottomNav(
   { items, current, label, docked = false, className, ...rest },
   ref,
 ) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<number | null>(null);
+  const swipe = useRef<{ id: number; x: number; rects: { l: number; r: number }[]; moved: boolean; idx: number | null } | null>(null);
+  const swallow = useRef(false);
+  const end = () => {
+    swipe.current = null;
+    setDrag(null);
+  };
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const rects = [...e.currentTarget.children].map((el) => {
+      const b = el.getBoundingClientRect();
+      return { l: b.left, r: b.right };
+    });
+    swipe.current = { id: e.pointerId, x: e.clientX, rects, moved: false, idx: null };
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const s = swipe.current;
+    if (!s || e.pointerId !== s.id) return;
+    if (!s.moved) {
+      if (Math.abs(e.clientX - s.x) < SWIPE_THRESHOLD) return;
+      s.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const hit = s.rects.findIndex((c) => e.clientX >= c.l && e.clientX < c.r);
+    const idx = hit >= 0 ? hit : e.clientX < (s.rects[0]?.l ?? 0) ? 0 : s.rects.length - 1;
+    if (idx !== s.idx) {
+      s.idx = idx;
+      setDrag(idx);
+    }
+  };
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const s = swipe.current;
+    if (!s || e.pointerId !== s.id) return;
+    const idx = s.idx;
+    const moved = s.moved;
+    end();
+    if (!moved) return;
+    if (idx !== null) (listRef.current?.children[idx] as HTMLElement | undefined)?.click();
+    // 滑動結束後瀏覽器仍可能補一個 click；吃掉避免重複切換
+    swallow.current = true;
+    setTimeout(() => (swallow.current = false), 0);
+  };
   return (
     <nav ref={ref} aria-label={label} className={join(docked && "ui-bottomnav-dock", className)} {...rest}>
-      <div className="ui-bottomnav">
-        {items.map((i) => (
-          <a
-            key={i.value}
-            href={i.href}
-            aria-label={typeof i.label === "string" ? i.label : i.value}
-            aria-current={i.value === current ? "page" : undefined}
-            className={join("ui-bottomnav-item", i.value === current && "ui-selected")}
-          >
-            {i.icon}
-          </a>
-        ))}
+      <div
+        ref={listRef}
+        className="ui-bottomnav"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={end}
+        onClickCapture={(e) => {
+          if (swallow.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+      >
+        {items.map((i, n) => {
+          const selected = drag === null ? i.value === current : drag === n;
+          const name = typeof i.label === "string" ? i.label : i.value;
+          const content = (
+            <>
+              <span className="ui-bottomnav-icon">
+                {i.icon}
+                {i.badge && i.badge > 0 ? <span className="ui-navitem-dot" aria-hidden="true" /> : null}
+              </span>
+              {i.badge && i.badge > 0 ? <span className="ui-sr-only">{i.badge}</span> : null}
+            </>
+          );
+          const cls = join("ui-bottomnav-item", selected && "ui-selected");
+          return i.href ? (
+            <a key={i.value} href={i.href} draggable={false} aria-label={name} aria-current={i.value === current ? "page" : undefined} className={cls} onClick={i.onClick}>
+              {content}
+            </a>
+          ) : (
+            <button key={i.value} type="button" aria-label={name} aria-haspopup="dialog" className={cls} onClick={i.onClick}>
+              {content}
+            </button>
+          );
+        })}
       </div>
     </nav>
   );
@@ -3455,6 +4468,10 @@ function useSheetSwipeToClose(
     const dt = Math.max(1, Date.now() - drag.startTime);
     const velocity = dy / dt;
     if (dy >= 72 || velocity >= 0.45) {
+      // 關閉動畫從手指放開的位置接著滑出，不先彈回原位
+      const root = document.documentElement;
+      root.style.setProperty("--ui-sheet-drag-y", `${dy}px`);
+      setTimeout(() => root.style.removeProperty("--ui-sheet-drag-y"), 400);
       setDragY(0);
       onClose();
     } else {

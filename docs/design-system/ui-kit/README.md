@@ -130,15 +130,15 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Card` | `stable` | `children` + `<section>` 屬性 | `.ui-card` | 依內部子元件 |
 | `Tabs` | `stable` | `items`（含 `href`, `group`, `disabled`, `label: ReactNode`）, `value`, `onChange`, `onNavigate`, `label`, `idPrefix`, `getPanelId` | `.ui-tabs`, `.ui-tab`, `.ui-tabs-group-sep`, `.ui-tabs-group-label`, `.ui-indicator`, `.ui-selected` | 滑動選取指示器、溢位淡出（`data-overflow`）、自動捲入可視範圍；roving tabindex；`←`/`→`/`Home`/`End` 切換 |
 | `Segmented` | `stable` | `options`（含 `tone: "danger"`, `disabled`）, `value`, `onChange`, `label` | `.ui-segmented`, `.ui-segment`, `.ui-segment--danger`, `.ui-indicator`, `.ui-selected` | 滑動選取指示器；roving tabindex；方向鍵 / `Home` / `End` 切換（自動跳過 disabled） |
-| `SideNav` | `stable` | `groups`, `current`, `label` | `.ui-sidenav`, `.ui-sidenav-title`, `.ui-navitem`, `.ui-nav-active` | `Tab` / `Enter` 導覽 |
-| `BottomNav` | `stable` | `items`, `current`, `label`, `docked` | `.ui-bottomnav-dock`, `.ui-bottomnav`, `.ui-bottomnav-item`, `.ui-selected` | `Tab` / `Enter` 導覽 |
+| `SideNav` | `stable` | `groups`（項目可帶 `badge`、`children`）, `current`, `label`, `rail` | `.ui-sidenav`, `.ui-sidenav-title`, `.ui-navitem`, `.ui-navgroup`, `.ui-nav-active` | `Tab` / `Enter` 導覽；有子項的項目附展開鈕（`aria-expanded`）；`rail` 為窄軌（只留圖示，徽章變小圓點） |
+| `BottomNav` | `stable` | `items`（有 `href` 為連結，無則為按鈕＋`onClick`；可帶 `badge`）, `current`, `label`, `docked` | `.ui-bottomnav-dock`, `.ui-bottomnav`, `.ui-bottomnav-item`, `.ui-selected` | `Tab` / `Enter` 導覽；橫向滑動時選取跟著手指、放開才切換 |
 | `ToolTile` / `ToolTileButton` / `ToolTiles` | `stable` | `ToolTile`: `icon`, `label`, `href`, `active`, `badge`, `badgeLabel`, `as` (`a`/`button`); `ToolTiles`: `columns` | `.ui-tiles`, `.ui-tiles--fixed`, `.ui-tile`, `.ui-tile-badge`, `.ui-selected` | `Tab` / `Enter`（或 `Space`）操作；`badge >= 99` 自動顯示 `99+` |
 | `DayCell` | `stable` | `day`, `selected`, `label`, `onSelect` | `.ui-day`, `.ui-hit-ext`, `.ui-selected` | `Enter` / `Space` 選取 |
 | `Badge` | `stable` | `icon`, `selected`, `tone` (`neutral`/`ok`/`warn`/`danger`) | `.ui-badge`, `.ui-badge--*`, `.ui-selected` | 非互動（靜態標籤） |
 | `Avatar` | `stable` | `src`, `name`, `size` (`s`/`m`/`l`) | `.ui-avatar`, `.ui-avatar--*` | 非互動；無圖時 `role="img"` 讀出 `name` |
 | `AvatarGroup` | `stable` | `people`, `max`, `size` | `.ui-avatar-group` | 超過 `max` 顯示「+N」；整組 `aria-label` 讀出全部姓名 |
 | `PageBar` | `stable` | `title`, `breadcrumbs`, `breadcrumbLabel`, `onBack`, `backLabel`, `backIcon`, `search`, `filters`, `children` | `.ui-pagebar`, `.ui-pagebar--has-back`, `.ui-breadcrumbs`, `.ui-pagebar-actions` | 依內部連結與按鈕 |
-| `AppShell` | `stable` | `nav`, `current`, `tools`, `title`, `level` (`root`/`child`，`child` 必須 `onBack`), `breadcrumbs`, `search`, `filters`, `actions`, `brand` | `.ui-shell`, `.ui-shell-side`, `.ui-shell-main`, `.ui-shell-content` | 整個應用外殼：桌面側欄、平板／手機底部導覽、頂列、返回、工具箱（桌面／平板抽屜、手機底部面板）；`data-ui-device` 可強制三種模式 |
+| `AppShell` | `stable` | `nav`, `current`, `tools`, `title`, `level` (`root`/`child`，`child` 必須 `onBack`), `breadcrumbs`, `search`, `filters`, `actions`, `brand`, `sidebar`, `account`, `defaultPinned`/`onPinnedChange`, `onCommand`, `onUnread`/`unread` | `.ui-shell`, `.ui-shell-side`, `.ui-shell-main`, `.ui-shell-content` | 整個應用外殼。桌面：≥1024px 釘選側欄（固定佔位），否則窄軌，點開以疊蓋＋遮罩展開（`Ctrl/Cmd+\` 切換、`Esc` 收回）；`onCommand` 同時啟用 `Ctrl/Cmd+K`。雙螢幕（折疊裝置）：側欄在左螢幕、內容在右螢幕。平板／手機：底部分頁＝導覽項目＋工具箱＋帳號（不在任何一格的頁面視為工具箱），頂列選單開左側抽屜（完整導覽、`sidebar`、帳號）。桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。`tools` 項目可設 `group` 分區；`sidebar` 可傳 `({ rail }) => …`，內容用 `SidebarSection` 分區。內建：指標輸入後不畫焦點框（`html[data-ui-input]`）、跳到主要內容連結、換頁後焦點移到內容區、離線橫幅、`--ui-bottom-nav-h` 自動量測、iOS 主畫面高度修正、列印隱藏導覽。`data-ui-device` 可強制三種模式 |
 | `BackButton` | `stable` | `onClick`, `label`, `icon` | `.ui-btn--ghost` | 左上角返回；預設讀 `labels.backLabel`；`PageBar` 的 `onBack` 即使用它 |
 | `SettingsCard` / `SettingsRow` | `stable` | `SettingsCard`: `title`；`SettingsRow`: `label`, `description`, `control` (`toggle`/`segmented`/`select`/`input`) | `.ui-settings-card`, `.ui-settings-row` | 卡內列依 `control` 自動排序（開關→Segmented→選單→輸入），不可排錯 |
 | `SplitPane` | `stable` | `side`, `children` | `.ui-split`, `.ui-split-side`, `.ui-split-main` | 依內部子元件 |
@@ -161,7 +161,7 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `Accordion` | `stable` | `items`, `value`, `onChange`, `type` (`single`/`multiple`) | `.ui-accordion` | 以 `Collapsible` 組成，`aria-expanded` |
 | `Rating` | `stable` | `value`, `onChange`, `max`, `label`, `formatValue` | `.ui-rating` | 無 `onChange` 為唯讀 `role="img"`；有則 `radiogroup`，方向鍵調整 |
 | `RangeSlider` | `stable` | `value`(`[lo,hi]`), `onChange`, `min`, `max`, `step`, `labels`, `formatValue` | `.ui-range` | 兩個原生 range，端點不交錯 |
-| `Tree` | `stable` | `nodes`, `expanded`, `onExpandedChange`, `selected`, `onSelect`, `label` | `.ui-tree`, `.ui-treeitem` | `role="tree"`；↑↓←→、Home／End、Enter |
+| `Tree` | `stable` | `nodes`, `expanded`, `onExpandedChange`, `selected`, `onSelect`, `label` | `.ui-tree`, `.ui-treeitem` | `role="tree"`；↑↓←→、Home／End、Enter；節點可帶 `href`、`actions`（列尾動作）、`content`（改名）、`draggable`，`onMove` 拖曳重排（須另提供「移到…」替代操作） |
 | `Pager` | `stable` | `page`, `totalPages`, `onChange`, `getHref`, `onNavigate`, `total`, `pageSize`, `hideWhenSingle`, `labels` | `.ui-pager`, `.ui-pager-actions` | `Tab` / `Enter` 翻頁；提供 `getHref` 時渲染為 `<a href>` |
 | `BulkActionBar` | `stable` | `count`, `onClear`, `labels`, `children` | `.ui-bulkbar` | `Tab` 操作批次鈕與取消選取 |
 | `Dropzone` | `stable` | `active`, `icon`, `children` | `.ui-dropzone` | 需搭配點擊／鍵盤選檔按鈕 |
@@ -225,6 +225,8 @@ const { dismiss } = toast({
 - **動態節制**：`ui.css` 全域遵守 `prefers-reduced-motion: reduce`。
 
 ## 6. 裝置模型（電腦／平板／手機）
+
+**0.11.0 起 `UIProvider` 會自動寫入這些屬性**（`manageDevice`，預設開；另有 `manageTheme`、`managePwa`），新專案不需任何程式碼；用 `setUiDisplayMode("auto|desktop|tablet|phone")` / `useDisplayMode()` 提供使用者切換。自行管理者可在 `<html>` 預設 `data-ui-device`（kit 會讓位）或傳 `manageDevice={false}`。
 
 使用方可在 `<html>` 設定 `data-ui-device="desktop|tablet|phone"`（以及平板方向 `data-ui-tablet-layout="portrait|landscape"`）；若未設定，元件庫會依 `pointer: coarse` 與視窗寬度（`< 640px` 視為 `phone`）自動推斷（亦匯出 `useDevice()` 供應用層使用）。
 

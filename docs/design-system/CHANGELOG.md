@@ -2,6 +2,56 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [0.11.0] - 2026-12-08
+
+自 SuperGrid 外殼（`Shell.tsx`、`device.ts`、`pwa.ts`）移植通用能力進 `AppShell`，並補上原先不完整之處（#11 後續）。專案專屬部分（專案／頁面資料、指令面板內容）仍由使用方以 `nav`、`sidebar`、`onCommand` 傳入。
+
+### 平台層（新專案零膠水即得 SuperGrid 一致行為）
+- `UIProvider` 預設自動管理 `<html>`：`data-ui-device/touch/tablet-layout/fold`（折疊裝置）、深色 `.dark`（`ui:theme` 或系統偏好）、PWA 安裝事件。`manageDevice` / `manageTheme` / `managePwa` 可個別關閉（`<html>` 已有 `data-ui-device` 時自動讓位，既有專案不受影響）。
+- 新增匯出：`useDisplayMode` / `setUiDisplayMode`（自動／電腦／平板／手機，存 `ui:display`）、`useTheme` / `setUiTheme`、`usePwaInstall`、`useOnline`、`isCommitEnter`、`useOutsidePress`、`copyText`、`detectUiDevice`、`PageErrorBoundary`。
+- `AppShell` 內容區包 `PageErrorBoundary`（換頁 `current` 變更即重置）並內建 `<Toaster />`（已自行掛載者傳 `toaster={false}`）。
+- 新增 `ExpandPanel`（全螢幕專注檢視）。
+- 起始範本加入防閃爍主題腳本與 `homeHref`。`sync-cli --verify` 改以 LF 正規化雜湊，Windows CRLF 工作樹不再誤報。
+- 驗證：以 `create-app` 產生全新專案，通過 check-project／check-integration／sync --verify／tsc，並在瀏覽器確認裝置屬性自動寫入、顯示模式覆寫、主題、Toast、頁面錯誤邊界。
+
+### 新增
+- **桌面窄軌疊蓋**：側欄未釘選或視窗 <1024px 時為窄軌（只留圖示），點開以疊蓋＋遮罩展開，不推開內容；`Ctrl/Cmd+\` 切換、`Esc` 收回。取代 0.10.0 以抽屜展開的作法。
+- **`SideNav`**：項目新增 `badge`（未讀數；窄軌為小圓點）與 `children`（可展開子項，目前頁在子項時自動展開）；新增 `rail`。
+- **`BottomNav`**：項目可無 `href`（渲染成按鈕＋`onClick`，例：工具箱）、可帶 `badge`；橫向滑動時選取跟著手指，放開才切換。
+- **`AppShell`**：新增 `account`（側欄底部帳號列；平板／手機成為底部分頁最後一格）；底部分頁含「工具箱」格，不在任何一格的頁面視為工具箱的內容；`Ctrl/Cmd+K` 觸發 `onCommand`；跳到主要內容連結；換頁後焦點移到內容區；離線橫幅；自動量測並寫入 `--ui-bottom-nav-h`；iOS 主畫面高度修正（`--ui-app-height`）；列印隱藏導覽。
+- **視窗控制列覆蓋**：改為自繪可拖曳標題列（品牌名），並寫入 `--ui-titlebar-h` 讓抽屜、對話框、浮層避開。
+- **雙螢幕**：改以 JS 偵測（強制手機時除外），側欄在左螢幕、內容在右螢幕。
+- `UILabels` 新增 `collapseSidebarLabel`、`skipLabel`、`offlineLabel`、`expandGroupLabel`、`collapseGroupLabel`。
+
+- **工具箱分組**：`ShellTool` 新增 `group`，同標題的項目併成一區並附小標（SuperGrid 工具箱的「主要／專案／設定」分區）。
+- **指標輸入不畫焦點框**：`AppShell` 記下最後一次輸入方式（`html[data-ui-input]`），滑鼠、觸控之後按鈕、分頁等不畫 `:focus-visible` 外框，鍵盤操作照常顯示；文字輸入框不受影響。
+- **平板底部膠囊寬度**：直式 40rem、橫式 48rem，並新增 `data-tablet-layout`；橫放手機縮小上下內距；`scroll-padding-bottom` 讓出底部導覽。
+- **雙螢幕偵測退路**：`visualViewport.segments`（舊版瀏覽器）。
+
+- **`SidebarSection`**（側欄分區：小標題＋可選收合＋動作鈕）；`AppShell` 的 `sidebar` 可傳函式 `({ rail }) => ReactNode`，同時提供窄軌版本。專案樹、頁面樹用 `SidebarSection` 加 `Tree` 組成。
+- **`Tree` 支援側欄用的頁面樹**：`TreeNode` 新增 `href`（標籤為連結，中鍵／修飾鍵點擊開新分頁、一般點擊交給 `onSelect`）、`actions`（列尾動作槽，游標移入或焦點在列內才顯示、觸控常駐，點擊不觸發選取）、`content`（取代標籤，例：`InlineRename` 改名）、`draggable`／`nest`；`Tree` 新增 `onMove(id, targetId, 'before'|'inside'|'after')` 拖曳重排（排除放到自己或子孫，附落點指示）。拖曳不得是唯一途徑，須在 `actions` 另提供「移到…」。更多選單、新增子頁選單用 `MenuButton` 放進 `actions`；我的最愛、最近瀏覽用沒有子項的 `Tree` 節點（帶 `href`）即可。
+- **浮層開合手感**（SG-OVERLAY 動畫部分）：下拉浮層（Popover）直接出現、直接消失；底部面板只位移（開 180ms 減速滑入、關 100ms 滑出，不淡入淡出），下拉關閉時從手指放開的位置接著滑出（`--ui-sheet-drag-y`），不再彈回原位。
+- **「減少動態」偏好**（SG-MOTION）：於 `<html>` 設 `data-ui-reduce-motion` 與系統 `prefers-reduced-motion` 同效果。
+- **觸控頂列**（SG-TOUCH）：平板／手機頂列內的連結、按鈕、輸入框至少 44px 高。
+
+### 修正（原 `AppShell` 不完整處）
+- **側欄被裁切**：`.ui-shell-side` 缺 `box-sizing: border-box`，高度加上內距後比視窗高 24px，底部帳號列被裁掉。
+- **`Tree` 選取樣式**：改用縱向選取的 `.ui-nav-active`（漸層＋右緣色條），與側欄其他項目一致（原為橫向用的實心膠囊）。
+- **`useDevice` 裝置判斷**：觸控為主且短邊 <600 為手機（橫放手機原本被當平板）；觸控為主且寬度 ≤1366 為平板，更寬視為桌面（原本任何觸控裝置都是平板）。
+- **浮層橫向捲軸**（SuperGrid Issue #85、#90）：`.ui-sheet`、`.ui-popover`、`.ui-drawer-body`、`.ui-listselect-list`、`.ui-cmd-list` 橫向不捲、長選項用刪節號、底部面板欄寬鎖在容器內；`.ui-segmented`、`.ui-tabs`、`.ui-scrollstrip`、`.ui-breadcrumbs`、`.ui-table-wrap` 縱向不捲，前四者隱藏捲軸。
+- **列印**：`AppShell` 外框與內容區列印時改為一般文件流。
+- 平板／手機超出底部分頁格數的導覽項目、`sidebar` 內容原本無法到達：頂列新增選單鈕，開左側抽屜顯示完整導覽、自訂側欄與帳號。
+- 工具箱方格原本永不顯示目前頁（`active` 固定 false）：改依 `current` 判斷。
+- 工具箱方格的 `key` 原用 `label`（重名會衝突）：改優先用 `href`。
+- 雙螢幕時內容底部原本誤加底部導覽內距：改依實際導覽模式（`data-nav`）判斷。
+
+## [0.10.0] - 2026-12-08
+
+### 新增
+- **`AppShell` 擴充（#11）**：`sidebar`（導覽以外的自訂側欄內容，平板／手機以左側抽屜開啟）、`defaultPinned`／`onPinnedChange`（桌面釘選或收合為窄軌，窄軌點開以抽屜覆蓋）、`onCommand`（頂列指令面板入口）、`onUnread`／`unread`（通知入口與未讀數徽章）。
+- **PWA 視窗控制列覆蓋**（`display-mode: window-controls-overlay`）頂列讓出標題列區域並可拖曳；**雙螢幕**（`horizontal-viewport-segments: 2`）側欄與內容分屬左右螢幕。
+- `UILabels` 新增 `sidebarLabel`、`pinLabel`、`unpinLabel`、`commandLabel`、`unreadLabel`。
+
 ## [0.9.1] - 2026-12-08
 
 ### 修正

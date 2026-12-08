@@ -38,3 +38,18 @@
 | 鍵盤：`Tabs`／`Segmented`／選單方向鍵、`Home`／`End` | 已具備 |
 | 已修正：`MultiSelect` 角色與寫死文案、`DataTable` 列勾選文案、`Field` aria 接線、`Banner` 角色 | v0.8.0 |
 | 未驗證：`MultiSelect` 角色變更尚未以讀屏軟體實測 | 待使用方回報 |
+
+## SuperGrid 外殼對照（v0.11.0）
+
+| SuperGrid 項目 | 處置 |
+|---|---|
+| 釘選／窄軌疊蓋側欄、雙螢幕、WCO 標題列、底部膠囊（含工具箱、滑動）、未讀徽章、指令面板入口、跳到內容、焦點管理、離線橫幅 | 已移植進 `AppShell`／`SideNav`／`BottomNav` |
+| `SG-FOCUS`（指標輸入不畫焦點框）、`SG-OVERLAY` 的橫向捲軸修正、`SG-PRINT`（外殼部分）、平板底部膠囊寬度 | 已移植 |
+| `SG-OVERLAY` 的開合動畫（Popover 無動畫、底部面板 180ms 滑入／100ms 滑出、下拉關閉接續滑出）、`SG-MOTION`（使用者「減少動態」偏好）、`SG-TOUCH`（頂列觸控 44px） | 已移植（`data-ui-reduce-motion`、`--ui-sheet-drag-y`） |
+| 專案樹、知識庫頁面樹（`PageSidebar`／`PageTree`）、`NavGroupRow` | 已移植：`sidebar`（含 `rail` 版本）、`SidebarSection`（分區、收合、動作鈕）、`SideNav.children`（可展開群組）、`Tree`（連結節點、列尾動作、內嵌改名、拖曳重排、鍵盤完整操作）。我的最愛、最近瀏覽以帶 `href` 的 `Tree` 節點呈現；更多選單、新增子頁選單以 `MenuButton` 放進節點 `actions`。僅資料來源與頁面 CRUD（新增、複製、移到垃圾桶、搬移的 API）屬專案專屬邏輯，由使用方實作 |
+| `lib/viewport.ts`（鍵盤避讓、浮層翻轉定位） | 已內建於 Popover／BottomSheet／Dialog（`visualViewport` → `--ui-kb-inset`），不需另接 |
+| `lib/{device,pwa,theme,online,clipboard,dismiss,keys}.ts`、`ErrorBoundary`、`Toaster` | 已由 `UIProvider`／`AppShell` 內建（`useDisplayMode`、`useTheme`、`usePwaInstall`、`useOnline`、`copyText`、`useOutsidePress`、`isCommitEnter`、`PageErrorBoundary`、`Toaster`）；全新專案零程式碼取得（以 `create-app` 產生專案實測） |
+| `ExpandPanel`（全螢幕專注檢視） | 已移植（`ExpandPanel`，Esc 關閉、讓出標題列） |
+| `Avatar`、`ConfirmDialog`、`CommandPalette`、`Popover`、`Segmented`、`Select`、`Switch`、`Tabs`、`ScrollStrip`、`Pager`、`StateView`、`CollapsibleCard`／`Reveal` | kit 已有對應元件（`Avatar`、`ConfirmDialog`、`CommandPalette`、`Popover`、`Segmented`、`Select`、`Switch`、`Tabs`、`ScrollStrip`、`Pager`、`EmptyState`／`LoadError`、`Accordion`） |
+| 專案專屬、不納入 kit | `MarkdownField`、`LineChart`、`EmojiPicker`、`KbTrash`、`AiApprovals`／`AiScopeFields`、`SuggestionPanel`（Tiptap 專用）、`prefs`、資料 API |
+| 頁面進出動畫 | SuperGrid 外殼實際沒有實作（註解已過時），無可移植內容 |
