@@ -17,6 +17,7 @@ export function TrashPopover({ anchor, spaces, onClose, onChanged }: { anchor: H
   const [confirm, setConfirm] = useState<{ ids: string[]; title: string } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const editable = spaces;
+  // 確認對話框是浮層外的兄弟節點，點它會被 Popover 當成「點外面」而整個卸載，所以確認中不關浮層。
 
   const load = useCallback(async () => {
     const all = await Promise.all(
@@ -42,7 +43,7 @@ export function TrashPopover({ anchor, spaces, onClose, onChanged }: { anchor: H
 
   return (
     <>
-      <Popover anchor={anchor} open onClose={onClose} width={340} label={t("side.trash")}>
+      <Popover anchor={anchor} open onClose={() => { if (!confirm) onClose(); }} width={340} label={t("side.trash")}>
         <div className="flex h-8 items-center gap-2 px-2">
           {total > 0 && <Checkbox checked={allPicked ? true : picked.size > 0 ? "indeterminate" : false} onCheckedChange={() => setPicked(allPicked ? new Set() : new Set(items!.map((p) => p.id)))} aria-label={t("side.selectAll")} />}
           <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{picked.size > 0 ? t("side.selected", { n: picked.size }) : t("side.trash")}</p>

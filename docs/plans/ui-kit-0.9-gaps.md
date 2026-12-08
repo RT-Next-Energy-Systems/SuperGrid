@@ -10,6 +10,7 @@
 | 編號 | 內容 | 原因 |
 |---|---|---|
 | SG-OVERLAY | 浮層與底部面板的開合動畫、橫向捲軸（`.ui-popover`、`.ui-sheet`、`.ui-listselect-*`、`.ui-segmented` 等） | 提交 1964d7e 還原的開合手感；Issue #85、#90 的橫向捲軸 |
+| SG-DRAWER-ACTIONS | 抽屜內 `Actions pinned="bottom"` 的 sticky 偏移（`.ui-drawer-body .ui-actions--pinned-bottom`） | Issue #91：按鈕沒貼齊抽屜底端 |
 | SG-MOTION | `prefers-reduced-motion` 與「減少動態」偏好的 `!important` | 必須贏過 Tailwind 與 kit 的 transition |
 | SG-PRINT | 列印樣式（KB-42） | 列印需強制覆寫螢幕樣式 |
 | SG-TOUCH | 觸控最小點擊區 | NFR-5／responsive-guard 的 44px 不變條件 |

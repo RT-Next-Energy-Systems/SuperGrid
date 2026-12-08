@@ -293,14 +293,8 @@ function Preferences() {
       <SettingRow label={t("account.prefs.sidebarPinned")} hint={t("account.prefs.sidebarPinned.hint")}>
         <Switch checked={prefs.sidebarPinned} onChange={(v) => setPref("sidebarPinned", v)} label={t("account.prefs.sidebarPinned")} />
       </SettingRow>
-      <SettingRow label={t("account.prefs.sidebarProjectCount")} hint={t("account.prefs.sidebarProjectCount.hint")}>
-        <Select value={String(prefs.sidebarProjectCount)} onChange={(e) => setPref("sidebarProjectCount", Number(e.target.value) as 4 | 8 | 12)} aria-label={t("account.prefs.sidebarProjectCount")} className="w-40">
-          {[4, 8, 12].map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </Select>
+      <SettingRow label={t("account.prefs.reduceMotion")} hint={t("account.prefs.reduceMotion.hint")}>
+        <Switch checked={prefs.reduceMotion} onChange={(v) => setPref("reduceMotion", v)} label={t("account.prefs.reduceMotion")} />
       </SettingRow>
       <SettingRow label={t("account.prefs.weekStart")} hint={t("account.prefs.weekStart.hint")}>
         <Segmented
@@ -313,18 +307,6 @@ function Preferences() {
           ]}
         />
       </SettingRow>
-      <SettingRow label={t("account.prefs.reduceMotion")} hint={t("account.prefs.reduceMotion.hint")}>
-        <Switch checked={prefs.reduceMotion} onChange={(v) => setPref("reduceMotion", v)} label={t("account.prefs.reduceMotion")} />
-      </SettingRow>
-      <SettingRow label={t("account.prefs.startPage")} hint={t("account.prefs.startPage.hint")}>
-        <Select value={prefs.startPage} onChange={(e) => setPref("startPage", e.target.value as StartPage)} aria-label={t("account.prefs.startPage")} className="w-40">
-          {startPages.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-      </SettingRow>
       <SettingRow label={t("account.prefs.textSize")}>
         <Segmented
           label={t("account.prefs.textSize")}
@@ -336,6 +318,24 @@ function Preferences() {
             { value: "large", label: t("account.prefs.textSize.large") },
           ]}
         />
+      </SettingRow>
+      <SettingRow label={t("account.prefs.sidebarProjectCount")} hint={t("account.prefs.sidebarProjectCount.hint")}>
+        <Select value={String(prefs.sidebarProjectCount)} onChange={(e) => setPref("sidebarProjectCount", Number(e.target.value) as 4 | 8 | 12)} aria-label={t("account.prefs.sidebarProjectCount")} className="w-40">
+          {[4, 8, 12].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </Select>
+      </SettingRow>
+      <SettingRow label={t("account.prefs.startPage")} hint={t("account.prefs.startPage.hint")}>
+        <Select value={prefs.startPage} onChange={(e) => setPref("startPage", e.target.value as StartPage)} aria-label={t("account.prefs.startPage")} className="w-40">
+          {startPages.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
       </SettingRow>
     </SectionCard>
   );
