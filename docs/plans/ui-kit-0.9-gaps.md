@@ -15,8 +15,8 @@
 | SG-TOUCH | 觸控最小點擊區 | NFR-5／responsive-guard 的 44px 不變條件 |
 | SG-FOCUS | 指標輸入時不畫焦點框 | 必須贏過 Tailwind 的 focus-visible ring |
 
-以上需要 kit 提供對應能力後才能移除；尚未對 kit repo 開 `kit-request` Issue（會公開發佈，待維護者決定）。
+以上需要 kit 提供對應能力後才能移除。
 
 ## 未解：全專案沒有 `<AppShell>`
 `components/app/Shell.tsx` 是自己的外殼：可釘選側邊欄、專案樹與頁面樹、並排雙螢幕、桌面 PWA 標題列、指令面板、未讀數、頁面進出動畫。`AppShell` 只吃 `nav` 群組與 `tools`，表達不了這些，直接換掉會移除功能並破壞 `responsive-guard`／`overlay-guard`。
-需先向 kit 提需求（可擴充的側欄內容、釘選、標題列讓位），再遷移。在那之前這一項硬規則會持續失敗，CI 若啟用 `check-project` 需先處理。
+已向 kit 提需求：https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit/issues/11（kit 支援後再遷移）。在那之前這一項硬規則會持續失敗，CI 若啟用 `check-project` 需先處理。
