@@ -2,6 +2,15 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.2.0] - 2026-12-09
+
+SuperGrid Issue #14–#17：
+
+- **手機點擊不再黏住 hover 底色**：所有 `:hover` 樣式限定 `@media (hover: hover)`，觸控裝置點一下後不會變暗。
+- **手機／平板禁止顯示桌面側欄**：雙螢幕並排版面只在桌面生效，另加 CSS 保險隱藏 `.ui-shell-side-wrap`。
+- **桌面側欄只列頂層頁面**：新增 `SideNav` `flat` prop（不展開子項，子頁啟用時上層亮起）；桌面側欄不再放 `sidebar` 內容與指令鈕（僅平板／手機抽屜保留）；移除釘選按鈕，改由使用方偏好設定以新的 `pinned` prop 控制，`onPinnedChange` 停用。
+- **指令面板桌面／平板固定位置與尺寸**：不再隨內容高度變動。
+
 ## [1.1.0] - 2026-12-09
 
 SuperGrid 需求缺口（Issue 1、2）：

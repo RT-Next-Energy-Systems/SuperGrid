@@ -1,10 +1,10 @@
-// 應用外殼（ADR 0055）：由 RTnexen UI Kit v0.13.0 的 <AppShell> 統一提供側欄、窄軌、抽屜、底部分頁與工具箱。
+// 應用外殼（ADR 0055）：由 RTnexen UI Kit v1.2.0 的 <AppShell> 統一提供側欄、窄軌、抽屜、底部分頁與工具箱。
 import { type ReactNode, useEffect, useState } from "react";
 import { AppShell, type ShellTool, type SideNavProps } from "@kit/UI";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
 import { useUnread } from "../../lib/inbox";
-import { setPref, usePrefs } from "../../lib/prefs";
+import { usePrefs } from "../../lib/prefs";
 import { navigate } from "../../lib/router";
 import { useApi } from "../../lib/use-api";
 import type { ProjectSummary } from "../../pages/project/types";
@@ -98,8 +98,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
       }
       sidebar={({ rail }) => (rail ? null : <PageSidebar />)}
       account={{ name: me.name, href: "/settings/account", src: me.avatarUrl ?? undefined }}
-      defaultPinned={sidebarPinned}
-      onPinnedChange={(pinned) => setPref("sidebarPinned", pinned)}
+      pinned={sidebarPinned}
       onCommand={() => setPaletteOpen(true)}
       onUnread={() => navigate("/inbox")}
       unread={unread}

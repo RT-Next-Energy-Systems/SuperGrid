@@ -1,11 +1,13 @@
-// /kb 與 /kb/:pageId：頁面清單在左側欄（components/app/PageSidebar.tsx），這裡只顯示目前的頁面或總覽。
+// /kb 與 /kb/:pageId：桌面的頁面清單放在內容左欄（kit 桌面側欄只列頂層頁面），平板與手機在側欄抽屜（components/app/PageSidebar.tsx）。
+import { PageSidebar } from "../../components/app/PageSidebar";
 import { LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";
+import { useDevice } from "../../lib/device";
 import { notifyTreeChanged } from "../../lib/tree-events";
 import { useApi } from "../../lib/use-api";
 import { KbOverview } from "./KbOverview";
-import { PageView, type SpaceRef } from "./KbWorkspace";
+import { KbLayout, PageView, type SpaceRef } from "./KbWorkspace";
 
 interface Space {
   id: string;
@@ -16,6 +18,7 @@ interface Space {
 
 export function KbPage({ me, pageId }: { me: Me; pageId: string | null }) {
   const { state } = useApi<{ spaces: Space[] }>("/kb/spaces");
+  const { isDesktop } = useDevice();
   const hrefFor = (id: string) => (id ? `/kb/${id}` : "/kb");
 
   if (state.status === "loading") {
@@ -40,9 +43,6 @@ export function KbPage({ me, pageId }: { me: Me; pageId: string | null }) {
     rootHref: s.kind === "team" || !s.projectId ? "/kb" : `/projects/${s.projectId}?tab=kb`,
   }));
 
-  return (
-    <main className="flex w-full min-w-0 flex-col gap-4 px-4 pb-6">
-      {pageId ? <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={spaces} onTreeChanged={notifyTreeChanged} /> : <KbOverview />}
-    </main>
-  );
+  const content = pageId ? <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={spaces} onTreeChanged={notifyTreeChanged} /> : <KbOverview />;
+  return <main className="flex w-full min-w-0 flex-col gap-4 px-4 pb-6">{isDesktop ? <KbLayout tree={<PageSidebar />}>{content}</KbLayout> : content}</main>;
 }

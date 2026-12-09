@@ -102,6 +102,9 @@ export type AppShellProps = ShellPage & {
   account?: ShellAccount;
   /** 桌面（≥1024px）側欄是否釘選：固定佔位、推開內容；否則為窄軌，點開以疊蓋方式展開 */
   defaultPinned?: boolean;
+  /** 受控釘選狀態；釘選開關只放在使用方的偏好設定，側欄本身不提供按鈕 */
+  pinned?: boolean;
+  /** @deprecated 側欄不再提供釘選按鈕，改由使用方偏好設定控制 pinned；此回呼不再觸發 */
   onPinnedChange?: (pinned: boolean) => void;
   /** 提供後頂列顯示全站指令面板入口，並啟用 Ctrl/Cmd+K */
   onCommand?: () => void;
@@ -169,15 +172,6 @@ function SidebarCloseSvg() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16M15 10l-2 2 2 2" />
-    </svg>
-  );
-}
-
-function PinSvg() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M9 4v16" />
     </svg>
   );
 }
@@ -256,7 +250,7 @@ const PIN_MIN_WIDTH = 1024;
  * 桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。可用 data-ui-device 強制三種模式測試。
  * level="child" 必須提供 onBack，型別即強制深層頁面有返回。
  */
-export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, subbar, actions, flush = false, mobileHeader = "full", onNavigate, sidebar, account, defaultPinned = true, onPinnedChange, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
+export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, subbar, actions, flush = false, mobileHeader = "full", onNavigate, sidebar, account, defaultPinned = true, pinned: pinnedProp, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
   const parentUi = useUI();
   const ui = useMemo(() => (onNavigate ? { ...parentUi, onNavigate } : parentUi), [parentUi, onNavigate]);
   const device = useDevice();
@@ -264,7 +258,8 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const segments = useSpannedScreens();
   const overlay = useWindowControlsOverlay();
   const online = useOnline();
-  const [pinned, setPinned] = useState(defaultPinned);
+  const [pinnedState] = useState(defaultPinned);
+  const pinned = pinnedProp ?? pinnedState;
   const [expanded, setExpanded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -273,19 +268,13 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const firstCurrent = useRef(current);
 
   // 強制手機時不分左右螢幕；其餘雙螢幕視為側欄版面
-  const spanned = segments && device !== "phone";
+  const spanned = segments && device === "desktop";
   const sideLayout = device === "desktop" || spanned;
   const landscape = device === "tablet" && wide;
   const canPin = wide && device === "desktop" && !spanned;
   const docked = spanned || (canPin && pinned);
   const titlebar = overlay && device !== "phone";
   const scrim = useAnimatedPresence(!docked && expanded, 150);
-
-  const setPin = (v: boolean) => {
-    setPinned(v);
-    setExpanded(false);
-    onPinnedChange?.(v);
-  };
 
   useEffect(() => {
     setExpanded(false);
@@ -377,9 +366,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
               <Button variant="ghost" size="s" className="ui-shell-side-icon" icon={ui.icons.close ?? <CloseSvg />} label={ui.labels.closeLabel} onClick={() => setDrawerOpen(false)} />
             ) : !spanned && !docked ? (
               <>
-                {!rail && canPin && (
-                  <Button variant="ghost" size="s" className="ui-shell-side-icon" icon={<PinSvg />} label={ui.labels.pinLabel} onClick={() => setPin(true)} />
-                )}
                 <Button
                   variant="ghost"
                   size="s"
@@ -390,18 +376,16 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   onClick={() => setExpanded(rail)}
                 />
               </>
-            ) : !spanned && docked ? (
-              <Button variant="ghost" size="s" className="ui-shell-side-icon" icon={<PinSvg />} label={ui.labels.unpinLabel} onClick={() => setPin(false)} />
             ) : null}
           </div>
         )}
         <div className={join("ui-shell-sidenav", rail && "ui-shell-sidenav--rail")}>
-          <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail={rail} onRepeat={onRepeat} />
-          {sideContent(rail)}
+          <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail={rail} flat={!inDrawer} onRepeat={onRepeat} />
+          {inDrawer && sideContent(rail)}
         </div>
-        {(onCommand || account) && (
+        {((onCommand && inDrawer) || account) && (
           <div className={join("ui-shell-sidefoot", rail && "ui-shell-sidefoot--rail")}>
-            {onCommand && (
+            {onCommand && inDrawer && (
               <button
                 type="button"
                 title={rail ? `${ui.labels.commandLabel} (Ctrl K)` : undefined}

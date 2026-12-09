@@ -487,10 +487,12 @@ export interface SideNavProps extends HTMLAttributes<HTMLElement> {
   rail?: boolean;
   /** 點擊目前已在的項目時觸發（例：側欄 rail 切換展開／收合） */
   onRepeat?: () => void;
+  /** 平面模式：不展開子項，只列頂層頁面；子頁啟用時其上層項目亮起（桌面側欄用） */
+  flat?: boolean;
 }
 
 /** 分組導覽（縱向）：選中與左側導覽相同（往右緣漸層 + 右緣實線）。群組標題不可點；支援徽章、可展開子項與窄軌。 */
-export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ groups, current, label, rail = false, onRepeat, className, ...rest }, ref) {
+export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ groups, current, label, rail = false, flat = false, onRepeat, className, ...rest }, ref) {
   const ui = useUI();
   const [open, setOpen] = useState<Set<string>>(
     () => new Set(groups.flatMap((g) => g.items).filter((i) => i.children?.some((c) => c.href === current)).map((i) => i.href)),
@@ -517,7 +519,7 @@ export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ 
               {g.items.map((i) => {
                 const cur = i.href === current;
                 const childActive = Boolean(i.children?.some((c) => c.href === current));
-                const kids = !rail && i.children?.length ? i.children : null;
+                const kids = !rail && !flat && i.children?.length ? i.children : null;
                 const isOpen = Boolean(kids) && open.has(i.href);
                 const link = (
                   <a
@@ -528,7 +530,7 @@ export const SideNav = forwardRef<HTMLElement, SideNavProps>(function SideNav({ 
                       if (cur || childActive) onRepeat?.();
                       handleUiNavigate(ui, e, i.href);
                     }}
-                    className={join("ui-navitem", rail && "ui-navitem--rail", !kids && (cur || (rail && childActive)) && "ui-nav-active")}
+                    className={join("ui-navitem", rail && "ui-navitem--rail", !kids && (cur || ((rail || flat) && childActive)) && "ui-nav-active")}
                   >
                     {i.icon}
                     {rail ? <span className="ui-sr-only">{i.label}</span> : <span className="ui-navitem-label">{i.label}</span>}
