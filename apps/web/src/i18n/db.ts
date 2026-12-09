@@ -397,6 +397,7 @@ export const dbMessages = {
   "side.favorite": "我的最愛",
   "side.favorites": "我的最愛",
   "side.more": "更多",
+  "side.pages": "頁面",
   "side.trash": "垃圾桶",
   "side.trashEmpty": "垃圾桶是空的。",
   "side.restore": "還原「{title}」",

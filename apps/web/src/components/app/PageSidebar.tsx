@@ -7,7 +7,7 @@ import { useDevice } from "../../lib/device";
 import { match, navigate, usePath, useSearch } from "../../lib/router";
 import { G } from "./glyphs";
 import { AddMenu, focusRing, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "./PageTree";
-import { Reveal } from "./Reveal";
+import { ExpandChevron, Reveal } from "./Reveal";
 import { Link } from "./ui";
 
 export { PageIcon };
@@ -30,6 +30,13 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
   const projectKbOpen = projectRoute && (projectRoute.tab === "kb" || search.get("tab") === "kb") ? projectRoute.id : null;
   const projectPage = projectKbOpen ? search.get("page") : null;
   const [closedSpaces, setClosedSpaces] = useState<Set<string>>(() => readSet("sg:tree-closed-spaces"));
+  const [kbOpen, setKbOpen] = useState(() => !readSet("sg:kb-closed").has("1"));
+  const toggleKb = () => {
+    setKbOpen((v) => {
+      writeSet("sg:kb-closed", v ? new Set(["1"]) : new Set());
+      return !v;
+    });
+  };
   const [addMenu, setAddMenu] = useState<{ space: TreeSpace; el: HTMLElement } | null>(null);
   const favIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
   const [recent, setRecent] = useState<{ id: string; title: string; icon: string | null; kind: "page" | "database" | "row" | "department" }[]>(() => {
@@ -94,8 +101,19 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
 
   return (
     <div className="flex flex-col gap-0.5">
-      {/* 「知識庫」入口已在上方導覽群組，這裡只放頁面樹，避免重複（#94）。 */}
-      <div>
+      {/* 「知識庫」入口在上方導覽群組（#94），這裡只放收合開關與頁面樹。 */}
+      <button
+        type="button"
+        onClick={toggleKb}
+        aria-expanded={kbOpen}
+        aria-label={kbOpen ? t("nav.collapseKb") : t("nav.expandKb")}
+        className={`flex ${touch ? "h-11" : "h-7"} w-full items-center justify-between rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent ${focusRing}`}
+      >
+        {t("side.pages")}
+        <ExpandChevron open={kbOpen} />
+      </button>
+
+      <Reveal open={kbOpen}>
         <div className="flex flex-col gap-2 pb-1 pt-1">
           {favorites.length > 0 && (
             <section aria-label={t("side.favorites")} className="flex flex-col">
@@ -175,7 +193,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
             </section>
           )}
         </div>
-      </div>
+      </Reveal>
 
       {addMenu &&<AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} spaceKind={addMenu.space.kind} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
     </div>
