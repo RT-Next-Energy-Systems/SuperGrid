@@ -1,0 +1,103 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
+
+const { kbData, mockStorage } = vi.hoisted(() => {
+  const store = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+  };
+  return {
+    mockStorage,
+    kbData: {
+      spaces: [
+        { id: "team-1", kind: "team" as const, projectId: null, name: null },
+        { id: "proj-1", kind: "project" as const, projectId: "p1", name: "SuperGrid" },
+      ],
+      trees: {
+        "team-1": {
+          canEdit: true,
+          pages: [{ id: "pg-1", title: "首頁文件", kind: "page" as const, icon: null, parentId: null, position: 0 }],
+        },
+        "proj-1": {
+          canEdit: true,
+          pages: [{ id: "pg-2", title: "架構說明", kind: "page" as const, icon: null, parentId: null, position: 0 }],
+        },
+      },
+      favorites: [],
+      loaded: true,
+      reload: vi.fn(),
+    },
+  };
+});
+
+vi.stubGlobal("localStorage", mockStorage);
+vi.stubGlobal("window", {
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+  location: { pathname: "/", search: "" },
+});
+
+vi.mock("../../lib/device", () => ({
+  useDevice: () => ({ device: "tablet", touch: true, isDesktop: false, isTabletLandscape: false }),
+}));
+
+vi.mock("../../lib/router", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("../../lib/router")>();
+  return {
+    ...orig,
+    match: () => null,
+    navigate: vi.fn(),
+    usePath: () => "/",
+    useSearch: () => new URLSearchParams(),
+  };
+});
+
+vi.mock("./PageTree", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("./PageTree")>();
+  return {
+    ...orig,
+    useKbData: () => kbData,
+  };
+});
+
+import { PageSidebar } from "./PageSidebar";
+
+describe("PageSidebar (#94)", () => {
+  beforeEach(() => {
+    mockStorage.clear();
+  });
+
+  it("展開時不再重複渲染「知識庫」按鈕或 /kb 入口", () => {
+    const html = renderToStaticMarkup(<PageSidebar />);
+    expect(html).not.toContain(`>${t("nav.kb")}<`);
+    expect(html).not.toContain('href="/kb"');
+    expect(html).toContain(t("side.pages"));
+    expect(html).toContain("首頁文件");
+  });
+
+  it("collapsible=false（桌面知識庫內容欄）不顯示「頁面」收合鈕，即使 sg:kb-closed=1 仍展開頁面樹", () => {
+    mockStorage.setItem("sg:kb-closed", '["1"]');
+    const html = renderToStaticMarkup(<PageSidebar collapsible={false} />);
+    expect(html).not.toContain(`>${t("side.pages")}<`);
+    expect(html).not.toContain(`aria-label="${t("nav.expandKb")}"`);
+    expect(html).toContain("首頁文件");
+    expect(html).toContain("架構說明");
+  });
+
+  it("Shell 只透過 AppShell nav 放一個 /kb 入口，且 desktop 側欄不掛重複入口", () => {
+    const shell = readFileSync(join(import.meta.dirname, "Shell.tsx"), "utf8");
+    const kbMatches = shell.match(/href:\s*"\/kb"/g) ?? [];
+    // nav 與 tools 各一筆（沒有額外側欄重複入口）
+    expect(kbMatches.length).toBe(2);
+    expect(shell).not.toContain("NavGroupRow");
+
+    const kitShell = readFileSync(join(import.meta.dirname, "../../../../../docs/design-system/ui-kit/components/shell.tsx"), "utf8");
+    expect(kitShell).toContain("{inDrawer && sideContent(rail)}");
+  });
+});

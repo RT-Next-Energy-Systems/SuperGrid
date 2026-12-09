@@ -20,7 +20,7 @@ export const teamHref = (id: string) => (id ? `/kb/${id}` : "/kb");
 export const projectKbHref = (projectId: string) => (id: string) => (id ? `/projects/${projectId}?tab=kb&page=${id}` : `/projects/${projectId}?tab=kb`);
 export const hrefForSpace = (s: TreeSpace) => (s.kind === "team" || !s.projectId ? teamHref : projectKbHref(s.projectId));
 
-export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepeat?: () => void }) {
+export function PageSidebar({ rail = false, onRepeat, collapsible = true }: { rail?: boolean; onRepeat?: () => void; collapsible?: boolean }) {
   const { spaces, trees, favorites, loaded, reload } = useKbData();
   const { touch } = useDevice();
   const path = usePath();
@@ -99,103 +99,111 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
   const teamSpace = spaces.find((s) => s.kind === "team");
   const projectSpaces = spaces.filter((s) => s.kind === "project" && (trees[s.id]?.pages.length || trees[s.id]?.canEdit));
 
+  const body = (
+    <div className="flex flex-col gap-2 pb-1 pt-1">
+      {favorites.length > 0 && (
+        <section aria-label={t("side.favorites")} className="flex flex-col">
+          <h2 className={groupLabel}>{t("side.favorites")}</h2>
+          <ul>
+            {favorites.map((f) => (
+              <li key={f.id}>
+                <a
+                  href={`/kb/${f.id}`}
+                  aria-current={kbMatch === f.id ? "page" : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.button !== 0) return;
+                    e.preventDefault();
+                    navigate(`/kb/${f.id}`);
+                  }}
+                  className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === f.id ? "nav-active" : ""}`}
+                >
+                  <PageIcon page={f} />
+                  <span className="truncate">{f.title || t("kb.untitled")}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {shownRecent.length > 0 && (
+        <section aria-label={t("side.recent")} className="flex flex-col">
+          <h2 className={groupLabel}>{t("side.recent")}</h2>
+          <ul>
+            {shownRecent.map((r) => (
+              <li key={r.id}>
+                <a
+                  href={`/kb/${r.id}`}
+                  aria-current={kbMatch === r.id ? "page" : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.button !== 0) return;
+                    e.preventDefault();
+                    navigate(`/kb/${r.id}`);
+                  }}
+                  className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === r.id ? "nav-active" : ""}`}
+                >
+                  <PageIcon page={r} />
+                  <span className="truncate">{r.title || t("kb.untitled")}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {teamSpace && trees[teamSpace.id] && (
+        <section aria-label={t("kb.teamKnowledge")} className="flex flex-col">
+          <h2 className={groupLabel}>{t("kb.teamKnowledge")}</h2>
+          <PageTree space={teamSpace} tree={trees[teamSpace.id]!} selectedId={kbMatch} hrefFor={teamHref} favIds={favIds} reload={reload} />
+          {trees[teamSpace.id]!.pages.length === 0 && <EmptyState compact>{t("dept.empty")}</EmptyState>}
+        </section>
+      )}
+
+      {projectSpaces.length > 0 && (
+        <section aria-label={t("kb.projectKnowledge")} className="flex flex-col">
+          <h2 className={groupLabel}>{t("kb.projectKnowledge")}</h2>
+          {projectSpaces.map((s) => {
+            const tree = trees[s.id]!;
+            const closed = closedSpaces.has(s.id);
+            return (
+              <div key={s.id} className="flex flex-col">
+                <GroupRow label={s.name ?? ""} glyph="project" href={s.projectId ? `/projects/${s.projectId}?tab=kb` : undefined} open={!closed} onToggle={() => toggleSpace(s.id)} onAdd={tree.canEdit ? (el) => setAddMenu({ space: s, el }) : undefined} />
+                <Reveal open={!closed}>
+                  <div className="ml-2">
+                    <PageTree space={s} tree={tree} selectedId={s.projectId === projectKbOpen ? projectPage : null} hrefFor={hrefForSpace(s)} favIds={favIds} reload={reload} />
+                  </div>
+                </Reveal>
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-0.5">
-      {/* 「知識庫」入口在上方導覽群組（#94），這裡只放收合開關與頁面樹。 */}
-      <button
-        type="button"
-        onClick={toggleKb}
-        aria-expanded={kbOpen}
-        aria-label={kbOpen ? t("nav.collapseKb") : t("nav.expandKb")}
-        className={`flex ${touch ? "h-11" : "h-7"} w-full items-center justify-between rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent ${focusRing}`}
-      >
-        {t("side.pages")}
-        <ExpandChevron open={kbOpen} />
-      </button>
+      {collapsible ? (
+        <>
+          {/* 「知識庫」入口在上方導覽群組（#94），這裡只放收合開關與頁面樹。 */}
+          <button
+            type="button"
+            onClick={toggleKb}
+            aria-expanded={kbOpen}
+            aria-label={kbOpen ? t("nav.collapseKb") : t("nav.expandKb")}
+            className={`flex ${touch ? "h-11" : "h-7"} w-full items-center justify-between rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent ${focusRing}`}
+          >
+            {t("side.pages")}
+            <ExpandChevron open={kbOpen} />
+          </button>
 
-      <Reveal open={kbOpen}>
-        <div className="flex flex-col gap-2 pb-1 pt-1">
-          {favorites.length > 0 && (
-            <section aria-label={t("side.favorites")} className="flex flex-col">
-              <h2 className={groupLabel}>{t("side.favorites")}</h2>
-              <ul>
-                {favorites.map((f) => (
-                  <li key={f.id}>
-                    <a
-                      href={`/kb/${f.id}`}
-                      aria-current={kbMatch === f.id ? "page" : undefined}
-                      onClick={(e) => {
-                        if (e.metaKey || e.ctrlKey || e.button !== 0) return;
-                        e.preventDefault();
-                        navigate(`/kb/${f.id}`);
-                      }}
-                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === f.id ? "nav-active" : ""}`}
-                    >
-                      <PageIcon page={f} />
-                      <span className="truncate">{f.title || t("kb.untitled")}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <Reveal open={kbOpen}>{body}</Reveal>
+        </>
+      ) : (
+        body
+      )}
 
-          {shownRecent.length > 0 && (
-            <section aria-label={t("side.recent")} className="flex flex-col">
-              <h2 className={groupLabel}>{t("side.recent")}</h2>
-              <ul>
-                {shownRecent.map((r) => (
-                  <li key={r.id}>
-                    <a
-                      href={`/kb/${r.id}`}
-                      aria-current={kbMatch === r.id ? "page" : undefined}
-                      onClick={(e) => {
-                        if (e.metaKey || e.ctrlKey || e.button !== 0) return;
-                        e.preventDefault();
-                        navigate(`/kb/${r.id}`);
-                      }}
-                      className={`flex h-7 items-center gap-1 rounded-md px-2 text-sm hover:bg-sidebar-accent ${focusRing} ${kbMatch === r.id ? "nav-active" : ""}`}
-                    >
-                      <PageIcon page={r} />
-                      <span className="truncate">{r.title || t("kb.untitled")}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {teamSpace && trees[teamSpace.id] && (
-            <section aria-label={t("kb.teamKnowledge")} className="flex flex-col">
-              <h2 className={groupLabel}>{t("kb.teamKnowledge")}</h2>
-              <PageTree space={teamSpace} tree={trees[teamSpace.id]!} selectedId={kbMatch} hrefFor={teamHref} favIds={favIds} reload={reload} />
-              {trees[teamSpace.id]!.pages.length === 0 && <EmptyState compact>{t("dept.empty")}</EmptyState>}
-            </section>
-          )}
-
-          {projectSpaces.length > 0 && (
-            <section aria-label={t("kb.projectKnowledge")} className="flex flex-col">
-              <h2 className={groupLabel}>{t("kb.projectKnowledge")}</h2>
-              {projectSpaces.map((s) => {
-                const tree = trees[s.id]!;
-                const closed = closedSpaces.has(s.id);
-                return (
-                  <div key={s.id} className="flex flex-col">
-                    <GroupRow label={s.name ?? ""} glyph="project" href={s.projectId ? `/projects/${s.projectId}?tab=kb` : undefined} open={!closed} onToggle={() => toggleSpace(s.id)} onAdd={tree.canEdit ? (el) => setAddMenu({ space: s, el }) : undefined} />
-                    <Reveal open={!closed}>
-                      <div className="ml-2">
-                        <PageTree space={s} tree={tree} selectedId={s.projectId === projectKbOpen ? projectPage : null} hrefFor={hrefForSpace(s)} favIds={favIds} reload={reload} />
-                      </div>
-                    </Reveal>
-                  </div>
-                );
-              })}
-            </section>
-          )}
-        </div>
-      </Reveal>
-
-      {addMenu &&<AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} spaceKind={addMenu.space.kind} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
+      {addMenu && <AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} spaceKind={addMenu.space.kind} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
     </div>
   );
 }

@@ -44,5 +44,5 @@ export function KbPage({ me, pageId }: { me: Me; pageId: string | null }) {
   }));
 
   const content = pageId ? <PageView key={pageId} pageId={pageId} me={me} hrefFor={hrefFor} spaces={spaces} onTreeChanged={notifyTreeChanged} /> : <KbOverview />;
-  return <main className="flex w-full min-w-0 flex-col gap-4 px-4 pb-6">{isDesktop ? <KbLayout tree={<PageSidebar />}>{content}</KbLayout> : content}</main>;
+  return <main className="flex w-full min-w-0 flex-col gap-4 px-4 pb-6">{isDesktop ? <KbLayout tree={<PageSidebar collapsible={false} />}>{content}</KbLayout> : content}</main>;
 }
