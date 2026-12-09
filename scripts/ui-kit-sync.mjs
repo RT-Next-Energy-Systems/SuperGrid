@@ -27,7 +27,11 @@ const walk = (dir) =>
 /** kit 對外發布的內容：根目錄的 README.md、LICENSE、CHANGELOG.md（README 有連結到它們，MIT 授權也要隨程式碼帶著）與 ui-kit/。 */
 const isPublished = (r) => ["README.md", "LICENSE", "CHANGELOG.md"].includes(r) || r.startsWith("ui-kit/");
 const rel = (root, p) => relative(root, p).split(sep).join("/");
-const sha = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
+const sha = (p) => {
+  const buf = readFileSync(p);
+  const normalized = buf.includes(0) ? buf : buf.toString("utf8").replaceAll("\r\n", "\n");
+  return createHash("sha256").update(normalized).digest("hex");
+};
 
 /** 資料夾內所有檔案的 { 相對路徑: sha256 }（排序後穩定）。 */
 export function manifest(root) {
