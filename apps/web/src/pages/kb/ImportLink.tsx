@@ -1,5 +1,6 @@
 // 知識庫的「匯入」與「連結」（KB-54、KB-55、ADR 0036）：兩個抽屜，由頁面樹的「＋」選單開啟。
 // 匯入：本機 .md 檔，或專案 repo 裡的 .md；連結：把其他知識庫的頁面連進來（雙向同步或不同步）。
+import { geo } from "@kit/UI";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -311,8 +312,8 @@ export function LinkDrawer({ spaceId, parentId, hrefFor, onClose }: { spaceId: s
                         aria-checked={pick === page.id}
                         disabled={!selectable}
                         onClick={() => setPick(page.id)}
-                        style={{ paddingLeft: 12 + depth * 16 }}
-                        className={`flex h-9 w-full items-center gap-2 pr-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selectable ? "hover:bg-accent" : "text-muted-foreground"} ${pick === page.id ? "bg-accent font-medium" : ""}`}
+                        style={geo({ indent: 12 + depth * 16 })}
+                        className={`ui-geo-indent flex h-9 w-full items-center gap-2 pr-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${selectable ? "hover:bg-accent" : "text-muted-foreground"} ${pick === page.id ? "bg-accent font-medium" : ""}`}
                       >
                         <PageIcon page={page} />
                         <span className="min-w-0 flex-1 truncate">{page.title || t("kb.untitled")}</span>

@@ -1,6 +1,7 @@
 // 輕量即時折線圖（design.md 第 12 節：不引入圖表函式庫）。純 SVG：viewBox 固定、寬度隨容器，
 // 線寬用 non-scaling-stroke 維持 1.5px；Y 軸刻度與數值放在 SVG 外的 HTML，字不會被拉伸。
 // 資料由呼叫端維護成固定長度的陣列（最新在右）；null 表示當時沒有資料，線會在那裡斷開。
+import { geo } from "@kit/UI";
 import { useId } from "react";
 
 export interface ChartSeries {
@@ -104,7 +105,7 @@ export function LineChart({
       <figcaption className="flex flex-wrap gap-x-4 gap-y-0.5 pl-14 text-xs text-muted-foreground">
         {series.map((s, i) => (
           <span key={i} className="inline-flex items-center gap-1.5 tabular-nums">
-            <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: s.color }} />
+            <span aria-hidden className="ui-geo-series h-0.5 w-3 rounded-full" style={geo({ series: s.color })} />
             {lastText[i]}
           </span>
         ))}

@@ -1,6 +1,7 @@
 // 日曆的四種檢視（CAL-5）：月、週、日、議程。版型參考 lramos33/big-calendar（MIT）的 month-view、week-and-day-view、agenda-view，
 // 依 SuperGrid 的裝置規範改寫（mobile-tablet.md）：觸控裝置的月格整格可點（選日期，不靠點小標籤），
 // 時間軸的空白處可點來新增；所有手勢都有按鈕可替代。
+import { geo } from "@kit/UI";
 import { addDays, addMonths, format, isSameDay, isToday, startOfDay, startOfWeek, subMonths } from "date-fns";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { G } from "../../components/app/glyphs";
@@ -248,7 +249,7 @@ export function TimeGrid({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid border-b border-border" style={{ gridTemplateColumns: cols }}>
+      <div className="ui-geo-cols border-b border-border" style={geo({ cols })}>
         <div />
         {days.map((d) => {
           const numCls = `inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums ${isToday(d) ? "bg-primary font-medium text-primary-foreground" : "text-foreground"}`;
@@ -272,7 +273,7 @@ export function TimeGrid({
         })}
       </div>
       {allDay.length > 0 && (
-        <div className="grid max-h-28 overflow-y-auto border-b border-border py-1" style={{ gridTemplateColumns: cols }}>
+        <div className="ui-geo-cols max-h-28 overflow-y-auto border-b border-border py-1" style={geo({ cols })}>
           <div className="pr-1 text-right text-2xs text-muted-foreground">{t("cal.allDay")}</div>
           {days.map((d) => (
             <div
@@ -290,10 +291,10 @@ export function TimeGrid({
         </div>
       )}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="relative grid" style={{ gridTemplateColumns: cols, height: 24 * HOUR_PX }}>
+        <div className="relative grid" style={{ /* KIT-GAP: SG-DYNAMIC */ gridTemplateColumns: cols, height: 24 * HOUR_PX }}>
           <div className="relative">
             {Array.from({ length: 24 }, (_, h) => (
-              <span key={h} className="absolute right-1 -translate-y-1/2 text-2xs text-muted-foreground tabular-nums" style={{ top: h * HOUR_PX }}>
+              <span key={h} className="ui-geo right-1 -translate-y-1/2 text-2xs text-muted-foreground tabular-nums" style={geo({ y: h * HOUR_PX })}>
                 {h === 0 ? "" : `${String(h).padStart(2, "0")}:00`}
               </span>
             ))}
@@ -310,8 +311,8 @@ export function TimeGrid({
                     type="button"
                     tabIndex={-1}
                     aria-label={`${format(d, "M/d")} ${String(h).padStart(2, "0")}:00 ${t("cal.new")}`}
-                    className="absolute inset-x-0 border-t border-border/60 hover:bg-accent/30"
-                    style={{ top: h * HOUR_PX, height: HOUR_PX }}
+                    className="ui-geo right-0 border-t border-border/60 hover:bg-accent/30"
+                    style={geo({ x: 0, y: h * HOUR_PX, h: HOUR_PX })}
                     onClick={() => {
                       const at = new Date(d);
                       at.setHours(h, 0, 0, 0);
@@ -339,7 +340,7 @@ export function TimeGrid({
                   );
                 })}
                 {isToday(d) && (
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger" style={{ top: ((now.getHours() * 60 + now.getMinutes()) / 1440) * 24 * HOUR_PX }}>
+                  <div aria-hidden className="ui-geo pointer-events-none right-0 z-10 border-t-2 border-danger" style={geo({ x: 0, y: ((now.getHours() * 60 + now.getMinutes()) / 1440) * 24 * HOUR_PX })}>
                     <span className="absolute -top-1.5 -left-1.5 size-3 rounded-full bg-danger" />
                   </div>
                 )}

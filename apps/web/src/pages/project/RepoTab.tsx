@@ -214,11 +214,11 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
 
   return (
     <div className="flex flex-col gap-3">
-      <PageBar bare secondary>
-        <Tabs label={t("repo.views")} value={view} onChange={(v) => setParam("view", v)} items={views.map((v) => ({ value: v, label: t(`repo.${v}`) }))} />
+      <PageBar bare secondary className={view === "components" ? "" : "max-md:flex-nowrap!"}>
+        <Tabs className="min-w-0 max-md:flex-1" label={t("repo.views")} value={view} onChange={(v) => setParam("view", v)} items={views.map((v) => ({ value: v, label: t(`repo.${v}`) }))} />
         {view === "components" && <SearchInput value={libQuery} onChange={setLibQuery} placeholder={t("kicad.search")} aria-label={t("kicad.search")} />}
         <div ref={setPreviewSlot} className="flex min-w-0 items-center gap-2" />
-        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-md:shrink-0 max-md:flex-nowrap">
           <PageBarFilters label={t("repo.switch")}>
           {repos.length > 1 && (
             <Select aria-label={t("repo.switch")} size="sm" value={repo.id} onChange={(e) => { setSha(null); setParam("repo", e.target.value); }}>
@@ -251,7 +251,7 @@ export function RepoTab({ project, category, onChanged }: { project: ProjectDeta
               }}
             >
               <G.sync size={14} strokeWidth={1.5} aria-hidden className={syncing ? "motion-safe:animate-spin" : ""} />
-              {t("repo.sync")}
+              <span className="phone-sr-only">{t("repo.sync")}</span>
             </button>
           )}
         </div>

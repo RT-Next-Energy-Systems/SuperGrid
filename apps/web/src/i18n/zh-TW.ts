@@ -561,6 +561,8 @@ export const zhTW = {
   "inbox.previewLoading": "載入預覽中…",
   "inbox.previewUnavailable": "無法載入預覽內容，可直接點擊下方按鈕前往頁面。",
   "side.recent": "最近瀏覽",
+  "side.pageTree": "頁面樹",
+  "login.brand": "SuperGrid",
   "kb.embedTasks.title": "專案任務",
   "kb.embedTasks.insert": "嵌入專案任務視圖",
   "kb.embedTasks.search": "搜尋專案",

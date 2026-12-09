@@ -1,5 +1,5 @@
 // 專案列表（PRJ-5、PRJ-6）：篩選列 + 卡片格。不開啟專案即可比較各分類進度與截止倒數。
-import { DatePicker } from "@kit/UI";
+import { DatePicker, ProgressBar } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -83,13 +83,10 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 @2xl:flex-none">
         {parts.map((tab) => {
           const pr = project.progress[tab]!;
-          const pct = Math.round((pr.done / pr.total) * 100);
           return (
             <span key={tab} className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>{t(`tab.${tab}`)}</span>
-              <span role="progressbar" aria-label={t(`tab.${tab}`)} aria-valuemin={0} aria-valuemax={pr.total} aria-valuenow={pr.done} className="h-1.5 w-12 overflow-hidden rounded-full bg-border">
-                <span className={`block h-full rounded-full ${overdue ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
-              </span>
+              <ProgressBar value={pr.done} max={pr.total} label={t(`tab.${tab}`)} tone={overdue ? "danger" : undefined} className="w-12" />
               <span className="tabular-nums">{pr.done}/{pr.total}</span>
             </span>
           );

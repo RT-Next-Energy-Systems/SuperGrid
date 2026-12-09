@@ -153,6 +153,8 @@ import { UIProvider, PageBar, SearchInput, Button, Tabs, SideNav, ToolTile } fro
 | `LoadError` | `stable` | `message`, `onRetry`, `retryLabel` | `.ui-empty` | `Tab` 至重試鈕 |
 | `Forbidden` | `stable` | `message` | `.ui-empty` | 非互動 |
 | `ProgressBar` | `stable` | `value`, `max`, `label`, `tone` | `.ui-progress`, `.ui-progress-bar` | `role="progressbar"` |
+| `geo()` | `beta` | `x`, `y`, `w`, `h`, `cols`, `indent`, `series` | `.ui-geo`, `.ui-geo-cols`, `.ui-geo-indent`, `.ui-geo-series` | 資料算出的幾何值唯一合規寫法：`<div className="ui-geo" style={geo({ x, w })} />`；只產生 `--ui-geo-*` 變數，不寫其他 inline 版面屬性。時間軸、日曆定位、表格欄模板、樹狀縮排、圖表系列色皆用此法 |
+| `Landmark` | `beta` | `as` (`nav`/`aside`/`header`), `label`（必填） | — | 內容區語意地標（麵包屑、頁內分頁條、頁內側欄、區塊標題列）；外殼版面仍用 `AppShell` |
 | `Spinner` | `stable` | `size` (`s`/`m`/`l`), `label` | `.ui-spinner` | `role="status"`；不確定進度的區塊載入；按鈕內用 `Button loading` |
 | `RadioGroup` | `stable` | `options`, `value`, `onChange`, `label`, `name`, `orientation`, `invalid`, `disabled` | `.ui-radiogroup`, `.ui-radio` | 原生 radio、方向鍵切換；選項 2–5 個 |
 | `Slider` | `stable` | `value`, `onChange`, `min`, `max`, `step`, `label`, `formatValue` | `.ui-slider` | 原生 range；精確數值改用 `NumberInput` |

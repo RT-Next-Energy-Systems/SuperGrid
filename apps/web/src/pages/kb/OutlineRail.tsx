@@ -2,6 +2,7 @@
 // 高亮目前閱讀到的章節。游標移進（或用鍵盤聚焦）時展開標題浮層，點擊平滑捲動到該標題。
 // 手機與平板沒有游標：頁面頂列的「目錄」按鈕（OutlineButton）開同一份清單。
 // 標題從編輯器的 DOM 讀（MutationObserver），不依賴編輯器實例，所以協作內容變動時也會跟著更新。
+import { geo } from "@kit/UI";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "../../components/app/StateView";
 import { G } from "../../components/app/glyphs";
@@ -79,7 +80,7 @@ export function useOutline(root: HTMLElement | null, enabled = true) {
   return { items, active, goTo };
 }
 
-const LINE_W = { 1: 20, 2: 14, 3: 8 } as const;
+const LINE_W = { 1: "w-5", 2: "w-3.5", 3: "w-2" } as const;
 const INDENT = { 1: 0, 2: 12, 3: 24 } as const;
 
 function OutlineList({ items, active, onPick }: { items: OutlineItem[]; active: number; onPick: (i: number) => void }) {
@@ -135,8 +136,7 @@ export function OutlineRail({ items, active, goTo }: { items: OutlineItem[]; act
               className="group/line flex h-3.5 w-7 cursor-pointer items-center justify-end focus-visible:outline-none"
             >
               <span
-                style={{ width: LINE_W[it.level] }}
-                className={`h-0.5 rounded-full group-hover/line:bg-foreground group-focus-visible/line:bg-foreground ${i === active ? "bg-foreground" : "bg-muted-foreground/40"}`}
+                className={`${LINE_W[it.level]} h-0.5 rounded-full group-hover/line:bg-foreground group-focus-visible/line:bg-foreground ${i === active ? "bg-foreground" : "bg-muted-foreground/40"}`}
               />
             </button>
           ))}

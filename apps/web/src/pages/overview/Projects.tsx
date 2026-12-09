@@ -1,3 +1,4 @@
+import { ProgressBar } from "@kit/UI";
 // 專案進度與健康度卡（OVR-8、OVR-9、OVR-10）：已釘選的專案排在最前面；每列兩行。
 import { EmptyState } from "../../components/app/StateView";
 import { Avatar } from "../../components/app/Avatar";
@@ -53,9 +54,7 @@ function ProjectRow({ p, today, pinned, onTogglePin }: { p: ProjectSummary; toda
         )}
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <span aria-hidden className="h-1.5 w-14 overflow-hidden rounded-full bg-border">
-              <span className={`block h-full rounded-full ${late ? "bg-danger" : "bg-primary"}`} style={{ width: `${pct}%` }} />
-            </span>
+            <ProgressBar value={pct} label={p.name} tone={late ? "danger" : undefined} className="w-14" />
             <span className="hidden @lg:inline">{parts.map((k) => `${t(`tab.${k}`)} ${p.progress[k]!.done}/${p.progress[k]!.total}`).join("・")}</span>
             <span className="@lg:hidden">{pr.done}/{pr.total}</span>
           </span>

@@ -105,7 +105,7 @@ export function OverviewPage({ me }: { me: Me }) {
             {t("overview.title")}
           </Link>
         </PageTitle>
-        <PageBarFilters activeCount={activeFilters}>
+        <PageBarFilters activeCount={activeFilters} label={t("overview.scope")} icon={G.members}>
           <Segmented
             label={t("overview.scope")}
             value={scope}

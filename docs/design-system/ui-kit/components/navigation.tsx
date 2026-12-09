@@ -952,7 +952,7 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
         <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={shell.openDrawer} />
       )}
       {!shell.sideLayout && shell.mobileHeader === "full" && shell.openCommand && (
-        <Button variant="ghost" size="s" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={shell.openCommand} />
+        <Button variant="ghost" size="s" className="ui-shell-cmd" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={shell.openCommand} />
       )}
       {shell.onUnread && (shell.sideLayout || shell.mobileHeader === "full") && (
         <span className="ui-shell-bell">

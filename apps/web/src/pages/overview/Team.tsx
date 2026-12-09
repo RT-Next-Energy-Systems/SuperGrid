@@ -1,3 +1,4 @@
+import { ProgressBar } from "@kit/UI";
 // 團隊視角（OVR-6）：工作負載、待分派、趨勢與風險。資料來自 GET /overview?scope=team，全部已依成員看得到的專案過濾。
 import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
@@ -84,9 +85,7 @@ function Distribution({ title, counts, order }: { title: string; counts: Record<
         return (
           <div key={o.key} className="flex items-center gap-2 text-xs">
             <span className="w-14 shrink-0">{o.label}</span>
-            <span role="progressbar" aria-label={o.label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={n} className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
-              <span className="block h-full rounded-full bg-primary" style={{ width: `${total === 0 ? 0 : Math.round((n / total) * 100)}%` }} />
-            </span>
+            <ProgressBar value={n} max={total} label={o.label} className="flex-1" />
             <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">{n}</span>
           </div>
         );

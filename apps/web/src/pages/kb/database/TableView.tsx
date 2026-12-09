@@ -1,4 +1,5 @@
 // 表格檢視（KB-14）：行內編輯、鍵盤導覽、欄寬與欄位順序、凍結欄、分組、計算列、手動排序。
+import { geo } from "@kit/UI";
 import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../../components/app/glyphs";
 import { ExpandChevron } from "../../../components/app/Reveal";
@@ -189,7 +190,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
         key={row.id}
         role="row"
         aria-selected={isSel}
-        style={{ gridTemplateColumns: template }}
+        style={geo({ cols: template })}
         onDragOver={(e) => {
           if (!dragRow || dragRow === row.id) return;
           e.preventDefault();
@@ -204,7 +205,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
         className={`group/row relative grid min-w-max border-b border-border ${isSel ? "bg-accent/60" : row.color ? `row-tint row-tint-${row.color}` : "bg-background hover:bg-accent/30"} ${dragRow === row.id ? "opacity-50" : ""}`}
       >
         {dropAt?.id === row.id && <span aria-hidden className={`absolute left-0 right-0 z-30 h-0.5 bg-primary ${dropAt.after ? "bottom-0" : "top-0"}`} />}
-        <div role="gridcell" style={{ left: 0 }} className="sticky z-20 flex items-center gap-0.5 bg-inherit pl-1 text-xs text-muted-foreground">
+        <div role="gridcell" className="sticky left-0 z-20 flex items-center gap-0.5 bg-inherit pl-1 text-xs text-muted-foreground">
           {canEdit && manualOrder ? (
             <span draggable aria-label={t("db.dragRow")} title={t("db.dragRow")} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDragRow(row.id); }} onDragEnd={() => { setDragRow(null); setDropAt(null); }} className="inline-flex size-5 cursor-grab items-center justify-center opacity-0 group-hover/row:opacity-100 pointer-coarse:opacity-100">
               <G.grip size={16} aria-hidden />
@@ -266,7 +267,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
             >
               {ci === 0 && sub && (
                 <>
-                  <span aria-hidden style={{ width: depth * 20 }} className="shrink-0" />
+                  <span aria-hidden style={geo({ indent: depth * 20 })} className="ui-geo-indent shrink-0" />
                   {kidCount.get(row.id) ? (
                     <button type="button" aria-label={collapsedRows.has(row.id) ? t("nav.expandRow") : t("nav.collapseRow")} aria-expanded={!collapsedRows.has(row.id)} onClick={(e) => { e.stopPropagation(); setCollapsedRows((s) => { const x = new Set(s); x.has(row.id) ? x.delete(row.id) : x.add(row.id); return x; }); }} className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
                       <ExpandChevron open={!collapsedRows.has(row.id)} />
@@ -309,7 +310,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
   };
 
   const header = (
-    <div role="row" style={{ gridTemplateColumns: template }} className="sticky top-0 z-30 grid min-w-max border-b border-border bg-background text-xs text-muted-foreground">
+    <div role="row" style={geo({ cols: template })} className="ui-geo-cols sticky top-0 z-30 min-w-max border-b border-border bg-background text-xs text-muted-foreground">
       <div role="columnheader" className="sticky left-0 z-40 bg-background" />
       {cols.map((c, ci) => (
         <div
@@ -381,7 +382,7 @@ export function TableView(p: ViewProps & { onFilterProperty: (id: string) => voi
   );
 
   const calcRow = (list: Row[]) => (
-    <div role="row" style={{ gridTemplateColumns: template }} className="grid min-w-max text-xs text-muted-foreground">
+    <div role="row" style={geo({ cols: template })} className="ui-geo-cols min-w-max text-xs text-muted-foreground">
       <div className="sticky left-0 z-20 bg-background" />
       {cols.map((c, ci) => {
         const fn = config.calcs?.[c.id];

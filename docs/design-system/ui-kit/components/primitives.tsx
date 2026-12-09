@@ -1,5 +1,5 @@
 "use client";
-import { Children, cloneElement, forwardRef, isValidElement, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { Children, cloneElement, forwardRef, isValidElement, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { join, mergeRefs, readTitlebarTopInset } from "./platform";
 import { BackSvg, ChevronRightSvg, CloseSvg, type Icon, useUI } from "./context";
 
@@ -691,6 +691,53 @@ export const ProgressBar = forwardRef<HTMLDivElement, ProgressBarProps>(function
     >
       <div className="ui-progress-bar" style={{ width: `${pct}%` }} />
     </div>
+  );
+});
+
+/* ── geo / Landmark ───────────────────────────────────────────────────────── */
+
+export interface GeoValues {
+  /** 絕對定位：起點（`.ui-geo`，需在 `position: relative` 的容器內） */
+  x?: number | string;
+  y?: number | string;
+  w?: number | string;
+  h?: number | string;
+  /** 欄模板（`.ui-geo-cols`），例 `"2rem 1fr 6rem"` */
+  cols?: string;
+  /** 縮排（`.ui-geo-indent`），數字視為 px */
+  indent?: number | string;
+  /** 系列色（`.ui-geo-series`），例 `"var(--ui-progress)"` */
+  series?: string;
+}
+
+const geoPx = (v: number | string) => (typeof v === "number" ? `${v}px` : v);
+
+/** 資料算出的位置／寬度／欄模板／縮排／系列色：只產生 `--ui-geo-*` 變數，樣式由 `.ui-geo*` 類別套用；使用方寫 `className="ui-geo" style={geo({...})}`，不寫 inline 版面屬性。 */
+export function geo(v: GeoValues): CSSProperties {
+  const o: Record<string, string> = {};
+  if (v.x != null) o["--ui-geo-x"] = geoPx(v.x);
+  if (v.y != null) o["--ui-geo-y"] = geoPx(v.y);
+  if (v.w != null) o["--ui-geo-w"] = geoPx(v.w);
+  if (v.h != null) o["--ui-geo-h"] = geoPx(v.h);
+  if (v.cols != null) o["--ui-geo-cols"] = v.cols;
+  if (v.indent != null) o["--ui-geo-indent"] = geoPx(v.indent);
+  if (v.series != null) o["--ui-geo-series"] = v.series;
+  return o as CSSProperties;
+}
+
+export interface LandmarkProps extends HTMLAttributes<HTMLElement> {
+  /** 地標種類：`nav`（麵包屑、頁內分頁條）、`aside`（頁內側欄）、`header`（區塊標題列） */
+  as: "nav" | "aside" | "header";
+  /** 無障礙名稱（必填：同頁多個地標需可區分） */
+  label: string;
+}
+
+/** 內容區語意地標（非頁面外殼；外殼仍用 AppShell）。`header` 為區塊標題列，不加 banner 地標語意。 */
+export const Landmark = forwardRef<HTMLElement, LandmarkProps>(function Landmark({ as: Tag, label, children, ...rest }, ref) {
+  return (
+    <Tag ref={ref as never} aria-label={label} {...rest}>
+      {children}
+    </Tag>
   );
 });
 

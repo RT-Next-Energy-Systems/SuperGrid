@@ -1,5 +1,6 @@
 // 圖表檢視（Notion 的 Chart view）：長條、折線、圓餅。純 SVG，不引入圖表函式庫（design.md 第 12 節）。
 // X 軸（類別）沿用檢視的「分組」設定；Y 軸是筆數，或某個數字屬性的加總／平均。資料就是篩選後的列，彙整在前端做。
+import { geo } from "@kit/UI";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "../../../components/app/Select";
 import { t } from "../../../i18n";
@@ -76,7 +77,7 @@ function BarChart({ points, w }: { points: ChartPoint[]; w: number }) {
         const x = PAD.l + slot * i + (slot - barW) / 2;
         return (
           <g key={p.key}>
-            <rect x={x} y={H - PAD.b - h} width={barW} height={Math.max(h, 0)} rx={3} style={{ fill: fill(p.color) }}><title>{`${p.label}: ${fmt(p.value)}`}</title></rect>
+            <rect x={x} y={H - PAD.b - h} width={barW} height={Math.max(h, 0)} rx={3} style={{ /* KIT-GAP: SG-DYNAMIC */ fill: fill(p.color) }}><title>{`${p.label}: ${fmt(p.value)}`}</title></rect>
             <text x={x + barW / 2} y={H - PAD.b - h - 4} textAnchor="middle" className="fill-foreground text-xs">{fmt(p.value)}</text>
             <text x={x + barW / 2} y={H - PAD.b + 16} textAnchor="middle" className="fill-muted-foreground text-xs">{short(p.label, slot)}</text>
           </g>
@@ -126,7 +127,7 @@ function PieChart({ points, w }: { points: ChartPoint[]; w: number }) {
         // 單一類別佔 100% 時弧線起訖點重合會畫不出來，略減一點角度。
         const e1 = frac >= 0.9999 ? a1 - 0.0001 : a1;
         const d = `M ${pt(r, a0)} A ${r} ${r} 0 ${large} 1 ${pt(r, e1)} L ${pt(ri, e1)} A ${ri} ${ri} 0 ${large} 0 ${pt(ri, a0)} Z`;
-        return <path key={p.key} d={d} style={{ fill: fill(p.color) }} className="stroke-background" strokeWidth={2}><title>{`${p.label}: ${fmt(p.value)} (${Math.round(frac * 100)}%)`}</title></path>;
+        return <path key={p.key} d={d} style={{ /* KIT-GAP: SG-DYNAMIC */ fill: fill(p.color) }} className="stroke-background" strokeWidth={2}><title>{`${p.label}: ${fmt(p.value)} (${Math.round(frac * 100)}%)`}</title></path>;
       })}
       <text x={cx} y={cy + 6} textAnchor="middle" className="fill-foreground text-2xl font-medium">{fmt(total)}</text>
     </>
@@ -179,7 +180,7 @@ export function ChartView(p: ViewProps) {
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {points.map((x) => (
           <li key={x.key} className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="size-2.5 rounded-sm" style={{ background: fill(x.color) }} />
+            <span aria-hidden className="ui-geo-series size-2.5 rounded-sm" style={geo({ series: fill(x.color) })} />
             <span className="text-foreground">{x.label}</span>
             <span className="tabular-nums">{fmt(x.value)}{chartType === "pie" && total > 0 ? ` (${Math.round((x.value / total) * 100)}%)` : ""}</span>
           </li>

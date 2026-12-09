@@ -1,3 +1,4 @@
+import { ProgressBar } from "@kit/UI";
 // 組織設定的伺服器狀態（SYS-2、ADR 0021）：工作管理員風格。分類頁籤（總覽、CPU、記憶體、磁碟、網路、GPU、散熱、系統資訊），
 // 前端保留近 60 筆取樣畫即時折線圖；資料一律經 API 轉發 Glances（前端不直連）。每 3 秒更新，分頁在背景時暫停。
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -85,7 +86,7 @@ function duration(seconds: number): string {
 }
 
 /** 使用率的語意色：80% 起警示，90% 起危險（顏色之外一定有數字）。 */
-const tone = (p: number) => (p >= 90 ? "bg-danger" : p >= 80 ? "bg-warn" : "bg-primary");
+const tone = (p: number) => (p >= 90 ? "danger" : p >= 80 ? "warn" : undefined);
 const tempTone = (c: number, warning: number | null, critical: number | null) => {
   if (critical !== null && c >= critical) return "text-danger";
   if (c >= (warning ?? 70)) return "text-warn";
@@ -113,9 +114,7 @@ function toSample(s: Status): Sample {
 function Meter({ value, label }: { value: number; label: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)} className="h-1.5 w-full overflow-hidden rounded-full bg-border">
-      <div className={`h-full rounded-full ${tone(v)}`} style={{ width: `${v}%` }} />
-    </div>
+    <ProgressBar value={Math.round(v)} label={label} tone={tone(v)} className="w-full" />
   );
 }
 

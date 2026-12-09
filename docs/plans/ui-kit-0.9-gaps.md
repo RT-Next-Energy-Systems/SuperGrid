@@ -17,6 +17,12 @@
 
 以上需要 kit 提供對應能力後才能移除。
 
-## 未解：全專案沒有 `<AppShell>`
-`components/app/Shell.tsx` 是自己的外殼：可釘選側邊欄、專案樹與頁面樹、並排雙螢幕、桌面 PWA 標題列、指令面板、未讀數、頁面進出動畫。`AppShell` 只吃 `nav` 群組與 `tools`，表達不了這些，直接換掉會移除功能並破壞 `responsive-guard`／`overlay-guard`。
-已向 kit 提需求：https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit/issues/11（kit 支援後再遷移）。在那之前這一項硬規則會持續失敗，CI 若啟用 `check-project` 需先處理。
+## AppShell
+已於 kit 0.13.0 遷移（`components/app/Shell.tsx`），本節舊的缺口作廢。
+
+## 2026-12-09（kit 1.0.1）新增標註
+`check-project` 警告 0 項。進度條已全改用 kit `ProgressBar`；其餘以 `KIT-GAP` 標註，等 kit 提供能力：
+| 編號 | 內容 | 需求（給 UI Team） |
+|---|---|---|
+| SG-DYNAMIC | 資料算出的幾何值：甘特／時間軸位置與寬度、日曆時間格高度與欄模板、表格欄模板與樹狀縮排、圖表色、側邊樹縮排、Git 圖列高 | kit 提供可吃動態數值的 API（例如 DataTable 欄寬、Timeline／Calendar 格線、Tree 縮排），或明定「動態數值用 CSS 變數」的核可寫法 |
+| SG-LANDMARK | 內容區的語意地標：麵包屑 `nav`、分頁條 `nav`、頁內側欄 `aside`、看板欄 `header`、登入頁 `aside` | 掃描規則區分外殼版面與內容地標，或 kit 提供 Landmark／Breadcrumb 元件 |

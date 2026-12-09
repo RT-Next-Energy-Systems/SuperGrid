@@ -1,6 +1,6 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "files": [
     {
       "path": "AGENTS.md",
@@ -19,13 +19,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 38857,
-      "sha256": "d10ecdb3cbb4a073894cc12db447bf19dbdbab4d6c88b39345d9ad4e48837ad4"
+      "bytes": 39451,
+      "sha256": "43117b120d7de17677a176255bbd06736d234c92f404a0a4c7cdf447a3814821"
     },
     {
       "path": "UI.tsx",
-      "bytes": 3623,
-      "sha256": "a904e84efdbf946530e2468af1b4e59673b93abd52e2e22957183a894171312a"
+      "bytes": 3664,
+      "sha256": "f704afef9bd1f1e4f82bc88a39f9083a629530d12aa274a30ae27bb9c6fba28f"
     },
     {
       "path": "components/context.tsx",
@@ -44,8 +44,8 @@
     },
     {
       "path": "components/navigation.tsx",
-      "bytes": 43912,
-      "sha256": "a75fd704e49475f9b5827797bf39daafe398f2a9ce383c9e5e6c9e0251bf8509"
+      "bytes": 43937,
+      "sha256": "1987d34a1730c187b610a391b4dd8a75b59574d58ee5dc505a975e0a1744a476"
     },
     {
       "path": "components/overlays.tsx",
@@ -64,18 +64,18 @@
     },
     {
       "path": "components/primitives.tsx",
-      "bytes": 26015,
-      "sha256": "15e6091b141504c1ed04121b7691e1f6dd7f9960717d2d66ada630d6b631537e"
+      "bytes": 28184,
+      "sha256": "7eaf4f437974e5d4f17bd58fb02bd17c291a6a1131d6eba08d644929bfd0c132"
     },
     {
       "path": "components/shell.tsx",
-      "bytes": 27563,
-      "sha256": "10f270fbad61fe0d1431e738006fa9cd6c9074d65dcb7ff9cbdee428a1de82b6"
+      "bytes": 27859,
+      "sha256": "5ebd4f8b071dff3c07d4cf6b62b9b5c7b425598dbeb5cfc2788fb468778e48df"
     },
     {
       "path": "check-project.mjs",
-      "bytes": 3257,
-      "sha256": "045a9e63a8f2200b45f4f9698a49a4607eaba67985118c803263a5ad0f598b99"
+      "bytes": 3295,
+      "sha256": "1a6584ffe3f2ce9fc3b2a6803d7e261f86e23d2ea5f6caf89f57772a60788ada"
     },
     {
       "path": "icons.ts",
@@ -89,8 +89,8 @@
     },
     {
       "path": "VERSION",
-      "bytes": 6,
-      "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+      "bytes": 5,
+      "sha256": "7fbd210ebec11f65a97190ef900795c4b8da3805af3f5a1b8d1d272556b292ca"
     },
     {
       "path": "layer-order.css",
@@ -109,8 +109,8 @@
     },
     {
       "path": "ui.css",
-      "bytes": 101998,
-      "sha256": "7229f731a21169f454c45afbb10cee803e4e7da20e4c1d4c02e84317aa78ea65"
+      "bytes": 103698,
+      "sha256": "d04588231740a3ffcea259abec72ec8e42cadfca5255f8f520b2ac561d179f8b"
     }
   ]
 }

@@ -4,7 +4,7 @@
 // 所以那種情況用 kit 的 .ui-tab 樣式（尺寸階層、觸控點擊區、hover）加自己的滑動指示器與橫向捲動淡出。
 // 設定、專案、Repo 與伺服器狀態都用它；不要在頁面另刻分頁樣式。
 import { type ReactNode, useCallback, useRef } from "react";
-import { Tabs as KitTabs, useScrollStrip } from "@kit/UI";
+import { Landmark, Tabs as KitTabs, useScrollStrip } from "@kit/UI";
 import { useIndicator } from "./useIndicator";
 import { Link } from "./ui";
 
@@ -68,7 +68,7 @@ export function Tabs<T extends string>({
 
   const cls = (active: boolean) => `ui-tab ui-hit-ext shrink-0 whitespace-nowrap ${active ? "on-selected font-medium! text-selected-foreground!" : ""}`;
   return (
-    <nav ref={ref} data-overflow={overflow} aria-label={label} className={`ui-tabs ${strip} ${className}`}>
+    <Landmark as="nav" ref={ref} data-overflow={overflow} label={label} className={`ui-tabs ${strip} ${className}`}>
       {indicator}
       {items.map((i, n) => {
         const active = i.value === value;
@@ -91,7 +91,7 @@ export function Tabs<T extends string>({
           link
         );
       })}
-    </nav>
+    </Landmark>
   );
 }
 

@@ -78,7 +78,7 @@ export function useIndicator<T extends HTMLElement = HTMLDivElement>(
       aria-hidden
       data-dragging={drag ? "" : undefined}
       className={`pointer-events-none absolute left-0 ${underline ? "bottom-0" : "top-0"} ${drag ? "transition-[width] duration-(--sg-dur-slide) ease-(--sg-ease-slide)" : settle ? "transition-[transform,width,height] duration-(--sg-dur-slide) ease-(--sg-ease-slide)" : ""} ${className}`}
-      style={{
+      style={{ /* KIT-GAP: SG-DYNAMIC */
         width: drag ? drag.w : box.w,
         height: underline ? 2 : maxHeight ? `min(${box.h}px, ${maxHeight})` : box.h,
         transform: underline

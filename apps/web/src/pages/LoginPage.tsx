@@ -1,4 +1,5 @@
 // 登入頁（AUTH-1）：品牌與 Google 登入。沒有說明文字（design.md 2.1）。
+import { Landmark } from "@kit/UI";
 import { useState } from "react";
 import { t } from "../i18n";
 import { safeNext, signInWithGoogle } from "../lib/auth-client";
@@ -23,13 +24,13 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
 
   return (
     <div className="grid min-h-dvh bg-background pt-[env(safe-area-inset-top)] text-foreground lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <aside className="relative hidden items-center justify-center overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
+      <Landmark as="aside" label={t("login.brand")} className="relative hidden items-center justify-center overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 opacity-60 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:40px_40px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
         />
         <p className="relative font-brand text-5xl uppercase italic tracking-brand">{t("app.name")}</p>
-      </aside>
+      </Landmark>
 
       <main className="flex items-center justify-center px-6 py-12">
         <div className="flex w-full max-w-sm flex-col gap-6">

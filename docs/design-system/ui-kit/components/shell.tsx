@@ -443,8 +443,11 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     .flatMap((g) => g.items)
     .filter((i): i is SideNavItem & { icon: Icon } => Boolean(i.icon))
     .slice(0, slots);
+  // 深層頁（/projects/x/kb）歸到最長的前綴分頁；首頁 "/" 只算完全相符
+  const under = (href: string) => href === current || (href !== "/" && current.startsWith(href.endsWith("/") ? href : `${href}/`));
   const activeTab =
-    navTabs.find((i) => i.href === current || i.children?.some((c) => c.href === current))?.href ?? (accountActive ? account!.href : "__tools");
+    navTabs.filter((i) => under(i.href) || i.children?.some((c) => under(c.href))).sort((a, b) => b.href.length - a.href.length)[0]?.href ??
+    (accountActive ? account!.href : "__tools");
   const bottomItems = [
     ...navTabs.map((i) => ({ value: i.href, href: i.href, label: i.label, icon: i.icon, badge: i.badge })),
     { value: "__tools", label: ui.labels.toolboxLabel, icon: <ToolboxSvg />, onClick: () => setToolsOpen(true) },
@@ -573,7 +576,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={() => setDrawerOpen(true)} />
                 )}
                 {!sideLayout && mobileHeader === "full" && onCommand && (
-                  <Button variant="ghost" size="s" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={onCommand} />
+                  <Button variant="ghost" size="s" className="ui-shell-cmd" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={onCommand} />
                 )}
                 {(sideLayout || mobileHeader === "full" || (mobileHeader === "minimal" && device === "phone" && unread > 0)) && unreadButton}
                 {sideLayout && <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={() => setToolsOpen(true)} />}

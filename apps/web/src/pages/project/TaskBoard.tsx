@@ -5,7 +5,7 @@ import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
 import { button } from "../../components/app/styles";
 import { PriorityIcon, StatusIcon } from "../../components/app/icons";
-import { PickerMenu, type Option as PickerOption } from "@kit/UI";
+import { Landmark, PickerMenu, type Option as PickerOption } from "@kit/UI";
 import { EmptyState } from "../../components/app/StateView";
 import { t } from "../../i18n";
 import { useDevice } from "../../lib/device";
@@ -193,11 +193,11 @@ export function TaskBoard({
             }}
             className={`flex min-h-32 flex-col gap-2 rounded-md border bg-muted/40 p-2 ${isPhone ? "w-[84%] max-w-80 shrink-0 snap-start" : ""} ${overKey === col.key ? "ring-2 ring-ring" : ""}`}
           >
-            <header className="flex items-center gap-2 px-1 text-sm font-medium">
+            <Landmark as="header" label={col.label} className="flex items-center gap-2 px-1 text-sm font-medium">
               <span className="inline-flex size-4 items-center justify-center">{col.icon}</span>
               <span>{col.label}</span>
               <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{cards.length}</span>
-            </header>
+            </Landmark>
             {cards.length === 0 && <EmptyState compact>{t("task.board.empty")}</EmptyState>}
             {cards.map((item) => (
               <article
@@ -245,13 +245,13 @@ export function TaskBoard({
       })}
     </div>
     {isPhone && columns.length > 1 && (
-      <nav aria-label={t("task.board.columns")} className="sticky bottom-0 z-10 flex items-center justify-center bg-container" data-testid="board-pages">
+      <Landmark as="nav" label={t("task.board.columns")} className="sticky bottom-0 z-10 flex items-center justify-center bg-container" data-testid="board-pages">
         {columns.map((col, i) => (
           <button key={col.key} type="button" aria-label={col.label} aria-current={i === page ? "true" : undefined} onClick={() => goTo(i)} className="inline-flex items-center justify-center">
             <span className={`size-2 rounded-full ${i === page ? "bg-foreground" : "bg-border"}`} />
           </button>
         ))}
-      </nav>
+      </Landmark>
     )}
     </>
   );

@@ -1,4 +1,5 @@
 // 時間軸檢視（KB-27）：每列一條橫條（日期屬性的開始到結束），可拖曳平移、拖曳兩端調整長度。
+import { geo } from "@kit/UI";
 import { useMemo, useRef, useState } from "react";
 import { CollapsibleCard } from "../../../components/app/CollapsibleCard";
 import { t } from "../../../i18n";
@@ -154,16 +155,16 @@ export function TimelineView(p: ViewProps) {
           ))}
         </div>
         <div ref={scrollRef} data-scroll className="relative min-w-0 flex-1 overflow-x-auto" tabIndex={0} aria-label={t("db.view.timeline")}>
-          <div style={{ width }} className="relative">
+          <div style={{ /* KIT-GAP: SG-DYNAMIC */ width }} className="relative">
             <div className="relative h-9 border-b border-border text-xs text-muted-foreground">
               {ticks.map((tick) => (
-                <span key={tick.day} style={{ left: (tick.day - origin) * ppd }} className={`absolute top-0 flex h-9 items-center border-l pl-1 tabular-nums ${tick.major ? "border-border font-medium text-foreground" : "border-border/50"}`}>
+                <span key={tick.day} style={geo({ x: (tick.day - origin) * ppd, y: 0 })} className={`ui-geo flex h-9 items-center border-l pl-1 tabular-nums ${tick.major ? "border-border font-medium text-foreground" : "border-border/50"}`}>
                   {tick.label}
                 </span>
               ))}
             </div>
             {/* 今天 */}
-            <span aria-hidden style={{ left: (today - origin) * ppd + ppd / 2 }} className="absolute bottom-0 top-0 z-[1] w-px bg-primary/60" />
+            <span aria-hidden style={geo({ x: (today - origin) * ppd + ppd / 2, y: 0, w: 1, h: "100%" })} className="ui-geo z-[1] bg-primary/60" />
             {/* 相依線：從前置列的結尾連到這一列的開頭 */}
             {depLines.length > 0 && (
               <svg aria-hidden className="pointer-events-none absolute left-0 top-0 z-[1]" width={width} height={36 + dated.length * 36}>
@@ -186,8 +187,8 @@ export function TimelineView(p: ViewProps) {
                     onPointerUp={end}
                     onClick={() => { if (!editable) openRow(item.row.id); }}
                     onKeyDown={(e) => { if (e.key === "Enter") openRow(item.row.id); }}
-                    style={{ left: g.left, width: Math.max(g.width, 8) }}
-                    className={`absolute top-1.5 z-[2] flex h-6 items-center rounded-md bg-primary px-2 text-xs text-primary-foreground shadow-xs ${editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${drag?.id === item.row.id ? "opacity-80" : ""} focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
+                    style={geo({ x: g.left, y: "0.375rem", w: Math.max(g.width, 8), h: "1.5rem" })}
+                    className={`ui-geo z-[2] flex items-center rounded-md bg-primary px-2 text-xs text-primary-foreground shadow-xs ${editable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${drag?.id === item.row.id ? "opacity-80" : ""} focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
                   >
                     {editable && <span aria-hidden onPointerDown={(e) => begin(e, item.row.id, "start")} onPointerMove={move} onPointerUp={end} className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize rounded-l-md hover:bg-primary-foreground/30" />}
                     <span className="min-w-0 truncate">{String(item.row.cells[title.id] || "") || t("kb.untitled")}</span>

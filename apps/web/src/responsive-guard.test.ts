@@ -448,7 +448,7 @@ describe("三種顯示模式統一規範（舊版 display-modes.md（已由 RTne
     expect(members).toContain("overflow-hidden rounded-card");
     expect(members).toContain("justify-start");
     expect(members).not.toMatch(/role="cell"[^>]*justify-end/);
-    expect(members).toContain("w-full sm:w-44");
+    expect(members).toContain("w-full sm:w-auto sm:min-w-0 sm:flex-1 lg:w-44!");
     const tab = read("pages/project/SettingsTab.tsx");
     expect(tab).toMatch(/sticky left-0[^>]*max-w-4[04]/);
   });

@@ -1,4 +1,5 @@
 // 知識庫編輯器的區塊與快速鍵（對齊 Notion）：標註、目錄、Notion 的 Markdown 輸入規則與快速鍵。
+import { geo } from "@kit/UI";
 import { type Editor, Extension, InputRule, Node, mergeAttributes, wrappingInputRule } from "@tiptap/core";
 import { copyText } from "../../lib/clipboard";
 import { Select } from "../../components/app/Select";
@@ -138,7 +139,7 @@ function TocView({ editor }: ReactNodeViewProps) {
       {headings.length === 0 && <p className="text-muted-foreground">{t("kb.toc.empty")}</p>}
       <ul className="flex flex-col">
         {headings.map((h, i) => (
-          <li key={`${h.pos}-${i}`} style={{ paddingLeft: (h.level - 1) * 16 }}>
+          <li key={`${h.pos}-${i}`} className="ui-geo-indent" style={geo({ indent: (h.level - 1) * 16 })}>
             <button
               type="button"
               onClick={() => {

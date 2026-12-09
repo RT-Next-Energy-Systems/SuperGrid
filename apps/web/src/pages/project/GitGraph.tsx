@@ -1,5 +1,6 @@
 // Git 樹狀圖（GIT-1、GIT-2、design.md 8.3）。排版由後端計算，這裡只繪製。
 // 虛擬捲動：只畫可見的列；捲到底部附近自動載入下一批約 100 筆（design.md 第 12 節）。
+import { geo } from "@kit/UI";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "../../components/app/Select";
 import { EmptyState } from "../../components/app/StateView";
@@ -188,10 +189,10 @@ export function GitGraph({
               choose(active);
             }
           }}
-          style={{ height }}
+          style={{ /* KIT-GAP: SG-DYNAMIC */ height }}
           className="group relative overflow-y-auto rounded-card border border-border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <div style={{ height: rows.length * ROW }} className="relative">
+          <div style={{ /* KIT-GAP: SG-DYNAMIC */ height: rows.length * ROW }} className="relative">
             {rows.slice(first, last).map((row, i) => {
               const index = first + i;
               const selected = selectedSha === row.sha;
@@ -203,8 +204,8 @@ export function GitGraph({
                   aria-selected={selected}
                   aria-label={`${row.message}，${row.author}，${row.refs.map((r) => r.name).join("、")}`}
                   onClick={() => choose(index)}
-                  style={{ top: index * ROW, height: ROW }}
-                  className={`absolute inset-x-0 flex cursor-pointer items-center gap-2 border-b border-border pr-3 text-sm ${
+                  style={geo({ x: 0, y: index * ROW, h: ROW })}
+                  className={`ui-geo right-0 flex cursor-pointer items-center gap-2 border-b border-border pr-3 text-sm ${
                     selected ? "bg-accent" : "hover:bg-accent/50"} ${index === active ? "group-focus-visible:ring-1 group-focus-visible:ring-inset group-focus-visible:ring-ring" : ""
                   }`}
                 >

@@ -1365,6 +1365,16 @@ dialog.ui-cmd:not([open]) { display: none; }
   .ui-pagebar--has-back .ui-breadcrumbs { display: none; }
   .ui-pagebar--has-back .ui-pagebar-back { display: inline-flex; }
 }
+/* 手機頂列固定兩列：第一列「返回／標題 … 動作」，第二列才放搜尋、分頁與篩選（滿寬）；不讓搜尋框擠走動作、動作也不會孤零零掉到最後一列 */
+[data-ui-device="phone"] :is(.ui-pagebar:not(.ui-pagebar--with-subbar), .ui-pagebar-main) { row-gap: 0.375rem; }
+[data-ui-device="phone"] .ui-pagebar-left { display: contents; }
+[data-ui-device="phone"] .ui-pagebar-left > .ui-pagebar-title { flex: 1 1 0; }
+[data-ui-device="phone"] .ui-pagebar-actions { order: 1; gap: 0.25rem; }
+[data-ui-device="phone"] .ui-pagebar-left:has(> :not(.ui-pagebar-title, .ui-pagebar-back, .ui-breadcrumbs))::after { content: ""; order: 2; flex-basis: 100%; height: 0; }
+[data-ui-device="phone"] .ui-pagebar-left > :not(.ui-pagebar-title, .ui-pagebar-back, .ui-breadcrumbs) { order: 3; min-width: 0; max-width: 100%; }
+[data-ui-device="phone"] .ui-pagebar-left > :is(form, input, .ui-search, .ui-tabs, :has(input:not([type="checkbox"], [type="radio"]), .ui-tabs)) { flex: 1 1 100%; }
+/* 頁面已有自己的搜尋框時，不再重複顯示外殼的全站搜尋鈕 */
+.ui-pagebar:has(.ui-pagebar-left :is(input[type="search"], .ui-search-input)) .ui-shell-cmd { display: none; }
 
 /* 清單列 List（桌面 36px、觸控 44px）、設定頁 Settings、看板 Board（patterns.md 第 1 節） */
 .ui-list { display: flex; flex-direction: column; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); overflow: hidden; }
@@ -1922,3 +1932,9 @@ html[data-ui-input="pointer"] :focus-visible:not(input, textarea, select, [conte
 .ui-expand-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--ui-border); }
 .ui-expand[data-expanded] .ui-expand-body { flex: 1; min-height: 0; overflow: auto; }
 @media (prefers-reduced-motion: reduce) { .ui-expand[data-expanded] { animation: none; } }
+
+/* geo：資料算出的幾何值，只由 geo() 注入 --ui-geo-* 變數 */
+.ui-geo { position: absolute; inset-inline-start: var(--ui-geo-x, auto); inset-block-start: var(--ui-geo-y, auto); inline-size: var(--ui-geo-w, auto); block-size: var(--ui-geo-h, auto); }
+.ui-geo-cols { display: grid; grid-template-columns: var(--ui-geo-cols, none); }
+.ui-geo-indent { padding-inline-start: var(--ui-geo-indent, 0); }
+.ui-geo-series { background: var(--ui-geo-series, var(--ui-progress)); }

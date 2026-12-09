@@ -397,11 +397,11 @@ function MembersSection({
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="members-heading" className="mr-auto text-base font-medium">
+        <h2 id="members-heading" className="mr-auto text-base font-medium max-lg:basis-full">
           {t("settings.members")}
           <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">{t("member.count", { count: shown.length })}</span>
         </h2>
-        <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className="w-full sm:w-44!" value={q} onChange={(e) => setQuery(e.target.value)} />
+        <Input type="search" aria-label={t("nav.search")} placeholder={t("nav.search")} className="w-full sm:w-auto sm:min-w-0 sm:flex-1 lg:w-44! lg:flex-none" value={q} onChange={(e) => setQuery(e.target.value)} />
         {roles && (
           <Select size="sm" className="min-w-0 flex-1 sm:flex-none" aria-label={t("member.col.roles")} value={roleFilter} onChange={(e) => setParams({ role: e.target.value || null })}>
             <option value="">{t("member.filter.allRoles")}</option>
@@ -421,7 +421,7 @@ function MembersSection({
       </div>
       <div role="table" aria-label={t("settings.members")} className="overflow-hidden rounded-card border border-border bg-card @container">
         {!isPhone && (
-          <div role="row" style={{ gridTemplateColumns: template }} className="hidden border-b border-border text-xs text-muted-foreground @3xl:grid">
+          <div role="row" style={{ /* KIT-GAP: SG-DYNAMIC */ gridTemplateColumns: template }} className="hidden border-b border-border text-xs text-muted-foreground @3xl:grid">
             {columns.map((c) => {
               const dir = sortKey === c.key ? sortDir : undefined;
               return (
@@ -515,7 +515,7 @@ function MemberRow({
 
   return (
     <li role="row" className="border-b border-border last:border-b-0">
-      <div style={{ "--cols": template } as React.CSSProperties} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 @3xl:grid @3xl:grid-cols-(--cols) @3xl:gap-0 @3xl:p-0">
+      <div style={{ /* KIT-GAP: SG-DYNAMIC */ "--cols": template } as React.CSSProperties} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 @3xl:grid @3xl:grid-cols-(--cols) @3xl:gap-0 @3xl:p-0">
         {visibleKeys.map((key, idx) => {
           const order = { "--o": idx } as React.CSSProperties;
           if (key === "name")
@@ -556,7 +556,7 @@ function MemberRow({
             </div>
           );
         })}
-        <div role="cell" style={{ "--o": visibleKeys.length } as React.CSSProperties} className={`${hasActions ? "flex basis-full pt-0.5" : "hidden"} @3xl:order-(--o) shrink-0 items-center justify-start gap-1 @3xl:flex @3xl:basis-auto @3xl:px-2 @3xl:pt-0`}>
+        <div role="cell" style={{ /* KIT-GAP: SG-DYNAMIC */ "--o": visibleKeys.length } as React.CSSProperties} className={`${hasActions ? "flex basis-full pt-0.5" : "hidden"} @3xl:order-(--o) shrink-0 items-center justify-start gap-1 @3xl:flex @3xl:basis-auto @3xl:px-2 @3xl:pt-0`}>
           {hasRoleAction && (
             <button
               type="button"

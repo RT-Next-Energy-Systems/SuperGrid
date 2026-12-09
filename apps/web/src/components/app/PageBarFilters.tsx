@@ -13,6 +13,7 @@ export function PageBarFilters({
   children,
   activeCount = 0,
   label,
+  icon: Icon = G.filter,
   className = "",
 }: {
   children: ReactNode;
@@ -20,6 +21,8 @@ export function PageBarFilters({
   activeCount?: number;
   /** 按鈕與浮層的名稱；預設「篩選」。 */
   label?: string;
+  /** 按鈕圖示；預設漏斗。給了自訂圖示時，手機上文字只留給螢幕閱讀器，避免和內容層的「篩選」混淆。 */
+  icon?: typeof G.filter;
   className?: string;
 }) {
   const { isDesktop, isPhone } = useDevice();
@@ -40,8 +43,8 @@ export function PageBarFilters({
         className={`${button.sm.secondary} shrink-0 ${className}`}
         onClick={() => setOpen((v) => !v)}
       >
-        <G.filter size={16} aria-hidden />
-        <span>{name}</span>
+        <Icon size={16} aria-hidden />
+        <span className={Icon === G.filter ? undefined : "phone-sr-only"}>{name}</span>
         {activeCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs tabular-nums text-primary-foreground">{activeCount}</span>}
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} label={name} width={288}>

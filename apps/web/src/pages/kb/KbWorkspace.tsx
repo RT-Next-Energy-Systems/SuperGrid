@@ -2,7 +2,7 @@
 // 頂部列：左側可點擊的麵包屑（部門或專案／父頁面／目前頁面），右側是最後編輯、最愛、版本紀錄、「⋯」選單。
 // 標題區：大圖示、無邊框大標題；空白頁可一鍵轉成資料庫（七種檢視）或按 / 插入區塊。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useScrollStrip } from "@kit/UI";
+import { geo, Landmark, useScrollStrip } from "@kit/UI";
 import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G, viewGlyph } from "../../components/app/glyphs";
 import { PageBar } from "../../components/app/PageBar";
@@ -126,7 +126,7 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   const stripRef = useRef<HTMLElement>(null);
   const overflow = useScrollStrip(stripRef, '[aria-current="page"]', page.id, items.length);
   return (
-    <nav ref={stripRef} data-overflow={overflow} aria-label={t("page.breadcrumb")} className="ui-scrollstrip no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain text-sm">
+    <Landmark as="nav" ref={stripRef} data-overflow={overflow} label={t("page.breadcrumb")} className="ui-scrollstrip no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain text-sm">
       {parent?.href && (
         <Link
           href={parent.href}
@@ -159,7 +159,7 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
           );
         })}
       </ol>
-    </nav>
+    </Landmark>
   );
 }
 
@@ -315,7 +315,7 @@ export function PageView({
           {p.kind !== "database" && presence.online.length > 0 && (
             <span className="mr-1 flex items-center gap-1" role="img" aria-label={t("kb.onlineMembers", { names: presence.online.map((o) => o.name).join("、") })}>
               {presence.online.slice(0, 6).map((o, i) => (
-                <span key={`${o.name}${i}`} title={o.name} className={`${i >= 2 ? "max-sm:hidden " : ""}inline-flex size-5.5 items-center justify-center rounded-full text-xs text-background`} style={{ background: o.color }}>
+                <span key={`${o.name}${i}`} title={o.name} className={`${i >= 2 ? "max-sm:hidden " : ""}inline-flex size-5.5 items-center justify-center rounded-full text-xs text-background ui-geo-series`} style={geo({ series: o.color })}>
                   {o.name.charAt(0)}
                 </span>
               ))}
@@ -591,7 +591,7 @@ function onTreeChanged_(fn: () => void) {
 export function KbLayout({ tree, children }: { tree: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid min-h-[60dvh] gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
-      <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--pagebar-h,44px)+8px)] lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto lg:overflow-x-hidden lg:pb-1">{tree}</aside>
+      <Landmark as="aside" label={t("side.pageTree")} className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-[calc(var(--pagebar-h,44px)+8px)] lg:max-h-[calc(100dvh-120px)] lg:self-start lg:overflow-y-auto lg:overflow-x-hidden lg:pb-1">{tree}</Landmark>
       <div className="min-w-0">{children}</div>
     </div>
   );

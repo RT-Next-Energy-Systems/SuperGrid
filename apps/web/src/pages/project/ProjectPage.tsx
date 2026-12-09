@@ -1,4 +1,5 @@
 // 專案詳情（PRJ-1）：專案標題 + 分頁列 + 分頁內容。被隱藏的分頁不顯示，設定分頁固定顯示（design.md 第 7 節）。
+import { Landmark } from "@kit/UI";
 import { G } from "../../components/app/glyphs";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
@@ -27,7 +28,7 @@ function GeneralTab({ project }: { project: ProjectDetail }) {
   return (
     <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_360px]">
       <WorkItemsPanel project={project} tab="general" repos={[]} onListChanged={() => void reload()} />
-      <aside className="flex flex-col gap-2">
+      <Landmark as="aside" label={t("overview.activity")} className="flex flex-col gap-2">
         <h2 className="text-base font-medium">{t("overview.activity")}</h2>
         {state.status === "loading" && <Skeleton rows={4} height="h-12" />}
         {state.status === "error" && <LoadError error={state.error} httpStatus={state.httpStatus} onRetry={() => void reload()} />}
@@ -37,7 +38,7 @@ function GeneralTab({ project }: { project: ProjectDetail }) {
             <ActivityList items={state.data.activity.slice(0, 15)} />
           </div>
         )}
-      </aside>
+      </Landmark>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // 專案設定（PRJ-2 至 PRJ-4、PRJ-7、PRJ-8、AUTH-3 至 AUTH-5、NTF-2、CAL-3）。
 // 設定頁範本（design.md 第 6 節）：區塊式表單，每個區塊一個標題；基本資料以底部固定儲存列儲存。
-import { DatePicker } from "@kit/UI";
+import { DatePicker, Landmark } from "@kit/UI";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -462,7 +462,7 @@ function SpecialProjectSettings({ project, onSaved }: { project: ProjectDetail; 
 function SettingsJump({ sections }: { sections: { id: string; label: string }[] }) {
   if (sections.length < 3) return null;
   return (
-    <nav aria-label={t("nav.settings")} className="no-scrollbar sticky top-[var(--pagebar-h,44px)] z-[14] -mx-4 flex gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border bg-container px-4 py-1 md:top-[calc(var(--pagebar-h,44px)+8px)] md:mx-0 md:w-40 md:shrink-0 md:flex-col md:self-start md:overflow-visible md:border-0 md:bg-transparent md:p-0">
+    <Landmark as="nav" label={t("nav.settings")} className="no-scrollbar sticky top-[var(--pagebar-h,44px)] z-[14] -mx-4 flex gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-border bg-container px-4 py-1 md:top-[calc(var(--pagebar-h,44px)+8px)] md:mx-0 md:w-40 md:shrink-0 md:flex-col md:self-start md:overflow-visible md:border-0 md:bg-transparent md:p-0">
       {sections.map((s) => (
         <button
           key={s.id}
@@ -472,7 +472,7 @@ function SettingsJump({ sections }: { sections: { id: string; label: string }[] 
           {s.label}
         </button>
       ))}
-    </nav>
+    </Landmark>
   );
 }
 

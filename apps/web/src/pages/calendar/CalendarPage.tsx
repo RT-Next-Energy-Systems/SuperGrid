@@ -4,6 +4,7 @@
 // - 平板直式：月格顯示標籤，下方列出選取日；平板橫式：月格右側常駐當天清單（regular 寬度的雙欄）。
 // - 電腦：月格的標籤可直接點開，點空白處新增；週、日的時間軸點空白處新增。
 // - 觸控裝置在內容區左右滑動切換上一段／下一段（只是捷徑，頂列有按鈕；避開螢幕左右邊緣的系統手勢）。
+import { Landmark } from "@kit/UI";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isSameDay, startOfDay } from "date-fns";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -343,7 +344,7 @@ export function CalendarPage({ me }: { me: Me }) {
       )}
       <div className="-mx-4 flex min-h-0 flex-1 flex-row">
         {desktopRail && (
-          <aside aria-label={t("cal.layers")} className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border p-3 xl:flex">
+          <Landmark as="aside" label={t("cal.layers")} className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border p-3 xl:flex">
             <RailSection id="month" title={t("cal.miniMonth")}>
               <MiniCalendar selected={selectedDay} items={items} onSelectDay={setDate} />
             </RailSection>
@@ -352,7 +353,7 @@ export function CalendarPage({ me }: { me: Me }) {
                 {layerControls}
               </RailSection>
             </div>
-          </aside>
+          </Landmark>
         )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col touch-pan-y" {...swipeHandlers}>
           {body}

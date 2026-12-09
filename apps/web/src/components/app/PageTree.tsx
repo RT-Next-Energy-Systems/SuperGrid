@@ -2,7 +2,7 @@
 // 共用同一組元件與邏輯：展開與收合（記住狀態）、拖曳排序與移階層、行內改名、⋯選單、新增頁面與資料庫、垃圾桶復原。
 // 沒有資料夾；任何頁面都可以有無限層子頁面。團隊空間最上層是部門，部門由「設定 › 部門」管理，這裡不能新增、改名或刪除。
 import { type DragEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { InlineRename } from "@kit/UI";
+import { geo, InlineRename } from "@kit/UI";
 import { copyText } from "../../lib/clipboard";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
@@ -309,7 +309,7 @@ function Rows({
 }) {
   const children = tree.pages.filter((p) => p.parentId === parentId).sort((a, b) => a.position - b.position);
   if (children.length === 0) {
-    return depth > 0 ? <p style={{ paddingLeft: 12 + depth * 14 }} className="h-7 text-xs leading-7 text-muted-foreground">{t("side.noSubpages")}</p> : null;
+    return depth > 0 ? <p style={geo({ indent: 12 + depth * 14 })} className="ui-geo-indent h-7 text-xs leading-7 text-muted-foreground">{t("side.noSubpages")}</p> : null;
   }
 
   function descendants(id: string, acc = new Set<string>()): Set<string> {
@@ -372,8 +372,8 @@ function Rows({
                 void performDrop(p, pos);
                 setDrag(null);
               }}
-              style={{ paddingLeft: 4 + depth * (roomy ? 20 : 14) }}
-              className={`group relative flex ${rowH} items-center gap-0.5 rounded-md pr-1 ${active ? "nav-active" : "text-sidebar-foreground hover:bg-sidebar-accent"} ${drag === p.id ? "opacity-50" : ""} ${isDrop === "inside" ? "ring-2 ring-ring" : ""}`}
+              style={geo({ indent: 4 + depth * (roomy ? 20 : 14) })}
+              className={`ui-geo-indent group relative flex ${rowH} items-center gap-0.5 rounded-md pr-1 ${active ? "nav-active" : "text-sidebar-foreground hover:bg-sidebar-accent"} ${drag === p.id ? "opacity-50" : ""} ${isDrop === "inside" ? "ring-2 ring-ring" : ""}`}
             >
               {isDrop === "before" && <span aria-hidden className="absolute -top-px left-2 right-1 h-0.5 rounded bg-primary" />}
               {isDrop === "after" && <span aria-hidden className="absolute -bottom-px left-2 right-1 h-0.5 rounded bg-primary" />}

@@ -60,7 +60,7 @@ export function Popover({
       sheetTitle={label ?? ""}
       data-popover
       className={`max-h-[min(480px,calc(100dvh-16px))] text-sm ${className}`}
-      style={{ width }}
+      style={{ /* KIT-GAP: SG-DYNAMIC */ width }}
     >
       {children}
     </KitPopover>

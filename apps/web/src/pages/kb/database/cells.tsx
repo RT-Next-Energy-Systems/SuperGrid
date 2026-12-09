@@ -1,3 +1,4 @@
+import { ProgressBar } from "@kit/UI";
 // 資料庫儲存格（KB-14）：唯讀顯示與各型別的編輯器。
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,9 +30,7 @@ function NumberShow({ value, prop }: { value: number; prop: Property }) {
   if (prop.config.showAs === "bar") {
     return (
       <span className="flex min-w-0 items-center gap-2">
-        <span role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={prop.name} className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
-          <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-        </span>
+        <ProgressBar value={pct} label={prop.name} className="w-16 shrink-0" />
         {text}
       </span>
     );
