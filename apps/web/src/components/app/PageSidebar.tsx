@@ -7,7 +7,6 @@ import { useDevice } from "../../lib/device";
 import { match, navigate, usePath, useSearch } from "../../lib/router";
 import { G } from "./glyphs";
 import { AddMenu, focusRing, GroupRow, PageIcon, PageTree, readSet, type TreeSpace, useKbData, writeSet } from "./PageTree";
-import { NavGroupRow } from "./NavGroupRow";
 import { Reveal } from "./Reveal";
 import { Link } from "./ui";
 
@@ -31,7 +30,6 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
   const projectKbOpen = projectRoute && (projectRoute.tab === "kb" || search.get("tab") === "kb") ? projectRoute.id : null;
   const projectPage = projectKbOpen ? search.get("page") : null;
   const [closedSpaces, setClosedSpaces] = useState<Set<string>>(() => readSet("sg:tree-closed-spaces"));
-  const [kbOpen, setKbOpen] = useState(() => !readSet("sg:kb-closed").has("1"));
   const [addMenu, setAddMenu] = useState<{ space: TreeSpace; el: HTMLElement } | null>(null);
   const favIds = useMemo(() => new Set(favorites.map((f) => f.id)), [favorites]);
   const [recent, setRecent] = useState<{ id: string; title: string; icon: string | null; kind: "page" | "database" | "row" | "department" }[]>(() => {
@@ -65,12 +63,6 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
     });
   }, [recent, trees, loaded]);
 
-  const toggleKb = () => {
-    setKbOpen((v) => {
-      writeSet("sg:kb-closed", v ? new Set(["1"]) : new Set());
-      return !v;
-    });
-  };
   const toggleSpace = (id: string) => {
     const next = new Set(closedSpaces);
     next.has(id) ? next.delete(id) : next.add(id);
@@ -102,21 +94,9 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
 
   return (
     <div className="flex flex-col gap-0.5">
-      <NavGroupRow
-        href="/kb"
-        icon={<G.kb size={16} aria-hidden className="shrink-0" />}
-        label={t("nav.kb")}
-        active={path === "/kb"}
-        current={path === "/kb"}
-        onLinkClick={() => { if (path === "/kb") onRepeat?.(); }}
-        open={kbOpen}
-        onToggle={toggleKb}
-        toggleLabel={kbOpen ? t("nav.collapseKb") : t("nav.expandKb")}
-        tall={touch}
-      />
-
-      <Reveal open={kbOpen}>
-        <div className="ml-4 flex flex-col gap-2 border-l border-sidebar-border pb-1 pl-1 pt-1">
+      {/* 「知識庫」入口已在上方導覽群組，這裡只放頁面樹，避免重複（#94）。 */}
+      <div>
+        <div className="flex flex-col gap-2 pb-1 pt-1">
           {favorites.length > 0 && (
             <section aria-label={t("side.favorites")} className="flex flex-col">
               <h2 className={groupLabel}>{t("side.favorites")}</h2>
@@ -195,7 +175,7 @@ export function PageSidebar({ rail = false, onRepeat }: { rail?: boolean; onRepe
             </section>
           )}
         </div>
-      </Reveal>
+      </div>
 
       {addMenu &&<AddMenu anchor={addMenu.el} spaceId={addMenu.space.id} spaceKind={addMenu.space.kind} parentId={null} hrefFor={hrefForSpace(addMenu.space)} onClose={() => setAddMenu(null)} />}
     </div>
