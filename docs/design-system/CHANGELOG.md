@@ -2,6 +2,17 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.3.0] - 2026-12-09
+
+- **規範變更 — 強制每個專案使用返回鍵（`check-project.mjs`、`ui-kit/AGENTS.md`、`ui-kit/patterns.md`）**：
+  - `check-project.mjs` 新增三項硬規則（失敗即阻斷 `npm run check` 與 CI）：
+    1. 全專案使用 `ui-kit` 時必須至少有一處使用 `<AppShell level="child" onBack={...}>`、`<PageBar onBack={...}>` 或 `<BackButton>`，不得全專案皆無返回鍵。
+    2. `<AppShell>` 或 `<PageBar>` 使用 `breadcrumbs` 時必須同時傳入 `onBack`。
+    3. 禁止自刻返回按鈕（`<button>`／`<Button>`／`<a>`／`<Link>` 內含「返回」「回上一頁」「Back」或直接於一般元件 `onClick={() => history.back() / router.back() / navigate(-1)}`）。
+- **規範變更 — 全面重整 Project Team 規範與回報流程（`ui-kit/AGENTS.md`、`templates/starter/AGENTS.md`、`AGENTS.md`、`CONTRIBUTING.md`、`README.md`）**：
+  - `ui-kit/AGENTS.md` 精簡並置頂 **Hard Gate**（明確列出 4 種必出給 UI Team 交接 Prompt 的觸發條件與單一合併模板），建立 **4 步驟標準 SOP**（Step 1 開工同步與盤點新功能／清理 `KIT-GAP` → Step 2 組裝 → Step 3 `npm run check` → Step 4 標準格式回報）。
+  - 凡 `Synced` 更新（含新元件／新 prop／規範變更）皆須清查 `KIT-GAP` 並主動採用新版功能；UI Team 交接 Prompt 同步要求列出「建議盤點採用」與依 Step 4 標準格式回覆。
+
 ## [1.2.0] - 2026-12-09
 
 SuperGrid Issue #14–#17：

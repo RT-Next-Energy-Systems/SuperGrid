@@ -5,11 +5,12 @@ import { G } from "../../components/app/glyphs";
 import { Segmented } from "../../components/app/Segmented";
 import { EmptyState } from "../../components/app/StateView";
 import { button } from "../../components/app/styles";
-import { Badge, Link, LoadError, Skeleton } from "../../components/app/ui";
+import { Badge, LoadError, Skeleton } from "../../components/app/ui";
 import { t, tx } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { formatFullDate, formatRelative } from "../../lib/format";
+import { navigate } from "../../lib/router";
 import { showToast } from "../../lib/toast";
 import { SettingsPage } from "./SettingsNav";
 
@@ -74,12 +75,8 @@ export function AiActivityPage({ me }: { me: Me }) {
   }
 
   return (
-    <SettingsPage me={me}>
+    <SettingsPage me={me} onBack={() => navigate("/settings/ai")} backLabel={t("ai.actions.back")}>
       <div className="flex flex-col gap-3">
-        <Link href="/settings/ai" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <G.chevronLeft size={16} aria-hidden />
-          {t("ai.actions.back")}
-        </Link>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h2 className="text-base font-medium">{t("ai.actions")}</h2>
           <div className="flex-1" />

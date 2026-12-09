@@ -28,22 +28,22 @@ cd ../my-app && npm i && npm run dev
 
 ## 快速開始
 
-1. 複製 `ui-kit/ui.css` 與 `ui-kit/UI.tsx` 到你的專案中。
-   - **元件本身零相依**：只依賴 `react`（>= 18）與同資料夾的 `ui.css`。
-   - **圖示庫為選用建議**：團隊建議搭配 `@solar-icons/react`（Linear 風格）：
-     ```bash
-     npm i @solar-icons/react
-     ```
-     若不安裝圖示庫，元件仍可正常編譯與運作：`SearchInput` 清除鈕、`Dialog`／`Drawer` 關閉鈕與 `PageBar` 返回鈕皆內建純 SVG 備援；其餘 `icon` 插槽皆為選填（或可傳入任意自訂 SVG）。
-2. 在入口處**不分層**引入樣式：
-   ```tsx
-   import "./ui.css";
-   import { PageBar, SearchInput, Button, Segmented } from "./UI";
+1. 建議使用官方同步工具將 `ui-kit/` 同步至專案（確保逐位元組一致並產生鎖定檔）：
+   ```bash
+   npx rtnexen-ui-sync src/ui-kit
    ```
-3. 開發新頁面或元件時，請優先遵守 [`ui-kit/patterns.md`](ui-kit/patterns.md) 的版面與互動規範：
-   - **單一頂列（`PageBar`）**：固定順序為「標題／麵包屑 → 搜尋 → 篩選／檢視切換 → 次要動作 → 最右側唯一 Primary 動作」。
-   - **不重複造輪子**：表單欄位用 `Field`，空清單區分 `empty` 與 `no-results`，不可復原操作用 `ConfirmDialog`。
-   - **不寫死樣式**：只調整 `--ui-*` CSS 變數，不在個別元件覆寫色碼或圓角。
+   - **元件本身零相依**：只依賴 `react`（>= 18）與同資料夾的 `ui.css`。
+   - **圖示庫為選用建議**：團隊建議搭配 `@solar-icons/react`（Linear 風格），於專案單一 `glyphs.ts` 依 [`ui-kit/ICONS.md`](ui-kit/ICONS.md) 語意鍵集中匯入；若不安裝，系統控制項仍內建純 SVG 備援。
+2. 在入口處（`main.tsx`）第一行先引入 CSS 層級順序，再引入元件與樣式：
+   ```tsx
+   import "./ui-kit/layer-order.css";
+   import "./ui-kit/ui.css";
+   import { AppShell, PageBar, SearchInput, Button } from "./ui-kit/UI";
+   ```
+3. 開發、同步與回報一律遵守 [`ui-kit/AGENTS.md`](ui-kit/AGENTS.md) 4 步驟 SOP 與 [`ui-kit/patterns.md`](ui-kit/patterns.md)：
+   - **開工同步與採用新功能**：先執行 `npm run ui:update`，有更新時清掉 `KIT-GAP`、採用新元件／prop 並全專案套用規範變更。
+   - **版面與返回鍵**：所有頁面包在 `AppShell`，深層頁面強制使用 `level="child"` + `onBack`（或 `PageBar onBack`／`BackButton`）。
+   - **不寫死樣式**：只調整 `--ui-*` CSS 變數，不在個別元件覆寫色碼或圓角；提交前通過 `npm run check`。
 
 ## 開發與 CI 檢查
 

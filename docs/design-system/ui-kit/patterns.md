@@ -32,7 +32,7 @@
 
 ### 返回按鈕（BackButton）
 
-- 深層頁面（由列表／父層進入的詳情、編輯、流程頁）必須提供返回；一律用 `PageBar` 的 `onBack`（或獨立的 `BackButton`），位於頂列最左、標題之前，不自刻、不放內容區、不用文字連結或「取消」代替。
+- 深層頁面（由列表／父層進入的詳情、編輯、流程頁）**強制**提供返回；一律用 `AppShell` 的 `level="child"` + `onBack`、`PageBar` 的 `onBack`（或獨立的 `BackButton`），位於頂列最左、標題之前，不自刻、不放內容區、不用文字連結或「取消」代替。`check-project.mjs` 會於 CI 強制檢查全專案是否使用返回鍵、`breadcrumbs` 是否搭配 `onBack`，並攔截自刻返回按鈕。
 - 返回＝回到上一層（父層級），不是瀏覽器歷史；有未儲存變更時先走 `ConfirmDialog`。頂層頁面（側欄／底部導覽的直接目的地）不顯示返回。
 - 圖示鈕固定為 ghost＋左箭頭，文字只作 `aria-label`／Tooltip（預設「返回上一層」，可由 `labels.backLabel` 覆寫）；觸控點擊區 ≥ 44px。
 

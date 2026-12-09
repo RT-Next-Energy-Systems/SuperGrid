@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BackButton } from "@kit/UI";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { type NavGroup, SideNav } from "../../components/app/SideNav";
 import { Tabs } from "../../components/app/Tabs";
@@ -46,10 +47,10 @@ export function useSettingsGroups(me: Me): NavGroup[] {
 const isCurrent = (href: string, path: string) => path === href || path.startsWith(`${href}/`);
 
 /** 所有設定頁共用的外框：桌面左側是凍結的分頁側欄，手機與平板是頂列下方凍結的橫向分頁。 */
-export function SettingsPage({ me, children }: { me: Me; children: ReactNode }) {
+export function SettingsPage({ me, onBack, backLabel, children }: { me: Me; onBack?: () => void; backLabel?: string; children: ReactNode }) {
   return (
     <main className="@container mx-auto w-full max-w-settings px-4 pb-6">
-      <SettingsBar me={me} />
+      <SettingsBar me={me} onBack={onBack} backLabel={backLabel} />
       <div className="flex flex-col gap-4 pt-4 md:flex-row md:items-start md:gap-6">
         <SettingsSidebar me={me} />
         <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>
@@ -59,11 +60,12 @@ export function SettingsPage({ me, children }: { me: Me; children: ReactNode }) 
 }
 
 /** 頂列：標題；手機與平板再多一排橫向分頁（一起凍結，--pagebar-h 含這一排）。群組標題以小字插在分頁之間。 */
-function SettingsBar({ me }: { me: Me }) {
+function SettingsBar({ me, onBack, backLabel }: { me: Me; onBack?: () => void; backLabel?: string }) {
   const path = usePath();
   const items = useSettingsGroups(me).flatMap((g) => g.items.map((i) => ({ value: i.href, label: i.label, href: i.href, group: g.label })));
   return (
     <PageBar wrap>
+      {onBack && <BackButton label={backLabel} onClick={onBack} />}
       <PageTitle>
         <Link href="/settings/account" className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           {t("nav.settings")}

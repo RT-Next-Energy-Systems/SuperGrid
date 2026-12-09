@@ -2,7 +2,7 @@
 // 頂部列：左側可點擊的麵包屑（部門或專案／父頁面／目前頁面），右側是最後編輯、最愛、版本紀錄、「⋯」選單。
 // 標題區：大圖示、無邊框大標題；空白頁可一鍵轉成資料庫（七種檢視）或按 / 插入區塊。
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { geo, Landmark, useScrollStrip } from "@kit/UI";
+import { BackButton, geo, Landmark, useScrollStrip } from "@kit/UI";
 import { EmojiPicker } from "../../components/app/EmojiPicker";
 import { G, viewGlyph } from "../../components/app/glyphs";
 import { PageBar } from "../../components/app/PageBar";
@@ -128,14 +128,7 @@ function Breadcrumb({ page, space, pages, hrefFor }: { page: PageDetail; space: 
   return (
     <Landmark as="nav" ref={stripRef} data-overflow={overflow} label={t("page.breadcrumb")} className="ui-scrollstrip no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain text-sm">
       {parent?.href && (
-        <Link
-          href={parent.href}
-          aria-label={parent.label}
-          title={parent.label}
-          className="hit-ext mr-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:hidden"
-        >
-          <G.chevronLeft size={16} aria-hidden />
-        </Link>
+        <BackButton label={parent.label} onClick={() => navigate(parent.href!)} className="sm:hidden" />
       )}
       <ol className="flex min-w-0 items-center">
         {items.map((it, i) => {

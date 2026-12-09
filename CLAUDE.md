@@ -100,7 +100,16 @@ API 的跨模組共用：`http.ts`（輸入驗證、錯誤回應、`clientIp`）
 
 23. **`docs/design-system/` 是 RTnexen UI Kit 的逐位元組複本**（ADR 0055）：不准手改裡面任何檔案；要更新就複製 kit repo 的新版本整個覆蓋（`node scripts/ui-kit-sync.mjs <kit 的 clone>`，會更新 `scripts/ui-kit.lock.json`），`shared-folder-guard.test.ts` 會檢查。kit 的規範有問題或不夠用，到 kit repo 修，不要在 SuperGrid 改。
 
-24. **每次更新 UI Kit 都要一併修正 SuperGrid**：同步後讀新版 `docs/design-system/CHANGELOG.md`，跑 `node docs/design-system/ui-kit/check-project.mjs apps/web/src` 並把新增的警告全部修掉（改用 kit 的新 API、移除已被 kit 取代的 KIT-GAP 覆蓋與 `docs/plans/ui-kit-0.9-gaps.md` 的對應列），再跑 typecheck 與測試；不是只覆蓋檔案就打 tag。抽屜的主要動作用 `components/app/ui.tsx` 的 `DrawerFooter`（kit 的 Drawer footer）。
+24. **每次 UI 任務與更新 UI Kit 都依 `docs/design-system/ui-kit/AGENTS.md`（HARD GATE + Step 1–4 SOP）執行**：
+    - **Step 1（開工同步與盤點）**：同步 `docs/design-system/`（`node scripts/ui-kit-sync.mjs <kit 的 clone>`）後，讀增量 `docs/design-system/CHANGELOG.md`，清查全專案 `// KIT-GAP:` 並移除已被 kit 取代的覆蓋（同步更新 `docs/plans/ui-kit-0.9-gaps.md`），主動採用新版元件／prop，並全專案套用標示「規範變更」的項目。
+    - **Step 2（開發與組裝）**：所有頁面包在 `AppShell`；所有深層／詳情／編輯／流程頁面**強制**使用 `<AppShell level="child" onBack={...}>`、`<PageBar onBack={...}>` 或 `<BackButton>`，禁止自刻返回按鈕或直接 `onClick={() => history.back() / navigate(-1)}`；抽屜主要動作用 `DrawerFooter`（`<Drawer footer>`）。
+    - **Step 3（驗證把關）**：跑 `node docs/design-system/ui-kit/check-project.mjs apps/web/src`、`node scripts/ui-kit-sync.mjs --verify`、`npm run typecheck`、`npm test`；有無法照規範套用的項目，依 `docs/design-system/ui-kit/AGENTS.md` Hard Gate 主動附上給 UI Team 的交接 Prompt（單一四反引號 markdown 區塊）。
+    - **Step 4（標準格式回報）**：依 `ui-kit/AGENTS.md` Step 4 格式回報同步狀態、套用清單、`KIT-GAP` 清理狀況與各項檢查結果（未驗證者明確標註「未驗證」）。
+
+## 團隊代稱
+
+- **project team**：指負責本專案（SuperGrid）的小組（相對於 **UI team**），**不是**頁面或功能模組名稱。
+- **UI team**：指負責 **RTnexen UI Kit**（`docs/design-system/`）的小組。
 
 ## 參考專案：Grid
 

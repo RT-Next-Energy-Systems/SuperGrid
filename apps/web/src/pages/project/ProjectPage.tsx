@@ -1,5 +1,5 @@
 // 專案詳情（PRJ-1）：專案標題 + 分頁列 + 分頁內容。被隱藏的分頁不顯示，設定分頁固定顯示（design.md 第 7 節）。
-import { Landmark } from "@kit/UI";
+import { BackButton, Landmark } from "@kit/UI";
 import { G } from "../../components/app/glyphs";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
@@ -82,6 +82,7 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
       <PageBar wrap>
         {/* 手機與平板：名稱、狀態、標章留在同一列不換行（名稱過長就截斷），近況按鈕在手機靠右對齊，分頁自成一列（display-modes.md M12）。 */}
         <div className="flex min-w-0 max-w-full items-center gap-x-3 max-md:w-full max-md:flex-nowrap">
+          <BackButton label={t("nav.projects")} onClick={() => navigate("/projects")} />
           <PageTitle>
             <Link href={`/projects/${project.id}`} className="block truncate rounded-md transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               {project.name}

@@ -22,6 +22,8 @@ const HARD = [
   [/(^|[^\w-])\.ui-[\w-]+[^{}]*\{/m, "禁止在專案 CSS 重寫 .ui-* 樣式", /\.css$/],
   [/className=["'`][^"'`]*\bui-settings-row\b/, "設定列請用 SettingsCard／SettingsRow"],
   [/className=["'`][^"'`]*\bui-(pagebar|bottomnav|sidenav|shell)\b/, "版面請用 AppShell，不自行組 .ui-pagebar／.ui-bottomnav／.ui-sidenav"],
+  [/<(?:button|Button|a|Link)\b[^>]*>(?:\s*(?:←|‹|«|<)?\s*)?(?:返回(?:上一[頁層]|首頁|列表)?|回上一[頁層]|Back)\s*<\/(?:button|Button|a|Link)>/, "禁止自刻返回按鈕，請改用 <AppShell level=\"child\" onBack={...}>、<PageBar onBack={...}> 或 <BackButton>", /\.[jt]sx$/],
+  [/^(?!.*<BackButton\b).*onClick=\{\s*(?:\(\)|[a-zA-Z_$][\w$]*)\s*=>\s*(?:history\.back\(\)|router\.back\(\)|navigate\(-1\))\s*\}/, "禁止在一般按鈕用 onClick 返回，請改用 <AppShell level=\"child\" onBack={...}>、<PageBar onBack={...}> 或 <BackButton>", /\.[jt]sx$/],
 ];
 const SOFT = [
   [/\sstyle=\{\{/, "inline style：kit 元件不得用自訂樣式改外觀", /\.[jt]sx$/],
@@ -31,14 +33,18 @@ const SOFT = [
 ];
 
 const errors = [], warns = [];
-let usesShell = false, usesKit = false;
+let usesShell = false, usesKit = false, usesBack = false;
 for (const f of files) {
   const lines = readFileSync(f, "utf8").split(/\r?\n/);
   const rel = relative(root, f);
   if (/\.[jt]sx?$/.test(f)) {
-    const t = lines.join("\n");
+    const t = lines.filter((line) => !/KIT-GAP/.test(line)).join("\n");
     usesShell ||= /<AppShell[\s>]/.test(t);
     usesKit ||= /ui-kit/.test(t);
+    usesBack ||= /<BackButton[\s/>]/.test(t) || (/<(?:AppShell|PageBar)[\s>]/.test(t) && /\bonBack\s*=/.test(t));
+    if (/\.[jt]sx$/.test(f) && /<(?:AppShell|PageBar)[\s>]/.test(t) && /\bbreadcrumbs\s*=/.test(t) && !/\bonBack\s*=/.test(t)) {
+      errors.push(`${rel} 使用了 breadcrumbs 但缺少 onBack：子層頁面必須提供返回鍵`);
+    }
   }
   const inDrawer = /\.[jt]sx$/.test(f) && /<Drawer[\s>]/.test(lines.join("\n"));
   lines.forEach((line, i) => {
@@ -49,6 +55,7 @@ for (const f of files) {
   });
 }
 if (usesKit && !usesShell) errors.push("全專案沒有任何 <AppShell>：所有頁面必須包在 AppShell 內");
+if (usesKit && !usesBack) errors.push("全專案沒有任何返回鍵：深層頁面必須使用 <AppShell level=\"child\" onBack={...}>、<PageBar onBack={...}> 或 <BackButton>");
 
 const asJson = process.argv.includes("--json");
 if (asJson) console.log(JSON.stringify({ errors, warns }));
