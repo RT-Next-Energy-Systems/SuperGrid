@@ -2,6 +2,20 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.6.0] - 2026-12-10
+
+- **平板導覽全面改版（直式對齊手機、橫式雙角落浮動控制）**：
+  - 平板直式（`data-tablet-layout="portrait"`）統一採用與手機一致的 5 格緊湊 `BottomNav`（`--ui-bottom-nav-max-w: 28rem`、`allLabels={false}`），不再拉寬。
+  - 平板橫式（`data-tablet-layout="landscape"`）改採 `data-nav="float"` 底部左右雙角落浮動控制膠囊（`.ui-shell-floatnav` / `.ui-floatpill`：左下主導覽、右下指令／通知／工具箱／帳號，中央留空不擋內容），並透過 `ShellContext.floatNav` 自動抑制 `PageBar` 重複按鈕。
+- **規範變更 — 跨裝置與雙軌側欄硬規範（`ui-kit/patterns.md` 第 1 節、`ui-kit/AGENTS.md`）**：
+  - **電腦版嚴格禁止在任何位置顯示工具箱**（移除桌面主軌工具箱按鈕與桌面工具箱 `Drawer`，`openTools()` 於桌面為 no-op；工具箱專屬於手機與平板）。
+  - **手機與平板模式（含直式與橫式）嚴格禁止顯示側欄按鈕與側欄抽屜**（移除 `AppShell`、`PageBar shellActions` 與平板浮動膠囊之側欄按鈕，`openDrawer()` 為 no-op）。
+  - **雙軌側欄第一層／第二層徹底修正**：第一層 48px 主軌嚴禁顯示任何 Logo 與工具箱；單群組 `nav` 自動將頂層項目提升至主軌、第二層僅顯示目前項目的 `children`＋`sidebar`（無內容自動收合為純 48px 主軌），完整 `brand` 僅顯示於第二層標題列。
+- **CSS 排查與工程優化**：
+  - 修正 `ui-kit/ui.css` 內 `.ui-shell-rail` `box-sizing: border-box` 與雙軌總寬 `--ui-sidebar-dual-w: 17.5rem`，補上主軌左側 `2px` 選取指示條、工具區分隔線與圓形帳號頭像。
+  - 修正 `ui-kit/ui.css` 首幀「手機／平板隱藏電腦版側欄」保險規則先前誤置於 `@media print` 內導致螢幕未生效的 Bug。
+  - 清理已停用的 `.ui-shell-drawer*` 死碼，並於 `ui-kit/check-project.mjs` 補上 `.ui-floatpill` 自組攔截。
+
 ## [1.5.0] - 2026-12-10
 
 - **`AppShell` 桌面雙軌極簡圖示側欄（`sidebarMode="dual"` 預設）**：

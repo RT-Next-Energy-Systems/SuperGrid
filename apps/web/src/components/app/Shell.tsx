@@ -1,4 +1,4 @@
-// 應用外殼（ADR 0055）：由 RTnexen UI Kit v1.5.0 的 <AppShell> 統一提供雙軌側欄、窄軌、抽屜、底部分頁與工具箱。
+// 應用外殼（ADR 0055）：由 RTnexen UI Kit v1.6.0 的 <AppShell> 統一提供雙軌側欄、底部分頁、平板雙角落浮動控制與工具箱。
 import { type ReactNode, useEffect, useState } from "react";
 import { AppShell, type ShellTool, type SideNavProps } from "@kit/UI";
 import { t } from "../../i18n";
@@ -39,7 +39,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     projects.status === "ready" ? projects.data.projects.filter((p) => p.status === "active" && !p.archivedAt) : [];
   const projectList = activeProjects.slice(0, sidebarProjectCount);
 
-  // 順序同時決定手機（前 3 項）／平板（前 5 項）底部分頁列項目。
+  // 順序同時決定手機／平板直式底部分頁列（前 3 項）與平板橫式左下浮動導覽（前 4 項）項目。
   const nav: SideNavProps["groups"] = [
     {
       title: "",
@@ -97,7 +97,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           {t("app.name")}
         </a>
       }
-      sidebar={({ rail }) => (rail ? null : <PageSidebar />)}
+      sidebar={path.startsWith("/kb/") ? <PageSidebar collapsible={false} /> : undefined}
       account={{ name: me.name, href: "/settings/account", src: me.avatarUrl ?? undefined }}
       pinned={sidebarPinned}
       onCommand={() => setPaletteOpen(true)}

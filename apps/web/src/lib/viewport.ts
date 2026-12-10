@@ -82,7 +82,8 @@ export function useFillHeight(ref: RefObject<HTMLElement | null>, min: number, r
     if (!el) return;
     const measure = () => {
       const area = visibleArea();
-      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-h")) || 0;
+      const rootStyle = getComputedStyle(document.documentElement);
+      const nav = parseFloat(rootStyle.getPropertyValue("--ui-bottom-nav-h")) || parseFloat(rootStyle.getPropertyValue("--bottom-nav-h")) || 0;
       setHeight(fillHeight({ top: el.getBoundingClientRect().top, scrollTop: scrollParent(el).scrollTop, viewBottom: area.top + area.height, bottomInset: nav }, min));
     };
     measure();

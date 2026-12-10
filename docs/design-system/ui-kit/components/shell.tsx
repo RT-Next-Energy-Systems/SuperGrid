@@ -1,10 +1,10 @@
 "use client";
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type ReactNode } from "react";
 import { join, useAnimatedPresence, useDevice, useOnline } from "./platform";
-import { BellSvg, ChevronRightSvg, CloseSvg, type Icon, MenuSvg, type MobileHeaderMode, SearchSvg, ShellContext, type ShellContextValue, ToolboxSvg, UIContext, type UINavigateHandler, handleUiNavigate, useUI } from "./context";
+import { BellSvg, ChevronRightSvg, type Icon, type MobileHeaderMode, SearchSvg, ShellContext, type ShellContextValue, ToolboxSvg, UIContext, type UINavigateHandler, handleUiNavigate, useUI } from "./context";
 import { Avatar, Badge, Banner, Button, EmptyState } from "./primitives";
 import { BottomNav, PageBar, type PageBarProps, SideNav, type SideNavItem, type SideNavProps, ToolTile, ToolTiles } from "./navigation";
-import { BottomSheet, Drawer, Toaster } from "./overlays";
+import { BottomSheet, Toaster } from "./overlays";
 
 export interface PageErrorBoundaryProps {
   children: ReactNode;
@@ -252,13 +252,31 @@ function useSpannedScreens(): boolean {
   );
 }
 
+function useTabletLayout(wide: boolean): "portrait" | "landscape" {
+  const explicit = useSyncExternalStore(
+    (cb) => {
+      if (typeof document === "undefined" || typeof MutationObserver === "undefined") return () => {};
+      const mo = new MutationObserver(cb);
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ui-tablet-layout"] });
+      return () => mo.disconnect();
+    },
+    () => {
+      const v = document.documentElement.getAttribute("data-ui-tablet-layout");
+      return v === "portrait" || v === "landscape" ? v : null;
+    },
+    () => null,
+  );
+  return explicit ?? (wide ? "landscape" : "portrait");
+}
+
 const PIN_MIN_WIDTH = 1024;
 
 /**
  * 整個應用外殼（patterns.md 第 1 節）：版面、導覽、頂列、返回、工具箱全部內建，使用方只傳資料與頁面內容。
- * 桌面：預設釘選的側欄（≥1024px），否則為窄軌圖示列，點開以疊蓋方式展開（Ctrl/Cmd+\ 切換、Esc 收回）。
+ * 桌面：預設釘選的雙軌側欄（≥1024px，嚴禁顯示工具箱），否則為窄軌圖示列，點開以疊蓋方式展開（Ctrl/Cmd+\ 切換、Esc 收回）。
  * 並排雙螢幕（折疊裝置）：側欄在左螢幕、內容在右螢幕。
- * 平板／手機：底部膠囊導覽（導覽項目、工具箱、帳號；可橫滑切換）＋頂列選單開啟左側抽屜（完整導覽與自訂側欄）。
+ * 手機與平板直式：底部 5 格膠囊導覽（導覽項目、工具箱、帳號；可橫滑切換），嚴禁顯示側欄按鈕。
+ * 平板橫式：底部左右雙角落浮動控制膠囊（左下主導覽、右下指令／通知／工具箱／帳號），嚴禁顯示側欄按鈕。
  * 桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。可用 data-ui-device 強制三種模式測試。
  * level="child" 必須提供 onBack，型別即強制深層頁面有返回。
  */
@@ -273,7 +291,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const [pinnedState] = useState(defaultPinned);
   const pinned = pinnedProp ?? pinnedState;
   const [expanded, setExpanded] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLElement>(null);
@@ -282,7 +299,9 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   // 強制手機時不分左右螢幕；其餘雙螢幕視為側欄版面
   const spanned = segments && device === "desktop";
   const sideLayout = device === "desktop" || spanned;
-  const landscape = device === "tablet" && wide;
+  const tabletLayout = useTabletLayout(wide);
+  const landscape = device === "tablet" && tabletLayout === "landscape";
+  const floatNav = landscape && !sideLayout;
   const canPin = wide && device === "desktop" && !spanned;
   const docked = spanned || (canPin && pinned);
   const titlebar = overlay && device !== "phone";
@@ -290,7 +309,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
 
   useEffect(() => {
     setExpanded(false);
-    setDrawerOpen(false);
     setToolsOpen(false);
     // 換頁後把焦點移到內容區，讓鍵盤與螢幕閱讀器使用者從新頁面開頭開始
     if (firstCurrent.current !== current) main.current?.focus({ preventScroll: true });
@@ -298,23 +316,8 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   }, [current]);
 
   useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "k" && onCommand) {
-        e.preventDefault();
-        onCommand();
-      } else if (mod && e.key === "\\" && sideLayout && !docked) {
-        const el = e.target as HTMLElement | null;
-        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-        e.preventDefault();
-        setExpanded((v) => !v);
-      } else if (e.key === "Escape" && expanded && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
-        setExpanded(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCommand, sideLayout, docked, expanded]);
+    if (sideLayout) setToolsOpen(false);
+  }, [sideLayout]);
 
   // 底部分頁列實際高度（含安全區）寫進 --ui-bottom-nav-h，讓 Toast 等貼底浮層停在它上方
   useLayoutEffect(() => {
@@ -329,7 +332,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
       ro.disconnect();
       root.style.removeProperty("--ui-bottom-nav-h");
     };
-  }, [sideLayout]);
+  }, [sideLayout, floatNav]);
 
   // 焦點框只給鍵盤：記下最後一次輸入方式，ui.css 在指標輸入之後不畫按鈕、分頁等的 :focus-visible 框
   useEffect(() => {
@@ -380,133 +383,213 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
 
   const accountActive = account?.href === current;
   const sideContent = (rail: boolean) => (typeof sidebar === "function" ? sidebar({ rail }) : rail ? null : sidebar);
-  const renderDualSidebar = () => (
-    <>
-      <div className="ui-shell-rail">
-        <div className="ui-shell-rail-top">
-          {!titlebar && brand && <div className="ui-shell-rail-brand">{brand}</div>}
-          <div className="ui-shell-rail-modules">
-            {nav.map((g, idx) => {
-              const active = idx === activeGroupIdx;
-              const moduleLabel = g.title || ui.labels.navLabel;
-              const moduleIcon = g.icon ?? g.items.find((i) => i.icon)?.icon ?? <LayersSvg />;
-              return (
-                <button
-                  key={`${g.title}-${idx}`}
-                  type="button"
-                  title={moduleLabel}
-                  aria-label={moduleLabel}
-                  aria-pressed={active}
-                  className={join("ui-shell-rail-btn", active && "ui-shell-rail-btn--active")}
-                  onClick={() => {
-                    setSelectedGroupIdx(idx);
-                    if (!docked) setExpanded((v) => (active ? !v : true));
-                  }}
-                >
-                  {moduleIcon}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="ui-shell-rail-foot">
-          {tools.length > 0 && (
-            <button
-              type="button"
-              title={ui.labels.toolboxLabel}
-              aria-label={ui.labels.toolboxLabel}
-              aria-pressed={toolsOpen}
-              className={join("ui-shell-rail-btn", toolsOpen && "ui-shell-rail-btn--active")}
-              onClick={() => setToolsOpen(true)}
-            >
-              <ToolboxSvg />
-            </button>
-          )}
-          {onCommand && (
-            <button
-              type="button"
-              title={`${ui.labels.commandLabel} (Ctrl K)`}
-              aria-label={ui.labels.commandLabel}
-              className="ui-shell-rail-btn"
-              onClick={onCommand}
-            >
-              {ui.icons.search ?? <SearchSvg />}
-            </button>
-          )}
-          {account && (
-            <a
-              href={account.href}
-              title={account.name}
-              aria-label={account.name}
-              aria-current={accountActive ? "page" : undefined}
-              onClick={(e) => handleUiNavigate(ui, e, account.href)}
-              className={join("ui-shell-rail-btn ui-shell-rail-account", accountActive && "ui-shell-rail-btn--active")}
-            >
-              <Avatar name={account.name} src={account.src} size="s" />
-            </a>
-          )}
-        </div>
-      </div>
-      <div className="ui-shell-subpanel">
-        <div className="ui-shell-sidehead">
-          <span className="ui-shell-subpanel-title">{activeGroup?.title || brand}</span>
-          {!docked && (
-            <Button
-              variant="ghost"
-              size="s"
-              className="ui-shell-side-icon"
-              icon={<SidebarCloseSvg />}
-              label={ui.labels.collapseSidebarLabel}
-              aria-expanded={expanded}
-              onClick={() => setExpanded(false)}
-            />
-          )}
-        </div>
-        <div className="ui-shell-sidenav">
-          <SideNav
-            groups={activeGroup ? [{ ...activeGroup, title: "" }] : []}
-            current={current}
-            label={ui.labels.navLabel}
-            flat={false}
-            onRepeat={() => {
-              if (!docked) setExpanded(false);
-            }}
-          />
-          {sideContent(false)}
-        </div>
-      </div>
-    </>
-  );
-  const renderSidebar = (rail: boolean, inDrawer = false) => {
-    const onRepeat = () => {
-      if (inDrawer) setDrawerOpen(false);
-      else if (!spanned && !docked) setExpanded((v) => !v);
+  const dualSideContent = dualRail ? sideContent(false) : null;
+  const hasDualSideContent = dualSideContent !== null && dualSideContent !== undefined && dualSideContent !== false;
+  const singleGroupDual = dualRail && nav.length === 1;
+  const dualRailItems = singleGroupDual ? (nav[0]?.items ?? []) : [];
+  const activeDualRailItem = useMemo(() => {
+    if (!singleGroupDual) return undefined;
+    const exact = dualRailItems.find((i) => i.href === current || i.children?.some((c) => c.href === current));
+    if (exact) return exact;
+    return dualRailItems
+      .filter((i) => under(i.href) || i.children?.some((c) => under(c.href)))
+      .sort((a, b) => b.href.length - a.href.length)[0];
+  }, [singleGroupDual, dualRailItems, current]);
+  const activeDualChildren = activeDualRailItem?.children ?? [];
+  const hasDualSubpanel = !dualRail || !singleGroupDual || activeDualChildren.length > 0 || hasDualSideContent;
+  const dualDocked = docked && hasDualSubpanel;
+  const dualExpanded = expanded && hasDualSubpanel;
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "k" && onCommand) {
+        e.preventDefault();
+        onCommand();
+      } else if (mod && e.key === "\\" && sideLayout && !(dualRail ? dualDocked : docked) && (!dualRail || hasDualSubpanel)) {
+        const el = e.target as HTMLElement | null;
+        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+        e.preventDefault();
+        setExpanded((v) => !v);
+      } else if (e.key === "Escape" && expanded && !e.defaultPrevented && !document.querySelector("dialog[open]")) {
+        setExpanded(false);
+      }
     };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCommand, sideLayout, docked, dualRail, dualDocked, hasDualSubpanel, expanded]);
+  const renderDualSidebar = () => {
+    const subpanelTitle = singleGroupDual
+      ? (activeDualChildren.length > 0 ? activeDualRailItem?.label : (nav[0]?.title || brand || activeDualRailItem?.label))
+      : (activeGroup?.title || brand);
     return (
       <>
-        {(!titlebar || inDrawer) && (
-          <div className={join("ui-shell-sidehead", rail && "ui-shell-sidehead--rail")}>
-            {!rail && brand && <div className="ui-shell-brand">{brand}</div>}
-            {inDrawer ? (
-              <Button variant="ghost" size="s" className="ui-shell-side-icon" icon={ui.icons.close ?? <CloseSvg />} label={ui.labels.closeLabel} onClick={() => setDrawerOpen(false)} />
-            ) : !spanned && !docked ? (
-              <>
+        <div className="ui-shell-rail">
+          <div className="ui-shell-rail-top">
+            {!dualDocked && hasDualSubpanel && !dualExpanded && (
+              <button
+                type="button"
+                title={ui.labels.sidebarLabel}
+                aria-label={ui.labels.sidebarLabel}
+                aria-expanded={false}
+                className="ui-shell-rail-btn"
+                onClick={() => setExpanded(true)}
+              >
+                <SidebarOpenSvg />
+              </button>
+            )}
+            <div className="ui-shell-rail-modules">
+              {singleGroupDual
+                ? dualRailItems.map((item) => {
+                    const active = activeDualRailItem?.href === item.href;
+                    const itemLabel = typeof item.label === "string" ? item.label : item.href;
+                    const itemIcon = item.icon ?? <LayersSvg />;
+                    return (
+                      <a
+                        key={item.href}
+                        href={item.href}
+                        title={itemLabel}
+                        aria-label={itemLabel}
+                        aria-current={active ? "page" : undefined}
+                        className={join("ui-shell-rail-btn", active && "ui-shell-rail-btn--active")}
+                        onClick={(e) => {
+                          handleUiNavigate(ui, e, item.href);
+                          if (!dualDocked) {
+                            const nextHasSub = Boolean(item.children?.length) || hasDualSideContent;
+                            if (active && nextHasSub) setExpanded((v) => !v);
+                            else if (!nextHasSub) setExpanded(false);
+                          }
+                        }}
+                      >
+                        <span className="ui-bottomnav-icon">
+                          {itemIcon}
+                          {item.badge && item.badge > 0 ? <span className="ui-navitem-dot" aria-hidden="true" /> : null}
+                        </span>
+                      </a>
+                    );
+                  })
+                : nav.map((g, idx) => {
+                    const active = idx === activeGroupIdx;
+                    const moduleLabel = g.title || ui.labels.navLabel;
+                    const moduleIcon = g.icon ?? g.items.find((i) => i.icon)?.icon ?? <LayersSvg />;
+                    return (
+                      <button
+                        key={`${g.title}-${idx}`}
+                        type="button"
+                        title={moduleLabel}
+                        aria-label={moduleLabel}
+                        aria-pressed={active}
+                        className={join("ui-shell-rail-btn", active && "ui-shell-rail-btn--active")}
+                        onClick={() => {
+                          setSelectedGroupIdx(idx);
+                          if (!dualDocked) setExpanded((v) => (active ? !v : true));
+                        }}
+                      >
+                        {moduleIcon}
+                      </button>
+                    );
+                  })}
+            </div>
+          </div>
+          {(onCommand || account) && (
+            <div className="ui-shell-rail-foot">
+              {onCommand && (
+                <button
+                  type="button"
+                  title={`${ui.labels.commandLabel} (Ctrl K)`}
+                  aria-label={ui.labels.commandLabel}
+                  className="ui-shell-rail-btn"
+                  onClick={onCommand}
+                >
+                  {ui.icons.search ?? <SearchSvg />}
+                </button>
+              )}
+              {account && (
+                <a
+                  href={account.href}
+                  title={account.name}
+                  aria-label={account.name}
+                  aria-current={accountActive ? "page" : undefined}
+                  onClick={(e) => handleUiNavigate(ui, e, account.href)}
+                  className={join("ui-shell-rail-btn ui-shell-rail-account", accountActive && "ui-shell-rail-btn--active")}
+                >
+                  <Avatar name={account.name} src={account.src} size="s" />
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+        {hasDualSubpanel && (
+          <div className="ui-shell-subpanel">
+            <div className="ui-shell-sidehead">
+              <span className="ui-shell-subpanel-title">{subpanelTitle}</span>
+              {!dualDocked && (
                 <Button
                   variant="ghost"
                   size="s"
                   className="ui-shell-side-icon"
-                  icon={rail ? <SidebarOpenSvg /> : <SidebarCloseSvg />}
-                  label={rail ? ui.labels.sidebarLabel : ui.labels.collapseSidebarLabel}
-                  aria-expanded={!rail}
-                  onClick={() => setExpanded(rail)}
+                  icon={<SidebarCloseSvg />}
+                  label={ui.labels.collapseSidebarLabel}
+                  aria-expanded={dualExpanded}
+                  onClick={() => setExpanded(false)}
                 />
-              </>
+              )}
+            </div>
+            <div className="ui-shell-sidenav">
+              {singleGroupDual ? (
+                activeDualChildren.length > 0 && (
+                  <SideNav
+                    groups={[{ title: "", items: activeDualChildren }]}
+                    current={current}
+                    label={ui.labels.navLabel}
+                    flat={false}
+                    onRepeat={() => {
+                      if (!dualDocked) setExpanded(false);
+                    }}
+                  />
+                )
+              ) : (
+                <SideNav
+                  groups={activeGroup ? [{ ...activeGroup, title: "" }] : []}
+                  current={current}
+                  label={ui.labels.navLabel}
+                  flat={false}
+                  onRepeat={() => {
+                    if (!dualDocked) setExpanded(false);
+                  }}
+                />
+              )}
+              {dualSideContent}
+            </div>
+          </div>
+        )}
+      </>
+    );
+  };
+  const renderSidebar = (rail: boolean) => {
+    const onRepeat = () => {
+      if (!spanned && !docked) setExpanded((v) => !v);
+    };
+    return (
+      <>
+        {!titlebar && (
+          <div className={join("ui-shell-sidehead", rail && "ui-shell-sidehead--rail")}>
+            {!rail && brand && <div className="ui-shell-brand">{brand}</div>}
+            {!spanned && !docked ? (
+              <Button
+                variant="ghost"
+                size="s"
+                className="ui-shell-side-icon"
+                icon={rail ? <SidebarOpenSvg /> : <SidebarCloseSvg />}
+                label={rail ? ui.labels.sidebarLabel : ui.labels.collapseSidebarLabel}
+                aria-expanded={!rail}
+                onClick={() => setExpanded(rail)}
+              />
             ) : null}
           </div>
         )}
         <div className={join("ui-shell-sidenav", rail && "ui-shell-sidenav--rail")}>
-          <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail={rail} flat={!inDrawer} onRepeat={onRepeat} />
-          {inDrawer && sideContent(rail)}
+          <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail={rail} flat onRepeat={onRepeat} />
         </div>
         {(onCommand || account) && (
           <div className={join("ui-shell-sidefoot", rail && "ui-shell-sidefoot--rail")}>
@@ -514,10 +597,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
               <button
                 type="button"
                 title={rail ? `${ui.labels.commandLabel} (Ctrl K)` : undefined}
-                onClick={() => {
-                  if (inDrawer) setDrawerOpen(false);
-                  onCommand();
-                }}
+                onClick={onCommand}
                 className={join("ui-navitem", rail && "ui-navitem--rail")}
               >
                 {ui.icons.search ?? <SearchSvg />}
@@ -546,20 +626,24 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     );
   };
 
-  // 底部分頁：導覽項目（手機 5 格、平板 7 格，扣掉工具箱與帳號）＋工具箱＋帳號；不在任何一格的頁面視為工具箱的內容
-  const slots = (device === "phone" ? 5 : 7) - 1 - (account ? 1 : 0);
-  const navTabs = nav
+  // 底部分頁（手機與平板直式一致：固定 5 格，扣掉工具箱與帳號）＋平板橫式左下浮動主導覽（最多 4 格）
+  const iconNavItems = nav
     .flatMap((g) => g.items)
-    .filter((i): i is SideNavItem & { icon: Icon } => Boolean(i.icon))
-    .slice(0, slots);
-  const activeTab =
-    navTabs.filter((i) => under(i.href) || i.children?.some((c) => under(c.href))).sort((a, b) => b.href.length - a.href.length)[0]?.href ??
+    .filter((i): i is SideNavItem & { icon: Icon } => Boolean(i.icon));
+  const slots = 5 - 1 - (account ? 1 : 0);
+  const navTabs = iconNavItems.slice(0, slots);
+  const floatTabs = iconNavItems.slice(0, 4);
+  const matchTab = (tabs: (SideNavItem & { icon: Icon })[]) =>
+    tabs.filter((i) => under(i.href) || i.children?.some((c) => under(c.href))).sort((a, b) => b.href.length - a.href.length)[0]?.href ??
     (accountActive ? account!.href : "__tools");
+  const activeTab = matchTab(navTabs);
+  const activeFloatTab = matchTab(floatTabs);
   const bottomItems = [
     ...navTabs.map((i) => ({ value: i.href, href: i.href, label: i.label, icon: i.icon, badge: i.badge })),
     { value: "__tools", label: ui.labels.toolboxLabel, icon: <ToolboxSvg />, onClick: () => setToolsOpen(true) },
     ...(account ? [{ value: account.href, href: account.href, label: account.name, icon: account.src ? <Avatar name={account.name} src={account.src} size="s" /> : <UserSvg /> }] : []),
   ];
+  const hasFloatActions = Boolean(onCommand || onUnread || tools.length > 0 || account);
 
   const toolGroups = tools.reduce<{ title?: string; items: ShellTool[] }[]>((acc, t) => {
     const g = acc.find((x) => x.title === t.group);
@@ -598,14 +682,17 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     () => ({
       device,
       sideLayout,
+      floatNav,
       mobileHeader,
       unread,
-      openDrawer: () => setDrawerOpen(true),
-      openTools: () => setToolsOpen(true),
+      openDrawer: () => {},
+      openTools: () => {
+        if (!sideLayout) setToolsOpen(true);
+      },
       openCommand: onCommand,
       onUnread,
     }),
-    [device, sideLayout, mobileHeader, unread, onCommand, onUnread],
+    [device, sideLayout, floatNav, mobileHeader, unread, onCommand, onUnread],
   );
   const unreadButton = onUnread ? (
     <span className="ui-shell-bell">
@@ -617,7 +704,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const showPhoneUnreadOnly = !showShellPageBar && mobileHeader === "minimal" && device === "phone" && onUnread && unread > 0;
   const shellTree = (
     <ShellContext.Provider value={shellCtx}>
-      <div className="ui-shell" data-device={device} data-tablet-layout={device === "tablet" ? (landscape ? "landscape" : "portrait") : undefined} data-nav={sideLayout ? "side" : "bottom"} data-spanned={spanned || undefined}>
+      <div className="ui-shell" data-device={device} data-tablet-layout={device === "tablet" ? (landscape ? "landscape" : "portrait") : undefined} data-nav={sideLayout ? "side" : floatNav ? "float" : "bottom"} data-spanned={spanned || undefined}>
         <a
           className="ui-skip"
           href="#ui-shell-main"
@@ -631,7 +718,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
         {titlebar && (
           <div className="ui-shell-titlebar">
             {brand && <div className="ui-wco-nodrag">{brand}</div>}
-            {!docked && sideLayout && (
+            {!(dualRail ? dualDocked : docked) && sideLayout && (!dualRail || hasDualSubpanel) && (
               <Button
                 variant="ghost"
                 size="s"
@@ -651,8 +738,8 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
             </aside>
           )}
           {sideLayout && !spanned && (
-            <div className={join("ui-shell-side-wrap", docked && "ui-shell-side-wrap--docked")}>
-              {!docked && scrim.mounted && (
+            <div className={join("ui-shell-side-wrap", dualRail && hasDualSubpanel && "ui-shell-side-wrap--dual", (dualRail ? dualDocked : docked) && "ui-shell-side-wrap--docked")}>
+              {!(dualRail ? dualDocked : docked) && hasDualSubpanel && scrim.mounted && (
                 <button
                   type="button"
                   tabIndex={-1}
@@ -662,8 +749,8 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   onClick={() => setExpanded(false)}
                 />
               )}
-              <aside className={join("ui-shell-side", dualRail && "ui-shell-side--dual", docked ? "ui-shell-side--docked" : expanded && "ui-shell-side--open")}>
-                <div className={join("ui-shell-side-inner", dualRail ? "ui-shell-side-inner--dual" : !docked && !expanded && "ui-shell-side-inner--rail")}>
+              <aside className={join("ui-shell-side", dualRail && "ui-shell-side--dual", (dualRail ? dualDocked : docked) ? "ui-shell-side--docked" : (dualRail ? dualExpanded : expanded) && "ui-shell-side--open")}>
+                <div className={join("ui-shell-side-inner", dualRail ? (hasDualSubpanel ? "ui-shell-side-inner--dual" : "ui-shell-side-inner--rail") : !docked && !expanded && "ui-shell-side-inner--rail")}>
                   {dualRail ? renderDualSidebar() : renderSidebar(!docked && !expanded)}
                 </div>
               </aside>
@@ -679,13 +766,10 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                 filters={filters}
                 subbar={subbar}
               >
-                {!sideLayout && mobileHeader === "full" && (
-                  <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={() => setDrawerOpen(true)} />
-                )}
-                {!sideLayout && mobileHeader === "full" && onCommand && (
+                {!sideLayout && !floatNav && mobileHeader === "full" && onCommand && (
                   <Button variant="ghost" size="s" className="ui-shell-cmd" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={onCommand} />
                 )}
-                {(sideLayout || mobileHeader === "full" || (mobileHeader === "minimal" && device === "phone" && unread > 0)) && unreadButton}
+                {(sideLayout || (!floatNav && (mobileHeader === "full" || (mobileHeader === "minimal" && device === "phone" && unread > 0)))) && unreadButton}
                 {actions}
               </PageBar>
             )}
@@ -702,32 +786,105 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
             <main id="ui-shell-main" ref={main} tabIndex={-1} className={join("ui-shell-content", flush && "ui-shell-content--flush")}>
               <PageErrorBoundary resetKey={current} homeHref={homeHref}>{children}</PageErrorBoundary>
             </main>
-            {!sideLayout && (
+            {!sideLayout && !floatNav && (
               <BottomNav
                 ref={bottomRef}
                 className="ui-shell-bottomnav"
                 items={bottomItems}
                 current={toolsOpen ? "__tools" : activeTab}
-                allLabels={landscape}
+                allLabels={false}
                 label={ui.labels.navLabel}
               />
             )}
+            {floatNav && (
+              <nav ref={bottomRef} aria-label={ui.labels.navLabel} className="ui-shell-floatnav">
+                {floatTabs.length > 0 && (
+                  <div className="ui-floatpill ui-floatpill--nav">
+                    {floatTabs.map((i) => {
+                      const active = !toolsOpen && activeFloatTab === i.href;
+                      const name = typeof i.label === "string" ? i.label : i.href;
+                      return (
+                        <a
+                          key={i.href}
+                          href={i.href}
+                          draggable={false}
+                          data-active={active}
+                          aria-label={name}
+                          aria-current={active ? "page" : undefined}
+                          className={join("ui-floatpill-item", active && "ui-selected")}
+                          onClick={(e) => handleUiNavigate(ui, e, i.href)}
+                        >
+                          <span className="ui-bottomnav-icon">
+                            {i.icon}
+                            {i.badge && i.badge > 0 ? <span className="ui-navitem-dot" aria-hidden="true" /> : null}
+                          </span>
+                          <span className={active ? "ui-floatpill-label" : "ui-sr-only"}>{i.label}</span>
+                          {i.badge && i.badge > 0 ? <span className="ui-sr-only">{i.badge}</span> : null}
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+                {hasFloatActions && (
+                  <div className="ui-floatpill ui-floatpill--actions">
+                    {onCommand && (
+                      <button
+                        type="button"
+                        className="ui-floatpill-btn"
+                        aria-label={ui.labels.commandLabel}
+                        title={`${ui.labels.commandLabel} (Ctrl K)`}
+                        onClick={onCommand}
+                      >
+                        {ui.icons.search ?? <SearchSvg />}
+                      </button>
+                    )}
+                    {onUnread && (
+                      <button
+                        type="button"
+                        className="ui-floatpill-btn"
+                        aria-label={unread > 0 ? `${ui.labels.unreadLabel} ${unread}` : ui.labels.unreadLabel}
+                        onClick={onUnread}
+                      >
+                        <span className="ui-bottomnav-icon">
+                          <BellSvg />
+                          {unread > 0 && <span className="ui-navitem-dot" aria-hidden="true" />}
+                        </span>
+                      </button>
+                    )}
+                    {tools.length > 0 && (
+                      <button
+                        type="button"
+                        className={join("ui-floatpill-btn", (toolsOpen || activeFloatTab === "__tools") && "ui-selected")}
+                        aria-label={ui.labels.toolboxLabel}
+                        aria-haspopup="dialog"
+                        aria-expanded={toolsOpen}
+                        onClick={() => setToolsOpen(true)}
+                      >
+                        <ToolboxSvg />
+                      </button>
+                    )}
+                    {account && (
+                      <a
+                        href={account.href}
+                        aria-label={account.name}
+                        aria-current={accountActive ? "page" : undefined}
+                        className={join("ui-floatpill-btn ui-floatpill-account", accountActive && "ui-selected")}
+                        onClick={(e) => handleUiNavigate(ui, e, account.href)}
+                      >
+                        {account.src ? <Avatar name={account.name} src={account.src} size="s" /> : <UserSvg />}
+                      </a>
+                    )}
+                  </div>
+                )}
+              </nav>
+            )}
           </div>
         </div>
-        {!sideLayout && (
-          <Drawer open={drawerOpen} side="left" title={ui.labels.sidebarLabel} className="ui-shell-drawer" onClose={() => setDrawerOpen(false)}>
-            <div className="ui-shell-side-inner ui-shell-side-inner--full">{renderSidebar(false, true)}</div>
-          </Drawer>
-        )}
         {toaster && <Toaster />}
-        {!sideLayout ? (
+        {!sideLayout && (
           <BottomSheet open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
             {toolGrid}
           </BottomSheet>
-        ) : (
-          <Drawer open={toolsOpen} title={ui.labels.toolboxLabel} onClose={() => setToolsOpen(false)}>
-            {toolGrid}
-          </Drawer>
         )}
       </div>
     </ShellContext.Provider>

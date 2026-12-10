@@ -106,7 +106,7 @@ export function App() {
       >
         <ErrorBoundary key={pageKey(path)}>
           {/* 日曆頁自己管理捲動（月格、時間軸在內容區內捲動，頂列與日期導覽不跟著捲走），需要確定的高度。 */}
-          <div className={path === "/calendar" ? "h-full" : undefined}>{page}</div>
+          <div className={path === "/calendar" ? "h-full sg-page-wrap--full" : "sg-page-wrap"}>{page}</div>
         </ErrorBoundary>
       </Suspense>
     </Shell>

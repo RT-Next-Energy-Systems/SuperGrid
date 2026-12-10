@@ -1,7 +1,7 @@
 "use client";
 import { forwardRef, Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type CSSProperties, type ForwardedRef, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from "react";
 import { join, mergeRefs, useSlidingIndicator } from "./platform";
-import { BellSvg, ChevronRightSvg, type Icon, MenuSvg, type Option, SearchSvg, handleUiNavigate, useShell, useUI } from "./context";
+import { BellSvg, ChevronRightSvg, type Icon, type Option, SearchSvg, handleUiNavigate, useShell, useUI } from "./context";
 import { BackButton, Badge, Button } from "./primitives";
 
 export type TreeDropPosition = "before" | "inside" | "after";
@@ -957,13 +957,10 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
   const bcOverflow = useScrollStrip(bcRef, ".ui-breadcrumb-item:last-of-type", breadcrumbs?.length ?? 0, breadcrumbs?.length ?? 0);
   const extraShellActions = shellActions && shell ? (
     <>
-      {!shell.sideLayout && shell.mobileHeader === "full" && (
-        <Button variant="ghost" size="s" icon={<MenuSvg />} label={ui.labels.sidebarLabel} onClick={shell.openDrawer} />
-      )}
-      {!shell.sideLayout && shell.mobileHeader === "full" && shell.openCommand && (
+      {!shell.sideLayout && !shell.floatNav && shell.mobileHeader === "full" && shell.openCommand && (
         <Button variant="ghost" size="s" className="ui-shell-cmd" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={shell.openCommand} />
       )}
-      {shell.onUnread && (shell.sideLayout || shell.mobileHeader === "full") && (
+      {shell.onUnread && (shell.sideLayout || (!shell.floatNav && shell.mobileHeader === "full")) && (
         <span className="ui-shell-bell">
           <Button
             variant="ghost"

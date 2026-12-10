@@ -87,16 +87,8 @@
   --scrim: oklch(0 0 0 / 0.3);
   --statusbar: oklch(0.21 0.006 285.885);
   --drawing-dark: oklch(0.16 0.045 255);
-  --sidebar-w: 15.25rem;
-  --sidebar-rail-w: 3.25rem;
-  --sidebar-inner-w: calc(var(--sidebar-w) - 1px);
-  --sidebar-rail-inner-w: calc(var(--sidebar-rail-w) - 1px);
-  /* 手機底部浮動導覽列的位置：全由裝置的安全區推算，不寫死（mobile-tablet.md）。
-     bottom：有 Home 指示條的機型（iPhone）抬高「安全區 − 8px」，沒有的機型（Android 手勢列、env() 為 0）留 8px。
-     x：左右外距；橫放與寬螢幕（摺疊展開、平板直放）會縮小成置中的膠囊（見檔尾的 @media）。 */
-  --bottom-nav-inset: max(8px, env(safe-area-inset-bottom));
-  --bottom-nav-gap-x: 12px;
-  --bottom-nav-max-w: 100%;
+  /* 同步 kit 的 --ui-bottom-nav-h（涵蓋手機／平板直式 data-nav="bottom" 與平板橫式 data-nav="float"）。 */
+  --bottom-nav-h: var(--ui-bottom-nav-h, 0px);
 
   --sidebar: oklch(0.975 0.001 286.375);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
@@ -415,9 +407,6 @@ html:not([data-device="desktop"]) .hit-ext::after { content: ""; position: absol
   .touch-link { min-height: var(--touch-min); min-width: var(--touch-min); justify-content: center; }
 }
 html:not([data-device="desktop"]) .touch-link { min-height: var(--touch-min); min-width: var(--touch-min); justify-content: center; }
-
-/* 平板的側邊欄（展開時蓋在內容上）加寬：觸控的列有展開、更多、新增三顆按鈕，244px 只剩約 50px 給標題（「TP…」）。 */
-html[data-device="tablet"] { --sidebar-w: 18rem; }
 
 /* 密集列裡的圖示鈕（頁面樹的展開、更多、新增）：觸控裝置高度 44px，寬度 36px，不吃「按鈕至少 44px 寬」的全域規則（三顆併排會把標題擠成「TP…」），點擊區用偽元素向左右各延伸 4px 補到 44px（ADR 0044）。 */
 .touch-compact { position: relative; }
@@ -915,31 +904,13 @@ html[data-wco="on"] {
   app-region: no-drag;
 }
 
-/* 手機底部導覽列依裝置調整位置（寫在變數，不寫在元件裡）。
-   橫放手機：高度很矮，貼近底部並讓出左右的瀏海（外框已讓出安全區）；
-   寬螢幕（摺疊展開、大尺寸手機）：膠囊限寬並置中，不拉成一整條。 */
-@media (orientation: landscape) and (max-height: 500px) {
-  :root {
-    --bottom-nav-inset: max(4px, env(safe-area-inset-bottom));
-    --bottom-nav-gap-x: 24px;
-    --bottom-nav-max-w: 28rem;
-  }
+/* 平板橫式採 kit v1.6.0 的 data-nav="float" 雙角落浮動控制膠囊（與 JS useDevice().isTabletLandscape 共用 data-tablet-layout="landscape"）；
+   Shell 傳入 flush 時，為可捲動頁與全高頁底部預留 var(--ui-bottom-nav-h)，避免末列被浮動膠囊遮擋。 */
+html[data-device="tablet"][data-tablet-layout="landscape"] .sg-page-wrap {
+  padding-bottom: calc(var(--ui-bottom-nav-h, 4.5rem) + 0.75rem);
 }
-@media (min-width: 480px) {
-  :root {
-    --bottom-nav-max-w: 28rem;
-  }
-}
-
-/* 平板的底部膠囊與工具箱（display-modes.md 第 2、3 節、D2）：平板與手機同一種浮動膠囊，但格數較多，
-   直式限寬 40rem、橫式 48rem 置中；橫式條件與 JS（useDevice().isTabletLandscape）共用 data-tablet-layout="landscape"，
-   不再各自用 @media (orientation: landscape) 猜測，確保手動切換模式與實機一致。 */
-html[data-device="tablet"] {
-  --bottom-nav-max-w: 40rem;
-  --bottom-nav-gap-x: 24px;
-}
-html[data-device="tablet"][data-tablet-layout="landscape"] {
-  --bottom-nav-max-w: 48rem;
+html[data-device="tablet"][data-tablet-layout="landscape"] .sg-page-wrap--full {
+  padding-bottom: var(--ui-bottom-nav-h, 4.5rem);
 }
 
 /* 不准出現點擊後的灰色框框（Issue #68，舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 7.4）：焦點框只給鍵盤操作。

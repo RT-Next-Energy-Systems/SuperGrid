@@ -206,6 +206,8 @@ export type MobileHeaderMode = "full" | "minimal" | "none";
 export interface ShellContextValue {
   device: UiDevice;
   sideLayout: boolean;
+  /** 平板橫式雙角落浮動控制模式（導覽、側欄、指令與通知由底部左右浮動膠囊承接） */
+  floatNav: boolean;
   mobileHeader: MobileHeaderMode;
   unread: number;
   openDrawer: () => void;

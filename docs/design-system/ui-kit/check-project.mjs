@@ -21,7 +21,7 @@ const HARD = [
   [/!important/, "禁止 !important 覆寫 kit"],
   [/(^|[^\w-])\.ui-[\w-]+[^{}]*\{/m, "禁止在專案 CSS 重寫 .ui-* 樣式", /\.css$/],
   [/className=["'`][^"'`]*\bui-settings-row\b/, "設定列請用 SettingsCard／SettingsRow"],
-  [/className=["'`][^"'`]*\bui-(pagebar|bottomnav|sidenav|shell)\b/, "版面請用 AppShell，不自行組 .ui-pagebar／.ui-bottomnav／.ui-sidenav"],
+  [/className=["'`][^"'`]*\bui-(pagebar|bottomnav|floatpill|sidenav|shell)\b/, "版面請用 AppShell，不自行組 .ui-pagebar／.ui-bottomnav／.ui-floatpill／.ui-sidenav"],
   [/<(?:button|Button|a|Link)\b[^>]*>(?:\s*(?:←|‹|«|<)?\s*)?(?:返回(?:上一[頁層]|首頁|列表)?|回上一[頁層]|Back)\s*<\/(?:button|Button|a|Link)>/, "禁止自刻返回按鈕，請改用 <AppShell level=\"child\" onBack={...}>、<PageBar onBack={...}> 或 <BackButton>", /\.[jt]sx$/],
   [/^(?!.*<BackButton\b).*onClick=\{\s*(?:\(\)|[a-zA-Z_$][\w$]*)\s*=>\s*(?:history\.back\(\)|router\.back\(\)|navigate\(-1\))\s*\}/, "禁止在一般按鈕用 onClick 返回，請改用 <AppShell level=\"child\" onBack={...}>、<PageBar onBack={...}> 或 <BackButton>", /\.[jt]sx$/],
 ];

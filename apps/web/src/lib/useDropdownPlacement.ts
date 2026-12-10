@@ -36,7 +36,8 @@ export function useDropdownPlacement<T extends HTMLElement>(open: boolean) {
       const parent = el?.offsetParent as HTMLElement | null;
       if (!el || !parent) return;
       const area = visibleArea();
-      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-nav-h")) || 0;
+      const rootStyle = getComputedStyle(document.documentElement);
+      const nav = parseFloat(rootStyle.getPropertyValue("--ui-bottom-nav-h")) || parseFloat(rootStyle.getPropertyValue("--bottom-nav-h")) || 0;
       const anchor = parent.getBoundingClientRect();
       const bottomLimit = area.top + area.height - nav - EDGE;
       const topLimit = Math.max(area.top + EDGE, titlebarHeight() + EDGE);
