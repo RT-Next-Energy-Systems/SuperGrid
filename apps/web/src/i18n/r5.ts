@@ -9,7 +9,7 @@ export const r5Messages = {
   "task.board.cancelAdd": "取消新增",
   "task.board.moveTo": "移到其他欄",
   "nav.pin": "釘選側邊欄",
-  "nav.unpin": "取消釘選側邊欄",
+  "nav.unpin": "取消釘選",
   "view.expand": "全螢幕",
   "view.collapse": "離開全螢幕",
 } as const;
