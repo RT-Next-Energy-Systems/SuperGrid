@@ -61,7 +61,7 @@ export const calendarMessages = {
   "cal.event.location": "地點",
   "cal.event.description": "說明",
   "cal.event.google": "同步到我的 Google 日曆",
-  "cal.event.googleHint": "只同步到你自己的 Google 日曆；其他人看到的是 SuperGrid 裡的事件。",
+  "cal.event.googleHint": "只同步到你的 Google 日曆。",
   "cal.event.googleNeedsLink": "連結 Google 日曆後才能同步。",
   "cal.event.save": "儲存",
   "cal.event.create": "建立",
