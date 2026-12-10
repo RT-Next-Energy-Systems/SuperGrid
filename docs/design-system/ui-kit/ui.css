@@ -1544,6 +1544,8 @@ dialog.ui-cmd:not([open]) { display: none; }
 }
 .ui-shell-side-inner--rail > .ui-shell-rail {
   width: 100%;
+  flex: 1;
+  min-height: 0;
   border-right: 0;
 }
 .ui-shell-rail-top,
