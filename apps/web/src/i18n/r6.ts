@@ -164,7 +164,7 @@ export const r6Messages = {
 
   // 外部系統（ADR 0051）：KiVo 等以 service token 連線的系統
   "external.title": "外部系統",
-  "external.none": "還沒有外部系統。以 API 註冊，見 docs/api/external-v1.md。",
+  "external.none": "還沒有外部系統。",
   "external.status.active": "啟用中",
   "external.status.suspended": "已暫停",
   "external.tokens": "Token",
