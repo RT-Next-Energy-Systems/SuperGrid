@@ -295,6 +295,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const main = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLElement>(null);
   const firstCurrent = useRef(current);
+  const railNavIntentRef = useRef<{ href: string; mode: "open" | "preserve" } | null>(null);
 
   // 強制手機時不分左右螢幕；其餘雙螢幕視為側欄版面
   const spanned = segments && device === "desktop";
@@ -306,14 +307,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const docked = spanned || (canPin && pinned);
   const titlebar = overlay && device !== "phone";
   const scrim = useAnimatedPresence(!docked && expanded, 150);
-
-  useEffect(() => {
-    setExpanded(false);
-    setToolsOpen(false);
-    // 換頁後把焦點移到內容區，讓鍵盤與螢幕閱讀器使用者從新頁面開頭開始
-    if (firstCurrent.current !== current) main.current?.focus({ preventScroll: true });
-    firstCurrent.current = current;
-  }, [current]);
 
   useEffect(() => {
     if (sideLayout) setToolsOpen(false);
@@ -399,6 +392,26 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const hasDualSubpanel = !dualRail || !singleGroupDual || activeDualChildren.length > 0 || hasDualSideContent;
   const dualDocked = docked && hasDualSubpanel;
   const dualExpanded = expanded && hasDualSubpanel;
+  const dualSubpanelVisible = hasDualSubpanel && (dualDocked || dualExpanded);
+
+  useEffect(() => {
+    const intent = railNavIntentRef.current;
+    railNavIntentRef.current = null;
+    const matched = intent ? under(intent.href) : false;
+    if (matched && intent?.mode === "open") {
+      setExpanded(hasDualSubpanel);
+    } else if (!(matched && intent?.mode === "preserve")) {
+      setExpanded(false);
+    }
+    setToolsOpen(false);
+    // 換頁後把焦點移到內容區，讓鍵盤與螢幕閱讀器使用者從新頁面開頭開始
+    if (firstCurrent.current !== current) main.current?.focus({ preventScroll: true });
+    firstCurrent.current = current;
+  }, [current]);
+
+  useEffect(() => {
+    if (dualRail && !hasDualSubpanel && expanded) setExpanded(false);
+  }, [dualRail, hasDualSubpanel, expanded]);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -420,23 +433,25 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   }, [onCommand, sideLayout, docked, dualRail, dualDocked, hasDualSubpanel, expanded]);
   const renderDualSidebar = () => {
     const subpanelTitle = singleGroupDual
-      ? (activeDualChildren.length > 0 ? activeDualRailItem?.label : (nav[0]?.title || brand || activeDualRailItem?.label))
+      ? (activeDualRailItem?.label || nav[0]?.title || brand)
       : (activeGroup?.title || brand);
     return (
       <>
         <div className="ui-shell-rail">
           <div className="ui-shell-rail-top">
-            {!dualDocked && hasDualSubpanel && !dualExpanded && (
-              <button
-                type="button"
-                title={ui.labels.sidebarLabel}
-                aria-label={ui.labels.sidebarLabel}
-                aria-expanded={false}
-                className="ui-shell-rail-btn"
-                onClick={() => setExpanded(true)}
-              >
-                <SidebarOpenSvg />
-              </button>
+            {!dualDocked && hasDualSubpanel && !dualExpanded && !titlebar && (
+              <div className="ui-shell-rail-head">
+                <button
+                  type="button"
+                  title={ui.labels.sidebarLabel}
+                  aria-label={ui.labels.sidebarLabel}
+                  aria-expanded={false}
+                  className="ui-shell-rail-btn ui-hit-ext"
+                  onClick={() => setExpanded(true)}
+                >
+                  <SidebarOpenSvg />
+                </button>
+              </div>
             )}
             <div className="ui-shell-rail-modules">
               {singleGroupDual
@@ -451,13 +466,19 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                         title={itemLabel}
                         aria-label={itemLabel}
                         aria-current={active ? "page" : undefined}
-                        className={join("ui-shell-rail-btn", active && "ui-shell-rail-btn--active")}
+                        className={join("ui-shell-rail-btn ui-hit-ext", active && "ui-shell-rail-btn--active")}
                         onClick={(e) => {
                           handleUiNavigate(ui, e, item.href);
-                          if (!dualDocked) {
-                            const nextHasSub = Boolean(item.children?.length) || hasDualSideContent;
-                            if (active && nextHasSub) setExpanded((v) => !v);
-                            else if (!nextHasSub) setExpanded(false);
+                          const plainClick = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+                          if (!dualDocked && plainClick) {
+                            if (active) {
+                              if (hasDualSubpanel) {
+                                if (item.href !== current) railNavIntentRef.current = { href: item.href, mode: "preserve" };
+                                setExpanded((v) => !v);
+                              }
+                            } else {
+                              railNavIntentRef.current = { href: item.href, mode: "open" };
+                            }
                           }
                         }}
                       >
@@ -479,7 +500,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                         title={moduleLabel}
                         aria-label={moduleLabel}
                         aria-pressed={active}
-                        className={join("ui-shell-rail-btn", active && "ui-shell-rail-btn--active")}
+                        className={join("ui-shell-rail-btn ui-hit-ext", active && "ui-shell-rail-btn--active")}
                         onClick={() => {
                           setSelectedGroupIdx(idx);
                           if (!dualDocked) setExpanded((v) => (active ? !v : true));
@@ -498,7 +519,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   type="button"
                   title={`${ui.labels.commandLabel} (Ctrl K)`}
                   aria-label={ui.labels.commandLabel}
-                  className="ui-shell-rail-btn"
+                  className="ui-shell-rail-btn ui-hit-ext"
                   onClick={onCommand}
                 >
                   {ui.icons.search ?? <SearchSvg />}
@@ -511,7 +532,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   aria-label={account.name}
                   aria-current={accountActive ? "page" : undefined}
                   onClick={(e) => handleUiNavigate(ui, e, account.href)}
-                  className={join("ui-shell-rail-btn ui-shell-rail-account", accountActive && "ui-shell-rail-btn--active")}
+                  className={join("ui-shell-rail-btn ui-hit-ext ui-shell-rail-account", accountActive && "ui-shell-rail-btn--active")}
                 >
                   <Avatar name={account.name} src={account.src} size="s" />
                 </a>
@@ -519,7 +540,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
             </div>
           )}
         </div>
-        {hasDualSubpanel && (
+        {dualSubpanelVisible && (
           <div className="ui-shell-subpanel">
             <div className="ui-shell-sidehead">
               <span className="ui-shell-subpanel-title">{subpanelTitle}</span>
@@ -750,7 +771,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                 />
               )}
               <aside className={join("ui-shell-side", dualRail && "ui-shell-side--dual", (dualRail ? dualDocked : docked) ? "ui-shell-side--docked" : (dualRail ? dualExpanded : expanded) && "ui-shell-side--open")}>
-                <div className={join("ui-shell-side-inner", dualRail ? (hasDualSubpanel ? "ui-shell-side-inner--dual" : "ui-shell-side-inner--rail") : !docked && !expanded && "ui-shell-side-inner--rail")}>
+                <div className={join("ui-shell-side-inner", dualRail ? (dualSubpanelVisible ? "ui-shell-side-inner--dual" : "ui-shell-side-inner--rail") : !docked && !expanded && "ui-shell-side-inner--rail")}>
                   {dualRail ? renderDualSidebar() : renderSidebar(!docked && !expanded)}
                 </div>
               </aside>

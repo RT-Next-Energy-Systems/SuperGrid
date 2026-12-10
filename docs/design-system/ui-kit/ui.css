@@ -1530,6 +1530,7 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-shell-side-inner--full { width: 100%; }
 .ui-shell-side-inner--dual { flex-direction: row; width: var(--ui-sidebar-dual-inner-w); }
 .ui-shell-rail {
+  --ui-rail-btn-size: 2rem;
   box-sizing: border-box;
   width: var(--ui-sidebar-rail-w);
   flex-shrink: 0;
@@ -1537,7 +1538,7 @@ dialog.ui-cmd:not([open]) { display: none; }
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 0.5rem 0.375rem;
+  padding: 0.5rem 0;
   background: var(--ui-sidebar-rail);
   border-right: 1px solid var(--ui-sidebar-border);
 }
@@ -1546,6 +1547,7 @@ dialog.ui-cmd:not([open]) { display: none; }
   border-right: 0;
 }
 .ui-shell-rail-top,
+.ui-shell-rail-head,
 .ui-shell-rail-modules,
 .ui-shell-rail-foot {
   display: flex;
@@ -1553,6 +1555,11 @@ dialog.ui-cmd:not([open]) { display: none; }
   align-items: center;
   gap: 0.25rem;
   width: 100%;
+}
+.ui-shell-rail-head {
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--ui-sidebar-border);
 }
 .ui-shell-rail-foot {
   padding-top: 0.5rem;
@@ -1563,8 +1570,8 @@ dialog.ui-cmd:not([open]) { display: none; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: var(--ui-rail-btn-size);
+  height: var(--ui-rail-btn-size);
   padding: 0;
   border: 0;
   border-radius: var(--ui-radius-sm);
@@ -1587,7 +1594,7 @@ dialog.ui-cmd:not([open]) { display: none; }
   content: "";
   position: absolute;
   inset-block: 0.25rem;
-  inset-inline-start: -0.375rem;
+  inset-inline-start: calc((var(--ui-rail-btn-size) - var(--ui-sidebar-rail-inner-w)) / 2);
   width: 2px;
   border-radius: var(--ui-radius-nav);
   background-color: var(--ui-primary);
@@ -1595,7 +1602,14 @@ dialog.ui-cmd:not([open]) { display: none; }
 }
 .ui-shell-rail-account { border-radius: var(--ui-radius-full); }
 .ui-shell-rail-account .ui-avatar { width: 1.5rem; height: 1.5rem; font-size: var(--ui-text-xs); }
-[data-ui-touch="true"] .ui-shell-rail-btn { width: 2.25rem; height: 2.25rem; }
+@media (pointer: coarse) {
+  .ui-shell-rail { --ui-rail-btn-size: 2.25rem; }
+  .ui-shell-rail-modules,
+  .ui-shell-rail-foot { gap: 0.5rem; }
+}
+[data-ui-touch="true"] .ui-shell-rail { --ui-rail-btn-size: 2.25rem; }
+[data-ui-touch="true"] .ui-shell-rail-modules,
+[data-ui-touch="true"] .ui-shell-rail-foot { gap: 0.5rem; }
 .ui-shell-subpanel {
   flex: 1;
   min-width: 0;

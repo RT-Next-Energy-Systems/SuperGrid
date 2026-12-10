@@ -31,7 +31,7 @@
 ### Step 2：開發與組裝（只用 kit，不自創設計）
 - **CSS 層級順序**：入口檔（`main.tsx`／entry）第一行必須是 `import "@rtnexen/ui-kit/layer-order.css";`（複本使用則 `./ui-kit/layer-order.css`），全專案只載入一次 `ui.css`。
 - **版面與返回鍵（強制）**：
-  - 每個頁面必須包在 `AppShell` 內；禁止自組側欄、底部導覽、`PageBar`、返回按鈕、工具箱。須遵守 `patterns.md` 第 1 節跨裝置硬規範：雙軌側欄第一層 48px 主軌嚴禁顯示任何 Logo 與工具箱；**電腦版嚴禁在任何位置顯示工具箱（工具箱專屬於手機與平板）**；**手機與平板模式（含直式與橫式）嚴禁顯示側欄按鈕**；完整品牌文字傳給 `brand`（僅顯示於第二層標題列），每個頂層 `nav` 項目皆須提供明確 `icon`。
+  - 每個頁面必須包在 `AppShell` 內；禁止自組側欄、底部導覽、`PageBar`、返回按鈕、工具箱。須遵守 `patterns.md` 第 1 節跨裝置硬規範：雙軌側欄第一層 48px 主軌嚴禁顯示任何 Logo 與工具箱；**電腦版嚴禁在任何位置顯示工具箱（工具箱專屬於手機與平板）**；**手機與平板模式（含直式與橫式）嚴禁顯示側欄按鈕**；完整品牌文字傳給 `brand`（供 PWA 標題列、單欄側欄與次級欄無模組／群組標題時退路），每個頂層 `nav` 項目皆須提供明確 `icon`。
   - 所有深層／詳情／編輯／流程頁面**強制**使用 `AppShell` 的 `level="child"` + `onBack`（或 `PageBar onBack`／`BackButton`），禁止自刻返回按鈕或直接於一般按鈕 `onClick={() => history.back() / navigate(-1)}`。
   - 以 `data-ui-device="desktop|tablet|phone"` 確保三種裝置版面與深色模式皆正常。
 - **禁止與允許**：
