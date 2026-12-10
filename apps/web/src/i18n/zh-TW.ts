@@ -315,7 +315,7 @@ export const zhTW = {
   "release.tags": "版本 tag",
   "release.none": "這個 repo 還沒有 release 或 tag。",
 
-  "mechanical.placeholder": "即將整合 Onshape。",
+  "mechanical.placeholder": "即將推出",
 
   "settings.basic": "基本資料",
   "settings.tabs": "分頁顯示",

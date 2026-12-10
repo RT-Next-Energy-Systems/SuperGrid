@@ -16,7 +16,7 @@ export const aiMessages = {
   "ai.approval.status.failed": "執行失敗",
   "ai.new": "建立 token",
   "ai.name": "名稱",
-  "ai.namePlaceholder": "例如：Claude Code",
+  "ai.namePlaceholder": "名稱",
   "ai.mode": "動作",
   "ai.mode.read": "唯讀",
   "ai.mode.write": "可寫",

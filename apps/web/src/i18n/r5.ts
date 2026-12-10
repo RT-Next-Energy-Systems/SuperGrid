@@ -5,7 +5,7 @@ export const r5Messages = {
   "project.layout.list": "列表",
   "task.openProject": "前往專案",
   "task.board.addTo": "新增到「{column}」",
-  "task.board.addPlaceholder": "輸入標題，Enter 新增",
+  "task.board.addPlaceholder": "新增任務",
   "task.board.cancelAdd": "取消新增",
   "task.board.moveTo": "移到其他欄",
   "nav.pin": "釘選側邊欄",

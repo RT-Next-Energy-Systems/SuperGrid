@@ -45,7 +45,7 @@ export const calendarMessages = {
   "cal.event.edit": "編輯事件",
   "cal.event.detail": "事件",
   "cal.event.title": "標題",
-  "cal.event.titlePlaceholder": "例如：電路設計審查",
+  "cal.event.titlePlaceholder": "事件標題",
   "cal.event.scope": "分類",
   "cal.event.scope.personal": "個人（只有你看得到）",
   "cal.event.scope.team": "團隊（全組織）",

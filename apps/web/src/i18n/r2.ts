@@ -49,7 +49,7 @@ export const r2Messages = {
   "account.device.revokeGroup": "登出「{name}」與同一台電腦上的 {browsers}？它們都需要重新登入。",
   "account.device.revokeCurrent": "登出目前裝置？",
   "account.device.detail": "{name} 的詳情",
-  "account.device.namePlaceholder": "未命名時使用 {name}",
+  "account.device.namePlaceholder": "{name}",
   "account.calendar": "Google 日曆",
   "account.calendar.linked": "已連結 {email}",
   "account.calendar.notLinked": "尚未授權日曆",
