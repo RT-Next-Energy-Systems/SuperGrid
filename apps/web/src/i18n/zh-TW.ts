@@ -426,7 +426,6 @@ export const zhTW = {
   "kb.filterScope": "範圍",
   "kb.allScopes": "全部範圍",
   "kb.noMatch": "沒有符合的項目",
-  "kb.selectPage": "選擇頁面",
   "dept.new": "新增部門",
   "dept.edit": "編輯部門",
   "dept.name": "名稱",

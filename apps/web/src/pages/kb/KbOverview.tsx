@@ -17,14 +17,12 @@ import { Link, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { navigate } from "../../lib/router";
 import { formatRelative } from "../../lib/format";
-import { useDevice } from "../../lib/device";
 
 type Kind = "all" | "page" | "database";
 
 const OPEN_KEY = "sg:overview-closed";
 
 export function KbOverview() {
-  const { isDesktop } = useDevice();
   const { spaces, trees, favorites, loaded, reload } = useKbData();
   const [trashEl, setTrashEl] = useState<HTMLElement | null>(null);
   const [showTrash, setShowTrash] = useState(false);
@@ -126,9 +124,6 @@ export function KbOverview() {
             ))}
           </ul>
         )
-      ) : isDesktop ? (
-        // 桌面的左欄已有同一份頁面樹，內容區不重複（kit 1.4.0）。
-        <EmptyState>{t("kb.selectPage")}</EmptyState>
       ) : (
         <>
           {team && trees[team.id] && (
