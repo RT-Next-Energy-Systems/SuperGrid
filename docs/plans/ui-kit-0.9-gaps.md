@@ -30,3 +30,7 @@
 ## 1.4.0 清查（2026-12-10）
 - 1.4.0 的變更（搜尋欄縮小、點擊區放大、桌面工具箱鈕移除、側欄指令鈕、精簡文字）沒有取代任何一項 `KIT-GAP`；SG-TOUCH 仍負責 `[data-pagebar]` 與列表的 44px 最小點擊區，全部保留。
 - 已套用「精簡文字」：搜尋佔位、登入與連線錯誤、GitHub／Google 錯誤、KiCad 報告、編輯器佔位等 16 條字串改為一句。
+
+## 1.5.0 清查（2026-12-10）
+- 1.5.0 的變更（`AppShell` 預設 `sidebarMode="dual"` 雙軌極簡圖示側欄、`SideNavGroup.icon`、`--ui-sidebar-rail`）沒有取代任何一項 `KIT-GAP`，現有標註全部保留；專案內無自行客製的側欄外殼或工具箱入口。
+- 已於 `components/app/Shell.tsx` 採用預設 `sidebarMode="dual"` 並為 `nav` 群組補上 `SideNavGroup.icon`。

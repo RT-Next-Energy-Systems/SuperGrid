@@ -60,12 +60,13 @@
   --ui-sheet-drag-y: 0px;         /* 底部面板下拉關閉時手指放開的位移（由 BottomSheet 寫入）*/
   --ui-app-height: 100dvh;        /* 外框高度（iOS 主畫面 App 由 AppShell 改寫）*/
   --ui-sidebar-w: 15.25rem;       /* AppShell 側欄寬度 */
-  --ui-sidebar-rail-w: 3.25rem;   /* AppShell 窄軌寬度 */
+  --ui-sidebar-rail-w: 3rem;      /* AppShell 主軌寬度（48px） */
   --ui-sidebar-inner-w: calc(var(--ui-sidebar-w) - 1px);
   --ui-sidebar-rail-inner-w: calc(var(--ui-sidebar-rail-w) - 1px);
   --ui-sidebar: oklch(0.975 0.001 286.375);
+  --ui-sidebar-rail: oklch(0.955 0.002 286.375);
   --ui-sidebar-foreground: oklch(0.141 0.005 285.823);
-  --ui-sidebar-accent: oklch(0.967 0.001 286.375);
+  --ui-sidebar-accent: oklch(0.935 0.002 286.375);
   --ui-sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --ui-sidebar-border: oklch(0.92 0.004 286.32);
 
@@ -150,6 +151,7 @@
   --ui-primary-foreground: oklch(0.28 0.006 285.885);
   --ui-scrim: oklch(0 0 0 / 60%);
   --ui-sidebar: oklch(0.21 0.006 285.885);
+  --ui-sidebar-rail: oklch(0.165 0.005 285.85);
   --ui-sidebar-foreground: oklch(1 0 0);
   --ui-sidebar-accent: oklch(0.274 0.006 286.033);
   --ui-sidebar-accent-foreground: oklch(1 0 0);
@@ -261,7 +263,7 @@
   cursor: pointer;
   transition: background-color var(--ui-dur) var(--ui-ease), color var(--ui-dur) var(--ui-ease), border-color var(--ui-dur) var(--ui-ease);
 }
-:where(.ui-btn, .ui-tab, .ui-segment, .ui-navitem, .ui-bottomnav-item, .ui-tile, .ui-day, .ui-input, .ui-textarea, .ui-select, .ui-search-input, .ui-search-clear, .ui-menuitem, .ui-checkbox, .ui-switch, .ui-breadcrumbs a, .ui-cmd-item, .ui-listselect-trigger, .ui-listselect-option):focus-visible {
+:where(.ui-btn, .ui-tab, .ui-segment, .ui-navitem, .ui-bottomnav-item, .ui-tile, .ui-day, .ui-input, .ui-textarea, .ui-select, .ui-search-input, .ui-search-clear, .ui-menuitem, .ui-checkbox, .ui-switch, .ui-breadcrumbs a, .ui-cmd-item, .ui-listselect-trigger, .ui-listselect-option, .ui-shell-rail-btn):focus-visible {
   outline: 2px solid var(--ui-ring);
   outline-offset: 1px;
 }
@@ -1472,6 +1474,90 @@ dialog.ui-cmd:not([open]) { display: none; }
 }
 .ui-shell-side-inner--rail { width: var(--ui-sidebar-rail-inner-w); }
 .ui-shell-side-inner--full { width: 100%; }
+.ui-shell-side-inner--dual { flex-direction: row; width: var(--ui-sidebar-inner-w); }
+.ui-shell-rail {
+  width: var(--ui-sidebar-rail-w);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.375rem;
+  background: var(--ui-sidebar-rail);
+  border-right: 1px solid var(--ui-sidebar-border);
+}
+.ui-shell-rail-top,
+.ui-shell-rail-modules,
+.ui-shell-rail-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+}
+.ui-shell-rail-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.25rem;
+  overflow: hidden;
+}
+.ui-shell-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-muted-foreground);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--ui-dur) var(--ui-ease), color var(--ui-dur) var(--ui-ease);
+}
+.ui-shell-rail-btn svg { width: var(--ui-icon-m); height: var(--ui-icon-m); flex-shrink: 0; }
+@media (hover: hover) {
+  .ui-shell-rail-btn:hover { background: var(--ui-sidebar-accent); color: var(--ui-sidebar-foreground); }
+}
+.ui-shell-rail-btn--active {
+  background: var(--ui-sidebar-accent);
+  color: var(--ui-sidebar-foreground);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 6%);
+}
+[data-ui-touch="true"] .ui-shell-rail-btn { width: 2.25rem; height: 2.25rem; }
+.ui-shell-subpanel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-sidebar);
+}
+.ui-shell-subpanel-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-text-s);
+  font-weight: 600;
+  color: var(--ui-sidebar-foreground);
+}
+.ui-shell-side--dual .ui-shell-sidehead {
+  height: 2.75rem;
+  border-bottom: 1px solid var(--ui-sidebar-border);
+  justify-content: space-between;
+}
+.ui-shell-side--dual .ui-shell-sidenav {
+  padding: 0.5rem;
+}
+.ui-shell-side--dual .ui-navitem {
+  min-height: 1.875rem;
+  font-size: 0.8125rem;
+}
 .ui-shell-sidehead { display: flex; height: 3rem; flex-shrink: 0; align-items: center; gap: 0.5rem; padding: 0 0.75rem; }
 .ui-shell-sidehead--rail { justify-content: center; padding: 0 0.5rem; }
 .ui-shell-sidenav {

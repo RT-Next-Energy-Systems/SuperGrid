@@ -100,6 +100,8 @@ export type AppShellProps = ShellPage & {
   sidebar?: ReactNode | ((ctx: { rail: boolean }) => ReactNode);
   /** 目前使用者：側欄底部帳號列；平板／手機成為底部分頁的最後一格 */
   account?: ShellAccount;
+  /** 桌面側欄模式：dual（預設，左側 48px 極簡圖示主軌 + 次級目錄欄）或 single（傳統單欄收合窄軌） */
+  sidebarMode?: "dual" | "single";
   /** 桌面（≥1024px）側欄是否釘選：固定佔位、推開內容；否則為窄軌，點開以疊蓋方式展開 */
   defaultPinned?: boolean;
   /** 受控釘選狀態；釘選開關只放在使用方的偏好設定，側欄本身不提供按鈕 */
@@ -155,6 +157,16 @@ export function SidebarSection({ title, collapsible = false, open, defaultOpen =
       </div>
       {isOpen && <div className="ui-sidesection-body">{children}</div>}
     </section>
+  );
+}
+
+function LayersSvg() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polygon points="12 2 2 7 12 12 22 7 12 2" />
+      <polyline points="2 17 12 22 22 17" />
+      <polyline points="2 12 12 17 22 12" />
+    </svg>
   );
 }
 
@@ -250,7 +262,7 @@ const PIN_MIN_WIDTH = 1024;
  * 桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。可用 data-ui-device 強制三種模式測試。
  * level="child" 必須提供 onBack，型別即強制深層頁面有返回。
  */
-export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, subbar, actions, flush = false, mobileHeader = "full", onNavigate, sidebar, account, defaultPinned = true, pinned: pinnedProp, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
+export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, subbar, actions, flush = false, mobileHeader = "full", onNavigate, sidebar, sidebarMode = "dual", account, defaultPinned = true, pinned: pinnedProp, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
   const parentUi = useUI();
   const ui = useMemo(() => (onNavigate ? { ...parentUi, onNavigate } : parentUi), [parentUi, onNavigate]);
   const device = useDevice();
@@ -350,8 +362,121 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     };
   }, []);
 
+  // 深層頁（/projects/x/kb）歸到最長的前綴分頁；首頁 "/" 只算完全相符
+  const under = (href: string) => href === current || (href !== "/" && current.startsWith(href.endsWith("/") ? href : `${href}/`));
+  const matchedGroupIdx = useMemo(() => {
+    const exact = nav.findIndex((g) => g.items.some((i) => i.href === current || i.children?.some((c) => c.href === current)));
+    if (exact >= 0) return exact;
+    const prefix = nav.findIndex((g) => g.items.some((i) => under(i.href) || i.children?.some((c) => under(c.href))));
+    return prefix >= 0 ? prefix : 0;
+  }, [nav, current]);
+  const [selectedGroupIdx, setSelectedGroupIdx] = useState(matchedGroupIdx);
+  useEffect(() => {
+    setSelectedGroupIdx(matchedGroupIdx);
+  }, [matchedGroupIdx]);
+  const activeGroupIdx = selectedGroupIdx < nav.length ? selectedGroupIdx : 0;
+  const activeGroup = nav[activeGroupIdx];
+  const dualRail = sidebarMode === "dual" && sideLayout && !spanned;
+
   const accountActive = account?.href === current;
   const sideContent = (rail: boolean) => (typeof sidebar === "function" ? sidebar({ rail }) : rail ? null : sidebar);
+  const renderDualSidebar = () => (
+    <>
+      <div className="ui-shell-rail">
+        <div className="ui-shell-rail-top">
+          {!titlebar && brand && <div className="ui-shell-rail-brand">{brand}</div>}
+          <div className="ui-shell-rail-modules">
+            {nav.map((g, idx) => {
+              const active = idx === activeGroupIdx;
+              const moduleLabel = g.title || ui.labels.navLabel;
+              const moduleIcon = g.icon ?? g.items.find((i) => i.icon)?.icon ?? <LayersSvg />;
+              return (
+                <button
+                  key={`${g.title}-${idx}`}
+                  type="button"
+                  title={moduleLabel}
+                  aria-label={moduleLabel}
+                  aria-pressed={active}
+                  className={join("ui-shell-rail-btn", active && "ui-shell-rail-btn--active")}
+                  onClick={() => {
+                    setSelectedGroupIdx(idx);
+                    if (!docked) setExpanded((v) => (active ? !v : true));
+                  }}
+                >
+                  {moduleIcon}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="ui-shell-rail-foot">
+          {tools.length > 0 && (
+            <button
+              type="button"
+              title={ui.labels.toolboxLabel}
+              aria-label={ui.labels.toolboxLabel}
+              aria-pressed={toolsOpen}
+              className={join("ui-shell-rail-btn", toolsOpen && "ui-shell-rail-btn--active")}
+              onClick={() => setToolsOpen(true)}
+            >
+              <ToolboxSvg />
+            </button>
+          )}
+          {onCommand && (
+            <button
+              type="button"
+              title={`${ui.labels.commandLabel} (Ctrl K)`}
+              aria-label={ui.labels.commandLabel}
+              className="ui-shell-rail-btn"
+              onClick={onCommand}
+            >
+              {ui.icons.search ?? <SearchSvg />}
+            </button>
+          )}
+          {account && (
+            <a
+              href={account.href}
+              title={account.name}
+              aria-label={account.name}
+              aria-current={accountActive ? "page" : undefined}
+              onClick={(e) => handleUiNavigate(ui, e, account.href)}
+              className={join("ui-shell-rail-btn ui-shell-rail-account", accountActive && "ui-shell-rail-btn--active")}
+            >
+              <Avatar name={account.name} src={account.src} size="s" />
+            </a>
+          )}
+        </div>
+      </div>
+      <div className="ui-shell-subpanel">
+        <div className="ui-shell-sidehead">
+          <span className="ui-shell-subpanel-title">{activeGroup?.title || brand}</span>
+          {!docked && (
+            <Button
+              variant="ghost"
+              size="s"
+              className="ui-shell-side-icon"
+              icon={<SidebarCloseSvg />}
+              label={ui.labels.collapseSidebarLabel}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(false)}
+            />
+          )}
+        </div>
+        <div className="ui-shell-sidenav">
+          <SideNav
+            groups={activeGroup ? [{ ...activeGroup, title: "" }] : []}
+            current={current}
+            label={ui.labels.navLabel}
+            flat={false}
+            onRepeat={() => {
+              if (!docked) setExpanded(false);
+            }}
+          />
+          {sideContent(false)}
+        </div>
+      </div>
+    </>
+  );
   const renderSidebar = (rail: boolean, inDrawer = false) => {
     const onRepeat = () => {
       if (inDrawer) setDrawerOpen(false);
@@ -427,8 +552,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     .flatMap((g) => g.items)
     .filter((i): i is SideNavItem & { icon: Icon } => Boolean(i.icon))
     .slice(0, slots);
-  // 深層頁（/projects/x/kb）歸到最長的前綴分頁；首頁 "/" 只算完全相符
-  const under = (href: string) => href === current || (href !== "/" && current.startsWith(href.endsWith("/") ? href : `${href}/`));
   const activeTab =
     navTabs.filter((i) => under(i.href) || i.children?.some((c) => under(c.href))).sort((a, b) => b.href.length - a.href.length)[0]?.href ??
     (accountActive ? account!.href : "__tools");
@@ -539,9 +662,9 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   onClick={() => setExpanded(false)}
                 />
               )}
-              <aside className={join("ui-shell-side", docked ? "ui-shell-side--docked" : expanded && "ui-shell-side--open")}>
-                <div className={join("ui-shell-side-inner", !docked && !expanded && "ui-shell-side-inner--rail")}>
-                  {renderSidebar(!docked && !expanded)}
+              <aside className={join("ui-shell-side", dualRail && "ui-shell-side--dual", docked ? "ui-shell-side--docked" : expanded && "ui-shell-side--open")}>
+                <div className={join("ui-shell-side-inner", dualRail ? "ui-shell-side-inner--dual" : !docked && !expanded && "ui-shell-side-inner--rail")}>
+                  {dualRail ? renderDualSidebar() : renderSidebar(!docked && !expanded)}
                 </div>
               </aside>
             </div>

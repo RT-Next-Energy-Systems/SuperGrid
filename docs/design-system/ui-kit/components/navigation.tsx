@@ -479,8 +479,15 @@ export interface SideNavItem {
   children?: { href: string; label: string }[];
 }
 
+export interface SideNavGroup {
+  title: string;
+  /** 雙軌側欄左側主軌圖示（省略時取群組內第一個項目圖示） */
+  icon?: Icon;
+  items: SideNavItem[];
+}
+
 export interface SideNavProps extends HTMLAttributes<HTMLElement> {
-  groups: { title: string; items: SideNavItem[] }[];
+  groups: SideNavGroup[];
   current: string;
   label: string;
   /** 窄軌：只留圖示（文字轉為 title 與螢幕閱讀器文字），群組標題與子項隱藏 */

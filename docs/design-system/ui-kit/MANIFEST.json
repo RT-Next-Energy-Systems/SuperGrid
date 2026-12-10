@@ -1,6 +1,6 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "files": [
     {
       "path": "AGENTS.md",
@@ -19,13 +19,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 39708,
-      "sha256": "ccb319af34e9eed3e88cd80b6219d5693330e873540662f5b735c938f0f17125"
+      "bytes": 39952,
+      "sha256": "b370a25f26efa60219850dc4e70476a2ca84253df5bb036f9e2add5ce4c7725f"
     },
     {
       "path": "UI.tsx",
-      "bytes": 3664,
-      "sha256": "f704afef9bd1f1e4f82bc88a39f9083a629530d12aa274a30ae27bb9c6fba28f"
+      "bytes": 3678,
+      "sha256": "ee76bd03628268afa34a1f077ca555f30ed3e80763413a4c0153d162021f1d26"
     },
     {
       "path": "components/context.tsx",
@@ -44,8 +44,8 @@
     },
     {
       "path": "components/navigation.tsx",
-      "bytes": 43936,
-      "sha256": "15a7ed4eeaa546788a93fbc836416de5a3fb76eca7630d82e92d999879a96e00"
+      "bytes": 44088,
+      "sha256": "1fe2f4ff5d3ee01d0c4fb90a6b049c171626ba78a6d7377ce0254dd4e8474791"
     },
     {
       "path": "components/overlays.tsx",
@@ -69,8 +69,8 @@
     },
     {
       "path": "components/shell.tsx",
-      "bytes": 27219,
-      "sha256": "b67904838e1b13e1a8715335f1c14e93c0c19a7ae4a8ce4f9183ec697de654a1"
+      "bytes": 32099,
+      "sha256": "0df627812dec7a16aa3c6b3d8d5fc0f30934ad56f376873b84bb92f246dad393"
     },
     {
       "path": "check-project.mjs",
@@ -90,7 +90,7 @@
     {
       "path": "VERSION",
       "bytes": 5,
-      "sha256": "74b860b3270666137a4d543c3e3d1e4e473d54636f7593d1c17bf693e6540bbe"
+      "sha256": "1f4dc096d58f7d21e3875671aee6f29b120ab84218fa47db2cb53bc9eb5b4dac"
     },
     {
       "path": "layer-order.css",
@@ -109,8 +109,8 @@
     },
     {
       "path": "ui.css",
-      "bytes": 106635,
-      "sha256": "1df53351084aa5b84c16dc1d538f346b97a5312f196dade0e8922b6551b55100"
+      "bytes": 108967,
+      "sha256": "9a883764d18de61f9ee35d70b8e6e7c87f9f9019b0e1790a09df7971df16393e"
     }
   ]
 }

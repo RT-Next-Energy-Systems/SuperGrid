@@ -2,6 +2,13 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.5.0] - 2026-12-10
+
+- **`AppShell` 桌面雙軌極簡圖示側欄（`sidebarMode="dual"` 預設）**：
+  - 左側 `48px` 主軌（`.ui-shell-rail`）以極簡圖示方塊切換 `nav` 群組模組，並於底部集中工具箱、`Ctrl/Cmd+K` 指令面板與帳號頭像。
+  - 右側次級目錄欄（`.ui-shell-subpanel`）保留 `.ui-nav-active` 右向漸層＋右側 `2px` 指示條，並支援展開子項與在桌面顯示 `sidebar` 自訂內容。
+  - 新增 `SideNavGroup.icon`（匯出於 `ui-kit/UI.tsx`）與 `--ui-sidebar-rail` token；傳入 `sidebarMode="single"` 可切回舊版單欄窄軌。
+
 ## [1.4.0] - 2026-12-10
 
 - **規範變更 — 介面文字一律精簡（死律，`ui-kit/patterns.md` 第 11 節、`ui-kit/AGENTS.md` Step 2）**：按鈕／標籤 ≤ 6 字、標題 ≤ 12 字、佔位文字 ≤ 4 字、說明 ≤ 1 行、Toast／錯誤／空狀態 ≤ 1 句；禁止操作教學與冗長句。
