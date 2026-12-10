@@ -69,8 +69,8 @@
     },
     {
       "path": "components/shell.tsx",
-      "bytes": 41260,
-      "sha256": "3f1817fa2f98d54f687d4eaa754d103aa105489f9513893baf945a70cb96014a"
+      "bytes": 40718,
+      "sha256": "5d16b0b04e03ac9619cc37f28c52369b6289aee650160ba803ef78d4c0970d2f"
     },
     {
       "path": "check-project.mjs",
@@ -99,8 +99,8 @@
     },
     {
       "path": "patterns.md",
-      "bytes": 25420,
-      "sha256": "2a39563f972aef7ecaa3bcd707d9d7b8aba392e102ae337d40d6e0a65b3d4c2c"
+      "bytes": 25335,
+      "sha256": "effa7077298d43017fd35d99e3a683f9ef377eb4962fbb487f7d3a26b35d933f"
     },
     {
       "path": "preview.html",
@@ -109,8 +109,8 @@
     },
     {
       "path": "ui.css",
-      "bytes": 111646,
-      "sha256": "14fa897f50854944cf6a234abf9244b6b55597aa84806cb4dede6c2ffa68d0da"
+      "bytes": 111496,
+      "sha256": "00196eec6d6255bb9148599a542d4101991a64196e07caf5cd3d7b57ebdc4259"
     }
   ]
 }

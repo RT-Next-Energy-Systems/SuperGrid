@@ -1549,7 +1549,6 @@ dialog.ui-cmd:not([open]) { display: none; }
   border-right: 0;
 }
 .ui-shell-rail-top,
-.ui-shell-rail-head,
 .ui-shell-rail-modules,
 .ui-shell-rail-foot {
   display: flex;
@@ -1557,11 +1556,6 @@ dialog.ui-cmd:not([open]) { display: none; }
   align-items: center;
   gap: 0.25rem;
   width: 100%;
-}
-.ui-shell-rail-head {
-  padding-bottom: 0.5rem;
-  margin-bottom: 0.25rem;
-  border-bottom: 1px solid var(--ui-sidebar-border);
 }
 .ui-shell-rail-foot {
   padding-top: 0.5rem;

@@ -6,11 +6,9 @@
 
 回應 **SuperGrid** 雙軌側欄實機排查（4 項修正）：
 
-- **主軌控制區隔、收合寬度修正與隱藏次級欄焦點隔離（`AppShell` / `ui.css`）**：
-  - 未釘選收合態的展開鈕（`<SidebarOpenSvg />`）改置於獨立 `.ui-shell-rail-head` 容器並以 `1px` 底框線與 `.ui-shell-rail-modules` 區隔，不再與導覽圖示混排。
-  - 雙軌未展開時內層套用 `.ui-shell-side-inner--rail`（消除 1px 寬度溢位與雙重右框線），並為 `.ui-shell-side-inner--rail > .ui-shell-rail` 補上 `flex: 1; min-height: 0;` 確保純主軌與收合態下 `.ui-shell-rail-foot`（搜尋與頭像）穩定貼齊底部；僅在實際展開或釘選時渲染 `.ui-shell-subpanel`，徹底杜絕收合次級欄內的連結／按鈕被鍵盤 `Tab` 聚焦。
-- **窄桌面（`< 1024px`）與未釘選態雙軌展開狀態機修正（`AppShell`）**：
-  - 單群組雙軌模式在非 `docked` 狀態下，由主軌切換至具次級內容（`children` 或 `sidebar`，含路徑重導向如 `/kb` → `/kb/:pageId`）的項目時，於新頁面渲染後依實際 `hasDualSubpanel` 自動以疊蓋展開第二層，不再被換頁 `useEffect` 誤關或錯用切換前的 `hasDualSideContent`；點擊目前作用中主軌項目切換展開／收合，點選次級欄內項目或切至無次級內容頁面時自動收合。
+- **主軌一致化、收合寬度修正與寬度揭開動畫修復（`AppShell` / `ui.css`）**：
+  - 移除未釘選收合態的主軌頂部開合鈕（`.ui-shell-rail-head`），確保有無次級內容的所有頁面主軌圖示位置完全一致、無上下跳動與割裂感。
+  - 未釘選態雙軌開合邏輯對齊舊版（v1.4.0）：切至其他頁面時維持收合不自動展開，改由點擊目前作用中主軌項目或 `Ctrl/Cmd+\` 切換展開／收合，點選次級欄內項目、遮罩、`Esc` 或切頁時收合；透過 `useAnimatedPresence` 搭配 `width` 過渡結束卸載（收合期間加 `aria-hidden` 與 `inert` 防焦點外洩），完整還原 `180ms` 寬度揭開與收合動畫，收合完成後切換為 `.ui-shell-side-inner--rail` 並以 `flex: 1; min-height: 0;` 確保 `.ui-shell-rail-foot` 穩定貼齊底部。
 - **主軌選取指示條對齊與觸控點擊區修正（`ui.css` / `shell.tsx`）**：
   - `.ui-shell-rail` 改以 `--ui-rail-btn-size` 計算 `.ui-shell-rail-btn--active::before` 的 `inset-inline-start`，無論桌面 `32px` 或觸控 `36px` 皆精準貼齊主軌左緣（`0px`）。
   - 主軌按鈕加上 `.ui-hit-ext` 並補上 `@media (pointer: coarse)` 規則（`36px` 外觀＋`44×44px` 點擊區、`0.5rem` 間距），確保觸控裝置手動切換電腦模式時仍保有完整觸控點擊區。

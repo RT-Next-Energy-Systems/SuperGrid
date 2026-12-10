@@ -295,7 +295,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const main = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLElement>(null);
   const firstCurrent = useRef(current);
-  const railNavIntentRef = useRef<{ href: string; mode: "open" | "preserve" } | null>(null);
+  const preserveExpandedRef = useRef<string | null>(null);
 
   // 強制手機時不分左右螢幕；其餘雙螢幕視為側欄版面
   const spanned = segments && device === "desktop";
@@ -306,7 +306,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const canPin = wide && device === "desktop" && !spanned;
   const docked = spanned || (canPin && pinned);
   const titlebar = overlay && device !== "phone";
-  const scrim = useAnimatedPresence(!docked && expanded, 150);
 
   useEffect(() => {
     if (sideLayout) setToolsOpen(false);
@@ -392,15 +391,15 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const hasDualSubpanel = !dualRail || !singleGroupDual || activeDualChildren.length > 0 || hasDualSideContent;
   const dualDocked = docked && hasDualSubpanel;
   const dualExpanded = expanded && hasDualSubpanel;
-  const dualSubpanelVisible = hasDualSubpanel && (dualDocked || dualExpanded);
+  const dualSubpanelOpen = hasDualSubpanel && (dualDocked || dualExpanded);
+  const dualSubpanel = useAnimatedPresence(dualSubpanelOpen, 180);
+  const showDualSubpanel = hasDualSubpanel && (dualSubpanelOpen || dualSubpanel.mounted);
+  const scrim = useAnimatedPresence(!(dualRail ? dualDocked : docked) && (dualRail ? dualExpanded : expanded), 150);
 
   useEffect(() => {
-    const intent = railNavIntentRef.current;
-    railNavIntentRef.current = null;
-    const matched = intent ? under(intent.href) : false;
-    if (matched && intent?.mode === "open") {
-      setExpanded(hasDualSubpanel);
-    } else if (!(matched && intent?.mode === "preserve")) {
+    const preserveHref = preserveExpandedRef.current;
+    preserveExpandedRef.current = null;
+    if (!(preserveHref && under(preserveHref))) {
       setExpanded(false);
     }
     setToolsOpen(false);
@@ -439,20 +438,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
       <>
         <div className="ui-shell-rail">
           <div className="ui-shell-rail-top">
-            {!dualDocked && hasDualSubpanel && !dualExpanded && !titlebar && (
-              <div className="ui-shell-rail-head">
-                <button
-                  type="button"
-                  title={ui.labels.sidebarLabel}
-                  aria-label={ui.labels.sidebarLabel}
-                  aria-expanded={false}
-                  className="ui-shell-rail-btn ui-hit-ext"
-                  onClick={() => setExpanded(true)}
-                >
-                  <SidebarOpenSvg />
-                </button>
-              </div>
-            )}
             <div className="ui-shell-rail-modules">
               {singleGroupDual
                 ? dualRailItems.map((item) => {
@@ -470,15 +455,9 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                         onClick={(e) => {
                           handleUiNavigate(ui, e, item.href);
                           const plainClick = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-                          if (!dualDocked && plainClick) {
-                            if (active) {
-                              if (hasDualSubpanel) {
-                                if (item.href !== current) railNavIntentRef.current = { href: item.href, mode: "preserve" };
-                                setExpanded((v) => !v);
-                              }
-                            } else {
-                              railNavIntentRef.current = { href: item.href, mode: "open" };
-                            }
+                          if (!dualDocked && plainClick && active && hasDualSubpanel) {
+                            if (item.href !== current) preserveExpandedRef.current = item.href;
+                            setExpanded((v) => !v);
                           }
                         }}
                       >
@@ -540,8 +519,8 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
             </div>
           )}
         </div>
-        {dualSubpanelVisible && (
-          <div className="ui-shell-subpanel">
+        {showDualSubpanel && (
+          <div className="ui-shell-subpanel" aria-hidden={!dualSubpanelOpen || undefined} inert={!dualSubpanelOpen || undefined}>
             <div className="ui-shell-sidehead">
               <span className="ui-shell-subpanel-title">{subpanelTitle}</span>
               {!dualDocked && (
@@ -770,8 +749,13 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   onClick={() => setExpanded(false)}
                 />
               )}
-              <aside className={join("ui-shell-side", dualRail && "ui-shell-side--dual", (dualRail ? dualDocked : docked) ? "ui-shell-side--docked" : (dualRail ? dualExpanded : expanded) && "ui-shell-side--open")}>
-                <div className={join("ui-shell-side-inner", dualRail ? (dualSubpanelVisible ? "ui-shell-side-inner--dual" : "ui-shell-side-inner--rail") : !docked && !expanded && "ui-shell-side-inner--rail")}>
+              <aside
+                className={join("ui-shell-side", dualRail && "ui-shell-side--dual", (dualRail ? dualDocked : docked) ? "ui-shell-side--docked" : (dualRail ? dualExpanded : expanded) && "ui-shell-side--open")}
+                onTransitionEnd={(e) => {
+                  if (dualRail && e.propertyName === "width") dualSubpanel.handleAnimationEnd(e);
+                }}
+              >
+                <div className={join("ui-shell-side-inner", dualRail ? (showDualSubpanel ? "ui-shell-side-inner--dual" : "ui-shell-side-inner--rail") : !docked && !expanded && "ui-shell-side-inner--rail")}>
                   {dualRail ? renderDualSidebar() : renderSidebar(!docked && !expanded)}
                 </div>
               </aside>
