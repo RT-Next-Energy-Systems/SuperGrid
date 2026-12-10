@@ -1,7 +1,7 @@
 "use client";
 import { forwardRef, Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type CSSProperties, type ForwardedRef, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from "react";
 import { join, mergeRefs, useSlidingIndicator } from "./platform";
-import { BellSvg, ChevronRightSvg, type Icon, MenuSvg, type Option, SearchSvg, ToolboxSvg, handleUiNavigate, useShell, useUI } from "./context";
+import { BellSvg, ChevronRightSvg, type Icon, MenuSvg, type Option, SearchSvg, handleUiNavigate, useShell, useUI } from "./context";
 import { BackButton, Badge, Button } from "./primitives";
 
 export type TreeDropPosition = "before" | "inside" | "after";
@@ -967,9 +967,6 @@ export const PageBar = forwardRef<HTMLElement, PageBarProps>(function PageBar(
           />
           {shell.unread > 0 && <Badge tone="danger" aria-hidden="true">{shell.unread > 99 ? "99+" : shell.unread}</Badge>}
         </span>
-      )}
-      {shell.sideLayout && (
-        <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={shell.openTools} />
       )}
     </>
   ) : null;

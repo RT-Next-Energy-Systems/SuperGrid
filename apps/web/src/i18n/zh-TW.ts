@@ -116,7 +116,7 @@ export const zhTW = {
   "nav.expandRow": "展開子項目",
   "nav.collapseRow": "收合子項目",
   "nav.search": "搜尋",
-  "nav.searchPlaceholder": "搜尋專案、任務、Pull request、頁面與資料庫列",
+  "nav.searchPlaceholder": "搜尋",
   "nav.newTask": "新增任務",
   "nav.newPage": "新增頁面",
   "nav.account": "我的帳號",

@@ -322,6 +322,20 @@
 .ui-btn--icon { min-width: var(--ui-control-h); padding: 0; }
 .ui-btn--icon.ui-btn--s { min-width: var(--ui-control-h-s); padding: 0; }
 .ui-btn--icon.ui-btn--l { min-width: var(--ui-control-h-lg); padding: 0; }
+
+/* 小型勾選類控制項：滑鼠也常駐延伸點擊區（36px；觸控 44px），避免空白勾選框、展開鈕、清除鈕太小而誤觸 */
+:root { --ui-hit-eff: 2.25rem; }
+@media (pointer: coarse), (any-pointer: coarse) { :root { --ui-hit-eff: var(--ui-touch-min); } }
+[data-ui-touch="true"] { --ui-hit-eff: var(--ui-touch-min); }
+:is(.ui-checkbox, .ui-radio, .ui-switch, .ui-table-expand-btn, .ui-search-clear, .ui-pagebar-back) { position: relative; }
+:is(.ui-checkbox, .ui-radio, .ui-switch, .ui-table-expand-btn, .ui-search-clear, .ui-pagebar-back)::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  min-width: var(--ui-hit-eff);
+  min-height: var(--ui-hit-eff);
+}
 .ui-btn--primary { background-color: var(--ui-primary); color: var(--ui-primary-foreground); }
 @media (hover: hover) { .ui-btn--primary:hover { background-color: color-mix(in oklab, var(--ui-primary) 90%, transparent); } }
 .ui-btn--secondary { border: 1px solid var(--ui-border); background-color: var(--ui-background); }
@@ -384,9 +398,9 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-width: 12rem;
-  max-width: 20rem;
-  flex: 1 1 14rem;
+  min-width: 8rem;
+  max-width: 15rem;
+  flex: 1 1 11rem;
 }
 .ui-search--compact { min-height: var(--ui-control-h-s); }
 .ui-search-icon {
@@ -401,10 +415,12 @@
   pointer-events: none;
 }
 .ui-search-icon svg { width: var(--ui-icon-s); height: var(--ui-icon-s); }
+.ui-search:has(.ui-search-clear) .ui-search-input { padding-right: 2.25rem; } /* 有清除鈕才預留右側空間 */
 .ui-search-input {
   width: 100%;
   min-height: var(--ui-control-h);
-  padding: 0 2.25rem 0 2rem;
+  padding: 0 0.5rem 0 2rem;
+  text-overflow: ellipsis; /* 佔位文字與輸入值過長時截斷，不撐寬欄位 */
   border: 1px solid var(--ui-input);
   border-radius: var(--ui-radius-md);
   background-color: transparent;
@@ -451,6 +467,9 @@
 .ui-error-text { font-size: var(--ui-text-s); color: var(--ui-danger); margin: 0; }
 
 .ui-check-row { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--ui-text-m); cursor: pointer; }
+.ui-check-row { min-height: 2rem; }
+@media (pointer: coarse), (any-pointer: coarse) { .ui-check-row { min-height: var(--ui-touch-min); gap: 0.75rem; } }
+[data-ui-touch="true"] .ui-check-row { min-height: var(--ui-touch-min); gap: 0.75rem; }
 .ui-check-row:has(:disabled) { opacity: 0.5; cursor: not-allowed; }
 .ui-checkbox {
   appearance: none;
@@ -1363,6 +1382,9 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-pagebar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-shrink: 0; }
 .ui-pagebar-actions .ui-btn svg { width: var(--ui-icon-m); height: var(--ui-icon-m); }
 .ui-pagebar-back { display: inline-flex; }
+/* 返回鍵外觀放大到 40px（頂列 44px 內），點擊區再延伸至 36／44px */
+.ui-pagebar-back.ui-btn--icon { min-width: 2.5rem; min-height: 2.5rem; }
+.ui-pagebar-back svg { width: var(--ui-icon-m); height: var(--ui-icon-m); }
 .ui-breadcrumbs { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; font-size: var(--ui-text-m); color: var(--ui-muted-foreground); }
 .ui-breadcrumb-item { display: inline-flex; align-items: center; gap: 0.25rem; }
 .ui-breadcrumbs a { color: inherit; text-decoration: none; }

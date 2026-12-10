@@ -60,7 +60,7 @@ export const DEFAULT_UI_LABELS: UILabels = {
   loadErrorMessage: "載入失敗，請重試。",
   forbiddenMessage: "沒有權限檢視此內容。",
   selectPlaceholder: "請選擇…",
-  commandPlaceholder: "輸入指令或搜尋…",
+  commandPlaceholder: "搜尋指令",
   commandEmptyText: "找不到符合的指令",
   toolboxLabel: "工具箱",
   navLabel: "主要導覽",

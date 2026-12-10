@@ -383,9 +383,9 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
           <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail={rail} flat={!inDrawer} onRepeat={onRepeat} />
           {inDrawer && sideContent(rail)}
         </div>
-        {((onCommand && inDrawer) || account) && (
+        {(onCommand || account) && (
           <div className={join("ui-shell-sidefoot", rail && "ui-shell-sidefoot--rail")}>
-            {onCommand && inDrawer && (
+            {onCommand && (
               <button
                 type="button"
                 title={rail ? `${ui.labels.commandLabel} (Ctrl K)` : undefined}
@@ -563,7 +563,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                   <Button variant="ghost" size="s" className="ui-shell-cmd" icon={ui.icons.search ?? <SearchSvg />} label={ui.labels.commandLabel} onClick={onCommand} />
                 )}
                 {(sideLayout || mobileHeader === "full" || (mobileHeader === "minimal" && device === "phone" && unread > 0)) && unreadButton}
-                {sideLayout && <Button variant="ghost" size="s" icon={<ToolboxSvg />} label={ui.labels.toolboxLabel} onClick={() => setToolsOpen(true)} />}
                 {actions}
               </PageBar>
             )}

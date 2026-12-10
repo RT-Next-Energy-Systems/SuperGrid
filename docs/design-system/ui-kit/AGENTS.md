@@ -35,6 +35,7 @@
   - 所有深層／詳情／編輯／流程頁面**強制**使用 `AppShell` 的 `level="child"` + `onBack`（或 `PageBar onBack`／`BackButton`），禁止自刻返回按鈕或直接於一般按鈕 `onClick={() => history.back() / navigate(-1)}`。
   - 以 `data-ui-device="desktop|tablet|phone"` 確保三種裝置版面與深色模式皆正常。
 - **禁止與允許**：
+  - **文字精簡（死律）**：畫面文字禁止過多解釋、禁止冗長句，依 `patterns.md` 第 11 節長度上限撰寫；多餘的操作說明、功能原理與客套話一律刪除。
   - **禁止**：自行設計元件／顏色／間距／動畫；修改 `ui-kit/` 複本；用 `!important`、重寫 `.ui-*` 或 inline `style` 改外觀；撰寫冗長或流水帳註釋。
   - **允許**：商業邏輯（資料、路由、狀態、API、權限）；依 `README.md`／`patterns.md` 原樣組合 kit 元件。
   - **遇到缺口（類型 A／B）**：先查 `README.md`、`patterns.md`、`CHANGELOG.md`、`KNOWN-GAPS.md`、`UI.tsx` 確認無解後，**立刻停止該 UI 部分**，該處留空或以最接近的 kit 元件原樣暫代並標註 `// KIT-GAP: <編號>`，同時記錄待辦以便 kit 發版後替換。

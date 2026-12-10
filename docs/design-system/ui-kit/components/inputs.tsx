@@ -48,7 +48,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     clearIcon,
     clearLabel,
     compact = false,
-    placeholder = "搜尋…",
+    placeholder = "搜尋",
     className,
     ...rest
   },
