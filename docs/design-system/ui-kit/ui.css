@@ -60,9 +60,12 @@
   --ui-sheet-drag-y: 0px;         /* 底部面板下拉關閉時手指放開的位移（由 BottomSheet 寫入）*/
   --ui-app-height: 100dvh;        /* 外框高度（iOS 主畫面 App 由 AppShell 改寫）*/
   --ui-sidebar-w: 15.25rem;       /* AppShell 單欄側欄寬度 */
-  --ui-sidebar-dual-w: 17.5rem;   /* AppShell 雙軌側欄總寬（48px 主軌 + 232px 次級欄） */
-  --ui-sidebar-rail-w: 3rem;      /* AppShell 主軌寬度（48px） */
+  --ui-sidebar-tier1-w: 13.5rem;  /* AppShell 雙軌第一層展開寬度 */
+  --ui-sidebar-sub-w: 14rem;      /* AppShell 雙軌第二層次級欄寬度 */
+  --ui-sidebar-dual-w: calc(var(--ui-sidebar-tier1-w) + var(--ui-sidebar-sub-w)); /* AppShell 雙軌側欄總寬 */
+  --ui-sidebar-rail-w: 3rem;      /* AppShell 第一層收合窄軌寬度（48px） */
   --ui-sidebar-inner-w: calc(var(--ui-sidebar-w) - 1px);
+  --ui-sidebar-tier1-inner-w: calc(var(--ui-sidebar-tier1-w) - 1px);
   --ui-sidebar-dual-inner-w: calc(var(--ui-sidebar-dual-w) - 1px);
   --ui-sidebar-rail-inner-w: calc(var(--ui-sidebar-rail-w) - 1px);
   --ui-sidebar: oklch(0.975 0.001 286.375);
@@ -1498,7 +1501,8 @@ dialog.ui-cmd:not([open]) { display: none; }
 }
 .ui-shell-side-wrap { position: relative; flex-shrink: 0; width: var(--ui-sidebar-rail-w); }
 .ui-shell-side-wrap--docked { width: var(--ui-sidebar-w); }
-.ui-shell-side-wrap--dual.ui-shell-side-wrap--docked { width: var(--ui-sidebar-dual-w); }
+.ui-shell-side-wrap--dual.ui-shell-side-wrap--docked { width: var(--ui-sidebar-tier1-w); }
+.ui-shell-side-wrap--dual.ui-shell-side-wrap--with-sub.ui-shell-side-wrap--docked { width: var(--ui-sidebar-dual-w); }
 .ui-shell-side {
   box-sizing: border-box;
   position: absolute;
@@ -1516,7 +1520,9 @@ dialog.ui-cmd:not([open]) { display: none; }
 .ui-shell-side--docked { width: var(--ui-sidebar-w); }
 .ui-shell-side--open { width: var(--ui-sidebar-w); box-shadow: var(--ui-shadow-lg); }
 .ui-shell-side--dual.ui-shell-side--docked,
-.ui-shell-side--dual.ui-shell-side--open { width: var(--ui-sidebar-dual-w); }
+.ui-shell-side--dual.ui-shell-side--open { width: var(--ui-sidebar-tier1-w); }
+.ui-shell-side--dual.ui-shell-side--with-sub.ui-shell-side--docked,
+.ui-shell-side--dual.ui-shell-side--with-sub.ui-shell-side--open { width: var(--ui-sidebar-dual-w); }
 .ui-shell-side--spanned { position: static; width: auto; min-width: 0; transition: none; }
 .ui-shell-side-inner {
   display: flex;
@@ -1528,6 +1534,7 @@ dialog.ui-cmd:not([open]) { display: none; }
 }
 .ui-shell-side-inner--rail { width: var(--ui-sidebar-rail-inner-w); }
 .ui-shell-side-inner--full { width: 100%; }
+.ui-shell-side-inner--tier1 { flex-direction: row; width: var(--ui-sidebar-tier1-inner-w); }
 .ui-shell-side-inner--dual { flex-direction: row; width: var(--ui-sidebar-dual-inner-w); }
 .ui-shell-rail {
   --ui-rail-btn-size: 2rem;
@@ -1538,15 +1545,30 @@ dialog.ui-cmd:not([open]) { display: none; }
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 0.5rem 0;
+  padding: 0 0 0.5rem;
   background: var(--ui-sidebar-rail);
   border-right: 1px solid var(--ui-sidebar-border);
 }
-.ui-shell-side-inner--rail > .ui-shell-rail {
+.ui-shell-rail--expanded {
+  width: var(--ui-sidebar-tier1-w);
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+}
+.ui-shell-side-inner--rail > .ui-shell-rail,
+.ui-shell-side-inner--tier1 > .ui-shell-rail--expanded {
   width: 100%;
   flex: 1;
   min-height: 0;
   border-right: 0;
+}
+.ui-shell-rail > .ui-shell-rail-top > .ui-shell-sidehead--rail {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.25rem;
+}
+.ui-shell-rail > .ui-shell-rail-top > .ui-shell-rail-modules:first-child {
+  padding-top: 0.5rem;
 }
 .ui-shell-rail-top,
 .ui-shell-rail-modules,
