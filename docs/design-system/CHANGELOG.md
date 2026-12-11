@@ -2,10 +2,22 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.8.1] - 2026-12-11
+
+回應 **SuperGrid**（自有同步腳本無法覆蓋 `tools/sync-cli.mjs`）：
+
+- **文件 — v1.8.0 補上可移植行為規格（`CHANGELOG.md` [1.8.0]）**：寫明 lock 欄位、`PENDING` 觸發條件、`--verify`／`--ack` 判定，自有同步腳本可照此移植；kit 程式與樣式無變更。
+- **規範變更 — 同步流程變更須寫可移植行為（`CONTRIBUTING.md` 第四節）**：日後改動同步流程，CHANGELOG 須條列行為規格，不得只寫「覆蓋 `tools/sync-cli.mjs`」。
+
 ## [1.8.0] - 2026-12-11
 
 - **規範變更 — 同步與套用分離（`tools/sync-cli.mjs`、`ui-kit/AGENTS.md` Step 1、`ui-kit/README.md`）**：`.ui-kit-lock.json` 新增 `appliedVersion`。同步後若有未套用版本，每次 sync（含 `UP-TO-DATE`）都會重印自上次確認起的「待套用 CHANGELOG」並顯示 `PENDING`，且 `--verify`（`npm run check`）一律 FAIL；套用完成後執行 `rtnexen-ui-sync <目錄> --ack`。專案內 `tools/sync-cli.mjs` 複本之後會隨 sync 自動更新。
   - 首次升級：舊版 `tools/sync-cli.mjs` 不會自我更新，請先手動以 kit 的 `tools/sync-cli.mjs` 覆蓋一次。舊 lock 沒有 `appliedVersion` 時，以上次同步版本視為已套用。
+  - 可移植行為規格（自有同步腳本請照此實作，SuperGrid 回饋）：
+    1. lock 分開記錄 `version`（已同步）與 `appliedVersion`（已套用）；首次同步時兩者相同，舊 lock 缺 `appliedVersion` 時以 `version` 補上。
+    2. 同步後若 `appliedVersion ≠ version`，把 CHANGELOG 中「比 `appliedVersion` 新」的段落存入 lock 的 `pendingChangelog`，每次 sync（含無更新）都重印並顯示 `PENDING`。
+    3. `--verify`：複本完整性失敗**或** `PENDING` 任一成立即 FAIL（非零結束碼）。
+    4. `--ack`：先確認複本完整，再設 `appliedVersion = version`、寫入 `appliedAt`、刪除 `pendingChangelog`。
 - **新增 `check:version`（UI Team CI）**：`ui-kit/` 有變更但未升 `ui-kit/VERSION`，或 `CHANGELOG.md` 缺該版段落時失敗，確保使用方的待套用清單不漏版。
 
 ## [1.7.1] - 2026-12-11
