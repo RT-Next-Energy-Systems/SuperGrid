@@ -96,7 +96,7 @@ export type AppShellProps = ShellPage & {
   mobileHeader?: MobileHeaderMode;
   /** 覆寫外殼內站內連結的 SPA 導覽攔截（若已在 UIProvider 設定則可省略） */
   onNavigate?: UINavigateHandler;
-  /** 導覽群組之外的側欄內容（專案樹、頁面樹、可展開區塊，可用 SidebarSection 分區）；平板／手機放在左側抽屜。傳函式可同時提供窄軌版本（rail 為 true 時只留圖示） */
+  /** 導覽群組之外的側欄內容（專案樹、頁面樹、可展開區塊，可用 SidebarSection 分區）；平板／手機放在左側抽屜。雙軌單群組時，有內容才會出現第二層，請在模組根路徑與子路徑皆傳入（如 `path === "/kb" || path.startsWith("/kb/")`）。傳函式可同時提供窄軌版本（rail 為 true 時只留圖示） */
   sidebar?: ReactNode | ((ctx: { rail: boolean }) => ReactNode);
   /** 目前使用者：側欄底部帳號列；平板／手機成為底部分頁的最後一格 */
   account?: ShellAccount;

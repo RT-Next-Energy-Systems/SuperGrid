@@ -97,7 +97,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           {t("app.name")}
         </a>
       }
-      sidebar={path.startsWith("/kb/") ? <PageSidebar collapsible={false} /> : undefined}
+      sidebar={path === "/kb" || path.startsWith("/kb/") ? <PageSidebar collapsible={false} /> : undefined}
       account={{ name: me.name, href: "/settings/account", src: me.avatarUrl ?? undefined }}
       pinned={sidebarPinned}
       onCommand={() => setPaletteOpen(true)}

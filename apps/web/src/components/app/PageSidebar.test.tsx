@@ -96,7 +96,7 @@ describe("PageSidebar (#94)", () => {
     // nav 與 tools 各一筆（沒有額外側欄重複入口）
     expect(kbMatches.length).toBe(2);
     expect(shell).not.toContain("NavGroupRow");
-    expect(shell).toContain('path.startsWith("/kb/") ? <PageSidebar collapsible={false} /> : undefined');
+    expect(shell).toContain('path === "/kb" || path.startsWith("/kb/") ? <PageSidebar collapsible={false} /> : undefined');
 
     const kitShell = readFileSync(join(import.meta.dirname, "../../../../../docs/design-system/ui-kit/components/shell.tsx"), "utf8");
     expect(kitShell).toContain("openDrawer: () => {}");
