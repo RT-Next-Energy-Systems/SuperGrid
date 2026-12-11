@@ -6,7 +6,7 @@
 
 | 文件 | 何時讀 |
 |---|---|
-| docs/design-system/README.md、docs/design-system/ui-kit/README.md、docs/design-system/ui-kit/patterns.md | **新增或修改任何介面前先讀**（ADR 0055）：**RTnexen UI Kit**（來源 https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit）的 token、尺寸階層、選取狀態、元件清單、版面骨架、頂列順序、按鈕排列、表單驗證、空狀態與無障礙。**這個資料夾逐位元組同步自 kit repo，不准修改**；更新時整個覆蓋（`node scripts/ui-kit-sync.mjs <kit 的 clone>`），`shared-folder-guard.test.ts` 會檢查 |
+| docs/design-system/README.md、docs/design-system/ui-kit/README.md、docs/design-system/ui-kit/patterns.md | **新增或修改任何介面前先讀**（ADR 0055）：**RTnexen UI Kit**（來源 https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit）的 token、尺寸階層、選取狀態、元件清單、版面骨架、頂列順序、按鈕排列、表單驗證、空狀態與無障礙。**這個資料夾逐位元組同步自 kit repo，不准修改**；更新時整個覆蓋（`node scripts/ui-kit-sync.mjs <kit 的 clone>`，套用完 CHANGELOG 再 `--ack`），`shared-folder-guard.test.ts` 會檢查 |
 | docs/requirements.md | 實作任何功能前。開頭說明需求狀態標記的處理方式，並用需求編號（例如 `TSK-3`）找到對應需求 |
 | docs/ai-access.md | 新增或修改任何功能前（要不要、怎麼讓 AI 操作，並更新能力登記表）；以及你自己要操作 SuperGrid 時（操作守則）。 |
 | docs/plans/ | 已完成的升級計畫與盤點紀錄（2026-11-upgrade.md，階段 0 至 3 已完成）；只在追溯當時決策時讀。 |
@@ -101,7 +101,7 @@ API 的跨模組共用：`http.ts`（輸入驗證、錯誤回應、`clientIp`）
 23. **`docs/design-system/` 是 RTnexen UI Kit 的逐位元組複本**（ADR 0055）：不准手改裡面任何檔案；要更新就複製 kit repo 的新版本整個覆蓋（`node scripts/ui-kit-sync.mjs <kit 的 clone>`，會更新 `scripts/ui-kit.lock.json`），`shared-folder-guard.test.ts` 會檢查。kit 的規範有問題或不夠用，到 kit repo 修，不要在 SuperGrid 改。
 
 24. **每次 UI 任務與更新 UI Kit 都依 `docs/design-system/ui-kit/AGENTS.md`（HARD GATE + Step 1–4 SOP）執行**：
-    - **Step 1（開工同步與盤點）**：同步 `docs/design-system/`（`node scripts/ui-kit-sync.mjs <kit 的 clone>`）後，讀增量 `docs/design-system/CHANGELOG.md`，清查全專案 `// KIT-GAP:` 並移除已被 kit 取代的覆蓋（同步更新 `docs/plans/ui-kit-0.9-gaps.md`），主動採用新版元件／prop，並全專案套用標示「規範變更」的項目。
+    - **Step 1（開工同步與盤點）**：同步 `docs/design-system/`（`node scripts/ui-kit-sync.mjs <kit 的 clone>`）後，讀增量 `docs/design-system/CHANGELOG.md`，清查全專案 `// KIT-GAP:` 並移除已被 kit 取代的覆蓋（同步更新 `docs/plans/ui-kit-0.9-gaps.md`），主動採用新版元件／prop，並全專案套用標示「規範變更」的項目；全部套用完才執行 `node scripts/ui-kit-sync.mjs --ack`（kit v1.8.0：未 ack 前同步會重印待套用 CHANGELOG、`--verify` 失敗，禁止未套用完就 ack）。
     - **Step 2（開發與組裝）**：所有頁面包在 `AppShell`；所有深層／詳情／編輯／流程頁面**強制**使用 `<AppShell level="child" onBack={...}>`、`<PageBar onBack={...}>` 或 `<BackButton>`，禁止自刻返回按鈕或直接 `onClick={() => history.back() / navigate(-1)}`；抽屜主要動作用 `DrawerFooter`（`<Drawer footer>`）。
     - **Step 3（驗證把關）**：跑 `node docs/design-system/ui-kit/check-project.mjs apps/web/src`、`node scripts/ui-kit-sync.mjs --verify`、`npm run typecheck`、`npm test`；有無法照規範套用的項目，依 `docs/design-system/ui-kit/AGENTS.md` Hard Gate 主動附上給 UI Team 的交接 Prompt（單一四反引號 markdown 區塊）。
     - **Step 4（標準格式回報）**：依 `ui-kit/AGENTS.md` Step 4 格式回報同步狀態、套用清單、`KIT-GAP` 清理狀況與各項檢查結果（未驗證者明確標註「未驗證」）。

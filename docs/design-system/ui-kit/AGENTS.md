@@ -22,11 +22,12 @@
 
 ### Step 1：開工同步與盤點新功能（省時省 token）
 每次開始任何涉及 UI 的任務前，代理**主動執行一次** `npm run ui:update`（或 `npx rtnexen-ui-sync <ui-kit目錄>`），一律從遠端 `RTnexen_UI_Kit` 的 `main` 同步：
-- **輸出 `UP-TO-DATE`**：本地已與 `main` 最新 commit 逐位元組一致，**直接進入 Step 2**（不重讀整份 `CHANGELOG.md`）。
-- **輸出 `Synced`（有更新）**：只閱讀終端機印出的增量 `CHANGELOG` 差異，並**強制執行以下三項**（未完成不得回報完成）：
+- **輸出 `UP-TO-DATE` 且沒有 `PENDING`**：本地已與 `main` 最新 commit 逐位元組一致且已套用，**直接進入 Step 2**（不重讀整份 `CHANGELOG.md`）。
+- **輸出 `PENDING`（含 `Synced` 或 `UP-TO-DATE` 後仍有待套用）**：只閱讀終端機印出的「待套用 CHANGELOG」（自上次 `--ack` 起所有版本，中斷後重跑仍會再印），並**強制執行以下三項**（未完成不得回報完成）：
   1. **清掉舊債**：全域搜尋 `// KIT-GAP:`，確認新版是否已解決；已解決者必須立即替換為新版元件／寫法並移除標註。
   2. **主動採用新功能**：檢查專案現有頁面是否有手寫替代品或舊寫法可改用本次新增的元件／prop（例如 `Drawer footer`、`geo()`、`Landmark`、`SideNav flat` 等），優先改用並列入回報清單。
   3. **全專案套用規範變更**：凡標示「規範變更」者，必須全專案搜尋並套用至所有受影響頁面（不得只改新頁面）；無法套用者依下方交接流程回報 UI Team。
+  4. **確認套用**：三項全部完成後才執行 `npx rtnexen-ui-sync <ui-kit目錄> --ack`（starter：`node tools/sync-cli.mjs ui-kit --ack`）。未 `--ack` 前 `--verify` 一律 FAIL；禁止未套用完就 `--ack`。
 
 ### Step 2：開發與組裝（只用 kit，不自創設計）
 - **規範分級**：`patterns.md` 開頭的「規範分級」——【硬】CI 擋、【必須】review 擋、【建議】可說明理由偏離、【應用層】由專案實作。

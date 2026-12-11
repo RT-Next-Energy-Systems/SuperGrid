@@ -2,6 +2,12 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.8.0] - 2026-12-11
+
+- **規範變更 — 同步與套用分離（`tools/sync-cli.mjs`、`ui-kit/AGENTS.md` Step 1、`ui-kit/README.md`）**：`.ui-kit-lock.json` 新增 `appliedVersion`。同步後若有未套用版本，每次 sync（含 `UP-TO-DATE`）都會重印自上次確認起的「待套用 CHANGELOG」並顯示 `PENDING`，且 `--verify`（`npm run check`）一律 FAIL；套用完成後執行 `rtnexen-ui-sync <目錄> --ack`。專案內 `tools/sync-cli.mjs` 複本之後會隨 sync 自動更新。
+  - 首次升級：舊版 `tools/sync-cli.mjs` 不會自我更新，請先手動以 kit 的 `tools/sync-cli.mjs` 覆蓋一次。舊 lock 沒有 `appliedVersion` 時，以上次同步版本視為已套用。
+- **新增 `check:version`（UI Team CI）**：`ui-kit/` 有變更但未升 `ui-kit/VERSION`，或 `CHANGELOG.md` 缺該版段落時失敗，確保使用方的待套用清單不漏版。
+
 ## [1.7.1] - 2026-12-11
 
 回應 **SuperGrid**（SG-FLUSH-FLOAT）：

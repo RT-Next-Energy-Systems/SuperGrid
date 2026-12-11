@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error 純 .mjs 腳本，沒有型別宣告
-import { verify } from "../../../scripts/ui-kit-sync.mjs";
+import { changelogSince, isPending, verify } from "../../../scripts/ui-kit-sync.mjs";
 
 const REPO = join(import.meta.dirname, "../../..");
 const KIT = join(REPO, "docs", "design-system");
@@ -18,6 +18,13 @@ const files = (dir: string): string[] =>
 describe("RTnexen UI Kit（ADR 0055）", () => {
   it("docs/design-system 與 scripts/ui-kit.lock.json 完全一致：kit 檔不准手改，要更新就用 scripts/ui-kit-sync.mjs 整個覆蓋", () => {
     expect(verify() as string[]).toEqual([]);
+  });
+
+  it("待套用 CHANGELOG 只取已套用版本之後的段落，appliedVersion 落後時為 PENDING（kit v1.8.0）", () => {
+    const log = "# Changelog\n\n## [1.8.0] - x\n\n- a\n\n## [1.7.1] - y\n\n- b\n";
+    expect(changelogSince(log, "1.7.1")).toBe("## [1.8.0] - x\n\n- a");
+    expect(isPending({ version: "1.8.0", appliedVersion: "1.7.1" })).toBe(true);
+    expect(isPending({ version: "1.8.0", appliedVersion: "1.8.0" })).toBe(false);
   });
 
   it("kit 內的相對連結都留在資料夾內，且指到存在的檔案", () => {

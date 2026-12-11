@@ -1,11 +1,11 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "files": [
     {
       "path": "AGENTS.md",
-      "bytes": 8339,
-      "sha256": "8351d2070fa56d813731323d4e7aac7fbcb326cf2aaf5392208472c6244d6c92"
+      "bytes": 8708,
+      "sha256": "2a5f291d9930a8636b56b7a765ddd69fa171e66ee94be285135b02ded7d267f3"
     },
     {
       "path": "ICONS.md",
@@ -19,8 +19,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 40183,
-      "sha256": "95441097563186ef03878cfb1294e8e8dfabef801d8de17e8c4dccedc47da54d"
+      "bytes": 40339,
+      "sha256": "76046b8156d0f0b8ead642b80c590277083f073fae8f638e53464640216a48c0"
     },
     {
       "path": "UI.tsx",
@@ -90,7 +90,7 @@
     {
       "path": "VERSION",
       "bytes": 6,
-      "sha256": "249182a01164b81a5f7af87e5c5cdbd3344a80a7a66dfca624cecfb1501b2420"
+      "sha256": "3eb1ef94b5890ca727158b106142685c8733b0ace5bcb4cf3f0ac14f9f0643f4"
     },
     {
       "path": "layer-order.css",
