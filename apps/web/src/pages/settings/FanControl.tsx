@@ -2,6 +2,7 @@
 // 自動／省電／標準／性能（4 檔位溫控曲線，由主機的 fan-control.sh 執行）或手動（0–100%）。
 // 轉速每 2 秒更新（api 直接讀主機的 /sys）；拉桿放開約 0.4 秒後才送出，避免拖動時一直寫入。
 import { useEffect, useRef, useState } from "react";
+import { NumberInput } from "@kit/UI";
 import { G } from "../../components/app/glyphs";
 import { LineChart } from "../../components/app/LineChart";
 import { Select } from "../../components/app/Select";
@@ -88,8 +89,7 @@ function CurveEditor({ saved, presets, tempC, safety, enabled, onSave }: { saved
   useEffect(() => setDraft(saved), [savedKey]);
   const problem = curveProblem(draft as CurvePoint[]);
   const changed = !sameCurve(draft, saved);
-  const set = (row: number, field: "celsius" | "percent", raw: string) => setDraft(draft.map((p, i) => (i === row ? { ...p, [field]: raw === "" ? Number.NaN : Number(raw) } : p)));
-  const cell = "h-9 w-20 rounded-md border bg-background px-2 text-right text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 pointer-coarse:h-11";
+  const set = (row: number, field: "celsius" | "percent", v: number | null) => setDraft(draft.map((p, i) => (i === row ? { ...p, [field]: v ?? Number.NaN } : p)));
   return (
     <div className="flex flex-col gap-3" data-testid="fan-curve-editor">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -110,17 +110,15 @@ function CurveEditor({ saved, presets, tempC, safety, enabled, onSave }: { saved
         {draft.map((p, i) => (
           <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span className="w-14 shrink-0 text-muted-foreground">{t("server.fan.step", { n: i + 1 })}</span>
-            <label className="flex items-center gap-1">
-              <span className="sr-only">{t("server.fan.stepTemp", { n: i + 1 })}</span>
-              <input type="number" inputMode="numeric" min={CURVE_MIN_C} max={CURVE_MAX_C} step={1} value={Number.isNaN(p.celsius) ? "" : p.celsius} disabled={!enabled} aria-invalid={problem?.row === i && problem.field === "celsius"} data-testid={`fan-point-temp-${i}`} onChange={(e) => set(i, "celsius", e.target.value)} className={`${cell} ${problem?.row === i && problem.field === "celsius" ? "border-danger" : "border-input"}`} />
+            <div className="flex items-center gap-1">
+              <NumberInput aria-label={t("server.fan.stepTemp", { n: i + 1 })} min={CURVE_MIN_C} max={CURVE_MAX_C} step={1} value={Number.isNaN(p.celsius) ? null : p.celsius} disabled={!enabled} aria-invalid={problem?.row === i && problem.field === "celsius"} data-testid={`fan-point-temp-${i}`} onChange={(v) => set(i, "celsius", v)} />
               <span aria-hidden>°C</span>
-            </label>
+            </div>
             <G.chevronRight size={14} aria-hidden className="text-muted-foreground" />
-            <label className="flex items-center gap-1">
-              <span className="sr-only">{t("server.fan.stepSpeed", { n: i + 1 })}</span>
-              <input type="number" inputMode="numeric" min={0} max={100} step={5} value={Number.isNaN(p.percent) ? "" : p.percent} disabled={!enabled} aria-invalid={problem?.row === i && problem.field === "percent"} data-testid={`fan-point-percent-${i}`} onChange={(e) => set(i, "percent", e.target.value)} className={`${cell} ${problem?.row === i && problem.field === "percent" ? "border-danger" : "border-input"}`} />
+            <div className="flex items-center gap-1">
+              <NumberInput aria-label={t("server.fan.stepSpeed", { n: i + 1 })} min={0} max={100} step={5} value={Number.isNaN(p.percent) ? null : p.percent} disabled={!enabled} aria-invalid={problem?.row === i && problem.field === "percent"} data-testid={`fan-point-percent-${i}`} onChange={(v) => set(i, "percent", v)} />
               <span aria-hidden>%</span>
-            </label>
+            </div>
           </li>
         ))}
       </ol>

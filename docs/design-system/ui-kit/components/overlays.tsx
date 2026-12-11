@@ -1382,7 +1382,8 @@ function ManagedToastItem({ item, closeLabel }: { item: ToastEntry; closeLabel: 
             }
           : undefined
       }
-      onDismiss={() => dismissToast(item.id)}
+      // 最初版樣式無關閉鈕；只有不會自動消失的通知才給關閉鈕，避免無法關閉
+      onDismiss={Number.isFinite(item.duration) && item.duration > 0 ? undefined : () => dismissToast(item.id)}
       data-state={item.closing ? "closing" : "open"}
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget && item.closing) {

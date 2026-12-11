@@ -34,3 +34,17 @@
 ## 1.5.0 清查（2026-12-10）
 - 1.5.0 的變更（`AppShell` 預設 `sidebarMode="dual"` 雙軌極簡圖示側欄、`SideNavGroup.icon`、`--ui-sidebar-rail`）沒有取代任何一項 `KIT-GAP`，現有標註全部保留；專案內無自行客製的側欄外殼或工具箱入口。
 - 已於 `components/app/Shell.tsx` 採用預設 `sidebarMode="dual"` 並為 `nav` 群組補上 `SideNavGroup.icon`。
+
+## 1.6.3／1.7.0 清查（2026-12-11）
+- 1.6.3 回滾為單欄側欄：`components/app/Shell.tsx` 移除 `SideNavGroup.icon`；`/kb` 頁面樹仍由 `sidebar` 接在導覽下方（窄軌時不顯示）。
+- 1.7.0 Toast 固定右下角：刪除未掛載的 `components/app/Toaster.tsx`，只用 `AppShell` 內建 Toaster；`lib/toast.ts` 的常駐通知已是 `duration: Infinity`。
+- 1.7.0 `check-project`：無 `confirm()`／`alert()`；`pages/settings/FanControl.tsx` 的原生數字輸入改用 `NumberInput`。
+- 既有標註（SG-OVERLAY、SG-MOTION、SG-PRINT、SG-TOUCH、SG-FOCUS、SG-DYNAMIC、SG-LANDMARK）均未被取代，保留。
+- 新增 SG-FLUSH-FLOAT：
+
+| 編號 | 內容 | 需求（給 UI Team） |
+|---|---|---|
+| SG-FLUSH-FLOAT | `index.css` 的 `.sg-page-wrap`／`.sg-page-wrap--full` 在平板橫式補 `--ui-bottom-nav-h` 底部內距 | kit 的 `.ui-shell[data-nav="float"] .ui-shell-content:not(.ui-shell-content--flush)` 排除了 `flush`，`flush` 頁面末列會被浮動膠囊遮住；請 kit 在 `flush` 時也預留（或提供 prop） |
+
+## 1.7.1 清查（2026-12-11）
+- kit 1.7.1 讓 `AppShell flush` 在平板浮動導覽下也由外殼預留底部：移除 `index.css` 的 `.sg-page-wrap`／`.sg-page-wrap--full` 底部內距與 `KIT-GAP: SG-FLUSH-FLOAT`（`App.tsx` 不再掛這兩個 class），SG-FLUSH-FLOAT 結案。

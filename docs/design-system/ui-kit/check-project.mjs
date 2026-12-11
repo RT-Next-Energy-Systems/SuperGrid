@@ -24,8 +24,10 @@ const HARD = [
   [/className=["'`][^"'`]*\bui-(pagebar|bottomnav|floatpill|sidenav|shell)\b/, "版面請用 AppShell，不自行組 .ui-pagebar／.ui-bottomnav／.ui-floatpill／.ui-sidenav"],
   [/<(?:button|Button|a|Link)\b[^>]*>(?:\s*(?:←|‹|«|<)?\s*)?(?:返回(?:上一[頁層]|首頁|列表)?|回上一[頁層]|Back)\s*<\/(?:button|Button|a|Link)>/, "禁止自刻返回按鈕，請改用 <AppShell level=\"child\" onBack={...}>、<PageBar onBack={...}> 或 <BackButton>", /\.[jt]sx$/],
   [/^(?!.*<BackButton\b).*onClick=\{\s*(?:\(\)|[a-zA-Z_$][\w$]*)\s*=>\s*(?:history\.back\(\)|router\.back\(\)|navigate\(-1\))\s*\}/, "禁止在一般按鈕用 onClick 返回，請改用 <AppShell level=\"child\" onBack={...}>、<PageBar onBack={...}> 或 <BackButton>", /\.[jt]sx$/],
+  [/(?:^|[^\w.$])(?:window\.)?(?:confirm|alert)\(\s*["'`]/, "禁止瀏覽器原生 confirm()／alert()，確認用 <ConfirmDialog>、通知用 toast()", /\.[jt]sx?$/],
 ];
 const SOFT = [
+  [/<input\b[^>]*type=["'](?:number|date|datetime-local)["']/, "原生數字／日期輸入：數值用 <NumberInput>，日期用 <DatePicker>", /\.[jt]sx$/],
   [/\sstyle=\{\{/, "inline style：kit 元件不得用自訂樣式改外觀", /\.[jt]sx$/],
   [/#[0-9a-fA-F]{3,8}\b/, "寫死色碼：請用 --ui-* token", /\.css$/],
   [/<(nav|header|aside)[\s>]/, "原生 <nav>／<header>／<aside>：外殼用 AppShell，內容區地標用 <Landmark as label>", /\.[jt]sx$/],

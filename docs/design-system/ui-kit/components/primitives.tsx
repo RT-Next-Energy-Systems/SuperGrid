@@ -520,7 +520,7 @@ export const Collapsible = forwardRef<HTMLElement, CollapsibleProps>(function Co
         </button>
         {onAdd && <Button variant="ghost" size="s" icon={addIcon} label={addLabel} onClick={onAdd} />}
       </div>
-      {open && <div className={variant === "group" ? "ui-groupbody" : undefined}>{children}</div>}
+      {open && <div className={join("ui-collapse-body", variant === "group" && "ui-groupbody")}>{children}</div>}
     </section>
   );
 });

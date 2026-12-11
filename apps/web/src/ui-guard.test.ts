@@ -122,7 +122,6 @@ describe("基礎元件是 shadcn/ui", () => {
     ["components/app/ConfirmDialog.tsx", "@kit/UI"],
     ["components/app/ui.tsx", "@kit/UI"],
     ["components/app/Popover.tsx", "@kit/UI"],
-    ["components/app/Toaster.tsx", "@kit/UI"],
     ["components/app/CommandPalette.tsx", "@kit/UI"],
     ["components/app/Select.tsx", "@kit/UI"],
     ["components/app/Switch.tsx", "@kit/UI"],

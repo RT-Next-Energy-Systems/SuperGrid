@@ -1,4 +1,4 @@
-// 應用外殼（ADR 0055）：由 RTnexen UI Kit v1.6.1 的 <AppShell> 統一提供雙軌側欄、底部分頁、平板雙角落浮動控制與工具箱。
+// 應用外殼（ADR 0055）：由 RTnexen UI Kit 的 <AppShell> 統一提供單欄側欄、底部分頁、平板雙角落浮動控制與工具箱。
 import { type ReactNode, useEffect, useState } from "react";
 import { AppShell, type ShellTool, type SideNavProps } from "@kit/UI";
 import { t } from "../../i18n";
@@ -43,7 +43,6 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
   const nav: SideNavProps["groups"] = [
     {
       title: "",
-      icon: <G.overview aria-hidden />,
       items: [
         { href: "/", label: t("nav.home"), icon: <G.overview aria-hidden /> },
         {

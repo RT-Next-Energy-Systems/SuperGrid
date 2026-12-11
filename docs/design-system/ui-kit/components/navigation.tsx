@@ -481,8 +481,6 @@ export interface SideNavItem {
 
 export interface SideNavGroup {
   title: string;
-  /** 雙軌側欄左側主軌圖示（省略時取群組內第一個項目圖示） */
-  icon?: Icon;
   items: SideNavItem[];
 }
 

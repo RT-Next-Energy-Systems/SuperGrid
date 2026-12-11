@@ -904,15 +904,6 @@ html[data-wco="on"] {
   app-region: no-drag;
 }
 
-/* 平板橫式採 kit v1.6.0 的 data-nav="float" 雙角落浮動控制膠囊（與 JS useDevice().isTabletLandscape 共用 data-tablet-layout="landscape"）；
-   Shell 傳入 flush 時，為可捲動頁與全高頁底部預留 var(--ui-bottom-nav-h)，避免末列被浮動膠囊遮擋。 */
-html[data-device="tablet"][data-tablet-layout="landscape"] .sg-page-wrap {
-  padding-bottom: calc(var(--ui-bottom-nav-h, 4.5rem) + 0.75rem);
-}
-html[data-device="tablet"][data-tablet-layout="landscape"] .sg-page-wrap--full {
-  padding-bottom: var(--ui-bottom-nav-h, 4.5rem);
-}
-
 /* 不准出現點擊後的灰色框框（Issue #68，舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 7.4）：焦點框只給鍵盤操作。
    main.tsx 依最後一次輸入寫 html[data-input]（pointer／keyboard）；滑鼠、觸控、手寫筆點下去之後，
    即使 Radix 或程式把焦點移到按鈕、分頁、樹節點，瀏覽器判定 :focus-visible，也一律不畫框。

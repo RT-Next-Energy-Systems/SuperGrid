@@ -2,6 +2,29 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.7.1] - 2026-12-11
+
+回應 **SuperGrid**（SG-FLUSH-FLOAT）：
+
+- **修正 `AppShell flush` 在平板浮動導覽下沒有底部預留（`ui.css` / `patterns.md` §1）**：移除 `.ui-shell[data-nav="float"] .ui-shell-content` 對 `--flush` 的排除；`flush` 頁（含全高頁）也由外殼預留 `--ui-bottom-nav-h + 0.75rem` 底部內距，最後一列不再被浮動膠囊遮住。`flush` 僅移除左右上 `1rem` 內距。使用方請移除自行補的底部內距，避免重複預留。
+
+## [1.7.0] - 2026-12-11
+
+- **Toast 一律右下角（`ui.css`）**：手機、平板、電腦三種模式皆靠右下；有底部導覽（底部膠囊或平板浮動膠囊）時停在其上方。修正手機版因 `popover` 的 `width: fit-content` 與左右同時定位造成 Toast 貼到左下的問題。
+- **Toast 還原為最初版樣式（`ui.css` / `overlays.tsx`）**：陰影回到 `0 8px 24px oklch(0 0 0 / 16%)`、字級 `0.875rem`；`toast()` 佇列預設不再顯示「✕」關閉鈕，只有不自動消失的通知（`duration` 為 `0`／`Infinity`）才保留關閉鈕。直接使用 `<Toast onDismiss>` 的行為不變。
+- **規範變更 — 規範分級（`ui-kit/patterns.md` 開頭、`ui-kit/AGENTS.md` Step 2）**：統一為 **【硬】**（CI 擋）、**【必須】**（review 擋）、**【建議】**（可說明理由偏離）、**【應用層】**（專案實作），取代「死律／強制／硬規範／由應用層自行處理」等混用說法；未標示者視為【必須】。
+- **規範整理（`ui-kit/patterns.md` §1、§6、§7、§9）**：§1 長段落改為條列＋「裝置 × 導覽／側欄／工具箱」對照表；更正底部預留說明（`AppShell` 內由外殼預留，頁面不再加內距）；`Skeleton` 400ms 規則只保留一處；選型表註明 Toast 位置不得覆寫。
+- **規範變更 — `check-project.mjs` 新增規則**：硬規則禁止瀏覽器原生 `confirm()`／`alert()`（改用 `ConfirmDialog`／`toast()`）；軟規則警告原生 `type="number|date|datetime-local"` 輸入（改用 `NumberInput`／`DatePicker`）。
+- **修正 `Collapsible` 展開淡入動畫從未生效（`primitives.tsx`）**：內容區補上 `.ui-collapse-body`；移除未被任何元件使用的 `.ui-day--outside`。
+
+## [1.6.3] - 2026-12-11
+
+- **回滾桌面側欄至 v1.4.0 單欄版（`AppShell` / `ui.css` / `patterns.md` / `README.md`）**：移除 v1.5.0 起的雙軌側欄（48px 主軌、第二層次級欄、`sidebarMode`、`SideNavGroup.icon`、`--ui-sidebar-tier1-w`／`sub-w`／`dual-w`／`rail` 等 token 與相關測試）；桌面恢復單欄側欄（釘選 `--ui-sidebar-w`、未釘選為 `--ui-sidebar-rail-w` 窄軌疊蓋展開）。**保留**：v1.6.0 平板浮動導覽與手機／平板無側欄、桌面無工具箱、CSS 首幀保險規則修正、`.ui-floatpill` 自組攔截。
+- **`SidebarSection` 優化（`shell.tsx` / `ui.css`）**：收合時內容保持掛載僅隱藏（`hidden`），內部 `Tree` 的展開／改名狀態不再遺失；補上 `aria-labelledby`、`aria-controls`；長標題以省略號截斷。
+- **側欄無障礙與焦點（`AppShell`）**：`aside` 加 `aria-label`；開合側欄後焦點自動落在新的開合鈕，不再掉到 `body`。
+- **單欄側欄渲染 `sidebar`（`AppShell`）**：`sidebar` 接在導覽下方（窄軌時傳入 `rail: true` 的函式版本）；`sidebar` 屬性註解更正為僅電腦版。
+- **規範（`ui-kit/patterns.md`）**：新增「桌面側欄規範」與「側欄無障礙、焦點與分區規範」。
+
 ## [1.6.2] - 2026-12-10
 
 - **雙軌第一層支援完整展開與舊版開合邏輯／動畫（`AppShell` / `ui.css` / `patterns.md`）**：

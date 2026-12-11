@@ -102,7 +102,6 @@ describe("手機的底部分頁列（mobile-tablet.md 第 8 節）", () => {
   it("貼著視窗底部的 fixed 元素（提示等）要停在底部分頁列上方", () => {
     const bad = offenders((t, f) => f !== "components/app/Shell.tsx" && classStrings(t).some((c) => /\bfixed\b/.test(c) && /\bbottom-/.test(c) && !c.includes("--bottom-nav-h")));
     expect(bad, "這些元素在手機上會蓋住底部分頁列").toEqual([]);
-    expect(read("components/app/Toaster.tsx")).toContain('from "@kit/UI"'); // 底部位置由 kit 的 .ui-toaster 讀 --ui-bottom-nav-h（Shell 寫入）
   });
 });
 
@@ -353,7 +352,7 @@ describe("三種顯示模式統一規範（舊版 display-modes.md（已由 RTne
     expect(dev).toContain("dataset.tabletLayout");
     expect(dev).toContain("isTabletLandscape");
     const css = read("index.css");
-    expect(css).toContain('html[data-device="tablet"][data-tablet-layout="landscape"]');
+    // 不再要求 index.css 出現平板橫式選擇器：kit 1.7.1 起底部預留由 AppShell 負責，專案自補的規則已刪（SG-FLUSH-FLOAT 結案）。
     expect(css).not.toMatch(/@media \(orientation: landscape\) \{\s*html\[data-device="tablet"\]/);
     expect(read("components/app/Shell.tsx")).toContain("<AppShell");
     expect(readKitUi()).toContain("data-tablet-layout");

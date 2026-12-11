@@ -1,5 +1,5 @@
 "use client";
-import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type ReactNode } from "react";
+import { Component, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type ReactNode } from "react";
 import { join, useAnimatedPresence, useDevice, useOnline } from "./platform";
 import { BellSvg, ChevronRightSvg, type Icon, type MobileHeaderMode, SearchSvg, ShellContext, type ShellContextValue, ToolboxSvg, UIContext, type UINavigateHandler, handleUiNavigate, useUI } from "./context";
 import { Avatar, Badge, Banner, Button, EmptyState } from "./primitives";
@@ -96,12 +96,10 @@ export type AppShellProps = ShellPage & {
   mobileHeader?: MobileHeaderMode;
   /** 覆寫外殼內站內連結的 SPA 導覽攔截（若已在 UIProvider 設定則可省略） */
   onNavigate?: UINavigateHandler;
-  /** 導覽群組之外的側欄內容（專案樹、頁面樹、可展開區塊，可用 SidebarSection 分區）；平板／手機放在左側抽屜。雙軌單群組時，有內容才會出現第二層，請在模組根路徑與子路徑皆傳入（如 `path === "/kb" || path.startsWith("/kb/")`）。傳函式可同時提供窄軌版本（rail 為 true 時只留圖示） */
+  /** 導覽群組之外的側欄內容（專案樹、頁面樹、可展開區塊，可用 SidebarSection 分區）；僅電腦版顯示（手機／平板無側欄）。接在導覽之下。傳函式可同時提供窄軌版本（rail 為 true 時只留圖示） */
   sidebar?: ReactNode | ((ctx: { rail: boolean }) => ReactNode);
   /** 目前使用者：側欄底部帳號列；平板／手機成為底部分頁的最後一格 */
   account?: ShellAccount;
-  /** 桌面側欄模式：dual（預設，左側 48px 極簡圖示主軌 + 次級目錄欄）或 single（傳統單欄收合窄軌） */
-  sidebarMode?: "dual" | "single";
   /** 桌面（≥1024px）側欄是否釘選：固定佔位、推開內容；否則為窄軌，點開以疊蓋方式展開 */
   defaultPinned?: boolean;
   /** 受控釘選狀態；釘選開關只放在使用方的偏好設定，側欄本身不提供按鈕 */
@@ -132,22 +130,23 @@ export interface SidebarSectionProps extends Omit<HTMLAttributes<HTMLElement>, "
   children: ReactNode;
 }
 
-/** 側欄分區（我的最愛、團隊知識、專案知識…）：小標題＋可選的收合與動作鈕；內容放 Tree 或清單。 */
+/** 側欄分區（我的最愛、團隊知識、專案知識…）：小標題＋可選的收合與動作鈕；內容放 Tree 或清單。收合時內容仍保持掛載（僅隱藏），Tree 的展開／改名狀態不會遺失。 */
 export function SidebarSection({ title, collapsible = false, open, defaultOpen = true, onOpenChange, action, children, className, ...rest }: SidebarSectionProps) {
   const [inner, setInner] = useState(defaultOpen);
+  const uid = useId();
   const isOpen = collapsible ? (open ?? inner) : true;
   const toggle = () => {
     if (open === undefined) setInner(!isOpen);
     onOpenChange?.(!isOpen);
   };
   return (
-    <section className={join("ui-sidesection", className)} {...rest}>
+    <section className={join("ui-sidesection", className)} aria-labelledby={`${uid}-t`} {...rest}>
       <div className="ui-sidesection-head">
-        <h2 className="ui-sidesection-title">
+        <h2 className="ui-sidesection-title" id={`${uid}-t`}>
           {collapsible ? (
-            <button type="button" className="ui-sidesection-toggle" aria-expanded={isOpen} onClick={toggle}>
+            <button type="button" className="ui-sidesection-toggle" aria-expanded={isOpen} aria-controls={`${uid}-b`} onClick={toggle}>
               <span className="ui-navgroup-caret" data-open={isOpen} aria-hidden="true"><ChevronRightSvg /></span>
-              {title}
+              <span className="ui-sidesection-label">{title}</span>
             </button>
           ) : (
             title
@@ -155,18 +154,8 @@ export function SidebarSection({ title, collapsible = false, open, defaultOpen =
         </h2>
         {action}
       </div>
-      {isOpen && <div className="ui-sidesection-body">{children}</div>}
+      <div className="ui-sidesection-body" id={`${uid}-b`} hidden={!isOpen}>{children}</div>
     </section>
-  );
-}
-
-function LayersSvg() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polygon points="12 2 2 7 12 12 22 7 12 2" />
-      <polyline points="2 17 12 22 22 17" />
-      <polyline points="2 12 12 17 22 12" />
-    </svg>
   );
 }
 
@@ -280,7 +269,7 @@ const PIN_MIN_WIDTH = 1024;
  * 桌面 PWA 視窗控制列覆蓋時自繪可拖曳標題列。可用 data-ui-device 強制三種模式測試。
  * level="child" 必須提供 onBack，型別即強制深層頁面有返回。
  */
-export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, subbar, actions, flush = false, mobileHeader = "full", onNavigate, sidebar, sidebarMode = "dual", account, defaultPinned = true, pinned: pinnedProp, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
+export function AppShell({ nav, current, tools, brand, title, breadcrumbs, search, filters, subbar, actions, flush = false, mobileHeader = "full", onNavigate, sidebar, account, defaultPinned = true, pinned: pinnedProp, onCommand, onUnread, unread = 0, homeHref, toaster = true, level, onBack, children }: AppShellProps) {
   const parentUi = useUI();
   const ui = useMemo(() => (onNavigate ? { ...parentUi, onNavigate } : parentUi), [parentUi, onNavigate]);
   const device = useDevice();
@@ -359,41 +348,9 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
 
   // 深層頁（/projects/x/kb）歸到最長的前綴分頁；首頁 "/" 只算完全相符
   const under = (href: string) => href === current || (href !== "/" && current.startsWith(href.endsWith("/") ? href : `${href}/`));
-  const matchedGroupIdx = useMemo(() => {
-    const exact = nav.findIndex((g) => g.items.some((i) => i.href === current || i.children?.some((c) => c.href === current)));
-    if (exact >= 0) return exact;
-    const prefix = nav.findIndex((g) => g.items.some((i) => under(i.href) || i.children?.some((c) => under(c.href))));
-    return prefix >= 0 ? prefix : 0;
-  }, [nav, current]);
-  const [selectedGroupIdx, setSelectedGroupIdx] = useState(matchedGroupIdx);
-  useEffect(() => {
-    setSelectedGroupIdx(matchedGroupIdx);
-  }, [matchedGroupIdx]);
-  const activeGroupIdx = selectedGroupIdx < nav.length ? selectedGroupIdx : 0;
-  const activeGroup = nav[activeGroupIdx];
-  const dualRail = sidebarMode === "dual" && sideLayout && !spanned;
 
   const accountActive = account?.href === current;
   const sideContent = (rail: boolean) => (typeof sidebar === "function" ? sidebar({ rail }) : rail ? null : sidebar);
-  const dualSideContent = dualRail ? sideContent(false) : null;
-  const hasDualSideContent = dualSideContent !== null && dualSideContent !== undefined && dualSideContent !== false;
-  const singleGroupDual = dualRail && nav.length === 1;
-  const dualRailItems = singleGroupDual ? (nav[0]?.items ?? []) : [];
-  const activeDualRailItem = useMemo(() => {
-    if (!singleGroupDual) return undefined;
-    const exact = dualRailItems.find((i) => i.href === current || i.children?.some((c) => c.href === current));
-    if (exact) return exact;
-    return dualRailItems
-      .filter((i) => under(i.href) || i.children?.some((c) => under(c.href)))
-      .sort((a, b) => b.href.length - a.href.length)[0];
-  }, [singleGroupDual, dualRailItems, current]);
-  const activeDualChildren = activeDualRailItem?.children ?? [];
-  const hasDualSubpanel = !dualRail || !singleGroupDual || activeDualChildren.length > 0 || hasDualSideContent;
-  const dualOpen = docked || expanded;
-  const dualPresence = useAnimatedPresence(dualRail && dualOpen, 180);
-  const showDualExpanded = dualOpen || dualPresence.mounted;
-  const dualClosing = !dualOpen && dualPresence.mounted;
-  const showDualSubpanel = hasDualSubpanel && showDualExpanded;
   const scrim = useAnimatedPresence(!docked && expanded, 150);
 
   useEffect(() => {
@@ -407,6 +364,18 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     if (firstCurrent.current !== current) main.current?.focus({ preventScroll: true });
     firstCurrent.current = current;
   }, [current]);
+
+  // 開合會讓觸發鈕卸載／換位；焦點原本在側欄（或已掉到 body）時，移到新的開合鈕，避免鍵盤使用者失焦
+  const prevExpanded = useRef(expanded);
+  useEffect(() => {
+    if (prevExpanded.current === expanded) return;
+    prevExpanded.current = expanded;
+    const active = document.activeElement;
+    const side = document.querySelector<HTMLElement>(".ui-shell-side");
+    if (!side || !(active === document.body || side.contains(active))) return;
+    const id = requestAnimationFrame(() => side.querySelector<HTMLElement>(".ui-shell-side-icon")?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(id);
+  }, [expanded]);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -426,248 +395,6 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onCommand, sideLayout, docked, expanded]);
-  const renderDualSidebar = () => {
-    const subpanelTitle = singleGroupDual
-      ? (activeDualRailItem?.label || nav[0]?.title || brand)
-      : (activeGroup?.title || brand);
-    if (!showDualExpanded) {
-      return (
-        <div className="ui-shell-rail">
-          <div className="ui-shell-rail-top">
-            {!titlebar && !docked && (
-              <div className="ui-shell-sidehead ui-shell-sidehead--rail">
-                <Button
-                  variant="ghost"
-                  size="s"
-                  className="ui-shell-side-icon"
-                  icon={<SidebarOpenSvg />}
-                  label={ui.labels.sidebarLabel}
-                  aria-expanded={false}
-                  onClick={() => setExpanded(true)}
-                />
-              </div>
-            )}
-            <div className="ui-shell-rail-modules">
-              {singleGroupDual
-                ? dualRailItems.map((item) => {
-                    const active = activeDualRailItem?.href === item.href;
-                    const itemLabel = typeof item.label === "string" ? item.label : item.href;
-                    const itemIcon = item.icon ?? <LayersSvg />;
-                    return (
-                      <a
-                        key={item.href}
-                        href={item.href}
-                        title={itemLabel}
-                        aria-label={itemLabel}
-                        aria-current={active ? "page" : undefined}
-                        className={join("ui-shell-rail-btn ui-hit-ext", active && "ui-shell-rail-btn--active")}
-                        onClick={(e) => {
-                          handleUiNavigate(ui, e, item.href);
-                          const plainClick = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-                          if (!docked && plainClick && active) {
-                            if (item.href !== current) preserveExpandedRef.current = item.href;
-                            setExpanded((v) => !v);
-                          }
-                        }}
-                      >
-                        <span className="ui-bottomnav-icon">
-                          {itemIcon}
-                          {item.badge && item.badge > 0 ? <span className="ui-navitem-dot" aria-hidden="true" /> : null}
-                        </span>
-                      </a>
-                    );
-                  })
-                : nav.map((g, idx) => {
-                    const active = idx === activeGroupIdx;
-                    const moduleLabel = g.title || ui.labels.navLabel;
-                    const moduleIcon = g.icon ?? g.items.find((i) => i.icon)?.icon ?? <LayersSvg />;
-                    return (
-                      <button
-                        key={`${g.title}-${idx}`}
-                        type="button"
-                        title={moduleLabel}
-                        aria-label={moduleLabel}
-                        aria-pressed={active}
-                        className={join("ui-shell-rail-btn ui-hit-ext", active && "ui-shell-rail-btn--active")}
-                        onClick={() => {
-                          setSelectedGroupIdx(idx);
-                          if (!docked) setExpanded((v) => (active ? !v : true));
-                        }}
-                      >
-                        {moduleIcon}
-                      </button>
-                    );
-                  })}
-            </div>
-          </div>
-          {(onCommand || account) && (
-            <div className="ui-shell-rail-foot">
-              {onCommand && (
-                <button
-                  type="button"
-                  title={`${ui.labels.commandLabel} (Ctrl K)`}
-                  aria-label={ui.labels.commandLabel}
-                  className="ui-shell-rail-btn ui-hit-ext"
-                  onClick={onCommand}
-                >
-                  {ui.icons.search ?? <SearchSvg />}
-                </button>
-              )}
-              {account && (
-                <a
-                  href={account.href}
-                  title={account.name}
-                  aria-label={account.name}
-                  aria-current={accountActive ? "page" : undefined}
-                  onClick={(e) => handleUiNavigate(ui, e, account.href)}
-                  className={join("ui-shell-rail-btn ui-hit-ext ui-shell-rail-account", accountActive && "ui-shell-rail-btn--active")}
-                >
-                  <Avatar name={account.name} src={account.src} size="s" />
-                </a>
-              )}
-            </div>
-          )}
-        </div>
-      );
-    }
-    return (
-      <>
-        <div
-          className="ui-shell-rail ui-shell-rail--expanded"
-          aria-hidden={dualClosing || undefined}
-          inert={dualClosing || undefined}
-        >
-          {!titlebar && (
-            <div className="ui-shell-sidehead">
-              {brand && <div className="ui-shell-brand">{brand}</div>}
-              {!docked && (
-                <Button
-                  variant="ghost"
-                  size="s"
-                  className="ui-shell-side-icon"
-                  icon={<SidebarCloseSvg />}
-                  label={ui.labels.collapseSidebarLabel}
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded(false)}
-                />
-              )}
-            </div>
-          )}
-          <div className="ui-shell-sidenav">
-            <nav aria-label={ui.labels.navLabel} className="ui-sidenav">
-              {singleGroupDual
-                ? dualRailItems.map((item) => {
-                    const active = activeDualRailItem?.href === item.href;
-                    const itemIcon = item.icon ?? <LayersSvg />;
-                    return (
-                      <a
-                        key={item.href}
-                        href={item.href}
-                        aria-current={active ? "page" : undefined}
-                        className={join("ui-navitem", active && "ui-nav-active")}
-                        onClick={(e) => {
-                          handleUiNavigate(ui, e, item.href);
-                          const plainClick = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-                          if (!docked && plainClick && active) {
-                            if (item.href !== current) preserveExpandedRef.current = item.href;
-                            setExpanded(false);
-                          }
-                        }}
-                      >
-                        {itemIcon}
-                        <span className="ui-navitem-label">{item.label}</span>
-                        {item.badge && item.badge > 0 ? <Badge tone="danger">{item.badge > 99 ? "99+" : item.badge}</Badge> : null}
-                      </a>
-                    );
-                  })
-                : nav.map((g, idx) => {
-                    const active = idx === activeGroupIdx;
-                    const moduleLabel = g.title || ui.labels.navLabel;
-                    const moduleIcon = g.icon ?? g.items.find((i) => i.icon)?.icon ?? <LayersSvg />;
-                    return (
-                      <button
-                        key={`${g.title}-${idx}`}
-                        type="button"
-                        aria-pressed={active}
-                        className={join("ui-navitem", active && "ui-nav-active")}
-                        onClick={() => {
-                          setSelectedGroupIdx(idx);
-                          if (!docked && active) setExpanded(false);
-                        }}
-                      >
-                        {moduleIcon}
-                        <span className="ui-navitem-label">{moduleLabel}</span>
-                      </button>
-                    );
-                  })}
-            </nav>
-          </div>
-          {(onCommand || account) && (
-            <div className="ui-shell-sidefoot">
-              {onCommand && (
-                <button
-                  type="button"
-                  onClick={onCommand}
-                  className="ui-navitem"
-                >
-                  {ui.icons.search ?? <SearchSvg />}
-                  <span className="ui-navitem-label">{ui.labels.commandLabel}</span>
-                  {device === "desktop" && <kbd className="ui-shell-kbd">Ctrl K</kbd>}
-                </button>
-              )}
-              {account && (
-                <a
-                  href={account.href}
-                  aria-current={accountActive ? "page" : undefined}
-                  onClick={(e) => {
-                    if (!docked && accountActive) setExpanded(false);
-                    handleUiNavigate(ui, e, account.href);
-                  }}
-                  className={join("ui-navitem ui-shell-account", accountActive && "ui-nav-active")}
-                >
-                  <Avatar name={account.name} src={account.src} size="s" />
-                  <span className="ui-shell-account-name">{account.name}</span>
-                </a>
-              )}
-            </div>
-          )}
-        </div>
-        {showDualSubpanel && (
-          <div className="ui-shell-subpanel" aria-hidden={dualClosing || undefined} inert={dualClosing || undefined}>
-            <div className="ui-shell-sidehead">
-              <span className="ui-shell-subpanel-title">{subpanelTitle}</span>
-            </div>
-            <div className="ui-shell-sidenav">
-              {singleGroupDual ? (
-                activeDualChildren.length > 0 && (
-                  <SideNav
-                    groups={[{ title: "", items: activeDualChildren }]}
-                    current={current}
-                    label={ui.labels.navLabel}
-                    flat={false}
-                    onRepeat={() => {
-                      if (!docked) setExpanded(false);
-                    }}
-                  />
-                )
-              ) : (
-                <SideNav
-                  groups={activeGroup ? [{ ...activeGroup, title: "" }] : []}
-                  current={current}
-                  label={ui.labels.navLabel}
-                  flat={false}
-                  onRepeat={() => {
-                    if (!docked) setExpanded(false);
-                  }}
-                />
-              )}
-              {dualSideContent}
-            </div>
-          </div>
-        )}
-      </>
-    );
-  };
   const renderSidebar = (rail: boolean) => {
     const onRepeat = () => {
       if (!spanned && !docked) setExpanded((v) => !v);
@@ -692,6 +419,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
         )}
         <div className={join("ui-shell-sidenav", rail && "ui-shell-sidenav--rail")}>
           <SideNav groups={nav} current={current} label={ui.labels.navLabel} rail={rail} flat onRepeat={onRepeat} />
+          {sideContent(rail)}
         </div>
         {(onCommand || account) && (
           <div className={join("ui-shell-sidefoot", rail && "ui-shell-sidefoot--rail")}>
@@ -835,12 +563,12 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
         )}
         <div className="ui-shell-body">
           {spanned && (
-            <aside className="ui-shell-side ui-shell-side--spanned">
+            <aside className="ui-shell-side ui-shell-side--spanned" aria-label={ui.labels.sidebarLabel}>
               <div className="ui-shell-side-inner ui-shell-side-inner--full">{renderSidebar(false)}</div>
             </aside>
           )}
           {sideLayout && !spanned && (
-            <div className={join("ui-shell-side-wrap", dualRail && "ui-shell-side-wrap--dual", dualRail && hasDualSubpanel && "ui-shell-side-wrap--with-sub", docked && "ui-shell-side-wrap--docked")}>
+            <div className={join("ui-shell-side-wrap", docked && "ui-shell-side-wrap--docked")}>
               {!docked && scrim.mounted && (
                 <button
                   type="button"
@@ -852,13 +580,11 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
                 />
               )}
               <aside
-                className={join("ui-shell-side", dualRail && "ui-shell-side--dual", dualRail && hasDualSubpanel && "ui-shell-side--with-sub", docked ? "ui-shell-side--docked" : expanded && "ui-shell-side--open")}
-                onTransitionEnd={(e) => {
-                  if (dualRail && e.propertyName === "width") dualPresence.handleAnimationEnd(e);
-                }}
+                aria-label={ui.labels.sidebarLabel}
+                className={join("ui-shell-side", docked ? "ui-shell-side--docked" : expanded && "ui-shell-side--open")}
               >
-                <div className={join("ui-shell-side-inner", dualRail ? (showDualExpanded ? (showDualSubpanel ? "ui-shell-side-inner--dual" : "ui-shell-side-inner--tier1") : "ui-shell-side-inner--rail") : !docked && !expanded && "ui-shell-side-inner--rail")}>
-                  {dualRail ? renderDualSidebar() : renderSidebar(!docked && !expanded)}
+                <div className={join("ui-shell-side-inner", !docked && !expanded && "ui-shell-side-inner--rail")}>
+                  {renderSidebar(!docked && !expanded)}
                 </div>
               </aside>
             </div>

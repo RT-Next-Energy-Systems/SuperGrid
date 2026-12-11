@@ -65,9 +65,10 @@ describe("視窗控制列覆蓋（WCO）", () => {
   });
 
   it("提示（Toaster，RTnexen UI Kit）由 kit 處理安全區與底部分頁列，AppShell 要把分頁列高度寫進 kit 讀的 --ui-bottom-nav-h", () => {
-    const toaster = readFileSync(join(SRC, "components/app/Toaster.tsx"), "utf8");
-    expect(toaster).toContain('from "@kit/UI"');
-    expect(readFileSync(join(SRC, "components/app/Shell.tsx"), "utf8")).toContain("<AppShell");
+    // 用 AppShell 內建的 Toaster（kit 1.7.0：位置不得覆寫），不另掛、不關掉。
+    const shell = readFileSync(join(SRC, "components/app/Shell.tsx"), "utf8");
+    expect(shell).toContain("<AppShell");
+    expect(shell).not.toMatch(/toaster=\{false\}/);
     const kitUi = files(join(SRC, "../../../docs/design-system/ui-kit")).map((p) => readFileSync(p, "utf8")).join("\n");
     expect(kitUi).toContain('setProperty("--ui-bottom-nav-h"');
     const kitCss = readFileSync(join(SRC, "../../../docs/design-system/ui-kit/ui.css"), "utf8");

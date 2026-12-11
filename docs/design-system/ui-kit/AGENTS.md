@@ -29,21 +29,22 @@
   3. **全專案套用規範變更**：凡標示「規範變更」者，必須全專案搜尋並套用至所有受影響頁面（不得只改新頁面）；無法套用者依下方交接流程回報 UI Team。
 
 ### Step 2：開發與組裝（只用 kit，不自創設計）
+- **規範分級**：`patterns.md` 開頭的「規範分級」——【硬】CI 擋、【必須】review 擋、【建議】可說明理由偏離、【應用層】由專案實作。
 - **CSS 層級順序**：入口檔（`main.tsx`／entry）第一行必須是 `import "@rtnexen/ui-kit/layer-order.css";`（複本使用則 `./ui-kit/layer-order.css`），全專案只載入一次 `ui.css`。
 - **版面與返回鍵（強制）**：
-  - 每個頁面必須包在 `AppShell` 內；禁止自組側欄、底部導覽、`PageBar`、返回按鈕、工具箱。須遵守 `patterns.md` 第 1 節跨裝置硬規範：雙軌側欄第一層 48px 主軌嚴禁顯示任何 Logo 與工具箱；**電腦版嚴禁在任何位置顯示工具箱（工具箱專屬於手機與平板）**；**手機與平板模式（含直式與橫式）嚴禁顯示側欄按鈕**；完整品牌文字傳給 `brand`（供 PWA 標題列、單欄側欄與次級欄無模組／群組標題時退路），每個頂層 `nav` 項目皆須提供明確 `icon`。
+  - 每個頁面必須包在 `AppShell` 內；禁止自組側欄、底部導覽、`PageBar`、返回按鈕、工具箱。須遵守 `patterns.md` 第 1 節跨裝置硬規範：**電腦版嚴禁在任何位置顯示工具箱（工具箱專屬於手機與平板）**；**手機與平板模式（含直式與橫式）嚴禁顯示側欄按鈕**；完整品牌文字傳給 `brand`（供側欄標題與 PWA 標題列），每個頂層 `nav` 項目皆須提供明確 `icon`。
   - 所有深層／詳情／編輯／流程頁面**強制**使用 `AppShell` 的 `level="child"` + `onBack`（或 `PageBar onBack`／`BackButton`），禁止自刻返回按鈕或直接於一般按鈕 `onClick={() => history.back() / navigate(-1)}`。
   - 以 `data-ui-device="desktop|tablet|phone"` 確保三種裝置版面與深色模式皆正常。
 - **禁止與允許**：
-  - **文字精簡（死律）**：畫面文字禁止過多解釋、禁止冗長句，依 `patterns.md` 第 11 節長度上限撰寫；多餘的操作說明、功能原理與客套話一律刪除。
+  - **文字精簡（【必須】）**：畫面文字禁止過多解釋、禁止冗長句，依 `patterns.md` 第 11 節長度上限撰寫；多餘的操作說明、功能原理與客套話一律刪除。
   - **禁止**：自行設計元件／顏色／間距／動畫；修改 `ui-kit/` 複本；用 `!important`、重寫 `.ui-*` 或 inline `style` 改外觀；撰寫冗長或流水帳註釋。
   - **允許**：商業邏輯（資料、路由、狀態、API、權限）；依 `README.md`／`patterns.md` 原樣組合 kit 元件。
   - **遇到缺口（類型 A／B）**：先查 `README.md`、`patterns.md`、`CHANGELOG.md`、`KNOWN-GAPS.md`、`UI.tsx` 確認無解後，**立刻停止該 UI 部分**，該處留空或以最接近的 kit 元件原樣暫代並標註 `// KIT-GAP: <編號>`，同時記錄待辦以便 kit 發版後替換。
 
 ### Step 3：驗證把關（提交／回報前必跑）
 1. **執行完整檢查**：`npm run check`（包含 `node ui-kit/check-project.mjs src`、`check-integration.mjs`、`rtnexen-ui-sync --verify`、`tsc --noEmit`）。
-   - CI 硬規則（失敗即阻斷）：`!important`、重寫 `.ui-*`、手寫設定列／版面類別、全專案沒有 `AppShell`、全專案沒有返回鍵、使用 `breadcrumbs` 卻缺少 `onBack`、自刻返回按鈕或 `onClick` 呼叫 `history.back()`／`navigate(-1)`。
-   - CI 軟規則（警告，`--strict` 轉失敗）：inline `style`、寫死色碼、原生 `<nav>`／`<header>`／`<aside>`（改用 `Landmark`）、一般元件直接匯入 `@solar-icons/react`（須統一經由專案 `glyphs.ts`）、`Drawer` 內使用 `pinned="bottom"`（改用 `<Drawer footer>`）。
+   - CI 硬規則（失敗即阻斷）：`!important`、重寫 `.ui-*`、手寫設定列／版面類別、全專案沒有 `AppShell`、全專案沒有返回鍵、使用 `breadcrumbs` 卻缺少 `onBack`、自刻返回按鈕或 `onClick` 呼叫 `history.back()`／`navigate(-1)`、瀏覽器原生 `confirm()`／`alert()`。
+   - CI 軟規則（警告，`--strict` 轉失敗）：inline `style`、寫死色碼、原生 `<nav>`／`<header>`／`<aside>`（改用 `Landmark`）、一般元件直接匯入 `@solar-icons/react`（須統一經由專案 `glyphs.ts`）、`Drawer` 內使用 `pinned="bottom"`（改用 `<Drawer footer>`）、原生 `type="number|date"` 輸入（改用 `NumberInput`／`DatePicker`）。
 2. **若觸發 UI Team 問題**：先把內文寫入暫存檔執行 `node ui-kit/kit-request.mjs --type bug|request --title "<標題>" --body-file <檔>`（混合時用 `bug`）開立 Issue，並於 Step 4 附上交接 Prompt。
 
 ### Step 4：統一格式回報（禁止省略、禁止未驗證卻宣稱通過）

@@ -1,5 +1,5 @@
 // 提示（ADR 0055）：只用於失敗與可復原的操作。成功不顯示；失敗類提示不自動消失，可復原的提示 5 秒後消失。
-// 顯示由 RTnexen UI Kit 的 Toaster／toast() 負責（components/app/Toaster.tsx）；這裡保留全站既有的呼叫方式，不必改幾十處呼叫端。
+// 顯示由 RTnexen UI Kit 的 toast() 與 AppShell 內建的 Toaster 負責（位置不得覆寫，kit 1.7.0）；這裡保留全站既有的呼叫方式，不必改幾十處呼叫端。
 import { dismissToast as kitDismiss, toast } from "@kit/UI";
 
 export interface Toast {
