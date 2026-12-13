@@ -6,7 +6,7 @@ import type { Db } from "../db/client.js";
 import { type AiScope, aiRouteAllowed } from "./principal.js";
 import { PROMPTS, PROMPT_MAP } from "./prompts.js";
 import { resourceTemplates } from "./resources.js";
-import { toolAllowedFor } from "./runtime.js";
+import { errorHint, toolAllowedFor } from "./runtime.js";
 import { createRateLimiter, generateToken, hashAiToken, tokenStatus } from "./tokens.js";
 import { defineTools, TOOLS } from "./tools.js";
 
@@ -232,5 +232,22 @@ describe("deeper AI integration (KB DB, Engineering, Prompts, Resources)", () =>
   it("accepts in_review on update_task for GitHub issues (#12)", () => {
     const updateTask = TOOLS.get("update_task")!;
     expect(updateTask.input.safeParse({ projectId: P1, taskId: PAGE, fields: { status: "in_review" } }).success).toBe(true);
+  });
+});
+
+describe("errorHint (#97)", () => {
+  it("prefers the guard reason over the generic code", () => {
+    expect(errorHint("forbidden", { status: 403, error: "forbidden", reason: "ai_read_only" })).toMatch(/唯讀/);
+    expect(errorHint("forbidden", { status: 403 })).toMatch(/權限/);
+  });
+
+  it("covers every scope reason the route guard returns", () => {
+    for (const reason of ["ai_route_denied", "ai_read_only", "ai_delete_not_allowed", "ai_project_out_of_scope", "ai_kb_out_of_scope"]) {
+      expect(errorHint("forbidden", { reason })).not.toBeNull();
+    }
+  });
+
+  it("returns null for unknown codes", () => {
+    expect(errorHint("http_418")).toBeNull();
   });
 });

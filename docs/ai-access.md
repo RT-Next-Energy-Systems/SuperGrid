@@ -63,7 +63,7 @@
 
 新增或修改功能時更新本表，並與 `apps/api/src/ai/tools.ts` 的 `TOOLS` 保持一致（`ai/registry-sync.test.ts` 會檢查本表與 plugin guide 都列出每個工具）。狀態：已實作、規劃、不提供。
 
-實作位置：MCP 端點 `POST /api/mcp`（`ai/mcp.ts`）、工具（`ai/tools.ts`）、執行與核准（`ai/runtime.ts`）、範圍檢查（`ai/principal.ts` 的 `aiRouteAllowed`）、設定頁 `/settings/ai`。工具透過內部請求呼叫既有 route，權限檢查與介面相同。
+實作位置：MCP 端點 `POST /api/mcp`（`ai/mcp.ts`）、工具（`ai/tools.ts`）、執行與核准（`ai/runtime.ts`）、範圍檢查（`ai/principal.ts` 的 `aiRouteAllowed`）、設定頁 `/settings/ai`。工具透過內部請求呼叫既有 route，權限檢查與介面相同。失敗時回傳 `error`（錯誤代碼）、`detail` 與 `hint`（常見錯誤的意思與下一步，例如範圍不足時請使用者到 AI 存取頁調整範圍；`ai/runtime.ts` 的 `errorHint`，#97）。
 
 | 模組 | 工具 | 級別 | 權限檢查 | 狀態 |
 |---|---|---|---|---|
