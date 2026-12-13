@@ -91,7 +91,7 @@
 | 卡片標題列 | 標題 … 次要動作（ghost） | 卡片內不放 primary，除非該卡片本身即為獨立表單 |
 | 列表列 | 內容 … 快速動作（常顯或放「⋯」） | 觸控沒有 hover，不得只靠右鍵選單或 hover 才出現主要操作 |
 
-**【必須】固定位置**：頁面或表單的最重要動作（建立、儲存、送出）不隨內容捲動——流程／表單型頁面放在底部（`<Actions pinned="bottom">`，貼齊捲動區底部並避開安全區），**`Drawer` 的主要動作一律放 `<Drawer footer={<Actions>…</Actions>}>`，永遠貼齊抽屜底端、不隨內容捲動**（含安全區與鍵盤避讓，不受內容長短或 form／wrapper 層級影響）；表單的送出鈕加 `form="<form id>"`。不要在 `Drawer` 內用 `pinned="bottom"`（被 form／wrapper 包住時無法貼底，`check-project` 會警告）；資料頁的新增放 `PageBar` 最右（本身即黏頂）；`pinned="top"` 僅用於需先看到結果的長表單。
+**【必須】固定位置**：頁面或表單的最重要動作（建立、儲存、送出）不隨內容捲動——流程／表單型頁面放在底部（`<Actions pinned="bottom">`，貼齊捲動區底部並避開安全區），**`Drawer` 的主要動作一律放 `<Drawer footer={<Actions>…</Actions>}>`（直接放多顆 `Button` 也會靠右排列並保留間距，與 `Dialog footer` 一致），永遠貼齊抽屜底端、不隨內容捲動**（含安全區與鍵盤避讓，不受內容長短或 form／wrapper 層級影響）；表單的送出鈕加 `form="<form id>"`。不要在 `Drawer` 內用 `pinned="bottom"`（被 form／wrapper 包住時無法貼底，`check-project` 會警告）；資料頁的新增放 `PageBar` 最右（本身即黏頂）；`pinned="top"` 僅用於需先看到結果的長表單。
 
 **【必須】不重複**：同一頁面（含空狀態、提示條、卡片）不得出現兩個功能相同的按鈕或連結；空狀態已有「新增」時，`PageBar` 不再重複同一動作，反之亦然。
 

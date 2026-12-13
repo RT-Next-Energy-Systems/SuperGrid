@@ -2,6 +2,12 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.8.2] - 2026-12-11
+
+回應 **KIVO**（Drawer footer 多顆按鈕無間距）：
+
+- **修正 `Drawer footer` 直接放多顆按鈕時沒有間距（`ui.css` / `patterns.md` §1 / `README.md`）**：`.ui-drawer-footer` 改為與 `.ui-dialog-footer` 相同的按鈕列（flex、靠右、`0.5rem` 間距、可換行）。兩者 footer 內的 `<Actions>` 撐滿整列，`danger` 按鈕（直接放或在 `<Actions>` 內）都靠左。原本包 `<Actions>` 的寫法畫面不變，仍為建議寫法。
+
 ## [1.8.1] - 2026-12-11
 
 回應 **SuperGrid**（自有同步腳本無法覆蓋 `tools/sync-cli.mjs`）：
