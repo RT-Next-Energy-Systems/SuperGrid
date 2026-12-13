@@ -3,6 +3,7 @@ import { Dialog as KitDialog, InlineRename, useScrollStrip } from "@kit/UI";
 import { useDevice } from "../../../lib/device";
 // 資料庫（KB-14、ADR 0015）：檢視分頁、工具列（篩選、排序、分組、屬性、搜尋）、各種版面，以及列的側邊預覽。
 import { Select } from "../../../components/app/Select";
+import { ConfirmDialog } from "../../../components/app/ConfirmDialog";
 import { type Glyph, G, viewGlyph } from "../../../components/app/glyphs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MenuItem, MenuSeparator, Popover } from "../../../components/app/Popover";
@@ -83,6 +84,7 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
   const [loadError, setLoadError] = useState<{ error: ApiError; status: number } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [peek, setPeek] = useState<string | null>(null);
+  const [confirmTemplate, setConfirmTemplate] = useState<{ id: string; name: string } | null>(null);
   const [panel, setPanel] = useState<PanelName>(null);
   /** 從膠囊列或「檢視設定」開啟子選單時，選單錨定在那裡，而不是工具列的圖示。 */
   const [panelAt, setPanelAt] = useState<HTMLElement | null>(null);
@@ -577,18 +579,30 @@ export function DatabaseView({ databaseId, me, hrefFor, onTreeChanged, embedded 
                 <div key={tpl.id} className="group/tpl flex items-center rounded-md hover:bg-accent">
                   <button type="button" className="h-8 min-w-0 flex-1 truncate px-2 text-left text-sm" onClick={() => { setPanel(null); void addFromTemplate(tpl.id); }}>{tpl.name}</button>
                   {canEdit && (
-                    <Select size="sm" className="w-24" aria-label={t("db.template.repeat", { name: tpl.name })} value={tpl.recurrence?.every ?? ""} onChange={async (e) => { const every = e.target.value; await api("PUT", `/kb/databases/${databaseId}/templates/${tpl.id}/recurrence`, { recurrence: every ? { every, ...(every === "week" ? { weekday: 1 } : {}) } : null }); await metaState.reload(); }}>
+                    <Select size="sm" className="w-24" aria-label={t("db.template.repeat", { name: tpl.name })} value={tpl.recurrence?.every ?? ""} onChange={async (e) => { const every = e.target.value; const res = await api("PUT", `/kb/databases/${databaseId}/templates/${tpl.id}/recurrence`, { recurrence: every ? { every, ...(every === "week" ? { weekday: 1 } : {}) } : null }); if (!res.ok) return report(res.error); await metaState.reload(); }}>
                       <option value="">{t("db.template.repeat.none")}</option>
                       <option value="day">{t("db.template.repeat.day")}</option>
                       <option value="week">{t("db.template.repeat.week")}</option>
                       <option value="month">{t("db.template.repeat.month")}</option>
                     </Select>
                   )}
-                  <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => void deleteTemplate(tpl.id)} className="hit-ext mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><G.remove size={14} aria-hidden /></button>
+                  <button type="button" aria-label={t("db.template.delete", { name: tpl.name })} title={t("db.template.delete", { name: tpl.name })} onClick={() => setConfirmTemplate({ id: tpl.id, name: tpl.name })} className="hit-ext mr-1 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-background focus-visible:opacity-100 group-hover/tpl:opacity-100 pointer-coarse:opacity-100"><G.remove size={14} aria-hidden /></button>
                 </div>
               ))}
             </Popover>
           )}
+          {/* 範本刪除不可復原（UX-2），先確認。放在浮層外：浮層關掉時對話框不跟著卸載。 */}
+          <ConfirmDialog
+            open={Boolean(confirmTemplate)}
+            message={t("task.template.deleteConfirm", { name: confirmTemplate?.name ?? "" })}
+            confirmLabel={t("task.template.delete")}
+            onCancel={() => setConfirmTemplate(null)}
+            onConfirm={async () => {
+              const target = confirmTemplate;
+              setConfirmTemplate(null);
+              if (target) await deleteTemplate(target.id);
+            }}
+          />
           {panel === "automations" && <AutomationsMenu anchor={panelAt ?? anchors.current.automations ?? anchors.current.more ?? null} databaseId={databaseId} props={props} onClose={() => setPanel(null)} />}
           {panel === "colors" && <ColorRulesMenu anchor={anchors.current.more ?? null} props={props} value={config.colorRules ?? []} onChange={(colorRules) => void updateConfig({ colorRules })} onClose={() => setPanel(null)} />}
           {/* 檢視設定（Notion 的 View settings）：一個面板列出這個檢視的所有設定，點了開對應的子選單；下半是資料庫層級的動作。 */}

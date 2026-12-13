@@ -1,6 +1,7 @@
 // 一般頁面範本庫（KB-51）：空白頁可「從範本開始」，頁面「⋯」選單可把目前頁面存成範本。
 // 與資料庫列的範本（KB-23）是不同能力、不同入口。
 import { useState } from "react";
+import { ConfirmDialog } from "../../components/app/ConfirmDialog";
 import { G } from "../../components/app/glyphs";
 import { Popover } from "../../components/app/Popover";
 import { Select } from "../../components/app/Select";
@@ -8,6 +9,7 @@ import { button } from "../../components/app/styles";
 import { ErrorText, Field } from "../../components/app/ui";
 import { t } from "../../i18n";
 import { type ApiError, api } from "../../lib/api";
+import { showToast } from "../../lib/toast";
 import { useApi } from "../../lib/use-api";
 
 interface Template {
@@ -22,6 +24,8 @@ interface Template {
 export function TemplateStarter({ pageId, spaceId, onApplied }: { pageId: string; spaceId: string; onApplied: () => void }) {
   const { state, reload } = useApi<{ templates: Template[] }>(`/kb/spaces/${spaceId}/page-templates`);
   const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Template | null>(null);
   if (state.status !== "ready" || state.data.templates.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5" role="group" aria-label={t("kb.template.start")}>
@@ -31,9 +35,13 @@ export function TemplateStarter({ pageId, spaceId, onApplied }: { pageId: string
           <span key={tpl.id} className="inline-flex items-center rounded-md border bg-background text-sm">
             <button
               type="button"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+              disabled={busy}
               onClick={async () => {
+                // 連點會把範本套兩次（restore 各寫一次版本），送出期間停用。
+                setBusy(true);
                 const res = await api("POST", `/kb/pages/${pageId}/apply-template`, { templateId: tpl.id });
+                setBusy(false);
                 if (!res.ok) return setError(res.error);
                 onApplied();
               }}
@@ -47,10 +55,7 @@ export function TemplateStarter({ pageId, spaceId, onApplied }: { pageId: string
                 aria-label={t("kb.template.delete", { name: tpl.name })}
                 title={t("kb.template.delete", { name: tpl.name })}
                 className="h-8 px-2 text-muted-foreground hover:text-danger focus-visible:outline-none"
-                onClick={async () => {
-                  await api("DELETE", `/kb/page-templates/${tpl.id}`);
-                  void reload();
-                }}
+                onClick={() => setConfirmDelete(tpl)}
               >
                 <G.close size={14} aria-hidden />
               </button>
@@ -59,6 +64,21 @@ export function TemplateStarter({ pageId, spaceId, onApplied }: { pageId: string
         ))}
       </div>
       <ErrorText error={error} />
+      {/* 範本刪除不可復原（UX-2），先確認；失敗要讓人看到。 */}
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        message={t("task.template.deleteConfirm", { name: confirmDelete?.name ?? "" })}
+        confirmLabel={t("task.template.delete")}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={async () => {
+          const target = confirmDelete;
+          setConfirmDelete(null);
+          if (!target) return;
+          const res = await api("DELETE", `/kb/page-templates/${target.id}`);
+          if (!res.ok) return setError(res.error);
+          void reload();
+        }}
+      />
     </div>
   );
 }
@@ -75,10 +95,14 @@ export function SaveTemplatePanel({ pageId, anchor, onClose }: { pageId: string;
         className="flex flex-col gap-3 p-2"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (saving) return;
           setSaving(true);
+          setError(null);
           const res = await api("POST", `/kb/pages/${pageId}/save-as-template`, { name, scope });
           setSaving(false);
           if (!res.ok) return setError(res.error);
+          // 沒有提示時浮層直接消失，看起來像「突然跳出」（#96）。
+          showToast({ message: t("task.template.saved") });
           onClose();
         }}
       >

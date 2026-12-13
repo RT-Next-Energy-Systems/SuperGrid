@@ -140,6 +140,10 @@ export function Drawer({ open, title, onClose, dirty = false, headerAction, chil
         beforeClose={dirty ? () => (setAsking(true), false) : undefined}
         closeLabel={t("task.close")}
         swipeToClose={isPhone || isTablet}
+        // 巢狀抽屜（例如任務抽屜裡的範本管理）在 React 樹上是外層的子孫，觸控事件會沿 React 樹冒泡：
+        // 不擋的話在內層滑動也會觸發外層的右滑關閉，外層一關就把內層卸載，看起來像「突然跳出」（#96）。
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
         footer={hasFooter ? <div ref={setFooterSlot} /> : undefined}
         headerAction={
           <>

@@ -1,6 +1,7 @@
 // 登入頁（AUTH-1）：品牌與 Google 登入。沒有說明文字（design.md 2.1）。
 import { Landmark } from "@kit/UI";
 import { useState } from "react";
+import { G } from "../components/app/glyphs";
 import { t } from "../i18n";
 import { safeNext, signInWithGoogle } from "../lib/auth-client";
 
@@ -15,6 +16,10 @@ function GoogleMark() {
     </svg>
   );
 }
+
+// 被擋下的帳號（不在授權名單）才會看到的彩蛋（#98）：誘人的次要連結，點了在新分頁播 Rick Roll。
+// 不影響選錯帳號的成員：錯誤訊息直接指向主要的 Google 按鈕，而 Google 每次都會出帳號選擇器（prompt: select_account）。
+const RICKROLL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
 export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
   const denied = new URLSearchParams(window.location.search).has("error");
@@ -39,6 +44,17 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
             <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
               {error}
             </p>
+          )}
+          {denied && !unavailable && (
+            <a
+              href={RICKROLL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="-my-3 inline-flex min-h-11 items-center gap-1 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {t("login.guestPass")}
+              <G.external size={14} aria-hidden />
+            </a>
           )}
           <button
             type="button"

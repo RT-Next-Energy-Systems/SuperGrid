@@ -181,7 +181,7 @@ export function TemplateManagerDrawer({
                   </button>
                   <button
                     type="button"
-                    aria-label={t("task.delete")}
+                    aria-label={t("task.template.delete")}
                     onClick={() => setConfirmDelete(tpl)}
                     className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-danger focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
@@ -196,7 +196,7 @@ export function TemplateManagerDrawer({
       <ConfirmDialog
         open={Boolean(confirmDelete)}
         message={t("task.template.deleteConfirm", { name: confirmDelete?.name ?? "" })}
-        confirmLabel={t("task.delete")}
+        confirmLabel={t("task.template.delete")}
         onCancel={() => setConfirmDelete(null)}
         onConfirm={async () => {
           const target = confirmDelete;

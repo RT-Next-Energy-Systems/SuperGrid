@@ -11,7 +11,8 @@ import { calendarMessages } from "./calendar";
 export const zhTW = {
   "app.name": "SuperGrid",
   "login.signInWithGoogle": "Google 登入",
-  "login.denied": "此帳號無法登入。",
+  "login.denied": "此帳號無法登入。是成員嗎？請按下方按鈕改選公司帳號。",
+  "login.guestPass": "沒有帳號？領取訪客通行證",
   "login.unavailable": "暫時無法連線。",
   "account.signOut": "登出",
   "account.avatarAlt": "{name} 的頭像",
@@ -221,6 +222,7 @@ export const zhTW = {
   "task.template.saved": "已儲存範本",
   "task.template.empty": "尚未建立範本",
   "task.template.deleteConfirm": "刪除範本「{name}」？",
+  "task.template.delete": "刪除範本",
   "task.delete": "刪除任務",
   "task.deleteConfirm": "刪除「{title}」？無法復原。",
   "task.close": "關閉",
