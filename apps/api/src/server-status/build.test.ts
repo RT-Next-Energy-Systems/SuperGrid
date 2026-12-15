@@ -20,6 +20,12 @@ describe("createBuildService", () => {
     expect(b).toMatchObject({ running: { version: "v1.2.0", commit: "abcdef1234567890" }, isLatest: true, latest: { conclusion: "success" } });
   });
 
+  it("only counts tag-push builds, not manual runs that never update stable", async () => {
+    const fetch = vi.fn(async () => run("abc")) as unknown as typeof globalThis.fetch;
+    await createBuildService({ commit: "abc", repo: "o/r", fetch, now }).get();
+    expect(String(vi.mocked(fetch).mock.calls[0]![0])).toBe("https://api.github.com/repos/o/r/actions/workflows/image.yml/runs?event=push&per_page=1");
+  });
+
   it("reports behind when a newer commit built, and unknown when the build is not finished", async () => {
     const behind = await createBuildService({ commit: "aaaaaaa", repo: "o/r", fetch: (async () => run("bbbbbbb")) as unknown as typeof globalThis.fetch, now }).get();
     expect(behind.isLatest).toBe(false);

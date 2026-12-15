@@ -51,7 +51,9 @@ export function createBuildService(opts: BuildOptions) {
     if (cache && now().getTime() - cache.at < CACHE_MS) return cache.run;
     let run: LatestRun | null = null;
     try {
-      const res = await fetchFn(`https://api.github.com/repos/${opts.repo}/actions/workflows/${opts.workflow ?? "image.yml"}/runs?per_page=1`, {
+      // 只看推 tag 觸發的建置（event=push）：手動執行（workflow_dispatch）只推 sha-… 標籤、不更新 stable，
+      // Pi 不會拉到它；把它當成「最新建置」會讓已是最新的 Pi 顯示成落後。
+      const res = await fetchFn(`https://api.github.com/repos/${opts.repo}/actions/workflows/${opts.workflow ?? "image.yml"}/runs?event=push&per_page=1`, {
         headers: {
           accept: "application/vnd.github+json",
           "x-github-api-version": "2022-11-28",
