@@ -174,7 +174,7 @@ describe("inbox (NTF-7)", () => {
     const rows = await db.select().from(userNotifications);
     expect(rows).toHaveLength(1);
     // createdAt 由資料庫的 now() 寫入（真實時間），不是測試固定的 now；以它為基準，測試才不會隨日期過去而失敗。
-    const created = rows[0].createdAt.getTime();
+    const created = rows[0]!.createdAt.getTime();
     await purgeOldEvents(db, new Date(created + 89 * 86_400_000));
     expect(await db.select().from(userNotifications)).toHaveLength(1);
     await purgeOldEvents(db, new Date(created + 120 * 86_400_000));
