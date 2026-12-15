@@ -1,4 +1,4 @@
-// /kb 與 /kb/:pageId：桌面 /kb/:pageId 的頁面樹在 AppShell 第二層（Shell.tsx 的知識庫 panel）；/kb 總覽本身即為單一頁面樹，該頁不顯示第二層（patterns.md §1–2）。
+// /kb 與 /kb/:pageId：知識庫不使用 AppShell 第二層；/kb 總覽本身即為單一頁面樹，單頁以麵包屑回到總覽（patterns.md §1–2）。
 import { LoadError, Skeleton } from "../../components/app/ui";
 import { t } from "../../i18n";
 import type { Me } from "../../lib/auth-client";

@@ -85,3 +85,4 @@
 - 知識庫 `panel` 改為只在 `/kb/:pageId` 傳入；`/kb` 總覽的內容就是頁面樹，避免同頁出現兩份。
 - `PageSidebar` 在第二層（`collapsible={false}`）載入中改顯示骨架，不再回傳空白讓第二層只剩標題。
 - 無 `KIT-GAP` 需清理；`check-project` PASS、`--ack` 與 `--verify` 通過。
+- 補充：第二層只保留給專案（`children`）；知識庫移除 `panel`，頁面樹只在 `/kb` 總覽頁，`/kb/:pageId` 以麵包屑回到總覽。`PageSidebar` 元件保留（匯出的連結工具仍被 `KbOverview`／`ProjectKb`／`SourceBanner` 使用）。
