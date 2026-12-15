@@ -164,6 +164,13 @@
   - 空資料：`EmptyState`（`variant="empty"` 附建立動作；`variant="no-results"` 附「清除篩選」）。
   - 載入失敗：`LoadError` 附重試按鈕，禁止靜默留白。
 
+### 組織圖（OrgChart）標準寫法
+
+- **資料**：傳扁平清單（每個節點 `parentId` 最多一個上級；森林可多個最上層），順序即同層左右順序；不自行建樹或算座標。卡片第二行用 `description`（例：「3 位成員」），不在卡片內放按鈕。
+- **操作**：點卡片＝選取（`selected`／`onSelect`）＋開浮層（`renderPopover`：成員清單＋一個「編輯」連結或按鈕，用 `close` 關閉）；浮層與焦點還原由元件處理。
+- **版面**：與表單並排時用 `SplitPane stack="tablet"`（電腦左右兩欄、平板與手機上下排列）；圖本身寬度不足時在框內橫向捲動，頁面不捲動。
+- **規模**：約 50 個節點以內；更多時改為依部門分頁或只顯示選取節點的上下兩層。
+
 ## 8. 刪除與復原
 
 - **可復原的刪除／封存**：直接執行動作並立即透過 `toast({ message, actionLabel: "復原", onAction })` 提供單鍵復原（`duration` 預設 8000ms），不打斷使用者流程。
@@ -185,6 +192,7 @@
 | 連續數值（大約即可） / 精確數值 | `Slider` / `NumberInput` | 需顯示目前值時傳 `formatValue`；數量、金額用 `NumberInput`，不用原生 `type="number"`（手機滾輪與捲動誤觸） |
 | 使用者選入的值（篩選條件、收件人、標籤） / 狀態 | `Tag`（可移除） / `Badge`（唯讀） | 唯讀狀態不放移除鈕；`Tag` 超過一行時折行，不橫向捲動 |
 | 階層分類／檔案樹 / 一組可展開段落 / 區間數值 / 評分 | `Tree` / `Accordion`（FAQ 用 `single`） / `RangeSlider` / `Rating` | 樹 ≤ 4 層；評價顯示用唯讀 `Rating`（不傳 `onChange`）；區間需精確輸入時搭配兩個 `NumberInput` |
+| 上下級關係圖（組織、角色、匯報線） | `OrgChart` | 唯讀；關係由旁邊的表單編輯，不做拖曳；不自行用 SVG／d3 算座標或 inline style 畫線；可收合的階層清單改用 `Tree` |
 | 多步驟流程進度 | `Steps` | ≤ 5 步；僅顯示進度、不可跳步；手機只展開目前步驟 |
 | 載入指示 | 按鈕內 `Button loading`／區塊 `Skeleton`／不確定進度的小區域 `Spinner`／已知進度 `ProgressBar` | 見 §10 |
 

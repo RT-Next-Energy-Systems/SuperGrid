@@ -6,7 +6,6 @@ import {
   AltArrowDownIcon,
   AltArrowLeftIcon,
   AltArrowRightIcon,
-  BookmarkIcon,
   ArrowDownIcon,
   ArrowRightUpIcon,
   ArrowUpIcon,
@@ -129,6 +128,7 @@ import {
   Widget2Icon,
   WidgetIcon,
   WorkflowIcon,
+  StickerSquareIcon,
 } from "@solar-icons/react/linear";
 import { StarIcon as StarIconBold } from "@solar-icons/react/bold";
 import type { Icon } from "@solar-icons/react/lib/types";
@@ -177,8 +177,8 @@ export const G = {
   print: PrinterIcon,
   math: GraphIcon,
   diagram: WorkflowIcon,
-  // 便利貼（NOTE-1）暫用 kit 的 bookmark。KIT-GAP: SG-NOTE-ICON
-  bookmark: BookmarkIcon,
+  // 便利貼（NOTE-1；kit v1.9.0 的 note）。
+  note: StickerSquareIcon,
   markAllRead: CheckReadIcon,
   menu: HamburgerMenuIcon,
   sidebarOpen: PanelLeftOpenIcon,

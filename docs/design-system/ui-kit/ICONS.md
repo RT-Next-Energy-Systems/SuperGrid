@@ -2,7 +2,7 @@
 
 本表為 RTnexen 全系列產品的**唯一圖示語意標準**（程式對照定義於 [`icons.ts`](icons.ts)），避免同一功能在不同頁面或專案使用不同圖示造成視覺割裂。
 
-- **基底與合併原則**：以 **SuperGrid** 圖示表為基底（136 項），合併 **KIVO** 擴充（27 項，同義衝突一律以 SuperGrid 命名與圖示為準，舊鍵收錄於文末別名對照表），並補齊常用介面圖示（87 項），共 **250 項**。
+- **基底與合併原則**：以 **SuperGrid** 圖示表為基底（137 項），合併 **KIVO** 擴充（27 項，同義衝突一律以 SuperGrid 命名與圖示為準，舊鍵收錄於文末別名對照表），並補齊常用介面圖示（87 項），共 **251 項**。
 - **圖示庫與風格**：統一採用 [Solar Icons](https://www.npmjs.com/package/@solar-icons/react)（`@solar-icons/react/linear`，Linear 線性風格）；僅「實心切換態」（`unfavorite`、`bookmarkFilled`、`heartFilled`）使用 `@solar-icons/react/bold`。
 - **零執行期相依**：`ui-kit/icons.ts` 僅匯出純資料與型別（`ICON_REGISTRY`、`ICON_ALIASES`、`IconName` 等），不引入 `@solar-icons/react`；使用方於專案內建立單一 `glyphs.ts` 僅 import 實際用到的圖示（確保 tree-shaking），**禁止一般元件直接 `import ... from "@solar-icons/react"`**（`check-project.mjs` 會檢查警告）。
 - **禁止取代規則**：不得用文字字元（`＋`、`×`、`⋯`、`←`）或 emoji 取代系統圖示；圖示尺寸由 `ui.css`（`--ui-icon-xs` ~ `--ui-icon-xl`）統一控制，呼叫端傳入 `icon={<G.add />}` 時不必手寫 `size`。
@@ -148,7 +148,7 @@ export const G = {
 | `toolbox` | `ToolboxIcon` | `linear` | 工具箱 | SuperGrid |
 | `calendarPage` | `CalendarIcon` | `linear` | 日曆頁 | SuperGrid |
 
-## 實體與資源（entity）（55）
+## 實體與資源（entity）（56）
 
 | 語意鍵（`IconName`） | Solar Icon | 權重 | 用途說明 | 來源 |
 |---|---|---|---|---|
@@ -181,6 +181,7 @@ export const G = {
 | `userCheck` | `UserCheckRoundedIcon` | `linear` | 已驗證成員 | Kit 常用 |
 | `userBlock` | `UserBlockRoundedIcon` | `linear` | 停用成員 | Kit 常用 |
 | `task` | `ChecklistIcon` | `linear` | 任務／待辦 | SuperGrid |
+| `note` | `StickerSquareIcon` | `linear` | 便利貼／隨手記事（與 `page` 文件、`task` 任務、`bookmark` 書籤區分） | SuperGrid |
 | `audit` | `ClockCircleIcon` | `linear` | 稽核紀錄 | KIVO |
 | `favorite` | `StarIcon` | `linear` | 加入最愛（未選） | SuperGrid |
 | `unfavorite` | `StarIcon` | `bold` | 取消最愛（已選） | SuperGrid |

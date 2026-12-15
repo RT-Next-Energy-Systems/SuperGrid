@@ -18,6 +18,8 @@ export type { MenuItemProps, MenuSeparatorProps, PopoverProps, DialogProps, Conf
 export { ListSelect, MenuButton, PickerMenu, Combobox, MultiSelect, DatePicker, DateRangePicker } from "./components/pickers";
 export type { ListSelectProps, MenuButtonItem, MenuButtonProps, PickerMenuProps, ComboboxProps, MultiSelectProps, DatePickerProps, DateRangeValue, DateRangePickerProps } from "./components/pickers";
 export { DataTable } from "./components/data";
+export { OrgChart } from "./components/orgchart";
 export type { DataTableColumn, DataTableProps } from "./components/data";
+export type { OrgChartNode, OrgChartProps } from "./components/orgchart";
 export { PageErrorBoundary, SidebarSection, AppShell } from "./components/shell";
 export type { PageErrorBoundaryProps, ShellTool, ShellAccount, AppShellProps, SidebarSectionProps } from "./components/shell";

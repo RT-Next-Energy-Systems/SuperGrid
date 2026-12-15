@@ -61,7 +61,7 @@
 | [0053](./0053-resource-policy.md) | 資源政策：記憶體守衛與快取登記、定時壓縮與清理（版本快照、過期資料、垃圾桶 30 天）、新功能檢查清單（docs/operations/resource-policy.md） | 提議中 |
 | [0054](./0054-shared-design-folder.md) | SuperGrid 與 KiVo 共用設計資料夾：docs/design-system 為唯一來源、自成一體的連結、sync.mjs 同步與檢查、KiVo 補充文件（部分取代 0044） | 已被 0055 取代 |
 | [0055](./0055-rtnexen-ui-kit.md) | 以 RTnexen UI Kit 取代設計規範與元件套件：docs/design-system 逐位元組同步自 kit repo、scripts/ui-kit-sync.mjs 與鎖定檔、測試檢查未被手改（取代 0054） | 提議中 |
-| [0056](./0056-notes-templates-member-fields-role-tree.md) | 便利貼（個人與專案）、全平台共用範本庫（`templates.manage`）、成員自訂欄位與集中的鎖定規則（member-policy.ts）、角色上級與 d3-hierarchy 組織圖 | 提議中 |
+| [0056](./0056-notes-templates-member-fields-role-tree.md) | 便利貼（個人與專案）、全平台共用範本庫（`templates.manage`）、成員自訂欄位與集中的鎖定規則（member-policy.ts）、角色上級與組織圖（kit OrgChart） | 提議中 |
 
 ## 新增 ADR
 

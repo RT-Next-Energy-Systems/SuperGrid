@@ -28,6 +28,7 @@ export interface UILabels {
   commandLabel: string;
   unreadLabel: string;
   backHomeLabel: string;
+  orgChartEmptyLabel: string;
   pageCrashedMessage: string;
   copyFailedMessage: string;
 }
@@ -75,6 +76,7 @@ export const DEFAULT_UI_LABELS: UILabels = {
   commandLabel: "指令面板",
   unreadLabel: "未讀通知",
   backHomeLabel: "回首頁",
+  orgChartEmptyLabel: "尚無組織資料",
   pageCrashedMessage: "這個頁面發生錯誤，請重試。",
   copyFailedMessage: "無法自動複製，請手動複製：",
 };

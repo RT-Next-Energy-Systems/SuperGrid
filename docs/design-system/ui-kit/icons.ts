@@ -159,6 +159,7 @@ export const ICON_REGISTRY = {
   userCheck: { solar: "UserCheckRoundedIcon", weight: "linear", category: "entity", label: "已驗證成員", source: "kit" },
   userBlock: { solar: "UserBlockRoundedIcon", weight: "linear", category: "entity", label: "停用成員", source: "kit" },
   task: { solar: "ChecklistIcon", weight: "linear", category: "entity", label: "任務／待辦", source: "supergrid" },
+  note: { solar: "StickerSquareIcon", weight: "linear", category: "entity", label: "便利貼／隨手記事", source: "supergrid" },
   audit: { solar: "ClockCircleIcon", weight: "linear", category: "entity", label: "稽核紀錄", source: "kivo" },
   favorite: { solar: "StarIcon", weight: "linear", category: "entity", label: "加入最愛（未選）", source: "supergrid" },
   unfavorite: { solar: "StarIcon", weight: "bold", category: "entity", label: "取消最愛（已選）", source: "supergrid" },

@@ -23,6 +23,7 @@
 | 回饋：提示條／Toast／載入／進度／空／錯誤 | `Banner`、`toast`、`Spinner`、`Skeleton`、`ProgressBar`、`EmptyState`、`LoadError` | 已有 |
 | 資料：表格（排序、選取）／標籤／頭像 | `DataTable`、`Badge`、`Tag`、`Avatar`、`AvatarGroup` | 已有 |
 | 樹狀檢視／評分／雙端點滑桿／Accordion | `Tree`、`Rating`、`RangeSlider`、`Accordion` | 已有（v0.8.0） |
+| 組織圖（唯讀上下級關係圖） | `OrgChart` | 已有（v1.9.0，SuperGrid `SG-ROLE-TREE`） |
 
 ### 既有元件複查結果（v0.8.0）
 

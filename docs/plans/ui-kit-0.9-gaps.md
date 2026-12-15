@@ -56,3 +56,15 @@
 |---|---|---|
 | SG-NOTE-ICON | `components/app/glyphs.ts`、`Shell.tsx`：便利貼的主導覽與工具箱圖示暫用 `bookmark`（kit 圖示登記表沒有便利貼） | 在 `ui-kit/icons.ts` 登記便利貼圖示（例如 Solar 的 Notes 或 Sticker Square） |
 | SG-ROLE-TREE | `pages/settings/RoleTree.tsx`：角色組織圖（由上往下的樹、卡片與折線連接、點卡片開浮層）自己用 d3-hierarchy 算座標、SVG 畫線；卡片位置寫在 inline style（同 SG-DYNAMIC） | 樹狀／組織圖元件（節點卡片、連接線、選取狀態、鍵盤移動），或明定這種圖的卡片、線條 token 與無障礙寫法 |
+
+## 1.9.0 清查（2026-12-15，kit d9890d5）
+- 同步 kit v1.9.0（回應 SuperGrid 的 SG-NOTE-ICON、SG-ROLE-TREE，RTnexen_UI_Kit#21）。
+- **SG-NOTE-ICON 結案**：`glyphs.ts` 改登錄 kit 的 `note`（`StickerSquareIcon`），`Shell.tsx` 的主導覽與工具箱改用 `G.note`；移除 `bookmark` 與標註。
+- **SG-ROLE-TREE 結案**：`RoleTree.tsx` 改用 `OrgChart`（`roleNodes` 轉扁平節點，`renderPopover` 放成員清單與「編輯角色」），角色分頁改用 `SplitPane stack="tablet"`；移除 d3-hierarchy、@types/d3-hierarchy、SVG 連線與 inline style。
+- 全專案清查：沒有其他自己用 SVG／d3 畫的階層圖：`LineChart.tsx`、`ChartView.tsx`、`Timeline.tsx`、`FanControl.tsx` 是圖表或時間軸，`GitGraph.tsx` 是有合併（多個上級）的提交圖，`OrgChart` 只收單一上級，不適用；知識庫頁面樹用清單縮排。
+
+- 新增標註：
+
+| 編號 | 內容 | 需求（給 UI Team） |
+|---|---|---|
+| SG-ORGCHART-CENTER | `pages/settings/RoleTree.tsx`：`OrgChart` 比框寬時從最左邊開始，置中的最上層會被切在右邊（手機 375 寬時最明顯）；SuperGrid 用 `ref` 在掛載時把第一張卡片捲到框的中間 | `OrgChart` 內建初始捲動位置（例如預設讓第一個最上層或 `selected` 的卡片置中，或提供 `initialScroll="root"`） |

@@ -451,12 +451,14 @@ export const BackButton = forwardRef<HTMLButtonElement, BackButtonProps>(functio
 export interface SplitPaneProps extends HTMLAttributes<HTMLDivElement> {
   side: ReactNode;
   children: ReactNode;
+  /** 何時改為上下單欄：phone（預設，< 768px）或 tablet（< 1024px 與手機／平板模式；只有電腦版左右兩欄） */
+  stack?: "phone" | "tablet";
 }
 
 /** 雙欄版面（左側樹狀/分類 + 右側主視圖）。 */
-export const SplitPane = forwardRef<HTMLDivElement, SplitPaneProps>(function SplitPane({ side, children, className, ...rest }, ref) {
+export const SplitPane = forwardRef<HTMLDivElement, SplitPaneProps>(function SplitPane({ side, children, stack = "phone", className, ...rest }, ref) {
   return (
-    <div ref={ref} className={join("ui-split", className)} {...rest}>
+    <div ref={ref} className={join("ui-split", stack === "tablet" && "ui-split--stack-tablet", className)} {...rest}>
       <aside className="ui-split-side">{side}</aside>
       <div className="ui-split-main">{children}</div>
     </div>

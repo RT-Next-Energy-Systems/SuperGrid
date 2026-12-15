@@ -2,10 +2,11 @@
 // 成員與角色是兩個子分頁（/settings/members、/settings/roles），像專案頁的分頁一樣切換。
 // 成員表重用知識庫資料庫的儲存格（CellView、InlineInput、PropertyEditorPopover）與「新增屬性」浮層；
 // 哪些欄可改由後端 permissions/member-policy.ts 決定（開發者設定，不在介面上改），介面只照回傳的 columns／canEditFields 顯示。
-// 角色分頁左邊是角色管理，右邊是唯讀的組織圖（RoleTree），跟著左邊的「上級角色」設定重畫。
+// 角色分頁用 kit 的 SplitPane stack="tablet"：電腦左邊角色管理、右邊唯讀組織圖（RoleTree，kit 的 OrgChart），平板與手機上下排列；圖跟著「上級角色」設定重畫。
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SplitPane } from "@kit/UI";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Forbidden } from "../../components/app/StateView";
 import { Reveal } from "../../components/app/Reveal";
 import { Avatar } from "../../components/app/Avatar";
@@ -29,10 +30,10 @@ import { api, type ApiError } from "../../lib/api";
 import type { Me } from "../../lib/auth-client";
 import { navigate, useSearch } from "../../lib/router";
 import { showToast } from "../../lib/toast";
+import { RoleTree } from "./RoleTree";
 import { ColumnsMenu, type BuiltinColKey, type MemberColKey, orderedKeys, useColumnPrefs } from "./MemberColumns";
 import { SettingsPage } from "./SettingsNav";
 
-const RoleTree = lazy(() => import("./RoleTree").then((m) => ({ default: m.RoleTree })));
 
 type Effect = "allow" | "deny";
 
@@ -197,27 +198,29 @@ function RolesTab({ data, members, myLevel, onChanged }: { data: RolesResponse; 
     const role = data.roles.find((r) => r.id === roleId);
     if (!role) return;
     setEditing(role);
-    // 手機與平板是上下排列：把左側（上方）的角色捲進畫面。
-    requestAnimationFrame(() => listRef.current?.querySelector(`[data-role-id="${roleId}"]`)?.scrollIntoView({ block: "nearest" }));
+    // 焦點移到清單裡該角色（平板與手機是上下排列，順便捲進畫面）。要等組織圖的浮層／底部面板真的卸載：
+    // 關閉過程中焦點會被還給組織圖的卡片，太早捲動會被拉回去。
+    const focusRow = () => {
+      if (document.querySelector(".ui-orgchart-popover")) return void requestAnimationFrame(focusRow);
+      const row = listRef.current?.querySelector<HTMLElement>(`[data-role-id="${roleId}"] > button`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: "nearest" });
+    };
+    requestAnimationFrame(focusRow);
   }
 
   return (
-    <div className="@container">
-      <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <RolesSection data={data} myLevel={myLevel} editing={editing} setEditing={setEditing} listRef={listRef} onChanged={onChanged} />
-        <section aria-labelledby="role-tree-heading" className="flex min-w-0 flex-col gap-3">
-          <div className="flex min-h-8 items-center">
-            <h2 id="role-tree-heading" className="text-base font-medium">
-              {t("role.tree")}
-            </h2>
-          </div>
-          <Suspense fallback={<Skeleton rows={4} />}>
-            <RoleTree roles={data.roles} members={members} selectedId={editingId} onEdit={editFromTree} />
-          </Suspense>
-          <p className="text-xs text-muted-foreground">{t("role.tree.hint")}</p>
-        </section>
-      </div>
-    </div>
+    <SplitPane stack="tablet" side={<RolesSection data={data} myLevel={myLevel} editing={editing} setEditing={setEditing} listRef={listRef} onChanged={onChanged} />}>
+      <section aria-labelledby="role-tree-heading" className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-h-8 items-center">
+          <h2 id="role-tree-heading" className="text-base font-medium">
+            {t("role.tree")}
+          </h2>
+        </div>
+        <RoleTree roles={data.roles} members={members} selectedId={editingId} onEdit={editFromTree} />
+        <p className="text-xs text-muted-foreground">{t("role.tree.hint")}</p>
+      </section>
+    </SplitPane>
   );
 }
 
@@ -261,7 +264,7 @@ function RolesSection({
         />
       )}
 
-      <ul ref={listRef} className="rounded-card border border-border bg-card">
+      <ul ref={listRef} className="-mx-3 border-t border-border">
         {data.roles.map((role) => {
           const open = editing !== "new" && editing?.id === role.id;
           const parent = role.parentId ? nameOf.get(role.parentId) : undefined;
@@ -271,22 +274,17 @@ function RolesSection({
                 type="button"
                 aria-expanded={open}
                 onClick={() => setEditing(open ? null : role)}
-                className={`flex min-h-12 w-full items-center gap-3 px-4 py-1.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${open ? "bg-muted" : ""}`}
+                className={`flex min-h-12 w-full scroll-mt-[calc(var(--pagebar-h,44px)+48px)] items-center gap-3 px-3 py-1.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${open ? "bg-muted" : ""}`}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium">{role.name}</span>
-                  {parent && <span className="truncate text-xs text-muted-foreground">{t("role.parentOf", { name: parent })}</span>}
-                </span>
-                {role.isSystem && <span className="shrink-0 text-xs text-muted-foreground">{t("role.system")}</span>}
-                <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:w-20">
-                  {t("role.level")} {role.level}
-                </span>
-                <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:w-16">
-                  {t("role.memberCount", { count: role.memberCount })}
+                  <span className="truncate text-xs text-muted-foreground tabular-nums">
+                    {[parent && t("role.parentOf", { name: parent }), role.isSystem && t("role.system"), `${t("role.level")} ${role.level}`, t("role.memberCount", { count: role.memberCount })].filter(Boolean).join("・")}
+                  </span>
                 </span>
               </button>
               <Reveal open={open}>
-                <div className="border-t border-border p-4">
+                <div className="border-t border-border p-3">
                   <RoleEditor
                     role={role}
                     roles={data.roles}
@@ -353,13 +351,13 @@ function RoleEditor({
 
   return (
     <form
-      className="flex flex-col gap-4 rounded-card border border-border bg-card p-4"
+      className="@container flex flex-col gap-4 rounded-card border border-border bg-card p-3"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
+      <div className="grid gap-4 @sm:grid-cols-[1fr_10rem]">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">{t("role.name")}</span>
           <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required />
@@ -404,8 +402,8 @@ function RoleEditor({
         <fieldset className="flex flex-col">
           <legend className="mb-2 text-xs text-muted-foreground">{t("role.permissions")}</legend>
           {permissionKeys.map((key) => (
-            <div key={key} className="flex min-h-9 items-center gap-3 border-b border-border last:border-b-0">
-              <span className="flex-1 text-sm">{permissionLabel(key)}</span>
+            <div key={key} className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-1 last:border-b-0">
+              <span className="min-w-0 flex-1 basis-32 text-sm">{permissionLabel(key)}</span>
               <Segmented
                 label={permissionLabel(key)}
                 value={(permissions[key] ?? "none") as Effect | "none"}

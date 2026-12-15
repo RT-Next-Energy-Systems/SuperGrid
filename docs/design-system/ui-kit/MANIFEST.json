@@ -1,6 +1,6 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "files": [
     {
       "path": "AGENTS.md",
@@ -9,28 +9,28 @@
     },
     {
       "path": "ICONS.md",
-      "bytes": 23879,
-      "sha256": "d14eb4764e23a4d1445b80bc04f23784c210cff19c9482a0b90e65335e9a6e6b"
+      "bytes": 24027,
+      "sha256": "d506492f14fb7d7792d1eeb3eda98c5c360cad8dbb9f0b3fe12bc6f353eff261"
     },
     {
       "path": "KNOWN-GAPS.md",
-      "bytes": 5578,
-      "sha256": "e45529caca6e9ea6ee40d7088f4601b768473ca840c96e6d557056e12c5dc359"
+      "bytes": 5683,
+      "sha256": "36f5a9eb69c3bd6dce73b9ab880d2c8adbd7036b732863e9c11eaa5ffd38b7f1"
     },
     {
       "path": "README.md",
-      "bytes": 40370,
-      "sha256": "c4115113a0d579ef5188af8bab41204db1835e359854ce2dd634583c4dd6e1a2"
+      "bytes": 41374,
+      "sha256": "c64bfed4a5db723a8b8c298f93de7ecf661dd5884ee2f884b1178afec69e54c2"
     },
     {
       "path": "UI.tsx",
-      "bytes": 3678,
-      "sha256": "ee76bd03628268afa34a1f077ca555f30ed3e80763413a4c0153d162021f1d26"
+      "bytes": 3802,
+      "sha256": "055658fc68239bff2f029acf27c8d241f44ae92c2873505dbf9a9cd5d4e24dc9"
     },
     {
       "path": "components/context.tsx",
-      "bytes": 8651,
-      "sha256": "5e05b345c0e7e78c85f22266ead6eb6ba5d3dc06fde055536b752e07f2152980"
+      "bytes": 8725,
+      "sha256": "93eb3b1fbca3b8e657e511fcd461b6c5dbf681da5379d7c0a05ce8c975be5e6b"
     },
     {
       "path": "components/data.tsx",
@@ -46,6 +46,11 @@
       "path": "components/navigation.tsx",
       "bytes": 43823,
       "sha256": "7c1ef7512c6fcf1b75dcf44cd9c826d266a7691c6653467a77234eef44a3a608"
+    },
+    {
+      "path": "components/orgchart.tsx",
+      "bytes": 8838,
+      "sha256": "b3b62f4bec7e3a1f633c6492666a9c9dfe45fe34eff6caec46af41b6c66ec0b2"
     },
     {
       "path": "components/overlays.tsx",
@@ -64,8 +69,8 @@
     },
     {
       "path": "components/primitives.tsx",
-      "bytes": 28199,
-      "sha256": "49f12bbbc5b7a0dc857af67ff934f6df63a4915162b17dfbbc0d566f089c1ddc"
+      "bytes": 28437,
+      "sha256": "209c4691e419d7ae6bd0b5f6dc3efafbc070b7c1940c6764778b46b8d3864fa7"
     },
     {
       "path": "components/shell.tsx",
@@ -79,8 +84,8 @@
     },
     {
       "path": "icons.ts",
-      "bytes": 34378,
-      "sha256": "464c5ee0a2528b67ab4394f10803ca81b60ecbcd028376c719e2f9aea5ae7a0a"
+      "bytes": 34512,
+      "sha256": "8dcb5bb76c2ccbb60a4f861bf8bf496741e2e54a48e8666d3fb929bab09257c5"
     },
     {
       "path": "kit-request.mjs",
@@ -90,7 +95,7 @@
     {
       "path": "VERSION",
       "bytes": 6,
-      "sha256": "e7066ea517cbc9e563967997e5cf2e3a899250403dac6fbaa25bb6b1815d16ca"
+      "sha256": "30f4611383aa30a15753789f40effde81332f2f8714e6d3b2940bf0fc4592377"
     },
     {
       "path": "layer-order.css",
@@ -99,8 +104,8 @@
     },
     {
       "path": "patterns.md",
-      "bytes": 24440,
-      "sha256": "4d18c444811f39e8750c08baa1385233acf57fc4c4dff8136548a423f47d3130"
+      "bytes": 25475,
+      "sha256": "1685ab51a449b9e7488746c030542bdefb6e5459de263cfb4ee5b677d0cb0a49"
     },
     {
       "path": "preview.html",
@@ -109,8 +114,8 @@
     },
     {
       "path": "ui.css",
-      "bytes": 108708,
-      "sha256": "bd9522df6bcf1b3826ee9dc6e6d2b1db5af62e079231bf695822945e3c412f11"
+      "bytes": 112563,
+      "sha256": "4da6c7277d3e655777acad5470c9dbc8840033aa20d8141e2ebc2911bc2b9a2a"
     }
   ]
 }

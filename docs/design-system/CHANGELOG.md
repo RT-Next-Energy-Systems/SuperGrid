@@ -2,6 +2,15 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.9.0] - 2026-12-15
+
+回應 **SuperGrid**（便利貼圖示 `SG-NOTE-ICON`、組織圖 `SG-ROLE-TREE`）：
+
+- **新增圖示 `note`（`icons.ts` / `ICONS.md`）**：`StickerSquareIcon`（linear），語意「便利貼／隨手記事」，與 `page`（文件）、`task`（任務）、`bookmark`（書籤）區分；對照表共 251 項。
+- **新增 `OrgChart` 組織圖元件（`components/orgchart.tsx` / `ui.css`，`beta`）**：傳扁平 `nodes`（`parentId` 最多一個上級，可多個最上層）即由上往下自動排列，CSS 偽元素畫連接線（零版面計算、零相依），寬度不足時框內捲動；`role="tree"` 與 `aria-level／setsize／posinset／selected`，鍵盤依畫面方向（↓ 下級、↑ 上級、←→ 同層鄰居、Home／End、Enter／空白鍵）；點卡片選取（`.ui-selected`）並以 `renderPopover` 開浮層（觸控為底部面板，Esc／關閉後焦點回卡片）；卡片 ≥ 44px；無效上級、自我參照與循環自動斷成最上層；空清單顯示新標籤 `labels.orgChartEmptyLabel`。新 token `--ui-orgchart-card-w`、`--ui-orgchart-gap`、`--ui-orgchart-link`。
+- **`SplitPane` 新增 `stack`（`primitives.tsx` / `ui.css`）**：`stack="tablet"` 時只有電腦版左右兩欄，平板與手機（含 `data-ui-device` 強制模式）上下排列；預設 `phone` 行為不變。
+- **規範（`ui-kit/patterns.md` §7、§9、`KNOWN-GAPS.md`）**：新增「組織圖（OrgChart）標準寫法」與選型表「上下級關係圖」列（不自行用 SVG／d3 算座標、不用 inline style 畫線）。
+
 ## [1.8.2] - 2026-12-11
 
 回應 **KIVO**（Drawer footer 多顆按鈕無間距）：

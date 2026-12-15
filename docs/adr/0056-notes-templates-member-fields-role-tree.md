@@ -38,8 +38,8 @@
 
 ### 角色上級與組織圖（AUTH-10）
 - `roles.parent_id`（可空，自我參照，刪除上級時設為空），每個角色最多一個上級；建立與修改時檢查不能形成環（`permissions/service.ts` 的 `wouldCycle`）。上級只表示組織關係，**不繼承權限**（權限仍依 ADR 0011）。
-- 角色分頁左邊是既有的角色管理（加上「上級角色」），右邊是唯讀的組織圖：由上往下自動排列、卡片之間畫連接線，點卡片看該角色的成員或跳到左邊編輯。圖本身不能編輯。
-- 排版用 **d3-hierarchy 3.1.3**（ISC 授權，https://github.com/d3/d3-hierarchy，零相依；型別 @types/d3-hierarchy 3.1.7，MIT）：只用 `stratify` 與 `tree` 算座標，卡片與連線由 SuperGrid 用 token 畫（純 SVG 加按鈕，不引入圖表函式庫，符合 CLAUDE.md 規則 14）。依 ADR 0005，ISC 與 MIT 皆為寬鬆授權，可隨產品散布。組織圖元件以 `lazy()` 動態載入。
+- 角色分頁用 kit 的 `SplitPane stack="tablet"`：電腦左邊是既有的角色管理（加上「上級角色」），右邊是唯讀的組織圖；平板與手機上下排列。組織圖由上往下自動排列、卡片之間畫連接線，點卡片看該角色的成員或跳到清單編輯。圖本身不能編輯。
+- 組織圖用 RTnexen UI Kit v1.9.0 的 `OrgChart`（patterns.md §7「組織圖標準寫法」）：SuperGrid 只把角色轉成扁平節點（`pages/settings/RoleTree.tsx` 的 `roleNodes`），排版、連接線（CSS）、鍵盤、浮層與循環處理都由 kit 負責，不引入第三方程式碼。最初版本自己用 d3-hierarchy 算座標，kit 補上元件後移除。
 
 ## 後果
 
@@ -51,7 +51,7 @@
 
 ### 負面與風險
 - 範本改成全平台共用後，跨專案同名範本被改名；使用者需要重新認範本名稱。
-- 組織圖卡片的位置是資料算出的幾何值，只能寫在 inline style（`KIT-GAP: SG-DYNAMIC`）；RTnexen UI Kit 沒有樹狀組織圖元件（`KIT-GAP: SG-ROLE-TREE`），便利貼也沒有專屬圖示（`KIT-GAP: SG-NOTE-ICON`，暫用 `bookmark`），已交給 UI Team。
+- `OrgChart` 在 kit 仍是 `beta`；約 50 個角色以上時要改成分頁或只顯示上下兩層（patterns.md §7）。便利貼圖示用 kit v1.9.0 的 `note`。
 - 成員欄位的值沒有歷史紀錄與復原；刪除欄位不可復原，所以要確認。
 
 ## 考慮過的替代方案
@@ -59,4 +59,5 @@
 - 成員欄位存在一個隱藏的知識庫資料庫：權限與可見性要另外繞過知識庫空間，邊界不清。
 - 成員欄位的鎖定規則做成介面設定或 MCP 工具：維護者明確要求由開發者改設定檔。
 - 角色允許多個上級（DAG）：組織圖排版複雜、閱讀困難；目前沒有需求。
-- 組織圖用 react-flow、dagre 等函式庫：功能遠超過需求且較重（NFR-6），d3-hierarchy 只算座標即可。
+- 組織圖用 react-flow、dagre 等函式庫：功能遠超過需求且較重（NFR-6）。
+- 自己用 d3-hierarchy 算座標、SVG 畫線（最初的實作）：kit 補上 `OrgChart` 後即違反 patterns.md §9 選型表，改用 kit。
