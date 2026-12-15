@@ -1,4 +1,4 @@
-// 應用外殼（ADR 0055）：由 RTnexen UI Kit 的 <AppShell> 統一提供單欄側欄、底部分頁、平板雙角落浮動控制與工具箱。
+// 應用外殼（ADR 0055）：由 RTnexen UI Kit 的 <AppShell> 統一提供桌面雙層側欄（kit v1.12.0 layout="dual"：第一層模組、第二層模組內容）、底部分頁、平板雙角落浮動控制與工具箱。
 import { type ReactNode, useEffect, useState } from "react";
 import { AppShell, type ShellTool, type SideNavProps } from "@kit/UI";
 import { t } from "../../i18n";
@@ -51,7 +51,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           icon: <G.project aria-hidden />,
           children: projectList.map((p) => ({ href: `/projects/${p.id}`, label: p.name })),
         },
-        { href: "/kb", label: t("nav.kb"), icon: <G.kb aria-hidden /> },
+        // 知識庫頁面樹只在桌面第二層顯示（SideNavItem.panel）。
+        { href: "/kb", label: t("nav.kb"), icon: <G.kb aria-hidden />, panel: <PageSidebar collapsible={false} /> },
         { href: "/calendar", label: t("nav.calendar"), icon: <G.calendarPage aria-hidden /> },
         { href: "/inbox", label: t("nav.inbox"), icon: <G.inbox aria-hidden />, badge: unread },
         // 個人便利貼（NOTE-1）。放最後，不改變底部分頁列與浮動導覽的前幾項。
@@ -89,6 +90,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
 
   return (
     <AppShell
+      layout="dual"
       nav={nav}
       current={path}
       tools={tools}
@@ -99,7 +101,6 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           {t("app.name")}
         </a>
       }
-      sidebar={path === "/kb" || path.startsWith("/kb/") ? <PageSidebar collapsible={false} /> : undefined}
       account={{ name: me.name, href: "/settings/account", src: me.avatarUrl ?? undefined }}
       pinned={sidebarPinned}
       onCommand={() => setPaletteOpen(true)}

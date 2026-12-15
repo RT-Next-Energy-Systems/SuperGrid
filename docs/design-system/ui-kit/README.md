@@ -24,7 +24,8 @@ npx rtnexen-ui-sync src/ui-kit
 npx rtnexen-ui-sync src/ui-kit --verify
 
 # 套用完待套用 CHANGELOG 後確認（未確認前 --verify 會 FAIL，sync 每次都會重印待套用內容）
-npx rtnexen-ui-sync src/ui-kit --ack
+# --src 為原始碼目錄：ack 前會檢查 ADOPTION.json 必採用項目，有未採用即拒絕
+npx rtnexen-ui-sync src/ui-kit --ack --src src
 
 # 方式二：安裝 npm 套件（UI.tsx、ui.css、型別分開匯出）
 npm i @rtnexen/ui-kit

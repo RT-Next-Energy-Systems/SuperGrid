@@ -1,11 +1,16 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "files": [
     {
+      "path": "ADOPTION.json",
+      "bytes": 1200,
+      "sha256": "00396746262b6b2239bb94634cf7786e8ed1f3c1dba8b00cfce48729af28060e"
+    },
+    {
       "path": "AGENTS.md",
-      "bytes": 8975,
-      "sha256": "8cbd35f6a019e1da76d038fcce06e5e058d301925308f011019f439f047f3c9f"
+      "bytes": 10174,
+      "sha256": "fd760a421c3d1d139a1a39e37efa36a1b5a0c965f49dab2c8c9c02d9b7d6b047"
     },
     {
       "path": "ICONS.md",
@@ -19,8 +24,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 41988,
-      "sha256": "64bd79877131b831cb002050a1c8ddce9705f2c7954f86a38a96bf81e31a989d"
+      "bytes": 42098,
+      "sha256": "809f335b329dc6e48ff7bb7b9694229aaa02172a95ccfa110c83aeeddf257076"
     },
     {
       "path": "UI.tsx",
@@ -79,8 +84,8 @@
     },
     {
       "path": "check-project.mjs",
-      "bytes": 4826,
-      "sha256": "a0e2e401f33ffd25a30b877213c76df2855113082fcee4129bdeaacb66709085"
+      "bytes": 8308,
+      "sha256": "f619793fee63341c3aff7b497748cc4889e12625ab4a65832d1a10075b6f5633"
     },
     {
       "path": "icons.ts",
@@ -95,7 +100,7 @@
     {
       "path": "VERSION",
       "bytes": 7,
-      "sha256": "74ee4d121463989183f9a9b848577eb2434f3f5d095de2a4b197bf29ffa2399b"
+      "sha256": "c92df6bdde330be219d62f48ec6490b01889436f2f59027aab200e74de619168"
     },
     {
       "path": "layer-order.css",
@@ -104,8 +109,8 @@
     },
     {
       "path": "patterns.md",
-      "bytes": 28072,
-      "sha256": "b16908de08fa25590eef0b9e995f7237cc1f44404c3d76b3ad0b35682d047664"
+      "bytes": 28451,
+      "sha256": "eab2d3c85c971733d868ef25d12489e6aebdeda4ca787b136be91e9c423606a2"
     },
     {
       "path": "preview.html",

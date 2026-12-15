@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "about": "必採用登記表：check-project.mjs 依此檢查專案是否已採用 kit 的標準寫法。level=required 不得自行略過（暫緩只能以 // KIT-GAP: <id> 標註並交接 UI Team）；level=recommended 須採用，或在專案根目錄 ui-kit.adoption.json 登記 declined 與理由。規則見 ui-kit/AGENTS.md Step 1。",
+  "items": [
+    {
+      "id": "shell-layout-dual",
+      "since": "1.12.0",
+      "level": "required",
+      "title": "AppShell 桌面雙層側欄（layout=\"dual\"）",
+      "doc": "ui-kit/patterns.md §1「桌面雙層側欄」",
+      "when": "<AppShell[\\s>]",
+      "adopted": "\\blayout\\s*(?:=\\s*\\{?|:)\\s*[\"'`]dual[\"'`]",
+      "todo": "<AppShell> 加 layout=\"dual\"；模組子頁放該 nav 頂層項目的 children，模組專屬的樹／清單放該項目的 panel；全站共用內容才留在 sidebar。",
+      "forbid": [
+        {
+          "pattern": "\\bsidebar=\\{[^\\n]*?\\b(?:path|pathname|location|current|route)\\b",
+          "message": "依目前路徑切換 sidebar：模組專屬內容請放該 nav 項目的 panel（SideNavItem.panel），sidebar 只放全站共用內容"
+        }
+      ]
+    }
+  ]
+}

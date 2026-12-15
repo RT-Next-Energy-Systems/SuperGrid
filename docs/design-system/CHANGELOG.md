@@ -2,6 +2,19 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.12.0] - 2026-12-15
+
+回應 **SuperGrid**（同步 v1.9.0–v1.11.0 後仍維持單層側欄）：原因是 `layout="dual"` 在 CHANGELOG 標為「選用」、元件預設 `single`，同步流程也沒有任何檢查要求專案採用，專案依規範可合理判定不改。本版把「要所有專案採用」變成可機器檢查的規範。
+
+- **規範變更 — 桌面雙層側欄改為【必須】標準桌面版面（`patterns.md` §1、`ui-kit/AGENTS.md` Step 2）**：所有 `AppShell` 必須明確傳 `layout="dual"`；模組子頁放 `nav` 頂層項目的 `children`、模組專屬的樹／清單放該項目的 `panel`；**不得依路徑切換 `sidebar`**（`sidebar` 只放全站共用內容）。元件預設值仍為 `single`（相容，無破壞性 API 變更）。
+- **新增必採用登記表 `ui-kit/ADOPTION.json`（同步至專案）**：每筆含 `id`、`since`、`level`（`required`／`recommended`）、`when`（適用的程式特徵）、`adopted`（已採用的程式特徵）、`todo`、`doc`、選填 `forbid`（舊寫法）。首筆 `shell-layout-dual`（`required`）。
+- **`check-project.mjs` 檢查必採用項目（CI 硬規則）**：對每筆 `when` 命中的專案——未命中 `adopted` 即 FAIL；`forbid` 命中的行 FAIL；`required` 只能以 `// KIT-GAP: <id>` 暫緩（轉 WARN，須交接 UI Team）；`recommended` 可在專案根目錄（自原始碼目錄往上找到 `.git` 為止）`ui-kit.adoption.json` 登記 `{ "decisions": { "<id>": { "status": "declined", "reason": "…" } } }`（轉 WARN）。輸出新增一行 `必採用項目：<id>=adopted|deferred|declined|missing`；`--json` 新增 `adoption` 陣列；新旗標 `--adoption-only`（只檢查必採用項目）、`--adoption <檔案>`（指定決策檔）。
+- **同步流程（`tools/sync-cli.mjs`）— 可移植行為規格**：
+  - PENDING 輸出在待套用 CHANGELOG 後加印「必採用項目」：`ADOPTION.json` 中 `since` 介於（`appliedVersion`, `version`］（依數字比較版號）的每一筆 `[id｜v since｜level] title：todo（依據 doc）`。
+  - `--ack` 新增必填 `--src <原始碼目錄>`（複本內有 `ADOPTION.json` 與 `check-project.mjs` 時）：先執行 `node <複本>/check-project.mjs <src> --adoption-only`，結束碼非 0 即拒絕 ack（exit 1，lock 不變）；缺 `--src` 亦 exit 1。其餘 lock 欄位與 `--verify` 判定不變。
+  - 自有同步腳本（如 SuperGrid 的 `scripts/ui-kit-sync.mjs`）請照上兩點移植。
+- **文件**：`AGENTS.md`／`CONTRIBUTING.md` 交接 Prompt 模板新增「必採用項目」列；UI Team 發版時，希望所有專案改用的功能必須登記 `ADOPTION.json` 並補測試，不得只寫「選用」。starter 範本改用 `layout="dual"` 與 `--ack --src src`。
+
 ## [1.11.0] - 2026-12-15
 
 回應 **SuperGrid**（組織圖初始捲動 `SG-ORGCHART-CENTER`、SplitPane 左欄寬度）：

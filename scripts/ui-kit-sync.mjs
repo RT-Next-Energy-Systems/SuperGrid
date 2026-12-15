@@ -4,7 +4,8 @@
 //   git clone https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit.git <暫存資料夾>
 //   node scripts/ui-kit-sync.mjs <暫存資料夾>     # 整個取代 docs/design-system/，並更新 scripts/ui-kit.lock.json
 //   node scripts/ui-kit-sync.mjs --verify         # 檢查 docs/design-system/ 是否與鎖定檔完全一致（測試也會跑），有待套用版本時 FAIL
-//   node scripts/ui-kit-sync.mjs --ack            # 依 ui-kit/AGENTS.md Step 1 套用完待套用 CHANGELOG 後確認（kit v1.8.0）
+//   node scripts/ui-kit-sync.mjs --ack            # 依 ui-kit/AGENTS.md Step 1 套用完待套用 CHANGELOG 後確認（kit v1.8.0）；
+//                                                 # 先跑 check-project --adoption-only，ADOPTION.json 必採用項目未採用即拒絕（kit v1.12.0）
 //
 // 鎖定檔分開記「已同步」（version）與「已套用」（appliedVersion）：未 --ack 前每次同步都重印待套用 CHANGELOG，--verify 失敗。
 //
@@ -19,6 +20,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 const REPO = resolve(import.meta.dirname, "..");
 const DEST = join(REPO, "docs", "design-system");
 const LOCK = join(REPO, "scripts", "ui-kit.lock.json");
+const SRC = join(REPO, "apps", "web", "src");
 const SOURCE = "https://github.com/RT-Next-Energy-Systems/RTnexen_UI_Kit";
 
 const walk = (dir) =>
@@ -69,8 +71,26 @@ export function changelogSince(changelog, since) {
   return changelog.match(/## \[[^\]]+\][\s\S]*?(?=\n## \[|$)/)?.[0].trim() ?? "";
 }
 
+/** 版號依數字比較（1.10.0 > 1.9.0）。 */
+export function cmpVersion(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  return 0;
+}
+
+/** ADOPTION.json 中 since 落在 (from, to] 的必採用項目（kit v1.12.0）。 */
+export function adoptionSince(from, to, file = join(DEST, "ui-kit", "ADOPTION.json")) {
+  if (!existsSync(file)) return [];
+  return (JSON.parse(readFileSync(file, "utf8")).items ?? []).filter((i) => cmpVersion(i.since, from) > 0 && cmpVersion(i.since, to) <= 0);
+}
+
 function printPending(lock) {
   console.log(`\n--- 待套用 CHANGELOG（已套用 v${lock.appliedVersion} → 已同步 v${lock.version}）---\n${lock.pendingChangelog ?? "（無）"}`);
+  const items = adoptionSince(lock.appliedVersion, lock.version);
+  if (items.length) {
+    console.log("\n--- 必採用項目（ADOPTION.json，不得以「選用」或「維持現狀」略過）---");
+    for (const i of items) console.log(`- [${i.id}｜v${i.since}｜${i.level}] ${i.title}：${i.todo}（依據 ${i.doc}）`);
+  }
   console.log("\nPENDING：依 ui-kit/AGENTS.md Step 1 套用上述全部變更後，執行 `node scripts/ui-kit-sync.mjs --ack`；未 ack 前 --verify 會 FAIL。");
 }
 
@@ -116,6 +136,15 @@ function main(args) {
     if (problems.length) {
       console.error("無法確認：docs/design-system/ 與鎖定檔不一致，請先還原");
       process.exit(1);
+    }
+    const checker = join(DEST, "ui-kit", "check-project.mjs");
+    if (existsSync(join(DEST, "ui-kit", "ADOPTION.json")) && existsSync(checker)) {
+      try {
+        execFileSync(process.execPath, [checker, SRC, "--adoption-only"], { stdio: "inherit" });
+      } catch {
+        console.error("無法確認：必採用項目未完成（見上方 FAIL），請先依 ui-kit/AGENTS.md Step 1 套用");
+        process.exit(1);
+      }
     }
     const lock = readLock();
     const from = lock.appliedVersion ?? lock.version;

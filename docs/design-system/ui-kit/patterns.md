@@ -54,7 +54,9 @@
 
 手機與平板一律無側欄（無側欄按鈕與抽屜）；電腦版嚴禁在任何位置顯示工具箱。
 
-### 桌面雙層側欄（`layout="dual"`，選用）
+### 桌面雙層側欄（`layout="dual"`，【必須】標準桌面版面，v1.12.0 起）
+
+自 v1.12.0 起，所有使用 `AppShell` 的專案**必須**明確傳 `layout="dual"`（元件預設值仍為 `single` 只為相容舊版，不代表可略過）；`check-project` 依 `ADOPTION.json` 的 `shell-layout-dual` 擋下未採用者，以及「依路徑切換 `sidebar`」的寫法。
 
 依據 GitLab Pajamas、VS Code Activity Bar＋Primary Sidebar、Fluent 2 Nav 的共識：第一層管「去哪個模組」，第二層管「這個模組裡的東西」，最多兩層，更深用 `Tree`。
 
@@ -67,7 +69,7 @@
 - **明確宣告**：模組專屬的樹／清單放該項目的 `panel`（`SideNavItem.panel`），子頁放 `children`；不靠路徑推斷、不自動搬移項目。全站共用的內容（我的最愛）才放 `sidebar`（留在第一層）。同一份樹狀資料全頁只出現一次（不得同時放 `sidebar` 與 `panel`）。
 - **地標**：第二層為 `section`（`aria-label`＝模組名稱），`children` 為獨立 `nav`（同名模組），與第一層 `nav`（`labels.navLabel`）不同名。
 - **跨裝置**：手機與平板不顯示第二層（與側欄同規則），`children` 與 `panel` 為電腦版專屬；雙螢幕時兩層皆在左螢幕。
-- 單欄（預設 `layout="single"`）行為完全不變；`layout="dual"` 下第一層的 `nav` 仍為 `flat`，`children` 只出現在第二層。
+- 單欄（`layout="single"`）僅保留相容，新舊專案皆不得選用；其行為完全不變；`layout="dual"` 下第一層的 `nav` 仍為 `flat`，`children` 只出現在第二層。
 
 ### 側欄無障礙、焦點與分區規範（桌面）
 

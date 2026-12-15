@@ -90,13 +90,15 @@ describe("PageSidebar (#94)", () => {
     expect(html).toContain("架構說明");
   });
 
-  it("Shell 只透過 AppShell nav 放一個 /kb 入口，且僅在 /kb/* 頁面提供 sidebar 讓其餘頁面第二層自動收合", () => {
+  it("Shell 用雙層側欄：/kb 入口只有一個，頁面樹放在 /kb 項目的 panel、不依路徑切換 sidebar", () => {
     const shell = readFileSync(join(import.meta.dirname, "Shell.tsx"), "utf8");
     const kbMatches = shell.match(/href:\s*"\/kb"/g) ?? [];
     // nav 與 tools 各一筆（沒有額外側欄重複入口）
     expect(kbMatches.length).toBe(2);
     expect(shell).not.toContain("NavGroupRow");
-    expect(shell).toContain('path === "/kb" || path.startsWith("/kb/") ? <PageSidebar collapsible={false} /> : undefined');
+    expect(shell).toContain('layout="dual"');
+    expect(shell).toContain("panel: <PageSidebar collapsible={false} />");
+    expect(shell).not.toMatch(/\bsidebar=\{/);
 
     const kitShell = readFileSync(join(import.meta.dirname, "../../../../../docs/design-system/ui-kit/components/shell.tsx"), "utf8");
     expect(kitShell).toContain("openDrawer: () => {}");
