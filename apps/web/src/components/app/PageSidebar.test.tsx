@@ -97,7 +97,14 @@ describe("PageSidebar (#94)", () => {
     expect(kbMatches.length).toBe(2);
     expect(shell).not.toContain("NavGroupRow");
     expect(shell).toContain('layout="dual"');
-    expect(shell).toContain("panel: <PageSidebar collapsible={false} />");
+    // /kb 總覽本身就是頁面樹：不傳 panel，第二層由 kit 自動隱藏；/kb/:pageId 才放頁面樹
+    expect(shell).toContain('panel: path === "/kb" ? undefined : <PageSidebar collapsible={false} />');
+    // 其餘模組不得為了讓第二層出現而傳 panel／children
+    for (const href of ["/", "/calendar", "/inbox", "/notes"]) {
+      const line = shell.split("\n").find((l) => l.includes(`{ href: "${href}", label: t(`) && l.includes("icon:"));
+      expect(line, href).toBeTruthy();
+      expect(line).not.toMatch(/\b(panel|children):/);
+    }
     expect(shell).not.toMatch(/\bsidebar=\{/);
 
     const kitShell = readFileSync(join(import.meta.dirname, "../../../../../docs/design-system/ui-kit/components/shell.tsx"), "utf8");

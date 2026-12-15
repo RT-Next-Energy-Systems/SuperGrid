@@ -42,3 +42,7 @@ SuperGrid 的設計規範（design、quick-reference、display-modes、motion、
 ## 更新（2026-12-15，kit v1.12.0）
 
 外殼改用 kit 的桌面雙層側欄（`AppShell layout="dual"`，kit 列為必須採用）：第一層為模組導覽，第二層常駐顯示目前模組的子頁（`children`）與模組專屬內容（`panel`，如知識庫頁面樹）。同步腳本 `--ack` 前會檢查 kit `ADOPTION.json` 的必採用項目。
+
+## 更新（2026-12-16，kit v1.13.0）
+
+第二層側欄只在需要時出現：目前頁面沒有第二層內容時（首頁、日曆、收件匣、便利貼、設定／帳號頁，以及沒有進行中專案時的專案頁）kit 不渲染第二層，內容區直接接在第一層右側。知識庫的頁面樹只在 `/kb/:pageId` 放進第二層；`/kb` 總覽本身就是同一份頁面樹，該頁不傳 `panel`。

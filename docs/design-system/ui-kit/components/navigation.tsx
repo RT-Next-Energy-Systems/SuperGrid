@@ -477,7 +477,7 @@ export interface SideNavItem {
   badge?: number;
   /** 可展開的子項（例：專案清單）；窄軌不顯示。AppShell layout="dual" 時改列在第二層情境面板 */
   children?: { href: string; label: string }[];
-  /** 僅 AppShell layout="dual"：此模組在第二層情境面板的自訂內容（SidebarSection＋Tree 等），接在 children 之下；僅電腦版 */
+  /** 僅 AppShell layout="dual"：此模組在第二層情境面板的自訂內容（SidebarSection＋Tree 等），接在 children 之下；僅電腦版。模組無 children 且 panel 未傳／null／false 時第二層自動隱藏，故「沒有內容」請傳 undefined，不要傳會渲染空白的元素 */
   panel?: ReactNode;
 }
 

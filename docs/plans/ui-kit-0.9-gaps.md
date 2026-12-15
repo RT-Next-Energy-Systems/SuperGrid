@@ -79,3 +79,9 @@
 - `components/app/Shell.tsx` 改用雙層側欄：第一層為模組，第二層常駐顯示目前模組內容；`/kb` 頁面樹改放該 nav 項目的 `panel`，不再依路徑切換 `sidebar`；專案清單維持 `children`。
 - `scripts/ui-kit-sync.mjs` 依 kit 1.12.0 規格加入必採用檢查：PENDING 加印必採用項目，`--ack` 前執行 `check-project --adoption-only`。
 
+
+## 1.13.0 清查（2026-12-16，kit 9e7a54b）
+- kit 規範變更：第二層沒有內容時自動隱藏（取代 1.9.0「無內容仍佔位只顯示標題」）。全專案只有 `Shell.tsx` 使用 `AppShell`；`nav` 中只有專案（`children`）與知識庫（`panel`）有第二層內容，其餘模組與帳號頁不傳 `children`／`panel`，第二層自動隱藏。
+- 知識庫 `panel` 改為只在 `/kb/:pageId` 傳入；`/kb` 總覽的內容就是頁面樹，避免同頁出現兩份。
+- `PageSidebar` 在第二層（`collapsible={false}`）載入中改顯示骨架，不再回傳空白讓第二層只剩標題。
+- 無 `KIT-GAP` 需清理；`check-project` PASS、`--ack` 與 `--verify` 通過。

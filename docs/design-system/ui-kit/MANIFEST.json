@@ -1,6 +1,6 @@
 {
   "name": "@rtnexen/ui-kit",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "files": [
     {
       "path": "ADOPTION.json",
@@ -9,8 +9,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 10174,
-      "sha256": "fd760a421c3d1d139a1a39e37efa36a1b5a0c965f49dab2c8c9c02d9b7d6b047"
+      "bytes": 10336,
+      "sha256": "b2c1c7bdb715b41f53dcb6cab988b18371640d22d0fecccdc42a6e0f57a85198"
     },
     {
       "path": "ICONS.md",
@@ -24,8 +24,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 42098,
-      "sha256": "809f335b329dc6e48ff7bb7b9694229aaa02172a95ccfa110c83aeeddf257076"
+      "bytes": 42143,
+      "sha256": "866db8b5e620348765595cebee8ac27e895c3755595d1154f2c0ae6a734e964a"
     },
     {
       "path": "UI.tsx",
@@ -49,8 +49,8 @@
     },
     {
       "path": "components/navigation.tsx",
-      "bytes": 44061,
-      "sha256": "4c503b6e23c799173b5bf0b1825b58b8c9828b76e3ffd558deb2cbb5f8e332ed"
+      "bytes": 44215,
+      "sha256": "2635c610dc6c5f02540dbd413b27545724a1f30b46957f5812c101a34eb2d79f"
     },
     {
       "path": "components/orgchart.tsx",
@@ -79,8 +79,8 @@
     },
     {
       "path": "components/shell.tsx",
-      "bytes": 35134,
-      "sha256": "82a647ded698739e23b37f693d9fa0877bb4d5a60320e07e3465f3039945eb41"
+      "bytes": 35661,
+      "sha256": "d411e03772af505441f894269cafe028ffc40a99e60966ac25f7efe1eeed040a"
     },
     {
       "path": "check-project.mjs",
@@ -100,7 +100,7 @@
     {
       "path": "VERSION",
       "bytes": 7,
-      "sha256": "c92df6bdde330be219d62f48ec6490b01889436f2f59027aab200e74de619168"
+      "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
     },
     {
       "path": "layer-order.css",
@@ -109,8 +109,8 @@
     },
     {
       "path": "patterns.md",
-      "bytes": 28451,
-      "sha256": "eab2d3c85c971733d868ef25d12489e6aebdeda4ca787b136be91e9c423606a2"
+      "bytes": 28944,
+      "sha256": "27f2aca4858a70e418ba4501ae74caf9bbefc5c5a7b4f5027de6bf3aa93fe67c"
     },
     {
       "path": "preview.html",

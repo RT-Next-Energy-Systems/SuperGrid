@@ -35,7 +35,7 @@
 - **CSS 層級順序**：入口檔（`main.tsx`／entry）第一行必須是 `import "@rtnexen/ui-kit/layer-order.css";`（複本使用則 `./ui-kit/layer-order.css`），全專案只載入一次 `ui.css`。
 - **版面與返回鍵（強制）**：
   - 每個頁面必須包在 `AppShell` 內；禁止自組側欄、底部導覽、`PageBar`、返回按鈕、工具箱。須遵守 `patterns.md` 第 1 節跨裝置硬規範：**電腦版嚴禁在任何位置顯示工具箱（工具箱專屬於手機與平板）**；**手機與平板模式（含直式與橫式）嚴禁顯示側欄按鈕**；完整品牌文字傳給 `brand`（供側欄標題與 PWA 標題列），每個頂層 `nav` 項目皆須提供明確 `icon`。
-  - **桌面側欄一律用 `AppShell layout="dual"`（【硬】，v1.12.0 起，`ADOPTION.json`：`shell-layout-dual`）**：第一層與單欄相同；第二層常駐不收合，模組子頁放該 `nav` 頂層項目的 `children`、模組專屬的樹／清單放該項目的 `panel`，**不得依路徑切換 `sidebar`**（`sidebar` 只放全站共用內容）；禁止自組第二層面板，規則見 `patterns.md`「桌面雙層側欄」。
+  - **桌面側欄一律用 `AppShell layout="dual"`（【硬】，v1.12.0 起，`ADOPTION.json`：`shell-layout-dual`）**：第一層與單欄相同；第二層有內容時常駐不收合、沒有內容的頁面自動隱藏（v1.13.0），模組子頁放該 `nav` 頂層項目的 `children`、模組專屬的樹／清單放該項目的 `panel`，**不得依路徑切換 `sidebar`**（`sidebar` 只放全站共用內容）；禁止自組第二層面板，也不得為了讓第二層出現而塞空狀態／說明文字或傳渲染結果為空的 `panel`，規則見 `patterns.md`「桌面雙層側欄」。
   - 所有深層／詳情／編輯／流程頁面**強制**使用 `AppShell` 的 `level="child"` + `onBack`（或 `PageBar onBack`／`BackButton`），禁止自刻返回按鈕或直接於一般按鈕 `onClick={() => history.back() / navigate(-1)}`。
   - 以 `data-ui-device="desktop|tablet|phone"` 確保三種裝置版面與深色模式皆正常。
 - **禁止與允許**：

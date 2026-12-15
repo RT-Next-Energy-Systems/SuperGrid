@@ -99,7 +99,8 @@ export type AppShellProps = ShellPage & {
   /**
    * 桌面側欄版面：single（預設，單欄）或 dual（雙層）。
    * dual：第一層＝與 single 完全相同的側欄（brand、nav、sidebar、指令面板、帳號；釘選／窄軌疊蓋展開、Ctrl/Cmd+\ 邏輯不變）；
-   * 第二層＝常駐情境面板（--ui-sidebar-panel-w），顯示目前模組（nav 頂層項目）的名稱、children 與 panel，永不收合。手機／平板不受影響。
+   * 第二層＝常駐情境面板（--ui-sidebar-panel-w），顯示目前模組（nav 頂層項目）的名稱、children 與 panel，永不收合；
+   * 目前頁面沒有第二層內容（無對應模組，或模組 children 為空且未傳 panel）時第二層自動隱藏。手機／平板不受影響。
    */
   layout?: "single" | "dual";
   /** 導覽群組之外的側欄內容（專案樹、頁面樹、可展開區塊，可用 SidebarSection 分區）；僅電腦版顯示（手機／平板無側欄）。接在導覽之下。傳函式可同時提供窄軌版本（rail 為 true 時只留圖示） */
@@ -269,7 +270,7 @@ const PIN_MIN_WIDTH = 1024;
 /**
  * 整個應用外殼（patterns.md 第 1 節）：版面、導覽、頂列、返回、工具箱全部內建，使用方只傳資料與頁面內容。
  * 桌面：預設釘選的側欄（≥1024px，嚴禁顯示工具箱），否則為窄軌圖示列，點開以疊蓋方式展開（Ctrl/Cmd+\ 切換、Esc 收回）。
- * layout="dual" 時在側欄右側加上常駐的第二層情境面板（目前模組的 children＋panel），第二層永不收合。
+ * layout="dual" 時在側欄右側加上常駐的第二層情境面板（目前模組的 children＋panel），第二層永不收合；頁面沒有第二層內容時自動隱藏。
  * 並排雙螢幕（折疊裝置）：側欄在左螢幕、內容在右螢幕。
  * 手機與平板直式：底部 5 格膠囊導覽（導覽項目、工具箱、帳號；可橫滑切換），嚴禁顯示側欄按鈕。
  * 平板橫式：底部左右雙角落浮動控制膠囊（左下主導覽、右下指令／通知／工具箱／帳號），嚴禁顯示側欄按鈕。
@@ -360,7 +361,8 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const sideContent = (rail: boolean) => (typeof sidebar === "function" ? sidebar({ rail }) : rail ? null : sidebar);
   const scrim = useAnimatedPresence(!docked && expanded, 150);
 
-  // 雙層：第二層情境面板跟隨目前模組（nav 頂層項目；深層頁歸到最長前綴），常駐不收合
+  // 雙層：第二層情境面板跟隨目前模組（nav 頂層項目；深層頁歸到最長前綴），常駐不收合。
+  // 目前頁面沒有第二層內容（無對應模組，或模組 children 為空且未傳 panel）時整個第二層不渲染，內容區直接接在第一層右側。
   const dual = layout === "dual" && sideLayout;
   const activeModule = dual
     ? nav
@@ -368,18 +370,20 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
         .filter((i) => under(i.href) || i.children?.some((c) => under(c.href)))
         .sort((a, b) => b.href.length - a.href.length)[0]
     : undefined;
-  const activeChild = activeModule?.children?.filter((c) => under(c.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
-  const panelTitle = activeModule?.label ?? (accountActive ? account!.name : undefined);
-  const panelTree = dual ? (
-    // 無對應模組時不命名（不成為地標），避免與第一層 aside 同名
-    <section className="ui-shell-panel" aria-label={panelTitle}>
+  const moduleChildren = activeModule?.children?.length ? activeModule.children : undefined;
+  const modulePanel = activeModule?.panel;
+  const hasModulePanel = modulePanel !== undefined && modulePanel !== null && modulePanel !== false && modulePanel !== "";
+  const panelModule = activeModule && (moduleChildren || hasModulePanel) ? activeModule : undefined;
+  const activeChild = moduleChildren?.filter((c) => under(c.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const panelTree = panelModule ? (
+    <section className="ui-shell-panel" aria-label={panelModule.label}>
       <div className="ui-shell-panelhead">
-        {panelTitle && <h2 className="ui-shell-paneltitle">{panelTitle}</h2>}
+        <h2 className="ui-shell-paneltitle">{panelModule.label}</h2>
       </div>
       <div className="ui-shell-panelbody">
-        {activeModule?.children?.length ? (
-          <nav aria-label={activeModule.label} className="ui-shell-panelnav">
-            {activeModule.children.map((c) => (
+        {moduleChildren ? (
+          <nav aria-label={panelModule.label} className="ui-shell-panelnav">
+            {moduleChildren.map((c) => (
               <a
                 key={c.href}
                 href={c.href}
@@ -392,7 +396,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
             ))}
           </nav>
         ) : null}
-        {activeModule?.panel}
+        {hasModulePanel ? modulePanel : null}
       </div>
     </section>
   ) : null;
@@ -607,7 +611,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
         )}
         <div className="ui-shell-body">
           {spanned && (
-            <div className={join("ui-shell-spanned-side", dual && "ui-shell-spanned-side--dual")}>
+            <div className={join("ui-shell-spanned-side", panelModule && "ui-shell-spanned-side--dual")}>
               <aside className="ui-shell-side ui-shell-side--spanned" aria-label={ui.labels.sidebarLabel}>
                 <div className="ui-shell-side-inner ui-shell-side-inner--full">{renderSidebar(false)}</div>
               </aside>
