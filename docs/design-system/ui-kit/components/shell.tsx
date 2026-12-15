@@ -1,5 +1,6 @@
 "use client";
-import { Component, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type ReactNode } from "react";
+import { Component, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { join, useAnimatedPresence, useDevice, useOnline } from "./platform";
 import { BellSvg, ChevronRightSvg, type Icon, type MobileHeaderMode, SearchSvg, ShellContext, type ShellContextValue, ToolboxSvg, UIContext, type UINavigateHandler, handleUiNavigate, useUI } from "./context";
 import { Avatar, Badge, Banner, Button, EmptyState } from "./primitives";
@@ -267,6 +268,42 @@ function useTabletLayout(wide: boolean): "portrait" | "landscape" {
 
 const PIN_MIN_WIDTH = 1024;
 
+interface PanelEntry {
+  id: string;
+  title?: string;
+}
+interface PanelSlotValue {
+  available: boolean;
+  target: HTMLElement | null;
+  register: (entry: PanelEntry) => () => void;
+}
+const PanelSlotContext = createContext<PanelSlotValue | null>(null);
+
+export interface ShellPanelProps {
+  /** 第二層標題；省略時沿用目前模組名稱（頁面不屬於任何 nav 模組時必填，例：設定） */
+  title?: string;
+  children: ReactNode;
+}
+
+/**
+ * 頁面把「依頁面狀態而定」的第二層內容放進 AppShell layout="dual" 的第二層情境面板（patterns.md §1「第二層放什麼」）：
+ * 分區導覽（設定的個人／組織）、資料夾與篩選（收件匣）、頁面工具（日曆的迷你月曆與圖層）。
+ * 只在電腦版雙層時渲染（其餘情況回傳 null）；手機／平板請依 useShell()?.panelAvailable 為 false 時在頁面內顯示同一份控制。
+ * 掛上即讓第二層出現，卸載後若模組也沒有 children／panel，第二層自動隱藏。
+ */
+export function ShellPanel({ title, children }: ShellPanelProps) {
+  const slot = useContext(PanelSlotContext);
+  const id = useId();
+  const available = !!slot?.available;
+  const register = slot?.register;
+  useLayoutEffect(() => {
+    if (!available || !register) return;
+    return register({ id, title });
+  }, [available, register, id, title]);
+  if (!available || !slot?.target) return null;
+  return createPortal(children, slot.target);
+}
+
 /**
  * 整個應用外殼（patterns.md 第 1 節）：版面、導覽、頂列、返回、工具箱全部內建，使用方只傳資料與頁面內容。
  * 桌面：預設釘選的側欄（≥1024px，嚴禁顯示工具箱），否則為窄軌圖示列，點開以疊蓋方式展開（Ctrl/Cmd+\ 切換、Esc 收回）。
@@ -292,6 +329,12 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const main = useRef<HTMLElement>(null);
   const bottomRef = useRef<HTMLElement>(null);
   const firstCurrent = useRef(current);
+  const [pageEntries, setPageEntries] = useState<PanelEntry[]>([]);
+  const [panelSlot, setPanelSlot] = useState<HTMLDivElement | null>(null);
+  const registerPanel = useCallback((entry: PanelEntry) => {
+    setPageEntries((list) => [...list.filter((e) => e.id !== entry.id), entry]);
+    return () => setPageEntries((list) => list.filter((e) => e.id !== entry.id));
+  }, []);
   const preserveExpandedRef = useRef<string | null>(null);
 
   // 強制手機時不分左右螢幕；其餘雙螢幕視為側欄版面
@@ -373,16 +416,20 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const moduleChildren = activeModule?.children?.length ? activeModule.children : undefined;
   const modulePanel = activeModule?.panel;
   const hasModulePanel = modulePanel !== undefined && modulePanel !== null && modulePanel !== false && modulePanel !== "";
-  const panelModule = activeModule && (moduleChildren || hasModulePanel) ? activeModule : undefined;
+  const hasModuleContent = !!activeModule && (!!moduleChildren || hasModulePanel);
+  // 頁面以 <ShellPanel> 放進第二層的內容（依頁面狀態：分區導覽、篩選、迷你月曆…）；最後掛上的優先決定標題
+  const pageEntry = dual ? pageEntries[pageEntries.length - 1] : undefined;
+  const panelShown = dual && (hasModuleContent || !!pageEntry);
+  const panelTitle = pageEntry?.title ?? activeModule?.label;
   const activeChild = moduleChildren?.filter((c) => under(c.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
-  const panelTree = panelModule ? (
-    <section className="ui-shell-panel" aria-label={panelModule.label}>
+  const panelTree = panelShown ? (
+    <section className="ui-shell-panel" aria-label={panelTitle}>
       <div className="ui-shell-panelhead">
-        <h2 className="ui-shell-paneltitle">{panelModule.label}</h2>
+        {panelTitle && <h2 className="ui-shell-paneltitle">{panelTitle}</h2>}
       </div>
       <div className="ui-shell-panelbody">
         {moduleChildren ? (
-          <nav aria-label={panelModule.label} className="ui-shell-panelnav">
+          <nav aria-label={activeModule!.label} className="ui-shell-panelnav">
             {moduleChildren.map((c) => (
               <a
                 key={c.href}
@@ -396,10 +443,12 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
             ))}
           </nav>
         ) : null}
-        {hasModulePanel ? modulePanel : null}
+        {hasModuleContent && hasModulePanel ? modulePanel : null}
+        {pageEntry && <div ref={setPanelSlot} className="ui-shell-panelslot" />}
       </div>
     </section>
   ) : null;
+  const panelSlotCtx = useMemo<PanelSlotValue>(() => ({ available: dual, target: pageEntry ? panelSlot : null, register: registerPanel }), [dual, pageEntry, panelSlot, registerPanel]);
 
   useEffect(() => {
     const preserveHref = preserveExpandedRef.current;
@@ -569,8 +618,9 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
       },
       openCommand: onCommand,
       onUnread,
+      panelAvailable: dual,
     }),
-    [device, sideLayout, floatNav, mobileHeader, unread, onCommand, onUnread],
+    [device, sideLayout, floatNav, mobileHeader, unread, onCommand, onUnread, dual],
   );
   const unreadButton = onUnread ? (
     <span className="ui-shell-bell">
@@ -582,6 +632,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
   const showPhoneUnreadOnly = !showShellPageBar && mobileHeader === "minimal" && device === "phone" && onUnread && unread > 0;
   const shellTree = (
     <ShellContext.Provider value={shellCtx}>
+      <PanelSlotContext.Provider value={panelSlotCtx}>
       <div className="ui-shell" data-device={device} data-tablet-layout={device === "tablet" ? (landscape ? "landscape" : "portrait") : undefined} data-nav={sideLayout ? "side" : floatNav ? "float" : "bottom"} data-spanned={spanned || undefined}>
         <a
           className="ui-skip"
@@ -611,7 +662,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
         )}
         <div className="ui-shell-body">
           {spanned && (
-            <div className={join("ui-shell-spanned-side", panelModule && "ui-shell-spanned-side--dual")}>
+            <div className={join("ui-shell-spanned-side", panelShown && "ui-shell-spanned-side--dual")}>
               <aside className="ui-shell-side ui-shell-side--spanned" aria-label={ui.labels.sidebarLabel}>
                 <div className="ui-shell-side-inner ui-shell-side-inner--full">{renderSidebar(false)}</div>
               </aside>
@@ -772,6 +823,7 @@ export function AppShell({ nav, current, tools, brand, title, breadcrumbs, searc
           </BottomSheet>
         )}
       </div>
+      </PanelSlotContext.Provider>
     </ShellContext.Provider>
   );
   return onNavigate ? <UIContext.Provider value={ui}>{shellTree}</UIContext.Provider> : shellTree;

@@ -21,5 +21,5 @@ export { DataTable } from "./components/data";
 export { OrgChart } from "./components/orgchart";
 export type { DataTableColumn, DataTableProps } from "./components/data";
 export type { OrgChartNode, OrgChartProps } from "./components/orgchart";
-export { PageErrorBoundary, SidebarSection, AppShell } from "./components/shell";
-export type { PageErrorBoundaryProps, ShellTool, ShellAccount, AppShellProps, SidebarSectionProps } from "./components/shell";
+export { PageErrorBoundary, SidebarSection, AppShell, ShellPanel } from "./components/shell";
+export type { PageErrorBoundaryProps, ShellTool, ShellAccount, AppShellProps, SidebarSectionProps, ShellPanelProps } from "./components/shell";

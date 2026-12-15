@@ -75,7 +75,7 @@ describe("深色模式邊框線清晰度", () => {
 
 // 「目前所在」只用 --selected（舊版 design.md（已由 RTnexen UI Kit 取代，ADR 0055） 3.3）：導覽、分頁、切換器、側邊欄、頁面樹不能退回灰底的 accent。
 describe("選取色（design.md 3.3）", () => {
-  const files = ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]; // Shell 與 Segmented 改用 kit 的 AppShell／.ui-nav-active／.ui-selected（ADR 0055），選取色由 kit 的 token 保證
+  const files = ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/Tabs.tsx"]; // Shell 與 Segmented 改用 kit 的 AppShell／.ui-nav-active／.ui-selected（ADR 0055），選取色由 kit 的 token 保證
   it.each(files)("%s 用 bg-selected（側欄與頁面樹用 .nav-active）表示目前所在，不用灰底 accent", (f) => {
     const t = readFileSync(join(import.meta.dirname, f), "utf8");
     expect(t).toMatch(/bg-selected|nav-active/);
@@ -99,7 +99,7 @@ describe("選取底色上的文字不會被元件預設蓋掉", () => {
     expect(kitCss).toMatch(/\.ui-selected \{[^}]*color: var\(--ui-selected-foreground\)/);
   });
   it("選取項掛 on-selected，裡面的 muted 小圖示與計數才不會在實心底上看不見", () => {
-    for (const f of ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/SideNav.tsx", "components/app/Tabs.tsx"]) {
+    for (const f of ["components/app/PageSidebar.tsx", "components/app/PageTree.tsx", "components/app/Tabs.tsx"]) {
       // 側欄與頁面樹用 .nav-active（淡底，不是實心 --selected），裡面的 muted 不需要也不能改成選取字色。
       if (f.endsWith("PageSidebar.tsx") || f.endsWith("PageTree.tsx")) expect(src(f), f).toContain("nav-active");
       else expect(src(f), f).toContain("on-selected");

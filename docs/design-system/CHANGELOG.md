@@ -2,6 +2,23 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
+## [1.14.1] - 2026-12-16
+
+回應 **SuperGrid**（同步 v1.14.0 後 `check-project` 把登入頁的品牌裝飾欄 `<Landmark as="aside" className="hidden … lg:flex">` 誤判為頁面內桌面左欄；登入頁不在 `AppShell` 內，沒有第二層可放）：
+
+- **`check-project.mjs`：`forbid` 規則可逐行標例外**：在命中的同一行或上一行寫 `ui-kit-allow: <id> <理由>`（JSX 用 `{/* … */}`），該行改為 WARN 並印出理由；**理由必填**，只寫 id 仍 FAIL。僅用於單行特徵誤判（不屬於該規則的情境），不得用來略過真正該改的寫法；真正暫緩仍用 `// KIT-GAP: <id>`。
+- `ui-kit/AGENTS.md` 補上 `shell-panel-page-subnav` 的例外寫法；測試補「有理由轉警告、無理由仍 FAIL」。
+
+## [1.14.0] - 2026-12-16
+
+回應 **SuperGrid**（v1.13.0 後只剩專案有第二層；但設定、收件匣、日曆其實都有「桌面常駐的次要導覽或篩選」，只是各頁自組在頁面內：設定的黏性分組 `SideNav`、收件匣頂列的未讀／全部、日曆 `xl` 才出現的迷你月曆＋圖層左欄，第二層因此空著）：
+
+- **新增 `ShellPanel`（`shell.tsx`，`beta`）**：頁面把依頁面狀態而定的內容放進 `AppShell layout="dual"` 第二層（React portal）。掛上即顯示第二層、卸載後若模組也沒有 `children`／`panel` 即隱藏；`title` 決定第二層標題（省略時沿用模組名稱；頁面不屬於任何 `nav` 模組時必填，例：設定）。順序：模組 `children` → 模組 `panel` → `ShellPanel`。只在電腦版雙層渲染，其餘回傳 `null`。新類別 `.ui-shell-panelslot`。
+- **`useShell()` 新增 `panelAvailable`**：電腦版雙層為 `true`。頁面據此決定分區導覽／篩選放 `ShellPanel`（`true`）或留在頁面內（`false`：手機、平板、單欄），不再用斷點類別自行判斷。
+- **規範變更 — `patterns.md` §1 新增「第二層放什麼」情境表**：模組子頁清單（專案）→ `children`；模組固定的樹（知識庫頁面樹）→ `panel`；頁面分區導覽（設定：個人／組織）→ `ShellPanel title` ＋分組 `SideNav`；資料夾／篩選（收件匣：未讀、全部，附數量）→ `ShellPanel` ＋ `SideNav`（`badge`）；頁面工具與篩選（日曆：迷你月曆、圖層）→ `ShellPanel` ＋ `SidebarSection`；無（首頁、便利貼）→ 不傳，第二層隱藏。另列「不放第二層」：主要動作、主內容本身、選取後詳情、與主內容重複的資料、說明與空狀態。**禁止頁面自組桌面專用左欄**；同一份控制在電腦版只出現一次。
+- **必採用項目 `shell-panel-page-subnav`（`ADOPTION.json`，`required`）**：專案出現頁面內桌面專用左欄（黏性或斷點才出現的 `SideNav`、`hidden … md:flex` 等的 `aside`／`as="aside"`）即須採用 `<ShellPanel>`，且這些行由 `check-project` 標為 FAIL。
+- 測試：`ShellPanel` 於無模組頁（設定）以 `title` 命名、與模組 `children` 並存、卸載後隱藏、手機不渲染且 `panelAvailable` 為 `false`；`check-project` 對黏性 `SideNav` 與斷點 `aside` FAIL、`ShellPanel` 通過、`overflow-hidden` 不誤判。
+
 ## [1.13.0] - 2026-12-16
 
 回應 **SuperGrid**（採用 v1.12.0 雙層側欄後，只有「專案」模組有第二層內容；首頁、日曆、收件匣、便利貼、設定／帳號頁的第二層只剩一個標題、整欄空白）：

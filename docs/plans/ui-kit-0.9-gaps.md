@@ -86,3 +86,12 @@
 - `PageSidebar` 在第二層（`collapsible={false}`）載入中改顯示骨架，不再回傳空白讓第二層只剩標題。
 - 無 `KIT-GAP` 需清理；`check-project` PASS、`--ack` 與 `--verify` 通過。
 - 補充：第二層只保留給專案（`children`）；知識庫移除 `panel`，頁面樹只在 `/kb` 總覽頁，`/kb/:pageId` 以麵包屑回到總覽。`PageSidebar` 元件保留（匯出的連結工具仍被 `KbOverview`／`ProjectKb`／`SourceBanner` 使用）。
+
+## 1.14.0–1.14.1 清查（2026-12-16，kit cb02eb7、79ebd55）
+- 必採用 `shell-panel-page-subnav`：頁面內桌面專用左欄改放 `ShellPanel`。
+  - 設定：`SettingsNav.tsx` 移除黏性左欄，電腦版分組分頁改用 kit `SideNav` 放 `<ShellPanel title="設定">`；手機／平板維持頂列 `Tabs`。SuperGrid 自有的 `components/app/SideNav.tsx` 不再使用，已刪除（guard 改檢查 kit `SideNav`）。
+  - 收件匣：未讀／全部改為第二層連結（未讀附數量）；手機／平板維持 `Segmented`。換篩選時清除選取改由網址驅動。
+  - 日曆：移除 `xl` 才出現的左欄，迷你月曆與分類改放第二層（kit `SidebarSection` 可收合，狀態仍記在本機）；手機／平板維持 `PageBarFilters`。
+- 知識庫頁面樹恢復放第二層（`/kb/:pageId`）。
+- 登入頁品牌裝飾欄（不在 `AppShell` 內）被單行規則誤判，以 kit 1.14.1 的 `ui-kit-allow: shell-panel-page-subnav <理由>` 標註例外（WARN）。
+- 便利貼的篩選在專案分頁共用元件內、首頁為儀表板，依情境表維持不放第二層。

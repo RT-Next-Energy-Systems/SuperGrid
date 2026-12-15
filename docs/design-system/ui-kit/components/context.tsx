@@ -216,6 +216,8 @@ export interface ShellContextValue {
   openTools: () => void;
   openCommand?: () => void;
   onUnread?: () => void;
+  /** 此頁可使用第二層情境面板（電腦版 AppShell layout="dual"）。為 true 時頁面的分區導覽／篩選改放 <ShellPanel>，頁面內不再重複；false（手機、平板、單欄）時留在頁面內 */
+  panelAvailable: boolean;
 }
 
 export const ShellContext = createContext<ShellContextValue | null>(null);

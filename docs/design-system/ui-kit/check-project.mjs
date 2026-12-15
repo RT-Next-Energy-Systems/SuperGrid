@@ -103,7 +103,14 @@ for (const item of registry.items ?? []) {
   if (state !== "deferred") {
     for (const { pattern, message } of item.forbid ?? []) {
       const re = new RegExp(pattern);
-      for (const c of code) c.lines.forEach((l, i) => { if (!/KIT-GAP/.test(l) && re.test(l)) aErrors.push(`${c.rel}:${i + 1} ${tag} ${message}`); });
+      // 例外：同一行或上一行標 ui-kit-allow: <id> <理由>（理由必填），轉為 WARN 留痕；用於規則以單行特徵誤判的情況（例：AppShell 外的登入頁品牌欄）
+      const allow = new RegExp(`ui-kit-allow:\\s*${item.id}\\s+([^*}\\n]*[^\\s*}])`);
+      for (const c of code) c.lines.forEach((l, i) => {
+        if (/KIT-GAP/.test(l) || !re.test(l)) return;
+        const m = allow.exec(l) ?? (i > 0 ? allow.exec(c.lines[i - 1]) : null);
+        if (m) aWarns.push(`${c.rel}:${i + 1} ${tag} 已標註例外（${m[1].trim()}）`);
+        else aErrors.push(`${c.rel}:${i + 1} ${tag} ${message}`);
+      });
     }
   }
   adoption.push({ id: item.id, level: item.level, since: item.since, state });

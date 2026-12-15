@@ -1553,7 +1553,7 @@ dialog.ui-cmd:not([open]) { display: none; }
 }
 .ui-shell-sidefoot--rail { padding-inline: 0.375rem; }
 [data-ui-touch="true"] .ui-shell-sidefoot--rail { padding-inline: 0.125rem; }
-/* 雙層（layout="dual"）第二層情境面板：常駐、固定寬、無開合鈕；第一層疊蓋展開時被蓋住（z-index 低於 .ui-shell-side） */
+/* 雙層（layout="dual"）第二層情境面板：有內容時常駐、固定寬、無開合鈕；無內容的頁面不渲染；第一層疊蓋展開時被蓋住（z-index 低於 .ui-shell-side） */
 .ui-shell-panel {
   box-sizing: border-box;
   display: flex;
@@ -1579,6 +1579,8 @@ dialog.ui-cmd:not([open]) { display: none; }
   padding: 0.25rem 0.5rem 0.5rem;
 }
 .ui-shell-panelnav { display: flex; flex-direction: column; gap: 0.125rem; }
+/* 頁面以 ShellPanel 放入第二層的內容（分區導覽、篩選、頁面工具），接在模組 children／panel 之下 */
+.ui-shell-panelslot { display: flex; min-width: 0; flex-direction: column; gap: 0.5rem; }
 .ui-shell-spanned-side { display: flex; min-width: 0; min-height: 0; }
 .ui-shell-spanned-side > .ui-shell-side--spanned { flex: 1 1 auto; }
 .ui-shell-spanned-side--dual > .ui-shell-side--spanned { flex: 0 0 var(--ui-sidebar-w); }

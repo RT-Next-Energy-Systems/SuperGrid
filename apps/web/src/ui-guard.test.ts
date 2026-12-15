@@ -47,16 +47,20 @@ describe("同一種能力只有一套 UI", () => {
     expect(readFileSync(join(SRC, "pages/project/WorkItems.tsx"), "utf8")).not.toMatch(/(get|setParam)\(\s*"view"/);
   });
 
-  it("分組導覽只有 SideNav 一套：設定側欄與窄螢幕分頁吃同一份分組，群組標題不自刻", () => {
+  it("分組導覽只有 kit SideNav 一套：電腦版放第二層（ShellPanel），窄螢幕分頁吃同一份分組，群組標題不自刻", () => {
     const nav = readFileSync(join(SRC, "pages/settings/SettingsNav.tsx"), "utf8");
     expect(nav).toMatch(/<SideNav\b/);
+    expect(nav).toMatch(/import \{[^}]*\bSideNav\b[^}]*\} from "@kit\/UI"/);
+    expect(nav).toMatch(/<ShellPanel title=\{t\("nav\.settings"\)\}>/);
+    // 電腦版不在頁面內重複：分頁只在沒有第二層時出現
+    expect(nav).toMatch(/\{tabs && <Tabs\b/);
     expect(nav).not.toMatch(/<nav\b/);
     // 窄螢幕的分頁帶 group 欄位（Tabs 會插入小字標題與分隔線）。
     expect(nav).toMatch(/group:\s*g\.label/);
     // 群組標題的樣式只寫在 SideNav／Tabs：頁面不自己用 <p> 做「小字灰色標題」再接一串連結。
     expect(offenders((t) => /<p className="[^"]*px-3 text-xs[^"]*text-muted-foreground">\{t\("settings\./.test(t))).toEqual([]);
     // 每個群組必須有標題（型別上 label 為必填）。
-    expect(readFileSync(join(SRC, "components/app/SideNav.tsx"), "utf8")).toMatch(/label: string;/);
+    expect(nav).toMatch(/interface NavGroup \{[^}]*\blabel: string;/);
   });
 
   it("複製文字一律走 copyText，不直接呼叫 navigator.clipboard", () => {

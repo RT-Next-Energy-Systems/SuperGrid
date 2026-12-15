@@ -17,6 +17,26 @@
           "message": "依目前路徑切換 sidebar：模組專屬內容請放該 nav 項目的 panel（SideNavItem.panel），sidebar 只放全站共用內容"
         }
       ]
+    },
+    {
+      "id": "shell-panel-page-subnav",
+      "since": "1.14.0",
+      "level": "required",
+      "title": "頁面的分區導覽／篩選放第二層（ShellPanel）",
+      "doc": "ui-kit/patterns.md §1「第二層放什麼」",
+      "when": "<SideNav\\b[^\\n]*(?:[\\s\"'`]sticky[\\s\"'`]|[\\s\"'`]hidden[\\s\"'`][^\\n]*\\b(?:sm|md|lg|xl|2xl):(?:flex|block|grid))|(?:<aside\\b|\\bas=[\"']aside[\"'])[^\\n]*[\\s\"'`]hidden[\\s\"'`][^\\n]*\\b(?:sm|md|lg|xl|2xl):(?:flex|block|grid)",
+      "adopted": "<ShellPanel[\\s>]",
+      "todo": "頁面內只在桌面出現的左側導覽／篩選欄（黏性 SideNav、hidden md:flex 的 aside）改為 <ShellPanel title=…> 放進第二層；手機／平板依 useShell()?.panelAvailable === false 留在頁面內（PageBar 的 Tabs／Segmented／PageBarFilters），同一份控制不得在電腦版重複。",
+      "forbid": [
+        {
+          "pattern": "<SideNav\\b[^\\n]*(?:[\\s\"'`]sticky[\\s\"'`]|[\\s\"'`]hidden[\\s\"'`][^\\n]*\\b(?:sm|md|lg|xl|2xl):(?:flex|block|grid))",
+          "message": "頁面內的桌面左側導覽（黏性或斷點才出現的 SideNav）：改放 <ShellPanel>，手機／平板以 useShell()?.panelAvailable 判斷留在頁面內"
+        },
+        {
+          "pattern": "(?:<aside\\b|\\bas=[\"']aside[\"'])[^\\n]*[\\s\"'`]hidden[\\s\"'`][^\\n]*\\b(?:sm|md|lg|xl|2xl):(?:flex|block|grid)",
+          "message": "頁面內只在桌面出現的左欄（aside）：改放 <ShellPanel>，不得自組第二層"
+        }
+      ]
     }
   ]
 }

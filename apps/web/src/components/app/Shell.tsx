@@ -1,4 +1,4 @@
-// 應用外殼（ADR 0055）：由 RTnexen UI Kit 的 <AppShell> 統一提供桌面雙層側欄（kit layout="dual"：第一層模組、第二層模組內容；v1.13.0 起沒有第二層內容的頁面自動隱藏第二層，只有專案頁面會出現）、底部分頁、平板雙角落浮動控制與工具箱。
+// 應用外殼（ADR 0055）：由 RTnexen UI Kit 的 <AppShell> 統一提供桌面雙層側欄（kit layout="dual"：第一層模組、第二層模組內容；v1.13.0 起沒有第二層內容的頁面自動隱藏第二層；模組的子頁與樹在這裡宣告（專案清單、知識庫頁面樹），頁面的分區導覽與篩選由各頁以 ShellPanel 放入：設定、收件匣、日曆）、底部分頁、平板雙角落浮動控制與工具箱。
 import { type ReactNode, useEffect, useState } from "react";
 import { AppShell, type ShellTool, type SideNavProps } from "@kit/UI";
 import { t } from "../../i18n";
@@ -11,6 +11,7 @@ import type { ProjectSummary } from "../../pages/project/types";
 import { useSettingsGroups } from "../../pages/settings/SettingsNav";
 import { CommandPalette } from "./CommandPalette";
 import { G, type Glyph } from "./glyphs";
+import { PageSidebar } from "./PageSidebar";
 
 const SETTINGS_ICON: Record<string, Glyph> = {
   "/settings/account": G.account,
@@ -50,8 +51,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
           icon: <G.project aria-hidden />,
           children: projectList.map((p) => ({ href: `/projects/${p.id}`, label: p.name })),
         },
-        // 第二層只給專案：知識庫的頁面樹在 /kb 總覽頁本身，單頁以麵包屑回到總覽，不傳 panel（kit v1.13.0 無內容即隱藏第二層）。
-        { href: "/kb", label: t("nav.kb"), icon: <G.kb aria-hidden /> },
+        // 知識庫頁面樹放第二層（kit patterns.md §1「第二層放什麼」：模組固定的樹）；/kb 總覽的主內容就是同一份樹，該頁不傳 panel。
+        { href: "/kb", label: t("nav.kb"), icon: <G.kb aria-hidden />, panel: path === "/kb" ? undefined : <PageSidebar collapsible={false} /> },
         { href: "/calendar", label: t("nav.calendar"), icon: <G.calendarPage aria-hidden /> },
         { href: "/inbox", label: t("nav.inbox"), icon: <G.inbox aria-hidden />, badge: unread },
         // 個人便利貼（NOTE-1）。放最後，不改變底部分頁列與浮動導覽的前幾項。

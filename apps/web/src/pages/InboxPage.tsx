@@ -6,7 +6,7 @@ import { G } from "../components/app/glyphs";
 import { PriorityIcon, StatusIcon } from "../components/app/icons";
 import { PageBar, PageTitle } from "../components/app/PageBar";
 import { Pager, usePage } from "../components/app/Pager";
-import { PickerMenu } from "@kit/UI";
+import { PickerMenu, ShellPanel, SideNav, useShell } from "@kit/UI";
 import { Segmented } from "../components/app/Segmented";
 import { EmptyState } from "../components/app/StateView";
 import { button } from "../components/app/styles";
@@ -178,6 +178,8 @@ function NotificationDetail({
   );
 }
 
+const filterHref = (f: "unread" | "all") => (f === "unread" ? "/inbox" : "/inbox?filter=all");
+
 export function InboxPage() {
   const search = useSearch();
   const isWide = useMinWidth(1024);
@@ -219,12 +221,17 @@ export function InboxPage() {
     }
   }, [isWide, visibleItems, selectedItem]);
 
-  function setFilter(next: "unread" | "all") {
+  // 篩選放網址：不論從頂列切換器（手機／平板）或第二層連結（電腦版）換篩選，都清掉選取與本頁已讀暫存。
+  useEffect(() => {
     setSelectedItem(null);
     setDrawerOpen(false);
     setReadIds(new Set());
-    navigate(next === "unread" ? "/inbox" : "/inbox?filter=all", { replace: true }); // 換篩選就回到第一頁
+  }, [filter]);
+  function setFilter(next: "unread" | "all") {
+    navigate(filterHref(next), { replace: true }); // 換篩選就回到第一頁
   }
+  // 電腦版的篩選放 AppShell 第二層（kit patterns.md §1「第二層放什麼」：資料夾／篩選），頂列不再重複。
+  const panel = useShell()?.panelAvailable ?? false;
 
   const markRead = useCallback(async (n: Notification) => {
     if (n.read || readIds.has(n.id)) return;
@@ -295,20 +302,39 @@ export function InboxPage() {
             {t("inbox.title")}
           </Link>
         </PageTitle>
-        <Segmented
-          label={t("inbox.filter")}
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "unread", label: t("inbox.unread") },
-            { value: "all", label: t("inbox.all") },
-          ]}
-        />
+        {!panel && (
+          <Segmented
+            label={t("inbox.filter")}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "unread", label: t("inbox.unread") },
+              { value: "all", label: t("inbox.all") },
+            ]}
+          />
+        )}
         <button type="button" aria-label={t("inbox.markAll")} className={`${button.sm.secondary} ml-auto shrink-0`} disabled={!data || data.unread === 0} onClick={() => void markAll()}>
           <G.markAllRead size={16} aria-hidden />
           <span className="phone-sr-only">{t("inbox.markAll")}</span>
         </button>
       </PageBar>
+      {panel && (
+        <ShellPanel>
+          <SideNav
+            label={t("inbox.filter")}
+            current={filterHref(filter)}
+            groups={[
+              {
+                title: "",
+                items: [
+                  { href: filterHref("unread"), label: t("inbox.unread"), badge: data?.unread },
+                  { href: filterHref("all"), label: t("inbox.all") },
+                ],
+              },
+            ]}
+          />
+        </ShellPanel>
+      )}
       {state.status === "loading" && <Skeleton rows={5} height="h-14" />}
       {state.status === "error" && <LoadError error={state.error} onRetry={() => void reload()} />}
       {data && data.items.length === 0 && <EmptyState>{filter === "unread" ? t("inbox.emptyUnread") : t("inbox.empty")}</EmptyState>}

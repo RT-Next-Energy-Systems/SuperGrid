@@ -29,6 +29,7 @@ export function LoginPage({ unavailable = false }: { unavailable?: boolean }) {
 
   return (
     <div className="grid min-h-dvh bg-background pt-[env(safe-area-inset-top)] text-foreground lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      {/* ui-kit-allow: shell-panel-page-subnav 登入頁不在 AppShell 內，這是品牌裝飾欄不是導覽 */}
       <Landmark as="aside" label={t("login.brand")} className="relative hidden items-center justify-center overflow-hidden border-r border-sidebar-border bg-sidebar lg:flex">
         <div
           aria-hidden

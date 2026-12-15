@@ -4,12 +4,11 @@
 // - 平板直式：月格顯示標籤，下方列出選取日；平板橫式：月格右側常駐當天清單（regular 寬度的雙欄）。
 // - 電腦：月格的標籤可直接點開，點空白處新增；週、日的時間軸點空白處新增。
 // - 觸控裝置在內容區左右滑動切換上一段／下一段（只是捷徑，頂列有按鈕；避開螢幕左右邊緣的系統手勢）。
-import { Landmark } from "@kit/UI";
+import { ShellPanel, SidebarSection, useShell } from "@kit/UI";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isSameDay, startOfDay } from "date-fns";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { G } from "../../components/app/glyphs";
-import { ExpandChevron, Reveal } from "../../components/app/Reveal";
 import { PageBar, PageTitle } from "../../components/app/PageBar";
 import { PageBarFilters } from "../../components/app/PageBarFilters";
 import { Segmented } from "../../components/app/Segmented";
@@ -46,30 +45,22 @@ function store(key: string, value: string) {
   }
 }
 
-// 左欄的可摺疊區塊（#47）：標題列整列是按鈕，展開狀態記在這台裝置。
+// 第二層的可摺疊區塊（#47）：kit 的 SidebarSection，展開狀態記在這台裝置。
 function RailSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   const key = `sg:calendar-rail:${id}`;
   const [open, setOpen] = useState(() => readStored(key) !== "0");
-  const panel = `cal-rail-${id}`;
   return (
-    <section className="flex flex-col">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panel}
-        onClick={() => {
-          store(key, open ? "0" : "1");
-          setOpen(!open);
-        }}
-        className="flex min-h-9 w-full items-center gap-1.5 rounded-md px-1 text-left text-xs font-medium text-muted-foreground hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
-      >
-        <ExpandChevron open={open} size={14} />
-        {title}
-      </button>
-      <Reveal id={panel} open={open}>
-        <div className="flex flex-col gap-3 pt-1 pb-2">{children}</div>
-      </Reveal>
-    </section>
+    <SidebarSection
+      title={title}
+      collapsible
+      open={open}
+      onOpenChange={(next) => {
+        store(key, next ? "1" : "0");
+        setOpen(next);
+      }}
+    >
+      <div className="flex flex-col gap-3 pt-1 pb-2">{children}</div>
+    </SidebarSection>
   );
 }
 
@@ -179,7 +170,8 @@ export function CalendarPage({ me }: { me: Me }) {
   const layerCount = LAYERS.length - layers.size + (tasksAll ? 1 : 0);
   const days = useMemo(() => (view === "week" ? weekDays(date) : [startOfDay(date)]), [view, date]);
   const selectedDay = startOfDay(date);
-  const desktopRail = !touch;
+  // 電腦版：迷你月曆與分類放 AppShell 第二層（kit patterns.md §1「第二層放什麼」：頁面工具與篩選）；手機與平板留在頂列的篩選。
+  const panel = useShell()?.panelAvailable ?? false;
   const belowPanel = touch && view === "month" && !isTabletLandscape;
   const sidePanel = view === "month" && (isTabletLandscape || !touch);
 
@@ -286,11 +278,11 @@ export function CalendarPage({ me }: { me: Me }) {
           )}
         </PageTitle>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <div className={desktopRail ? "xl:hidden" : undefined}>
+          {!panel && (
             <PageBarFilters label={t("cal.layers")} activeCount={layerCount}>
               {layerControls}
             </PageBarFilters>
-          </div>
+          )}
           <button type="button" aria-label={t("cal.new")} className={`${button.sm.primary} shrink-0`} onClick={() => createOnDay(touch || sidePanel ? selectedDay : startOfDay(new Date()))}>
             <G.add size={16} aria-hidden />
             <span className="phone-sr-only">{t("cal.new")}</span>
@@ -343,17 +335,15 @@ export function CalendarPage({ me }: { me: Me }) {
         </div>
       )}
       <div className="-mx-4 flex min-h-0 flex-1 flex-row">
-        {desktopRail && (
-          <Landmark as="aside" label={t("cal.layers")} className="hidden w-60 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-r border-border p-3 xl:flex">
+        {panel && (
+          <ShellPanel>
             <RailSection id="month" title={t("cal.miniMonth")}>
               <MiniCalendar selected={selectedDay} items={items} onSelectDay={setDate} />
             </RailSection>
-            <div className="border-t border-border pt-2">
-              <RailSection id="layers" title={t("cal.layers")}>
-                {layerControls}
-              </RailSection>
-            </div>
-          </Landmark>
+            <RailSection id="layers" title={t("cal.layers")}>
+              {layerControls}
+            </RailSection>
+          </ShellPanel>
         )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col touch-pan-y" {...swipeHandlers}>
           {body}

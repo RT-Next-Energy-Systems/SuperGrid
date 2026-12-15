@@ -90,17 +90,18 @@ describe("PageSidebar (#94)", () => {
     expect(html).toContain("架構說明");
   });
 
-  it("Shell 用雙層側欄：/kb 入口只有一個，第二層只有專案、不依路徑切換 sidebar", () => {
+  it("Shell 用雙層側欄：/kb 入口只有一個，模組第二層只宣告專案與知識庫、不依路徑切換 sidebar", () => {
     const shell = readFileSync(join(import.meta.dirname, "Shell.tsx"), "utf8");
     const kbMatches = shell.match(/href:\s*"\/kb"/g) ?? [];
     // nav 與 tools 各一筆（沒有額外側欄重複入口）
     expect(kbMatches.length).toBe(2);
     expect(shell).not.toContain("NavGroupRow");
     expect(shell).toContain('layout="dual"');
-    // 第二層只給專案：只有 /projects 帶 children，其餘模組不傳 panel／children，第二層由 kit 自動隱藏
-    expect(shell).not.toMatch(/\bpanel:/);
+    // 第二層的模組內容：專案清單（children）、知識庫頁面樹（panel，/kb 總覽本身就是樹，不重複）
     expect(shell).toMatch(/href: "\/projects",[\s\S]*?children: projectList/);
-    for (const href of ["/", "/kb", "/calendar", "/inbox", "/notes"]) {
+    expect(shell).toContain('panel: path === "/kb" ? undefined : <PageSidebar collapsible={false} />');
+    // 其餘模組不在 nav 宣告第二層：設定、收件匣、日曆由頁面以 ShellPanel 放入；首頁、便利貼沒有第二層
+    for (const href of ["/", "/calendar", "/inbox", "/notes"]) {
       const line = shell.split("\n").find((l) => l.includes(`{ href: "${href}", label: t(`) && l.includes("icon:"));
       expect(line, href).toBeTruthy();
       expect(line).not.toMatch(/\b(panel|children):/);
