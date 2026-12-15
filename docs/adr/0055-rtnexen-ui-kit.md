@@ -38,3 +38,7 @@ SuperGrid 的設計規範（design、quick-reference、display-modes、motion、
 - 在 SuperGrid 內改 kit 檔以修正 `UI.tsx` 與適配專案：違反「不准變動、方便直接覆蓋」。
 - 保留舊規範檔與 kit 並存：同一件事兩套規範，違反 UX-1。
 - 一次把 143 個前端檔案改成 kit 元件：kit 缺少對話框、選單定位、指令面板等行為，會遺失功能。
+
+## 更新（2026-12-15，kit v1.12.0）
+
+外殼改用 kit 的桌面雙層側欄（`AppShell layout="dual"`，kit 列為必須採用）：第一層為模組導覽，第二層常駐顯示目前模組的子頁（`children`）與模組專屬內容（`panel`，如知識庫頁面樹）。同步腳本 `--ack` 前會檢查 kit `ADOPTION.json` 的必採用項目。

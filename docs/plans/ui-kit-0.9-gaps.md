@@ -74,3 +74,8 @@
 - **SG-ORGCHART-CENTER 結案**：`RoleTree.tsx` 移除用 `ref` 手動置中的程式，改用 `OrgChart` 內建的初始捲動（`initialScroll` 預設 `center`）；角色資料載入後才渲染組織圖，首次就有節點。
 - 角色分頁的 `SplitPane` 加 `sideWidth="wide"`（左欄放含權限的編輯表單）；全站沒有其他 `SplitPane`。
 
+## 1.12.0 清查（2026-12-15，kit cb0b212）
+- kit 把 `AppShell layout="dual"` 改為必須採用（`ADOPTION.json`：`shell-layout-dual`），取代 1.11.0 清查「維持單層側欄」的決定。
+- `components/app/Shell.tsx` 改用雙層側欄：第一層為模組，第二層常駐顯示目前模組內容；`/kb` 頁面樹改放該 nav 項目的 `panel`，不再依路徑切換 `sidebar`；專案清單維持 `children`。
+- `scripts/ui-kit-sync.mjs` 依 kit 1.12.0 規格加入必採用檢查：PENDING 加印必採用項目，`--ack` 前執行 `check-project --adoption-only`。
+
