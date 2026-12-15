@@ -26,6 +26,7 @@ const ProjectPage = lazy(() => import("./pages/project/ProjectPage").then((m) =>
 const KbPage = lazy(() => import("./pages/kb/KbPage").then((m) => ({ default: m.KbPage })));
 // 日曆頁與 date-fns 動態載入（NFR-6）。
 const CalendarPage = lazy(() => import("./pages/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
+const NotesPage = lazy(() => import("./pages/notes/NotesPage").then((m) => ({ default: m.NotesPage })));
 
 function NotFound() {
   return (
@@ -58,7 +59,7 @@ export function App() {
 
   // 分頁標題跟著頁面走，瀏覽器的分頁列與歷史紀錄才看得出在哪一頁。
   useEffect(() => {
-    const names: [string, string][] = [["/inbox", t("nav.inbox")], ["/projects", t("nav.projects")], ["/kb", t("nav.kb")], ["/calendar", t("nav.calendar")], ["/settings", t("nav.settings")]];
+    const names: [string, string][] = [["/inbox", t("nav.inbox")], ["/projects", t("nav.projects")], ["/kb", t("nav.kb")], ["/calendar", t("nav.calendar")], ["/notes", t("nav.notes")], ["/settings", t("nav.settings")]];
     const hit = path === "/" ? t("nav.home") : names.find(([p]) => path.startsWith(p))?.[1];
     if (!path.startsWith("/projects/")) document.title = hit ? `${hit} · ${t("app.name")}` : t("app.name");
   }, [path]);
@@ -80,11 +81,13 @@ export function App() {
   if (path === "/") page = <OverviewPage me={me} />;
   else if (path === "/inbox") page = <InboxPage />;
   else if (path === "/calendar") page = <CalendarPage me={me} />;
+  else if (path === "/notes") page = <NotesPage />;
   else if (path === "/projects") page = <ProjectsPage me={me} />;
   else if ((params = match("/projects/:id/:tab?", path))) page = <ProjectPage key={params.id} me={me} projectId={params.id!} tab={params.tab} />;
   else if (path === "/kb") page = <KbPage me={me} pageId={null} />;
   else if ((params = match("/kb/:pageId", path))) page = <KbPage me={me} pageId={params.pageId!} />;
-  else if (path === "/settings/members") page = <MembersRolesPage me={me} />;
+  else if (path === "/settings/members") page = <MembersRolesPage me={me} tab="members" />;
+  else if (path === "/settings/roles") page = <MembersRolesPage me={me} tab="roles" />;
   else if (path === "/settings/departments") page = <DepartmentsPage me={me} />;
   else if (path === "/settings/integrations") page = <IntegrationsPage me={me} />;
   else if (path === "/settings/server") page = <ServerStatusPage me={me} />;

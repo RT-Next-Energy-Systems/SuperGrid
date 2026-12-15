@@ -54,6 +54,8 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
         { href: "/kb", label: t("nav.kb"), icon: <G.kb aria-hidden /> },
         { href: "/calendar", label: t("nav.calendar"), icon: <G.calendarPage aria-hidden /> },
         { href: "/inbox", label: t("nav.inbox"), icon: <G.inbox aria-hidden />, badge: unread },
+        // 個人便利貼（NOTE-1）。放最後，不改變底部分頁列與浮動導覽的前幾項。KIT-GAP: SG-NOTE-ICON（kit 沒有便利貼圖示，先用 bookmark）
+        { href: "/notes", label: t("nav.notes"), icon: <G.bookmark aria-hidden /> },
       ],
     },
   ];
@@ -64,6 +66,7 @@ export function Shell({ me, path, children }: { me: Me; path: string; children: 
     { label: t("nav.projects"), href: "/projects", icon: <G.project aria-hidden />, group: t("toolbox.main") },
     { label: t("nav.kb"), href: "/kb", icon: <G.kb aria-hidden />, group: t("toolbox.main") },
     { label: t("nav.calendar"), href: "/calendar", icon: <G.calendarPage aria-hidden />, group: t("toolbox.main") },
+    { label: t("nav.notes"), href: "/notes", icon: <G.bookmark aria-hidden />, group: t("toolbox.main") },
     { label: t("nav.search"), icon: <G.search aria-hidden />, onClick: () => setPaletteOpen(true), group: t("toolbox.main") },
     ...activeProjects.slice(0, 12).map((p) => ({
       label: p.name,

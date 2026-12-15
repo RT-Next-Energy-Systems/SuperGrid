@@ -48,3 +48,11 @@
 
 ## 1.7.1 清查（2026-12-11）
 - kit 1.7.1 讓 `AppShell flush` 在平板浮動導覽下也由外殼預留底部：移除 `index.css` 的 `.sg-page-wrap`／`.sg-page-wrap--full` 底部內距與 `KIT-GAP: SG-FLUSH-FLOAT`（`App.tsx` 不再掛這兩個 class），SG-FLUSH-FLOAT 結案。
+
+## 1.8.2 清查與新增標註（2026-12-15，Issue #99–#101）
+- 同步 kit v1.8.2（UP-TO-DATE，無新 CHANGELOG）；既有標註均未被取代，保留。
+
+| 編號 | 內容 | 需求（給 UI Team） |
+|---|---|---|
+| SG-NOTE-ICON | `components/app/glyphs.ts`、`Shell.tsx`：便利貼的主導覽與工具箱圖示暫用 `bookmark`（kit 圖示登記表沒有便利貼） | 在 `ui-kit/icons.ts` 登記便利貼圖示（例如 Solar 的 Notes 或 Sticker Square） |
+| SG-ROLE-TREE | `pages/settings/RoleTree.tsx`：角色組織圖（由上往下的樹、卡片與折線連接、點卡片開浮層）自己用 d3-hierarchy 算座標、SVG 畫線；卡片位置寫在 inline style（同 SG-DYNAMIC） | 樹狀／組織圖元件（節點卡片、連接線、選取狀態、鍵盤移動），或明定這種圖的卡片、線條 token 與無障礙寫法 |

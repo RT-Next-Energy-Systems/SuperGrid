@@ -90,6 +90,7 @@ describe("seedPermissions", () => {
       "project.members.manage",
       "project.view_private",
       "tab.edit_any",
+      "templates.manage",
     ]);
   });
 

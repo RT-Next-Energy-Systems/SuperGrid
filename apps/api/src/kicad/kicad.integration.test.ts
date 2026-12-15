@@ -92,7 +92,7 @@ describe("轉為特殊專案（PRJ-11）", () => {
     expect((await call(owner, "POST", `/projects/${projectId}/convert`, { kind: "standard" })).status).toBe(200);
     const detail = (await call(owner, "GET", `/projects/${projectId}`)).json;
     expect(detail.kind).toBe("standard");
-    expect(detail.tabs).toEqual(["general", "circuit", "code", "mechanical", "kb"]);
+    expect(detail.tabs).toEqual(["general", "circuit", "code", "mechanical", "kb", "notes"]);
     expect(detail.repos).toHaveLength(1);
     expect(detail.progress.general).toEqual({ done: 0, total: 1 });
     // 設定解除鎖定，可以再轉一次。

@@ -44,7 +44,12 @@ export function useSettingsGroups(me: Me): NavGroup[] {
 }
 
 /** 子頁面（例如 /settings/ai/activity）也算在所屬分頁底下。 */
-const isCurrent = (href: string, path: string) => path === href || path.startsWith(`${href}/`);
+/** 同一個設定項目底下的子分頁（成員與角色，#101）也算在該項目。 */
+const ALIAS: Record<string, string> = { "/settings/roles": "/settings/members" };
+const isCurrent = (href: string, path: string) => {
+  const p = ALIAS[path] ?? path;
+  return p === href || p.startsWith(`${href}/`);
+};
 
 /** 所有設定頁共用的外框：桌面左側是凍結的分頁側欄，手機與平板是頂列下方凍結的橫向分頁。 */
 export function SettingsPage({ me, onBack, backLabel, children }: { me: Me; onBack?: () => void; backLabel?: string; children: ReactNode }) {

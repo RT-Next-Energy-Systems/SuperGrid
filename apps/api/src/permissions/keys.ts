@@ -34,6 +34,8 @@ export const PERMISSIONS = {
   "calendar.team.manage": { defaultFor: MANAGERS, requirement: "CAL-8" },
   // 新增與移除總覽的團隊置頂公告（OVR-11，ADR 0049）。
   "overview.notices.manage": { defaultFor: MANAGERS, requirement: "OVR-11" },
+  // 修改與刪除別人建立的共用範本（TSK-9，#100）；建立範本與修改自己的範本不需要權限。
+  "templates.manage": { defaultFor: MANAGERS, requirement: "TSK-9" },
 } as const satisfies Record<string, { defaultFor: readonly SystemRoleKey[]; requirement: string }>;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

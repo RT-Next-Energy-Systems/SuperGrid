@@ -45,7 +45,7 @@ describe("projects (PRJ)", () => {
   it("creates every tab, the three groups and makes the creator a member (PRJ-1, PRJ-3)", async () => {
     const id = await newProject({ dueDate: "2026-12-31" });
     const res = await call(director, "GET", `/projects/${id}`);
-    expect(res.json.tabs).toEqual(["general", "circuit", "code", "mechanical", "kb"]);
+    expect(res.json.tabs).toEqual(["general", "circuit", "code", "mechanical", "kb", "notes"]);
     expect(res.json.groups.map((g: any) => g.kind)).toEqual(["circuit", "code", "mechanical"]);
     expect(res.json.members.map((m: any) => m.id)).toContain(director);
     expect(res.json.dueDate).toBe("2026-12-31");
@@ -121,13 +121,14 @@ describe("visibility (AUTH-5)", () => {
     const id = await newProject({ visibility: "private" });
     const p = `/projects/${id}`;
     const routes: Array<[string, string, Record<string, unknown>?]> = [
-      ["GET", p], ["GET", `${p}/work-items?tab=general`], ["GET", `${p}/work-items/templates`],
+      ["GET", p], ["GET", `${p}/work-items?tab=general`], ["GET", `${p}/notes`],
       ["GET", `${p}/updates`], ["GET", `${p}/milestones`], ["GET", `${p}/activity`], ["GET", `${p}/notification-rules`],
       ["GET", `${p}/calendar-sync`], ["GET", `${p}/kb-space`], ["GET", `${p}/kicad-library`],
       ["PATCH", p, { name: "x" }], ["DELETE", p], ["PUT", `${p}/members`, { userIds: [outsider] }],
       ["PUT", `${p}/groups/circuit`, { userIds: [outsider] }], ["POST", `${p}/repos`, { category: "code", owner: "a", name: "b" }],
       ["POST", `${p}/work-items`, { tab: "general", title: "x" }], ["POST", `${p}/updates`, { body: "x", health: "on_track" }],
       ["POST", `${p}/milestones`, { name: "x" }], ["PUT", `${p}/notification-rules`, { rules: [] }],
+      ["POST", `${p}/notes`, { title: "x" }],
     ];
     // 先確認這些 GET 路由對成員存在，免得打錯路徑而以 404 誤判通過
     for (const [method, path] of routes.filter(([m, r]) => m === "GET" && !r.endsWith("/kicad-library"))) {

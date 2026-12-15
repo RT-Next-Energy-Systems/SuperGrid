@@ -6,6 +6,7 @@ import {
   AltArrowDownIcon,
   AltArrowLeftIcon,
   AltArrowRightIcon,
+  BookmarkIcon,
   ArrowDownIcon,
   ArrowRightUpIcon,
   ArrowUpIcon,
@@ -176,6 +177,8 @@ export const G = {
   print: PrinterIcon,
   math: GraphIcon,
   diagram: WorkflowIcon,
+  // 便利貼（NOTE-1）暫用 kit 的 bookmark。KIT-GAP: SG-NOTE-ICON
+  bookmark: BookmarkIcon,
   markAllRead: CheckReadIcon,
   menu: HamburgerMenuIcon,
   sidebarOpen: PanelLeftOpenIcon,

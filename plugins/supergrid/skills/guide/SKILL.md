@@ -52,6 +52,7 @@ metadata:
 | 讀頁面與歷史版本 | `read_kb_page`（Markdown）、`list_kb_versions`、`get_kb_version` |
 | 新增頁面、套用範本、追加、改名、移到垃圾桶 | `create_kb_page`、`apply_kb_template`、`append_kb_page`、`rename_kb_page`、`trash_kb_page` |
 | 知識庫資料庫（查詢與讀寫列） | `list_databases`、`get_database`、`query_database`、`get_database_row`、`create_database_row`、`update_database_row`、`delete_database_row`、`create_database_rows` |
+| 便利貼（不屬於任務或 Issue 的記錄；不給 projectId 是自己的個人便利貼） | `list_notes`、`create_note`、`update_note`、`delete_note`（可復原） |
 | 收件匣 | `list_notifications`、`mark_notifications_read` |
 | 查核准結果 | `get_approval` |
 

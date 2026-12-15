@@ -27,6 +27,8 @@ import { overviewRoutes, projectActivityRoutes } from "./overview/routes.js";
 import { searchRoutes } from "./search/routes.js";
 import { loadAccess } from "./permissions/access.js";
 import { permissionRoutes } from "./permissions/routes.js";
+import { personalNoteRoutes, projectNoteRoutes } from "./notes/routes.js";
+import { templateRoutes } from "./templates/routes.js";
 import { projectRoutes } from "./projects/routes.js";
 import { createBuildService, type BuildService } from "./server-status/build.js";
 import { serverStatusRoutes } from "./server-status/routes.js";
@@ -133,6 +135,9 @@ export function createApp(deps: AppDeps) {
   protectedRoutes.route("/projects/:projectId", projectIntegrationRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectActivityRoutes(db));
   protectedRoutes.route("/projects/:projectId", projectExtrasRoutes(db));
+  protectedRoutes.route("/projects/:projectId", projectNoteRoutes(db));
+  protectedRoutes.route("/", personalNoteRoutes(db));
+  protectedRoutes.route("/", templateRoutes(db));
   protectedRoutes.route("/", integrationRoutes({ db, config, cipher, fetch: deps.fetch }));
   protectedRoutes.route("/", externalAdminRoutes(db, cipher));
   protectedRoutes.route("/", calendarAccountRoutes(db));

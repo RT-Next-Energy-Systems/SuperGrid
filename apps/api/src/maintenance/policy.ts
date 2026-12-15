@@ -18,6 +18,8 @@ export const RETENTION = {
   staleDeviceDays: 180,
   /** 垃圾桶：刪除超過這段時間的頁面永久刪除（KB-32 的「永久刪除」改為也會自動執行）。 */
   trashDays: 30,
+  /** 便利貼的垃圾桶（NOTE-3）：刪除超過這段時間的便利貼永久刪除。 */
+  noteTrashDays: 30,
 } as const;
 
 export const SNAPSHOTS = {

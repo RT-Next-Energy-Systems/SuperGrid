@@ -66,6 +66,7 @@ worker 每小時執行 `runRecurringTemplates`（`kb/database/automations.ts`）
 | `webhookDeliveries` | `github_webhook_deliveries` | 30 天 | 去重與除錯 |
 | `staleDevices` | `user_devices` | 最後上線後 180 天 | 登入裝置記錄（工作階段早已過期） |
 | `trash` | `kb_pages` | 刪除後 30 天 | 垃圾桶；整棵子樹一起永久刪除，與手動「永久刪除」相同 |
+| `noteTrash` | `notes` | 刪除後 30 天 | 便利貼的垃圾桶（NOTE-3）；刪除時可用提示復原 |
 
 既有、各自在 worker 執行的清理（不在 `runRetention`）：事件與站內通知 90 天（`events/dispatcher.ts` `purgeOldEvents`，每 6 小時）、外部冪等紀錄到期即刪（`external/middleware.ts`，每 6 小時）、行事曆已刪除事件 30 天（`calendar/events.ts`，每天）。
 

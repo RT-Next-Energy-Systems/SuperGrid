@@ -47,22 +47,23 @@ describe("AUTH-5 visibility", () => {
 });
 
 describe("AUTH-3 / AUTH-4 tab editing", () => {
-  it("lets any viewer edit the general and kb tabs only", () => {
-    expect(tabs(evaluate({}))).toEqual(["general", "kb"]);
+  it("lets any viewer edit the general, kb and notes tabs only (NOTE-2)", () => {
+    expect(tabs(evaluate({}))).toEqual(["general", "kb", "notes"]);
   });
 
   it("adds the tab of each group the member belongs to (union)", () => {
-    expect(tabs(evaluate({ isMember: true, groups: ["circuit"] }))).toEqual(["circuit", "general", "kb"]);
+    expect(tabs(evaluate({ isMember: true, groups: ["circuit"] }))).toEqual(["circuit", "general", "kb", "notes"]);
     expect(tabs(evaluate({ isMember: true, groups: ["circuit", "code"] }))).toEqual([
       "circuit",
       "code",
       "general",
       "kb",
+      "notes",
     ]);
   });
 
   it("lets tab.edit_any holders and the owner edit every tab", () => {
-    const all = ["circuit", "code", "general", "kb", "mechanical"];
+    const all = ["circuit", "code", "general", "kb", "mechanical", "notes"];
     expect(tabs(evaluate({ permissions: ["tab.edit_any"] }))).toEqual(all);
     expect(tabs(evaluate({ userId: OWNER }))).toEqual(all);
   });

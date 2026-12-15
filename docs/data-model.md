@@ -23,6 +23,11 @@ erDiagram
   users ||--o{ user_roles : has
   roles ||--o{ user_roles : assigned
   roles ||--o{ role_permissions : grants
+  roles ||--o{ roles : "上級"
+  users ||--o{ member_field_values : "自訂欄位"
+  member_fields ||--o{ member_field_values : values
+  projects ||--o{ notes : "專案便利貼"
+  users ||--o{ notes : "個人便利貼"
 
   projects ||--o{ project_tabs : shows
   projects ||--o{ project_members : has
@@ -99,7 +104,7 @@ Google 帳號識別碼（`sub`）存在 `accounts`，不在本表重複儲存。
 
 | 資料表 | 欄位 | 說明 |
 |---|---|---|
-| `roles` | `name` 唯一、`level` integer（0 到 100）、`system_key` text 可空唯一、`is_system` boolean | `level` 為權重。`system_key` 為系統角色的穩定識別碼：`admin`、`director`、`deputy`、`member`；自訂角色為空 |
+| `roles` | `name` 唯一、`level` integer（0 到 100）、`system_key` text 可空唯一、`is_system` boolean、`parent_id` 可空（自我參照，刪除上級時設為空，不能指向自己） | `parent_id` 是組織圖的上級角色（AUTH-10，ADR 0056），不繼承權限、不能形成環（服務層檢查）。`level` 為權重。`system_key` 為系統角色的穩定識別碼：`admin`、`director`、`deputy`、`member`；自訂角色為空 |
 | `role_permissions` | `role_id`、`permission_key` text、`effect` | 主鍵（`role_id`、`permission_key`）。值：`allow`、`deny` |
 | `user_roles` | `user_id`、`role_id` | 主鍵為兩欄 |
 
@@ -110,13 +115,14 @@ Google 帳號識別碼（`sub`）存在 `accounts`，不在本表重複儲存。
 | 權限鍵 | 允許的操作 | 預設授予 | 需求 |
 |---|---|---|---|
 | `system.roles.manage` | 管理角色、指派成員的角色 | 管理員 | AUTH-2 |
-| `system.members.manage` | 停用與啟用成員帳號 | 管理員 | AUTH-6 |
+| `system.members.manage` | 停用與啟用成員帳號；新增成員自訂欄位並修改值（AUTH-9） | 管理員 | AUTH-6、AUTH-9 |
 | `system.integrations.manage` | 管理外部整合（通知與 GitHub App） | 管理員 | SYS-1 |
 | `project.create` | 建立專案 | 管理員、部長、副部長 | PRJ-3 |
 | `project.manage` | 修改任何專案的設定 | 管理員、部長、副部長 | PRJ-3 |
 | `project.members.manage` | 管理任何專案的成員與分組 | 管理員、部長、副部長 | PRJ-3 |
 | `project.view_private` | 檢視所有私有專案 | 管理員、部長、副部長 | AUTH-5 |
 | `tab.edit_any` | 編輯任何分頁（跨組） | 管理員、部長、副部長 | AUTH-3 |
+| `templates.manage` | 修改與刪除別人建立的共用範本 | 管理員、部長、副部長 | TSK-9 |
 
 - 管理員系統角色固定權重 100、永遠擁有全部權限，只能改名，避免把所有人鎖在外面。其他系統角色可改名、權重與權限，但不能刪除。
 - 預設授予只對第一次出現的權限鍵套用一次，已套用的鍵記在 `system_settings` 的 `permissions.seeded_keys`；管理員之後的調整不會被覆蓋。
@@ -701,6 +707,37 @@ Pull request 的 CI 結果以 `head_sha` 對應 `ci_runs`。
 - `ai_tokens.kind`：`pat`（成員建立的個人 token）或 `oauth`（一次 OAuth 授權，`token_hash` 是不可用的隨機值，`client_id`、`client_host` 記錄是哪個客戶端）。
 - AI 造成的事件在 `events.payload.via` 記 `ai:<token 名稱>`（由 `emit()` 自動加上），`actor_id` 仍是成員本人。
 - 一次影響超過 N 筆視為 L3；N 在 `system_settings` 的 `ai.bulk_threshold`，預設 10。
+
+## 9. 便利貼、共用範本與成員欄位（ADR 0056）
+
+### notes
+
+對應 NOTE-1 至 NOTE-4。個人與專案便利貼同一張表。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `project_id` | uuid 可空，刪除專案時一併刪除 | 空 = 個人便利貼（只有 `owner_id` 本人看得到）；有值 = 專案便利貼 |
+| `owner_id` | uuid | 建立者 |
+| `title`、`body` | text | 內容是 Markdown |
+| `status` | text | `open`、`done` |
+| `priority` | text | 與任務相同的值 |
+| `labels` | jsonb | `[{ name, color }]` |
+| `updated_by`、`deleted_at`、`created_at`、`updated_at` | | 軟刪除；30 天後由 `noteTrash` 清理（docs/operations/resource-policy.md） |
+
+索引：（`project_id`、`updated_at`）、個人便利貼的（`owner_id`、`updated_at`）部分索引、`deleted_at` 部分索引。
+
+### work_item_templates
+
+對應 TSK-9。全平台一份（遷移 0029 移除 `project_id`，同名者加上專案名），任務與便利貼共用。欄位：`name`（索引）、`title`、`body`、`priority`（可空）、`labels`、`created_by`。修改或刪除別人的範本需要 `templates.manage`。
+
+### member_fields、member_field_values
+
+對應 AUTH-9。成員表的自訂欄位；鎖定規則在 `apps/api/src/permissions/member-policy.ts`。
+
+| 資料表 | 欄位 | 說明 |
+|---|---|---|
+| `member_fields` | `name`、`type`（text、number、select、multi_select、date、checkbox、url、email、phone、person）、`config` jsonb、`position`、`created_by` | 設定格式與知識庫資料庫的屬性相同（選項、數字格式、日期含時間）；上限 50 個 |
+| `member_field_values` | 主鍵（`user_id`、`field_id`）、`value` jsonb、`updated_by`、`updated_at` | 值的格式與知識庫資料庫的儲存格相同（`normalizeCell`）；值為空時刪除該列；刪除欄位或成員時一併刪除 |
 
 ## 實作時的補充（2026/11/12）
 

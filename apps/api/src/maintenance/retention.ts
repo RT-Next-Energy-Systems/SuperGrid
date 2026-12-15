@@ -40,6 +40,7 @@ export function retentionStatements(now: Date): Record<string, ReturnType<typeof
       )
       delete from kb_pages where id in (select id from tree) and deleted_at is not null
     `,
+    noteTrash: sql`delete from notes where deleted_at is not null and deleted_at < ${before(now, RETENTION.noteTrashDays)}`,
   };
 }
 

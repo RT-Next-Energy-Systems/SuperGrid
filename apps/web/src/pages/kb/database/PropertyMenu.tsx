@@ -375,14 +375,21 @@ export function CreatePropertyPopover({
   initialName,
   onNameChange,
   hideNameInput = false,
+  types,
+  create,
 }: {
   anchor: HTMLElement | null;
-  meta: DbMeta;
+  /** 資料庫本身；用 create 建立在別處的欄位（例如成員表，AUTH-9）時可省略。 */
+  meta?: DbMeta;
   onCreated: () => void;
   onClose: () => void;
   initialName?: string;
   onNameChange?: (name: string) => void;
   hideNameInput?: boolean;
+  /** 只列出這些型別（成員表的自訂欄位只開放不需要跨表計算的型別）。 */
+  types?: readonly PropertyType[];
+  /** 取代預設的 POST /kb/databases/:id/properties。 */
+  create?: (input: { name: string; type: PropertyType; config: Record<string, unknown> }) => ReturnType<typeof api>;
 }) {
   const [draft, setDraft] = useState<Draft>({ name: initialName ?? "", type: "text", config: {}, dual: true });
   const [step, setStep] = useState<"pick" | "config">("pick");
@@ -406,12 +413,14 @@ export function CreatePropertyPopover({
     setBusy(true);
     setError(null);
     const name = draft.name.trim() || typeLabel(type);
-    const res = await api("POST", `/kb/databases/${meta.id}/properties`, {
-      name,
-      type,
-      config,
-      dual: type === "relation" ? draft.dual : undefined,
-    });
+    const res = create
+      ? await create({ name, type, config })
+      : await api("POST", `/kb/databases/${meta!.id}/properties`, {
+          name,
+          type,
+          config,
+          dual: type === "relation" ? draft.dual : undefined,
+        });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     onCreated();
@@ -431,8 +440,9 @@ export function CreatePropertyPopover({
 
   const q = query.trim().toLowerCase();
   const matches = (p: PropertyType) => !q || typeLabel(p).toLowerCase().includes(q) || p.includes(q);
-  const basics = BASIC_TYPES.filter(matches);
-  const advanced = ADVANCED_TYPES.filter(matches);
+  const allowed = (p: PropertyType) => !types || types.includes(p);
+  const basics = BASIC_TYPES.filter((p) => allowed(p) && matches(p));
+  const advanced = ADVANCED_TYPES.filter((p) => allowed(p) && matches(p));
 
   const renderGrid = (list: PropertyType[]) => (
     <div className="grid grid-cols-2 gap-0.5">
@@ -568,7 +578,7 @@ export function CreatePropertyPopover({
               className="h-8"
             />
           )}
-          <ConfigEditor meta={meta} draft={draft} set={set} creating />
+          {meta && <ConfigEditor meta={meta} draft={draft} set={set} creating />}
           {errorLine(error)}
           <button
             type="submit"

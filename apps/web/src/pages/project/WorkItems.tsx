@@ -4,7 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { G } from "../../components/app/glyphs";
 import { type BoardGroup, boardColumns, columnOf, TaskBoard } from "./TaskBoard";
 import { TaskPages } from "./TaskPages";
-import { type TemplateDraft, TemplateManagerDrawer, type WorkItemTemplate } from "./WorkItemTemplates";
+import { type ItemTemplate, TemplateMenu } from "../../components/app/TemplateLibrary";
 import { MarkdownField } from "../../components/app/MarkdownField";
 import { shrinkImage } from "../kb/images";
 import { EmptyState } from "../../components/app/StateView";
@@ -1007,13 +1007,7 @@ export function WorkItemForm({
   const [autoSaveState, setAutoSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
-  const [manageTemplates, setManageTemplates] = useState(false);
-  const [templateDraft, setTemplateDraft] = useState<TemplateDraft | null>(null);
   const headerSlot = useDrawerHeaderSlot();
-  const [templateMenuEl, setTemplateMenuEl] = useState<HTMLButtonElement | null>(null);
-  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
-  const templatesApi = useApi<{ templates: WorkItemTemplate[] }>(`/projects/${project.id}/work-items/templates`);
-  const templates = templatesApi.state.status === "ready" ? templatesApi.state.data.templates : [];
 
   const dirty = !item && Boolean(title || body);
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
@@ -1137,10 +1131,8 @@ export function WorkItemForm({
     }
   }
 
-  function applyTemplate(id: string) {
-    setSelectedTemplateId(id);
-    const tpl = templates.find((x) => x.id === id);
-    if (!tpl) return;
+  function applyTemplate(tpl: ItemTemplate) {
+    setSelectedTemplateId(tpl.id);
     if (tpl.title) setTitle(tpl.title);
     setBody(tpl.body);
     setPriority(tpl.priority ?? "");
@@ -1150,69 +1142,13 @@ export function WorkItemForm({
   }
 
   const templateMenu = editable ? (
-    <>
-      <button
-        ref={setTemplateMenuEl}
-        type="button"
-        className={button.ghost}
-        aria-haspopup="menu"
-        aria-expanded={templateMenuOpen}
-        aria-label={t("side.more")}
-        title={t("side.more")}
-        onClick={() => setTemplateMenuOpen((v) => !v)}
-      >
-        <G.more size={16} strokeWidth={1.5} aria-hidden />
-      </button>
-      <Popover anchor={templateMenuEl} open={templateMenuOpen} onClose={() => setTemplateMenuOpen(false)} width={220} label={t("task.template")}>
-        {!item && (
-          <>
-            <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{t("task.template")}</p>
-            {templates.length === 0 ? (
-              <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("task.template.empty")}</p>
-            ) : (
-              templates.map((tpl) => (
-                <MenuItem
-                  key={tpl.id}
-                  icon={selectedTemplateId === tpl.id ? <G.check size={16} aria-hidden /> : <span className="size-4 shrink-0" aria-hidden />}
-                  onClick={() => {
-                    applyTemplate(tpl.id);
-                    setTemplateMenuOpen(false);
-                  }}
-                >
-                  <span className="truncate">{tpl.name}</span>
-                </MenuItem>
-              ))
-            )}
-            <div className="my-1 border-t border-border" />
-            <MenuItem
-              icon={<G.settings size={16} aria-hidden />}
-              onClick={() => {
-                setTemplateMenuOpen(false);
-                setTemplateDraft(null);
-                setManageTemplates(true);
-              }}
-            >
-              {t("task.template.manage")}
-            </MenuItem>
-          </>
-        )}
-        <MenuItem
-          icon={<G.saveTemplate size={16} aria-hidden />}
-          onClick={() => {
-            setTemplateMenuOpen(false);
-            setTemplateDraft({
-              title,
-              body,
-              priority,
-              labels: isNative ? depts.join(", ") : labels,
-            });
-            setManageTemplates(true);
-          }}
-        >
-          {t("task.template.saveAs")}
-        </MenuItem>
-      </Popover>
-    </>
+    <TemplateMenu
+      showApply={!item}
+      selectedId={selectedTemplateId}
+      onApply={applyTemplate}
+      members={project.members}
+      draft={() => ({ title, body, priority, labels: isNative ? depts.join(", ") : labels })}
+    />
   ) : null;
 
   return (
@@ -1430,17 +1366,6 @@ export function WorkItemForm({
         }}
       />
     </form>
-    <TemplateManagerDrawer
-      open={manageTemplates}
-      onClose={() => {
-        setManageTemplates(false);
-        setTemplateDraft(null);
-      }}
-      project={project}
-      templates={templates}
-      initialDraft={templateDraft}
-      onChanged={templatesApi.reload}
-    />
     </>
   );
 }

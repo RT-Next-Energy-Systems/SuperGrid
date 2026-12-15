@@ -22,6 +22,7 @@ import { WorkItemsPanel } from "./WorkItems";
 type DetailTab = Tab | "settings";
 
 const ProjectKb = lazy(() => import("./ProjectKb").then((m) => ({ default: m.ProjectKb })));
+const NotesPanel = lazy(() => import("../notes/NotesPanel").then((m) => ({ default: m.NotesPanel })));
 
 function GeneralTab({ project }: { project: ProjectDetail }) {
   const { state, reload } = useApi<{ activity: Parameters<typeof ActivityList>[0]["items"] }>(`/projects/${project.id}/activity`);
@@ -122,6 +123,11 @@ export function ProjectPage({ me, projectId, tab }: { me: Me; projectId: string;
       {current === "kb" && (
         <Suspense fallback={<Skeleton rows={6} />}>
           <ProjectKb project={project} me={me} />
+        </Suspense>
+      )}
+      {current === "notes" && (
+        <Suspense fallback={<Skeleton rows={6} />}>
+          <NotesPanel scope={{ kind: "project", projectId: project.id, editable: project.access.editableTabs.includes("notes"), members: project.members }} />
         </Suspense>
       )}
       {current === "settings" && <SettingsTab project={project} canDelete={me.permissions.includes("project.manage")} onSaved={reload} />}

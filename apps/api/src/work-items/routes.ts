@@ -18,14 +18,6 @@ import {
   updateInput,
   updateWorkItem,
 } from "./service.js";
-import {
-  createTemplate,
-  createTemplateInput,
-  deleteTemplate,
-  listTemplates,
-  updateTemplate,
-  updateTemplateInput,
-} from "./templates.js";
 
 async function serveAttachmentFile(db: Db, projectId: string, attachmentId: string, cacheControl: string) {
   const [row] = await db
@@ -83,29 +75,6 @@ export function workItemRoutes(db: Db, dataDir = "./data", signingSecret?: strin
     const [item] = await db.select({ id: workItems.id, source: workItems.source, repoId: workItems.repoId }).from(workItems).where(and(eq(workItems.id, id.data), eq(workItems.projectId, c.get("project").project.id)));
     return item ?? null;
   }
-
-  app.get("/templates", async (c) => {
-    return c.json({ templates: await listTemplates(db, c.get("project").project.id) });
-  });
-
-  app.post("/templates", async (c) => {
-    const input = await parseBody(c, createTemplateInput);
-    if (!input) return c.json({ error: "invalid_input" }, 400);
-    return respond(c, await createTemplate(db, c.get("user").id, c.get("project"), input), 201);
-  });
-
-  app.patch("/templates/:templateId", async (c) => {
-    const id = uuidParam.safeParse(c.req.param("templateId"));
-    const input = await parseBody(c, updateTemplateInput);
-    if (!id.success || !input) return c.json({ error: "invalid_input" }, 400);
-    return respond(c, await updateTemplate(db, c.get("project"), id.data, input));
-  });
-
-  app.delete("/templates/:templateId", async (c) => {
-    const id = uuidParam.safeParse(c.req.param("templateId"));
-    if (!id.success) return c.json({ error: "invalid_input" }, 400);
-    return respond(c, await deleteTemplate(db, c.get("project"), id.data));
-  });
 
   app.get("/:itemId/pages", async (c) => {
     const item = await itemOf(c);

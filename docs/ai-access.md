@@ -95,6 +95,10 @@
 | 通知（NTF） | `list_notifications` | L1 | 本人；只回不屬於專案或專案在範圍內的通知，沒有知識庫範圍時不回知識庫的通知 | 已實作 |
 | 通知（NTF） | `mark_notifications_read` | L2 | 同上的範圍；「要求核准」的通知只能由本人處理；不需要復原 | 已實作 |
 | 通知（NTF） | 對外發送（Zulip、Discord、Slack 等） | L3 | 專案設定 | 規劃 |
+| 便利貼（NOTE-1 至 NOTE-4，#99） | `list_notes` | L1 | 個人：`/notes` 只回登入者自己的；專案：`withProject`＋token 範圍 | 已實作 |
+| 便利貼（NOTE-1 至 NOTE-4，#99） | `create_note`、`update_note`、`delete_note` | L2 | 同上；專案便利貼要能編輯 notes 分頁；刪除是移到垃圾桶（`restore`），所以可寫的 token 就能刪；復原：移到垃圾桶／改回原值／還原 | 已實作 |
+| 共用範本庫（TSK-9，#100） | 不提供 | — | `aiRouteAllowed` 拒絕 `/templates`：範本是全員共用的設定，由成員在介面管理 | 不提供 |
+| 成員自訂欄位與角色上級（AUTH-9、AUTH-10，#101） | 不提供 | — | `aiRouteAllowed` 拒絕 `/member-fields`、`/members`、`/roles`；鎖定規則集中在 `permissions/member-policy.ts`，由開發者（含 Claude Code）改程式調整，不經 MCP（維護者 2026/12/15 決定） | 不提供 |
 | 核准 | `get_approval` | L1 | 只限同一把 token | 已實作 |
 | 全站搜尋（OVR-5） | `search` | L1 | 依各結果的權限，再依 token 範圍過濾（缺 `projectId`／`spaceId` 的結果一律丟掉） | 已實作 |
 | 系統（SYS）、成員、部門、風扇、釋放記憶體、伺服器狀態、整合、邀請 | 不提供 | — | `aiRouteAllowed` 拒絕 | 不提供（第一版） |

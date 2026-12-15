@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createTemplateInput, updateTemplateInput } from "./templates.js";
+import { createTemplateInput, updateTemplateInput } from "./service.js";
 
-describe("workItemTemplates validation (#17)", () => {
+describe("template library validation (#17, #100)", () => {
   it("accepts a valid template with defaults", () => {
     const parsed = createTemplateInput.safeParse({ name: "Bug Report" });
     expect(parsed.success).toBe(true);

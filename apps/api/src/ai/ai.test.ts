@@ -34,6 +34,26 @@ describe("aiRouteAllowed (AI-3, AI-7)", () => {
     expect(aiRouteAllowed(scope(), "DELETE", `/kb/pages/${PAGE}`).ok).toBe(true);
   });
 
+  it("allows personal and project notes; trashing a note needs only a write token (NOTE-4)", () => {
+    expect(aiRouteAllowed(scope(), "GET", "/notes").ok).toBe(true);
+    expect(aiRouteAllowed(scope(), "POST", `/notes/${PAGE}/restore`).ok).toBe(true);
+    expect(aiRouteAllowed(scope(), "DELETE", `/notes/${PAGE}`).ok).toBe(true);
+    expect(aiRouteAllowed(scope(), "DELETE", `/projects/${P1}/notes/${PAGE}`).ok).toBe(true);
+    expect(aiRouteAllowed(scope(), "GET", `/projects/${P2}/notes`)).toEqual({ ok: false, reason: "ai_project_out_of_scope" });
+    expect(aiRouteAllowed(scope({ mode: "read" }), "POST", "/notes")).toEqual({ ok: false, reason: "ai_read_only" });
+  });
+
+  it("never touches the shared template library or member fields (TSK-9, AUTH-9)", () => {
+    for (const [m, p] of [
+      ["GET", "/templates"],
+      ["POST", "/templates"],
+      ["POST", "/member-fields"],
+      ["PUT", `/members/${PAGE}/fields/${PAGE}`],
+    ] as const) {
+      expect(aiRouteAllowed(scope({ mode: "delete" }), m, p)).toEqual({ ok: false, reason: "ai_route_denied" });
+    }
+  });
+
   it("never reaches permissions, tokens, members, settings or page access", () => {
     const all = scope({ mode: "delete" });
     for (const [m, p] of [

@@ -17,7 +17,7 @@ function uniqueName(props: PropertyDef[], name: string, exceptId?: string) {
   return !props.some((p) => p.id !== exceptId && p.name.trim().toLowerCase() === n);
 }
 
-function cleanOptions(raw: unknown, status: boolean): SelectOption[] | null {
+export function cleanOptions(raw: unknown, status: boolean): SelectOption[] | null {
   if (!Array.isArray(raw) || raw.length > 200) return null;
   const seen = new Set<string>();
   const out: SelectOption[] = [];

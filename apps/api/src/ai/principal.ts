@@ -35,6 +35,9 @@ const DENIED = [
   /^\/permissions?/,
   /^\/roles/,
   /^\/members/,
+  /^\/member-fields/,
+  // 共用範本庫（TSK-9）是全員共用的設定，AI 不改也不讀（建立任務時由成員自己套用）。
+  /^\/templates/,
   /^\/invitations/,
   /^\/integrations/,
   /^\/server/,
@@ -68,7 +71,7 @@ export function aiRouteAllowed(scope: AiScope, method: string, path: string): Gu
   if (m !== "GET" && m !== "HEAD") {
     if (scope.mode === "read" && !READ_POSTS.some((re) => re.test(path))) return { ok: false, reason: "ai_read_only" };
     // 可寫的 token 只能把知識庫頁面、資料庫列、日曆事件移到垃圾桶（可復原）；其餘刪除需要「完整」。
-    if (m === "DELETE" && scope.mode !== "delete" && !new RegExp(`^/(kb/pages|calendar/events|kb/databases/${UUID}/rows)/${UUID}$`, "i").test(path)) {
+    if (m === "DELETE" && scope.mode !== "delete" && !new RegExp(`^/(kb/pages|calendar/events|kb/databases/${UUID}/rows|notes|projects/${UUID}/notes)/${UUID}$`, "i").test(path)) {
       return { ok: false, reason: "ai_delete_not_allowed" };
     }
   }
@@ -92,5 +95,7 @@ export function aiRouteAllowed(scope: AiScope, method: string, path: string): Gu
   // 日曆（CAL-9）：feed 與事件；專案事件的專案範圍由工具檢查（route 的 projectId 在 body 裡）。
   if (path === "/calendar/feed") return m === "GET" ? { ok: true } : { ok: false, reason: "ai_route_denied" };
   if (path === "/calendar/events" || new RegExp(`^/calendar/events/${UUID}(/restore)?$`, "i").test(path)) return { ok: true };
+  // 個人便利貼（NOTE-4）：route 只回登入者自己的，所以不需要專案範圍。
+  if (path === "/notes" || new RegExp(`^/notes/${UUID}(/restore)?$`, "i").test(path)) return { ok: true };
   return { ok: false, reason: "ai_route_denied" };
 }

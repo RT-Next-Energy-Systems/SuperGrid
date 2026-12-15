@@ -38,8 +38,10 @@ export function evaluateProjectAccess(input: ProjectAccessInput): ProjectAccess 
     // 通用分頁全員可編輯（AUTH-3）；知識庫空間繼承專案的可見範圍（KB-5）。
     editable.add("general");
     editable.add("kb");
+    // 專案便利貼（NOTE-2）：不屬於任何分組，看得到專案的人都能記。
+    editable.add("notes");
     for (const kind of TABS) {
-      if (kind === "general" || kind === "kb") continue;
+      if (kind === "general" || kind === "kb" || kind === "notes") continue;
       // 所屬分組的聯集（AUTH-4）；跨組編輯以權限鍵實作（ADR 0011）；負責人可編輯所有分頁。
       if (groupKinds.has(kind) || has("tab.edit_any") || isOwner) editable.add(kind);
     }

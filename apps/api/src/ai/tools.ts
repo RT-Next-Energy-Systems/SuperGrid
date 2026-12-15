@@ -6,6 +6,7 @@ import { NATIVE_STATUSES, PRIORITIES, WORK_ITEM_STATUSES } from "../db/schema.js
 import { DB_TOOLS } from "./tools-db.js";
 import { ENG_TOOLS } from "./tools-eng.js";
 import { EXTRA_TOOLS } from "./tools-extra.js";
+import { NOTE_TOOLS } from "./tools-notes.js";
 import {
   type CallResult,
   inProject,
@@ -585,6 +586,7 @@ export const TOOLS = defineTools([
   ...DB_TOOLS,
   ...ENG_TOOLS,
   ...EXTRA_TOOLS,
+  ...NOTE_TOOLS,
 ]);
 
 export function effectiveLevel(tool: ToolDef<any>, args: unknown, ctx: ToolCtx): Level {

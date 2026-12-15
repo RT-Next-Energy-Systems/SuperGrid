@@ -4,6 +4,7 @@
 // 屬性名稱沿用 better-auth 的欄位名稱（camelCase），資料庫欄位為 snake_case。
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   bigserial,
   date,
@@ -134,10 +135,13 @@ export const roles = pgTable(
     // 系統角色的穩定識別碼：admin、director、deputy、member。自訂角色為空。
     systemKey: text("system_key").unique(),
     isSystem: boolean("is_system").notNull().default(false),
+    // 上級角色（#101、AUTH-10）：角色之間的組織關係，形成一棵樹；與權重、權限無關，刪掉上級時子角色變成頂層。
+    parentId: uuid("parent_id").references((): AnyPgColumn => roles.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [
     check("roles_level_range", sql`${t.level} between 0 and 100`),
+    check("roles_parent_not_self", sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
     check("roles_system_key_matches", sql`(${t.systemKey} is null) = (not ${t.isSystem})`),
   ],
 );
@@ -180,7 +184,8 @@ export const systemSettings = pgTable("system_settings", {
 
 // ---------- 專案（PRJ、AUTH-3 至 AUTH-5） ----------
 
-export const TABS = ["general", "circuit", "code", "mechanical", "kb"] as const;
+// notes：專案便利貼（#99、NOTE-2），與通用分頁一樣全員可編輯。
+export const TABS = ["general", "circuit", "code", "mechanical", "kb", "notes"] as const;
 export type Tab = (typeof TABS)[number];
 export const GROUP_KINDS = ["circuit", "code", "mechanical"] as const;
 export type GroupKind = (typeof GROUP_KINDS)[number];
@@ -383,13 +388,11 @@ export const workItemLabels = pgTable(
   (t) => [primaryKey({ columns: [t.workItemId, t.name] })],
 );
 
+// 全平台共用的範本庫（#100、TSK-9）：建立任務、GitHub Issue 與便利貼（#99）時都從這裡套用，不綁定專案。
 export const workItemTemplates = pgTable(
   "work_item_templates",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    projectId: uuid("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     title: text("title").notNull().default(""),
     body: text("body").notNull().default(""),
@@ -399,7 +402,7 @@ export const workItemTemplates = pgTable(
     ...timestamps,
   },
   (t) => [
-    index("work_item_templates_project_idx").on(t.projectId),
+    index("work_item_templates_name_idx").on(t.name),
     check("work_item_templates_priority", sql`${t.priority} is null or ${t.priority} in ('low','medium','high','urgent')`),
   ],
 );

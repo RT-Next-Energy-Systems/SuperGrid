@@ -21,7 +21,9 @@ export type Failure =
   | { error: "system_role" }
   | { error: "last_admin" }
   | { error: "self" }
-  | { error: "name_taken" };
+  | { error: "name_taken" }
+  | { error: "parent_cycle" }
+  | { error: "parent_not_found" };
 
 export type Result<T> = { ok: true; value: T } | ({ ok: false } & Failure);
 
@@ -36,6 +38,8 @@ export const createRoleInput = z.object({
   name: z.string().trim().min(1).max(50),
   level: z.number().int().min(0).max(MAX_LEVEL),
   permissions: permissionsSchema,
+  // 上級角色（AUTH-10，#101）：只描述組織關係，不影響權重與權限。
+  parentId: z.uuid().nullable().default(null),
 });
 
 export const updateRoleInput = z
@@ -43,6 +47,7 @@ export const updateRoleInput = z
     name: z.string().trim().min(1).max(50),
     level: z.number().int().min(0).max(MAX_LEVEL),
     permissions: z.partialRecord(z.enum(PERMISSION_KEYS as [PermissionKey, ...PermissionKey[]]), z.enum(["allow", "deny"])),
+    parentId: z.uuid().nullable(),
   })
   .partial();
 
@@ -55,6 +60,7 @@ export interface RoleView {
   level: number;
   systemKey: string | null;
   isSystem: boolean;
+  parentId: string | null;
   permissions: Partial<Record<PermissionKey, Effect>>;
   memberCount: number;
 }
@@ -73,6 +79,7 @@ export async function listRoles(db: Db): Promise<RoleView[]> {
       level: r.level,
       systemKey: r.systemKey,
       isSystem: r.isSystem,
+      parentId: r.parentId,
       permissions: Object.fromEntries(
         permRows.filter((p) => p.roleId === r.id).map((p) => [p.permissionKey, p.effect]),
       ),
@@ -85,11 +92,12 @@ export async function createRole(db: Db, actor: Actor, input: CreateRoleInput): 
   const forbidden = forbiddenPermissionChanges(actor.access, new Map(), toMap(input.permissions));
   if (forbidden.length > 0) return fail({ error: "permission_not_held", keys: forbidden });
 
+  if (input.parentId && !(await parentAllowed(db, null, input.parentId))) return fail({ error: "parent_not_found" });
   try {
     const id = await db.transaction(async (tx) => {
       const [role] = await tx
         .insert(roles)
-        .values({ name: input.name, level: input.level })
+        .values({ name: input.name, level: input.level, parentId: input.parentId })
         .returning({ id: roles.id });
       const rows = permissionRows(role!.id, input.permissions);
       if (rows.length > 0) await tx.insert(rolePermissions).values(rows);
@@ -118,6 +126,11 @@ export async function updateRole(
         return fail({ error: "system_role" });
       }
       if (input.level !== undefined && !canManageLevel(actor.access.level, input.level)) return fail(levelFailure);
+      if (input.parentId) {
+        const check = await parentAllowed(tx, roleId, input.parentId);
+        if (check === null) return fail({ error: "parent_not_found" });
+        if (!check) return fail({ error: "parent_cycle" });
+      }
 
       let before = new Map<string, Effect>();
       if (input.permissions) {
@@ -127,10 +140,14 @@ export async function updateRole(
         if (forbidden.length > 0) return fail({ error: "permission_not_held", keys: forbidden });
       }
 
-      if (input.name !== undefined || input.level !== undefined) {
+      if (input.name !== undefined || input.level !== undefined || input.parentId !== undefined) {
         await tx
           .update(roles)
-          .set({ ...(input.name !== undefined && { name: input.name }), ...(input.level !== undefined && { level: input.level }) })
+          .set({
+            ...(input.name !== undefined && { name: input.name }),
+            ...(input.level !== undefined && { level: input.level }),
+            ...(input.parentId !== undefined && { parentId: input.parentId }),
+          })
           .where(eq(roles.id, roleId));
       }
       if (input.permissions) {
@@ -149,6 +166,29 @@ export async function updateRole(
     if (isUniqueViolation(err)) return fail({ error: "name_taken" });
     throw err;
   }
+}
+
+/**
+ * 檢查把 roleId 的上級設成 parentId 是否合法：上級要存在，而且不能是自己或自己的下級（會形成環）。
+ * 回傳 null 表示上級不存在，false 表示會形成環。新角色（roleId 為 null）只檢查存在。
+ */
+export async function parentAllowed(db: Pick<Db, "select">, roleId: string | null, parentId: string): Promise<boolean | null> {
+  const all = await db.select({ id: roles.id, parentId: roles.parentId }).from(roles);
+  const parentOf = new Map(all.map((r) => [r.id, r.parentId]));
+  if (!parentOf.has(parentId)) return null;
+  return !wouldCycle(parentOf, roleId, parentId);
+}
+
+/** 純函式：沿著 parentId 往上走，遇到 roleId 就是環。 */
+export function wouldCycle(parentOf: ReadonlyMap<string, string | null>, roleId: string | null, parentId: string): boolean {
+  if (roleId === null) return false;
+  const seen = new Set<string>();
+  for (let cur: string | null | undefined = parentId; cur; cur = parentOf.get(cur)) {
+    if (cur === roleId) return true;
+    if (seen.has(cur)) return true;
+    seen.add(cur);
+  }
+  return false;
 }
 
 export async function deleteRole(db: Db, actor: Actor, roleId: string): Promise<Result<null>> {
