@@ -37,7 +37,7 @@
 - 一般頁面傳 `title`，由外殼渲染單一 `<PageBar>`；深層頁面設 `level="child"` 並提供 `onBack`。
 - 頁面需自訂分頁、狀態標章、次要工具列（`subbar`）或滿版（`flush`）時，省略 `AppShell` 的 `title`，改由頁面渲染 `<PageBar shellActions />`（或用 `useShell()`），全頁仍只有一條主頂列。
 - 手機／平板直式若導覽全由底部膠囊與工具箱承接，可設 `mobileHeader="minimal"`。
-- 導覽以外的內容（專案樹、頁面樹）一律放 `sidebar`；有子項的導覽用 `SideNav` 的 `children`，不自組。
+- 導覽以外的內容（專案樹、頁面樹）一律放 `sidebar`（`layout="dual"` 時模組專屬內容改放該項目的 `panel`）；有子項的導覽用 `SideNav` 的 `children`，不自組。
 
 | 裝置 | 主導覽 | 側欄 | 工具箱 |
 |---|---|---|---|
@@ -50,9 +50,24 @@
 | 狀態 | 寬度與內容 | 規則 |
 |---|---|---|
 | 釘選（`pinned` 且 `≥ 1024px`） | `--ui-sidebar-w`（`244px`）：`brand`、`nav` 群組、`sidebar` 內容、底部指令面板＋帳號 | `sidebar` 接在導覽群組之下、同一捲動區；內容用 `SidebarSection`＋`Tree` |
-| 未釘選／`< 1024px` | 窄軌 `--ui-sidebar-rail-w`（`48px`）純圖示；點開合鈕、`Ctrl/Cmd+\` 以疊蓋展開 | 傳元素的 `sidebar` 不顯示於窄軌；需要圖示版請傳函式並判斷 `rail`（`rail: true` 只留圖示） |
+| 未釘選／`< 1024px` | 窄軌 `--ui-sidebar-rail-w`（`52px`）純圖示；點開合鈕、`Ctrl/Cmd+\` 以疊蓋展開 | 傳元素的 `sidebar` 不顯示於窄軌；需要圖示版請傳函式並判斷 `rail`（`rail: true` 只留圖示） |
 
 手機與平板一律無側欄（無側欄按鈕與抽屜）；電腦版嚴禁在任何位置顯示工具箱。
+
+### 桌面雙層側欄（`layout="dual"`，選用）
+
+依據 GitLab Pajamas、VS Code Activity Bar＋Primary Sidebar、Fluent 2 Nav 的共識：第一層管「去哪個模組」，第二層管「這個模組裡的東西」，最多兩層，更深用 `Tree`。
+
+| 層 | 寬度與內容 | 規則 |
+|---|---|---|
+| 第一層（模組） | **與單欄完全相同**：釘選 `--ui-sidebar-w`／未釘選窄軌 `--ui-sidebar-rail-w`＋疊蓋展開；`brand`、`nav`、`sidebar`、指令面板、帳號 | 設定方式不變（`pinned`／`defaultPinned`、`Ctrl/Cmd+\`、`Esc`、點目前項目切換展開）；`nav` 頂層項目即模組，**建議 ≤ 7 個**、每項須有 `icon`、名稱 1–2 個詞 |
+| 第二層（情境面板） | `--ui-sidebar-panel-w`（`240px`）：標題列＝目前模組名稱，下接該模組的 `children`（連結清單）與 `panel`（自訂內容） | **【必須】常駐、永不收合**（無開合鈕，不受 `Ctrl/Cmd+\`／`Esc`／換頁影響）；模組無 `children`／`panel` 時面板仍佔位、只顯示標題，內容區左緣永不跳動；第一層疊蓋展開時蓋在面板之上 |
+
+- **目前模組**＝`current` 落在其 `href` 或 `children` 之下的頂層項目（深層頁歸到最長前綴，與底部導覽一致）；帳號頁時面板標題為帳號名稱；其餘無對應模組的頁面標題留白（面板仍佔位、不成為地標）。
+- **明確宣告**：模組專屬的樹／清單放該項目的 `panel`（`SideNavItem.panel`），子頁放 `children`；不靠路徑推斷、不自動搬移項目。全站共用的內容（我的最愛）才放 `sidebar`（留在第一層）。同一份樹狀資料全頁只出現一次（不得同時放 `sidebar` 與 `panel`）。
+- **地標**：第二層為 `section`（`aria-label`＝模組名稱），`children` 為獨立 `nav`（同名模組），與第一層 `nav`（`labels.navLabel`）不同名。
+- **跨裝置**：手機與平板不顯示第二層（與側欄同規則），`children` 與 `panel` 為電腦版專屬；雙螢幕時兩層皆在左螢幕。
+- 單欄（預設 `layout="single"`）行為完全不變；`layout="dual"` 下第一層的 `nav` 仍為 `flat`，`children` 只出現在第二層。
 
 ### 側欄無障礙、焦點與分區規範（桌面）
 
@@ -168,7 +183,8 @@
 
 - **資料**：傳扁平清單（每個節點 `parentId` 最多一個上級；森林可多個最上層），順序即同層左右順序；不自行建樹或算座標。卡片第二行用 `description`（例：「3 位成員」），不在卡片內放按鈕。
 - **操作**：點卡片＝選取（`selected`／`onSelect`）＋開浮層（`renderPopover`：成員清單＋一個「編輯」連結或按鈕，用 `close` 關閉）；浮層與焦點還原由元件處理。
-- **版面**：與表單並排時用 `SplitPane stack="tablet"`（電腦左右兩欄、平板與手機上下排列）；圖本身寬度不足時在框內橫向捲動，頁面不捲動。
+- **版面**：與表單並排時用 `SplitPane stack="tablet"`（電腦左右兩欄、平板與手機上下排列）；左欄放含多個欄位的編輯表單時加 `sideWidth="wide"`（24rem），只放分類或清單維持預設。圖本身寬度不足時在框內捲動，頁面不捲動。
+- **初始位置**：元件首次顯示時自動把 `selected`（沒有時為第一個最上層）捲到框中央，不自行用 `ref` 捲動；要從左上角開始時設 `initialScroll="none"`。
 - **規模**：約 50 個節點以內；更多時改為依部門分頁或只顯示選取節點的上下兩層。
 
 ## 8. 刪除與復原

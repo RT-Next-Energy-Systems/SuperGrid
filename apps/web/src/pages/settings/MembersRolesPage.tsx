@@ -2,7 +2,7 @@
 // 成員與角色是兩個子分頁（/settings/members、/settings/roles），像專案頁的分頁一樣切換。
 // 成員表重用知識庫資料庫的儲存格（CellView、InlineInput、PropertyEditorPopover）與「新增屬性」浮層；
 // 哪些欄可改由後端 permissions/member-policy.ts 決定（開發者設定，不在介面上改），介面只照回傳的 columns／canEditFields 顯示。
-// 角色分頁用 kit 的 SplitPane stack="tablet"：電腦左邊角色管理、右邊唯讀組織圖（RoleTree，kit 的 OrgChart），平板與手機上下排列；圖跟著「上級角色」設定重畫。
+// 角色分頁用 kit 的 SplitPane stack="tablet" sideWidth="wide"（左欄有編輯表單）：電腦左邊角色管理、右邊唯讀組織圖（RoleTree，kit 的 OrgChart），平板與手機上下排列；圖跟著「上級角色」設定重畫。
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SplitPane } from "@kit/UI";
@@ -210,7 +210,7 @@ function RolesTab({ data, members, myLevel, onChanged }: { data: RolesResponse; 
   }
 
   return (
-    <SplitPane stack="tablet" side={<RolesSection data={data} myLevel={myLevel} editing={editing} setEditing={setEditing} listRef={listRef} onChanged={onChanged} />}>
+    <SplitPane stack="tablet" sideWidth="wide" side={<RolesSection data={data} myLevel={myLevel} editing={editing} setEditing={setEditing} listRef={listRef} onChanged={onChanged} />}>
       <section aria-labelledby="role-tree-heading" className="flex min-w-0 flex-col gap-3">
         <div className="flex min-h-8 items-center">
           <h2 id="role-tree-heading" className="text-base font-medium">

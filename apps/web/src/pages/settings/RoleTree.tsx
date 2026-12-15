@@ -1,7 +1,7 @@
 // 角色組織圖（#101、AUTH-10）：用 kit 的 OrgChart（v1.9.0，patterns.md §7「組織圖標準寫法」）由上往下自動排列、畫連接線。
 // 圖本身不能編輯：關係在旁邊的「上級角色」設定，這裡跟著重畫；點卡片看成員，或跳到角色清單編輯。
 import { OrgChart, type OrgChartNode } from "@kit/UI";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { Avatar } from "../../components/app/Avatar";
 import { G } from "../../components/app/glyphs";
 import { EmptyState } from "../../components/app/StateView";
@@ -38,20 +38,9 @@ export function roleNodes(roles: TreeRole[]): OrgChartNode[] {
 
 export function RoleTree({ roles, members, selectedId, onEdit }: { roles: TreeRole[]; members: TreeMember[]; selectedId: string | null; onEdit: (roleId: string) => void }) {
   const nodes = useMemo(() => roleNodes(roles), [roles]);
-  // 圖比框寬時 OrgChart 從最左邊開始，最上層（置中）會被切到右邊；一開始把第一張卡片捲到框的中間。
-  // KIT-GAP: SG-ORGCHART-CENTER（OrgChart 沒有初始捲動位置，已請 UI Team 補）
-  const chart = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = chart.current;
-    const card = el?.querySelector(".ui-orgchart-card");
-    if (!el || !card || el.scrollWidth <= el.clientWidth) return;
-    const box = el.getBoundingClientRect();
-    const r = card.getBoundingClientRect();
-    el.scrollLeft += r.left + r.width / 2 - (box.left + box.width / 2);
-  }, [nodes]);
+  // 初始位置由 OrgChart 處理（kit v1.11.0 initialScroll 預設 center）：角色資料載入後才渲染，首次就有節點。
   return (
     <OrgChart
-      ref={chart}
       label={t("role.tree")}
       nodes={nodes}
       selected={selectedId}

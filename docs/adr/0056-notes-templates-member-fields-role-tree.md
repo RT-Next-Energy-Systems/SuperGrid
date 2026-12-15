@@ -38,7 +38,7 @@
 
 ### 角色上級與組織圖（AUTH-10）
 - `roles.parent_id`（可空，自我參照，刪除上級時設為空），每個角色最多一個上級；建立與修改時檢查不能形成環（`permissions/service.ts` 的 `wouldCycle`）。上級只表示組織關係，**不繼承權限**（權限仍依 ADR 0011）。
-- 角色分頁用 kit 的 `SplitPane stack="tablet"`：電腦左邊是既有的角色管理（加上「上級角色」），右邊是唯讀的組織圖；平板與手機上下排列。組織圖由上往下自動排列、卡片之間畫連接線，點卡片看該角色的成員或跳到清單編輯。圖本身不能編輯。
+- 角色分頁用 kit 的 `SplitPane stack="tablet" sideWidth="wide"`（左欄放含權限的編輯表單）：電腦左邊是既有的角色管理（加上「上級角色」），右邊是唯讀的組織圖；平板與手機上下排列。組織圖由上往下自動排列、卡片之間畫連接線，點卡片看該角色的成員或跳到清單編輯。圖本身不能編輯。
 - 組織圖用 RTnexen UI Kit v1.9.0 的 `OrgChart`（patterns.md §7「組織圖標準寫法」）：SuperGrid 只把角色轉成扁平節點（`pages/settings/RoleTree.tsx` 的 `roleNodes`），排版、連接線（CSS）、鍵盤、浮層與循環處理都由 kit 負責，不引入第三方程式碼。最初版本自己用 d3-hierarchy 算座標，kit 補上元件後移除。
 
 ## 後果

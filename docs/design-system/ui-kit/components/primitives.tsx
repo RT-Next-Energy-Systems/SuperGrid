@@ -453,12 +453,14 @@ export interface SplitPaneProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   /** 何時改為上下單欄：phone（預設，< 768px）或 tablet（< 1024px 與手機／平板模式；只有電腦版左右兩欄） */
   stack?: "phone" | "tablet";
+  /** 左欄寬度：default（`--ui-split-side-w` 16rem，分類／清單）或 wide（`--ui-split-side-w-wide` 24rem，左欄放編輯表單時）；上下排列時無作用 */
+  sideWidth?: "default" | "wide";
 }
 
 /** 雙欄版面（左側樹狀/分類 + 右側主視圖）。 */
-export const SplitPane = forwardRef<HTMLDivElement, SplitPaneProps>(function SplitPane({ side, children, stack = "phone", className, ...rest }, ref) {
+export const SplitPane = forwardRef<HTMLDivElement, SplitPaneProps>(function SplitPane({ side, children, stack = "phone", sideWidth = "default", className, ...rest }, ref) {
   return (
-    <div ref={ref} className={join("ui-split", stack === "tablet" && "ui-split--stack-tablet", className)} {...rest}>
+    <div ref={ref} className={join("ui-split", stack === "tablet" && "ui-split--stack-tablet", sideWidth === "wide" && "ui-split--wide", className)} {...rest}>
       <aside className="ui-split-side">{side}</aside>
       <div className="ui-split-main">{children}</div>
     </div>

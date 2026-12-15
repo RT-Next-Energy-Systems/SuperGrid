@@ -2,7 +2,15 @@
 
 本檔案記錄 RTnexen UI Kit 的版本變更。版本號同步記錄於 [`ui-kit/VERSION`](ui-kit/VERSION)。
 
-## [1.9.0] - 2026-12-15
+## [1.11.0] - 2026-12-15
+
+回應 **SuperGrid**（組織圖初始捲動 `SG-ORGCHART-CENTER`、SplitPane 左欄寬度）：
+
+- **`OrgChart` 新增初始捲動（`components/orgchart.tsx`，預設開啟）**：圖比框大時，首次有節點的那一次把 `selected` 的卡片（沒有時為第一個最上層）捲到框中央；只捲動圖本身的框、不連帶捲動頁面，RTL 亦適用。之後不再自動捲動（使用者已捲過或 `selected` 之後才變更都不會被拉回）。新 prop `initialScroll`：`center`（預設）／`none`（維持 v1.10.0 從左上角開始）。
+- **`SplitPane` 新增 `sideWidth`（`primitives.tsx` / `ui.css`）**：`wide` 時左欄 24rem（左欄放編輯表單用），預設 `default` 16rem 不變；上下排列時無作用。新 token `--ui-split-side-w`、`--ui-split-side-w-wide`。
+- **規範（`ui-kit/patterns.md` §7「組織圖標準寫法」）**：新增「初始位置」由元件處理、不自行用 `ref` 捲動；左欄放編輯表單時用 `sideWidth="wide"`。
+
+## [1.10.0] - 2026-12-15
 
 回應 **SuperGrid**（便利貼圖示 `SG-NOTE-ICON`、組織圖 `SG-ROLE-TREE`）：
 
@@ -10,6 +18,14 @@
 - **新增 `OrgChart` 組織圖元件（`components/orgchart.tsx` / `ui.css`，`beta`）**：傳扁平 `nodes`（`parentId` 最多一個上級，可多個最上層）即由上往下自動排列，CSS 偽元素畫連接線（零版面計算、零相依），寬度不足時框內捲動；`role="tree"` 與 `aria-level／setsize／posinset／selected`，鍵盤依畫面方向（↓ 下級、↑ 上級、←→ 同層鄰居、Home／End、Enter／空白鍵）；點卡片選取（`.ui-selected`）並以 `renderPopover` 開浮層（觸控為底部面板，Esc／關閉後焦點回卡片）；卡片 ≥ 44px；無效上級、自我參照與循環自動斷成最上層；空清單顯示新標籤 `labels.orgChartEmptyLabel`。新 token `--ui-orgchart-card-w`、`--ui-orgchart-gap`、`--ui-orgchart-link`。
 - **`SplitPane` 新增 `stack`（`primitives.tsx` / `ui.css`）**：`stack="tablet"` 時只有電腦版左右兩欄，平板與手機（含 `data-ui-device` 強制模式）上下排列；預設 `phone` 行為不變。
 - **規範（`ui-kit/patterns.md` §7、§9、`KNOWN-GAPS.md`）**：新增「組織圖（OrgChart）標準寫法」與選型表「上下級關係圖」列（不自行用 SVG／d3 算座標、不用 inline style 畫線）。
+
+## [1.9.0] - 2026-12-15
+
+- **新增 `AppShell layout="dual"` 桌面雙層側欄（選用，預設仍為 `single`；`shell.tsx` / `navigation.tsx` / `ui.css` / `patterns.md` / `README.md`）**：參考 GitLab Pajamas、VS Code、Fluent 2 規範重新設計，取代 v1.5.0–v1.6.2 已回滾的雙軌版本。
+  - **第一層與單欄完全相同**：`brand`、`nav`（`flat`）、`sidebar`、指令面板、帳號；釘選 `--ui-sidebar-w`、未釘選窄軌＋疊蓋展開、`Ctrl/Cmd+\`、`Esc`、點目前項目切換展開等邏輯與設定方式（`pinned`／`defaultPinned`）皆不變。
+  - **第二層情境面板常駐、永不收合**（新 token `--ui-sidebar-panel-w: 15rem`、`.ui-shell-panel`）：標題列＝目前模組名稱（`current` 所在的 `nav` 頂層項目，深層頁取最長前綴），下接該模組的 `children` 連結與新增的 `SideNavItem.panel` 自訂內容；無內容時仍佔位只顯示標題，內容區左緣不跳動；第一層疊蓋展開時蓋在面板之上。
+  - 第二層為 `section`（`aria-label`＝模組名稱；帳號頁為帳號名稱，無對應模組時不命名、不成為地標），`children` 為獨立命名的 `nav`；手機／平板不顯示（含首幀保險與列印規則），雙螢幕時兩層並排於左螢幕。
+- **規範（`ui-kit/patterns.md` §1、`ui-kit/AGENTS.md`、`KNOWN-GAPS.md`）**：新增「桌面雙層側欄」：模組 ≤ 7 個、名稱 1–2 個詞、模組專屬內容放 `panel`／全站共用放 `sidebar`、同一份樹狀資料不得同時出現在兩層；更正窄軌寬度說明為 `52px`（與 `--ui-sidebar-rail-w: 3.25rem` 一致）。
 
 ## [1.8.2] - 2026-12-11
 

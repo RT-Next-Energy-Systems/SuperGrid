@@ -1,6 +1,6 @@
 "use client";
 import { forwardRef, useId, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
-import { join } from "./platform";
+import { join, mergeRefs, useSafeLayoutEffect } from "./platform";
 import { type Icon, useUI } from "./context";
 import { EmptyState } from "./primitives";
 import { Popover } from "./overlays";
@@ -27,6 +27,11 @@ export interface OrgChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "onS
   renderPopover?: (node: OrgChartNode, close: () => void) => ReactNode;
   /** 沒有任何節點時顯示的內容（預設 labels.orgChartEmptyLabel） */
   empty?: ReactNode;
+  /**
+   * 圖比框大時的初始捲動位置（只在首次有節點時執行一次，之後不再自動捲動）：
+   * `center`（預設）讓 `selected` 的卡片（沒有時為第一個最上層）置中可見；`none` 維持從左上角開始。
+   */
+  initialScroll?: "center" | "none";
 }
 
 interface Built {
@@ -75,7 +80,7 @@ function buildForest(nodes: OrgChartNode[]): Built[] {
  * 鍵盤（依畫面方向）：↓ 第一個下級、↑ 上級、←／→ 同一層的左右鄰居、Home／End 第一個／最後一個、Enter／空白鍵 選取並開浮層。
  * 關係由旁邊的表單編輯；本元件不提供拖曳。
  */
-export const OrgChart = forwardRef<HTMLDivElement, OrgChartProps>(function OrgChart({ nodes, label, selected, onSelect, renderPopover, empty, className, ...rest }, ref) {
+export const OrgChart = forwardRef<HTMLDivElement, OrgChartProps>(function OrgChart({ nodes, label, selected, onSelect, renderPopover, empty, initialScroll = "center", className, ...rest }, ref) {
   const ui = useUI();
   const uid = useId();
   const forest = useMemo(() => buildForest(nodes), [nodes]);
@@ -98,10 +103,28 @@ export const OrgChart = forwardRef<HTMLDivElement, OrgChartProps>(function OrgCh
   const [openId, setOpenId] = useState<string | null>(null);
   const tabId = focusId && byId.has(focusId) ? focusId : selected && byId.has(selected) ? selected : flat[0]?.node.id;
   const openNode = openId ? byId.get(openId)?.node : undefined;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrolledRef = useRef(false);
+  const hasNodes = flat.length > 0;
+
+  // 初始捲動：只動本框的 scrollLeft／scrollTop（不用 scrollIntoView，避免連帶捲動頁面）；以畫面座標差計算，RTL 亦適用
+  useSafeLayoutEffect(() => {
+    if (!hasNodes || scrolledRef.current) return;
+    scrolledRef.current = true;
+    const box = rootRef.current;
+    if (initialScroll !== "center" || !box) return;
+    const target = selected && byId.has(selected) ? selected : forest[0]?.node.id;
+    const card = target ? box.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(target)}"] > .ui-orgchart-card`) : null;
+    if (!card) return;
+    const b = box.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    if (box.scrollWidth > box.clientWidth) box.scrollLeft += c.left + c.width / 2 - (b.left + box.clientLeft + box.clientWidth / 2);
+    if (box.scrollHeight > box.clientHeight) box.scrollTop += c.top + c.height / 2 - (b.top + box.clientTop + box.clientHeight / 2);
+  }, [hasNodes]);
 
   if (flat.length === 0) {
     return (
-      <div ref={ref} className={join("ui-orgchart ui-orgchart--empty", className)} {...rest}>
+      <div ref={mergeRefs(ref, rootRef)} className={join("ui-orgchart ui-orgchart--empty", className)} {...rest}>
         {empty ?? <EmptyState>{ui.labels.orgChartEmptyLabel}</EmptyState>}
       </div>
     );
@@ -199,7 +222,7 @@ export const OrgChart = forwardRef<HTMLDivElement, OrgChartProps>(function OrgCh
   };
 
   return (
-    <div ref={ref} className={join("ui-orgchart", className)} {...rest}>
+    <div ref={mergeRefs(ref, rootRef)} className={join("ui-orgchart", className)} {...rest}>
       <ul ref={treeRef} role="tree" aria-label={label} className="ui-orgchart-tree">
         {forest.map((b, i) => renderItem(b, forest.length, i + 1))}
       </ul>

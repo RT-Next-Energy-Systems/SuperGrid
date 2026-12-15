@@ -63,6 +63,9 @@
   --ui-sidebar-rail-w: 3.25rem;   /* AppShell 窄軌寬度 */
   --ui-sidebar-inner-w: calc(var(--ui-sidebar-w) - 1px);
   --ui-sidebar-rail-inner-w: calc(var(--ui-sidebar-rail-w) - 1px);
+  --ui-sidebar-panel-w: 15rem;    /* AppShell layout="dual" 第二層情境面板寬度（常駐，不收合） */
+  --ui-split-side-w: 16rem;       /* SplitPane 左欄寬度（分類／清單） */
+  --ui-split-side-w-wide: 24rem;  /* SplitPane sideWidth="wide" 左欄寬度（放編輯表單） */
   --ui-orgchart-card-w: 11rem;    /* OrgChart 卡片寬度 */
   --ui-orgchart-gap: 1rem;        /* OrgChart 兄弟卡片間距 */
   --ui-orgchart-link: 1rem;       /* OrgChart 上下級連接線段高度（上下各一段） */
@@ -275,18 +278,18 @@
 }
 
 /* 細捲軸（僅作用於本元件庫捲動容器） */
-:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav) {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav, .ui-shell-panelbody) {
   scrollbar-width: thin;
   scrollbar-color: var(--ui-border) transparent;
 }
-:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav)::-webkit-scrollbar {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav, .ui-shell-panelbody)::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav)::-webkit-scrollbar-track {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav, .ui-shell-panelbody)::-webkit-scrollbar-track {
   background: transparent;
 }
-:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav)::-webkit-scrollbar-thumb {
+:where(.ui-table-wrap, .ui-drawer-body, .ui-sheet, .ui-board, .ui-board-col, .ui-cmd-list, .ui-listselect-list, .ui-shell-sidenav, .ui-shell-panelbody)::-webkit-scrollbar-thumb {
   border-radius: var(--ui-radius-full);
   background-color: var(--ui-border);
 }
@@ -1550,8 +1553,40 @@ dialog.ui-cmd:not([open]) { display: none; }
 }
 .ui-shell-sidefoot--rail { padding-inline: 0.375rem; }
 [data-ui-touch="true"] .ui-shell-sidefoot--rail { padding-inline: 0.125rem; }
+/* 雙層（layout="dual"）第二層情境面板：常駐、固定寬、無開合鈕；第一層疊蓋展開時被蓋住（z-index 低於 .ui-shell-side） */
+.ui-shell-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--ui-sidebar-panel-w);
+  min-height: 0;
+  background: var(--ui-sidebar);
+  color: var(--ui-sidebar-foreground);
+  border-right: 1px solid var(--ui-sidebar-border);
+}
+.ui-shell-panelhead { display: flex; height: 3rem; flex-shrink: 0; align-items: center; padding: 0 1rem; }
+.ui-shell-paneltitle { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ui-text-title); font-weight: 600; }
+.ui-shell-panelbody {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+.ui-shell-panelnav { display: flex; flex-direction: column; gap: 0.125rem; }
+.ui-shell-spanned-side { display: flex; min-width: 0; min-height: 0; }
+.ui-shell-spanned-side > .ui-shell-side--spanned { flex: 1 1 auto; }
+.ui-shell-spanned-side--dual > .ui-shell-side--spanned { flex: 0 0 var(--ui-sidebar-w); }
+.ui-shell-spanned-side--dual > .ui-shell-panel { flex: 1 1 auto; width: auto; min-width: 0; }
 /* 側欄內的導覽項對齊 SuperGrid Shell.tsx：左距 8px、前景色、hover 用 sidebar-accent */
 .ui-shell-side .ui-sidenav-group + .ui-sidenav-group { margin-top: 0.5rem; }
+.ui-shell-panel .ui-navitem { padding: 0 0.5rem; color: var(--ui-sidebar-foreground); }
+@media (hover: hover) { .ui-shell-panel .ui-navitem:hover:not(.ui-nav-active) { background-color: var(--ui-sidebar-accent); color: var(--ui-sidebar-foreground); } }
 .ui-shell-side .ui-navitem { padding: 0 0.5rem; color: var(--ui-sidebar-foreground); }
 .ui-shell-side .ui-navitem--rail { padding: 0; justify-content: center; }
 .ui-shell-side .ui-navitem--child { padding: 0 0.5rem; color: var(--ui-muted-foreground); }
@@ -1643,9 +1678,10 @@ html[data-ui-wco="on"] { --ui-titlebar-h: max(2.5rem, env(titlebar-area-height, 
 }
 
 /* 雙欄版面 SplitPane（左樹狀/清單 + 右主內容） */
-.ui-split { display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.ui-split { display: grid; grid-template-columns: var(--ui-split-side-w) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .ui-split-side { min-width: 0; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-card); background: var(--ui-card); padding: 0.75rem; }
 .ui-split-main { min-width: 0; display: grid; gap: 0.75rem; }
+.ui-split--wide { --ui-split-side-w: var(--ui-split-side-w-wide); }
 @media (max-width: 767px) { .ui-split { grid-template-columns: minmax(0, 1fr); } }
 /* stack="tablet"：只有電腦版左右兩欄，平板與手機上下排列 */
 @media (max-width: 1023px) { .ui-split--stack-tablet { grid-template-columns: minmax(0, 1fr); } }
@@ -1964,7 +2000,7 @@ dialog[data-state="closing"]::backdrop { animation: ui-fade-out var(--ui-dur-mod
 :root[data-ui-reduce-motion] .ui-spinner { animation: ui-spin 2s linear infinite !important; }
 
 @media print {
-  .ui-pagebar, .ui-bulkbar, .ui-bottomnav, .ui-bottomnav-dock, .ui-shell-floatnav, .ui-toaster, .ui-shell-side, .ui-shell-titlebar, .ui-shell-unreadbar, .ui-shell-scrim, .ui-skip { display: none !important; }
+  .ui-pagebar, .ui-bulkbar, .ui-bottomnav, .ui-bottomnav-dock, .ui-shell-floatnav, .ui-toaster, .ui-shell-side, .ui-shell-panel, .ui-shell-titlebar, .ui-shell-unreadbar, .ui-shell-scrim, .ui-skip { display: none !important; }
 }
 
 /* DataTable 欄對齊與可展開列 */
@@ -2043,7 +2079,8 @@ html[data-ui-input="pointer"] :focus-visible:not(input, textarea, select, [conte
 }
 /* 手機／平板禁止顯示電腦版側欄（首幀偵測落差時的保險） */
 :root:is([data-ui-device="phone"], [data-ui-device="tablet"]) .ui-shell-side-wrap,
-:root:is([data-ui-device="phone"], [data-ui-device="tablet"]) .ui-shell-side--spanned { display: none !important; }
+:root:is([data-ui-device="phone"], [data-ui-device="tablet"]) .ui-shell-side--spanned,
+:root:is([data-ui-device="phone"], [data-ui-device="tablet"]) .ui-shell-panel { display: none !important; }
 .ui-shell:not([data-device="desktop"]) .ui-pagebar :is(a, button, select, input):not([type="checkbox"], [type="radio"], [role="switch"], [role="checkbox"], .ui-hit-ext) { min-height: var(--ui-touch-min); }
 .ui-sidesection { display: flex; flex-direction: column; }
 .ui-sidesection-head { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; min-height: 1.75rem; }

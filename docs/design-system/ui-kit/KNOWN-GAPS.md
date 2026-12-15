@@ -23,7 +23,7 @@
 | 回饋：提示條／Toast／載入／進度／空／錯誤 | `Banner`、`toast`、`Spinner`、`Skeleton`、`ProgressBar`、`EmptyState`、`LoadError` | 已有 |
 | 資料：表格（排序、選取）／標籤／頭像 | `DataTable`、`Badge`、`Tag`、`Avatar`、`AvatarGroup` | 已有 |
 | 樹狀檢視／評分／雙端點滑桿／Accordion | `Tree`、`Rating`、`RangeSlider`、`Accordion` | 已有（v0.8.0） |
-| 組織圖（唯讀上下級關係圖） | `OrgChart` | 已有（v1.9.0，SuperGrid `SG-ROLE-TREE`） |
+| 組織圖（唯讀上下級關係圖） | `OrgChart` | 已有（v1.10.0，SuperGrid `SG-ROLE-TREE`） |
 
 ### 既有元件複查結果（v0.8.0）
 
@@ -44,7 +44,7 @@
 
 | SuperGrid 項目 | 處置 |
 |---|---|
-| 釘選／窄軌疊蓋側欄、雙螢幕、WCO 標題列、底部膠囊（含工具箱、滑動）、未讀徽章、指令面板入口、跳到內容、焦點管理、離線橫幅 | 已移植進 `AppShell`／`SideNav`／`BottomNav` |
+| 釘選／窄軌疊蓋側欄、雙螢幕、WCO 標題列、底部膠囊（含工具箱、滑動）、未讀徽章、指令面板入口、跳到內容、焦點管理、離線橫幅 | 已移植進 `AppShell`／`SideNav`／`BottomNav`；桌面雙層側欄（模組＋常駐情境面板）為 `AppShell layout="dual"`＋`SideNavItem.panel`（v1.9.0） |
 | `SG-FOCUS`（指標輸入不畫焦點框）、`SG-OVERLAY` 的橫向捲軸修正、`SG-PRINT`（外殼部分）、平板底部膠囊寬度 | 已移植 |
 | `SG-OVERLAY` 的開合動畫（Popover 無動畫、底部面板 180ms 滑入／100ms 滑出、下拉關閉接續滑出）、`SG-MOTION`（使用者「減少動態」偏好）、`SG-TOUCH`（頂列觸控 44px） | 已移植（`data-ui-reduce-motion`、`--ui-sheet-drag-y`） |
 | 專案樹、知識庫頁面樹（`PageSidebar`／`PageTree`）、`NavGroupRow` | 已移植：`sidebar`（含 `rail` 版本）、`SidebarSection`（分區、收合、動作鈕）、`SideNav.children`（可展開群組）、`Tree`（連結節點、列尾動作、內嵌改名、拖曳重排、鍵盤完整操作）。我的最愛、最近瀏覽以帶 `href` 的 `Tree` 節點呈現；更多選單、新增子頁選單以 `MenuButton` 放進節點 `actions`。僅資料來源與頁面 CRUD（新增、複製、移到垃圾桶、搬移的 API）屬專案專屬邏輯，由使用方實作 |

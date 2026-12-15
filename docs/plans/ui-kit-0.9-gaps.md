@@ -68,3 +68,9 @@
 | 編號 | 內容 | 需求（給 UI Team） |
 |---|---|---|
 | SG-ORGCHART-CENTER | `pages/settings/RoleTree.tsx`：`OrgChart` 比框寬時從最左邊開始，置中的最上層會被切在右邊（手機 375 寬時最明顯）；SuperGrid 用 `ref` 在掛載時把第一張卡片捲到框的中間 | `OrgChart` 內建初始捲動位置（例如預設讓第一個最上層或 `selected` 的卡片置中，或提供 `initialScroll="root"`） |
+
+## 1.11.0 清查（2026-12-15，kit 29f2d0f）
+- 同步 kit v1.11.0（main，含 1.9.0 雙層側欄、1.10.0 便利貼圖示與 OrgChart、1.11.0）。1.9.0 的 `AppShell layout="dual"` 是選用，SuperGrid 維持單層側欄，不採用。
+- **SG-ORGCHART-CENTER 結案**：`RoleTree.tsx` 移除用 `ref` 手動置中的程式，改用 `OrgChart` 內建的初始捲動（`initialScroll` 預設 `center`）；角色資料載入後才渲染組織圖，首次就有節點。
+- 角色分頁的 `SplitPane` 加 `sideWidth="wide"`（左欄放含權限的編輯表單）；全站沒有其他 `SplitPane`。
+
